@@ -4,8 +4,31 @@ import {
 } from '@nestjs/common/interfaces/external/cors-options.interface';
 import { Request } from 'express';
 
-export const corsOptions = (): CorsOptions | CorsOptionsDelegate<Request> => {
+/**
+ * `requiredOrigin` is the SPA origin when the API of this pool has a host of
+ * its own (`RegionService.requiredOrigin`, MR-16). That host answers CORS for
+ * the SPA origin only, from the same value as the `Origin` guard, so a pool
+ * cannot serve the SPA without a second setting that a deploy can forget.
+ */
+export const corsOptions = (
+  requiredOrigin: string | null
+): CorsOptions | CorsOptionsDelegate<Request> => {
   const originsString = process.env['CORS_ORIGINS'];
+
+  if (requiredOrigin !== null) {
+    if (originsString) {
+      throw new Error(
+        'CORS_ORIGINS must be unset on a pool whose API has a host of its own: CORS allows only the origin of CLIENT_URL'
+      );
+    }
+
+    return {
+      origin: [requiredOrigin],
+      credentials: true,
+      preflightContinue: false,
+      optionsSuccessStatus: 204
+    };
+  }
 
   if (originsString) {
     if (originsString === '*') {

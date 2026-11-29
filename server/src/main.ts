@@ -13,6 +13,7 @@ import cookieParser from 'cookie-parser';
 import { ConfigService } from '@nestjs/config';
 import { corsOptions } from './cors-options';
 import { applyTrustProxy } from './modules/core/trust-proxy.util';
+import { RegionService } from './modules/core/region/region.service';
 import { assertProductionRedis } from './modules/core/assert-production-redis';
 import {
   applyBodyParsers,
@@ -82,7 +83,7 @@ async function bootstrap() {
       }
     })
   );
-  app.enableCors(corsOptions());
+  app.enableCors(corsOptions(app.get(RegionService).requiredOrigin));
   app.useStaticAssets(join(__dirname, '..', 'public'));
   app.setGlobalPrefix('api', {
     exclude: [{ path: 'metrics', method: RequestMethod.GET }]

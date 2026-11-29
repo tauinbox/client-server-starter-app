@@ -2,6 +2,7 @@ import { randomUUID } from 'crypto';
 import {
   DATA_REGIONS,
   HOME_DATA_REGION,
+  REGIONS,
   type DataRegion
 } from '@app/shared/constants';
 import { AuditAction } from '@app/shared/enums/audit-action.enum';
@@ -16,6 +17,7 @@ import { waitUntil } from './eventually';
 import {
   type RegionTopology,
   startRegionTopology,
+  TOPOLOGY_SPA_ORIGIN,
   topologyAvailable
 } from './region-topology';
 
@@ -36,7 +38,23 @@ interface Account {
 interface ApiAnswer {
   status: number;
   body: unknown;
+  headers: Headers;
 }
+
+interface ApiRequest {
+  method?: string;
+  token?: string;
+  body?: unknown;
+  origin?: string;
+  cookie?: string;
+  headers?: Record<string, string>;
+}
+
+const OWN_HOST_REGIONS = DATA_REGIONS.filter(
+  (region) => REGIONS[region].apiSubdomain !== null
+);
+
+const OTHER_ORIGIN = 'https://other.app.example.com';
 
 // Each request sends its own client address, so the throttle of one request
 // does not reach the next one.
@@ -62,11 +80,7 @@ runWithRedis('the regions topology (e2e)', () => {
   async function api(
     region: DataRegion,
     path: string,
-    {
-      method = 'GET',
-      token,
-      body
-    }: { method?: string; token?: string; body?: unknown } = {}
+    { method = 'GET', token, body, origin, cookie, headers }: ApiRequest = {}
   ): Promise<ApiAnswer> {
     const { port } = topology.pools[region].server;
     const response = await fetch(`http://127.0.0.1:${port}/api/v1${path}`, {
@@ -74,13 +88,44 @@ runWithRedis('the regions topology (e2e)', () => {
       headers: {
         'x-forwarded-for': nextClientAddress(),
         ...(token ? { authorization: `Bearer ${token}` } : {}),
-        ...(body === undefined ? {} : { 'content-type': 'application/json' })
+        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
+        ...(origin ? { origin } : {}),
+        ...(cookie ? { cookie } : {}),
+        ...headers
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) })
     });
     const text = await response.text();
 
-    return { status: response.status, body: text ? JSON.parse(text) : null };
+    return {
+      status: response.status,
+      body: text ? JSON.parse(text) : null,
+      headers: response.headers
+    };
+  }
+
+  /** The CORS answer of a response, as the browser reads it. */
+  function cors({ headers }: ApiAnswer): {
+    origin: string | null;
+    credentials: string | null;
+  } {
+    return {
+      origin: headers.get('access-control-allow-origin'),
+      credentials: headers.get('access-control-allow-credentials')
+    };
+  }
+
+  /** The refresh cookie that a response sets, split into its attributes. */
+  function refreshCookie({ headers }: ApiAnswer): string[] {
+    const cookie = headers
+      .getSetCookie()
+      .find((line) => line.startsWith('__Host-refresh_token='));
+
+    if (!cookie) {
+      throw new Error(`no refresh cookie in ${headers.getSetCookie().join()}`);
+    }
+
+    return cookie.split(/;\s*/);
   }
 
   /**
@@ -258,6 +303,80 @@ runWithRedis('the regions topology (e2e)', () => {
         });
       }
     }
+  );
+
+  it('has a region whose API is on a host of its own', () => {
+    expect(OWN_HOST_REGIONS.length).toBeGreaterThan(0);
+  });
+
+  it.each(OWN_HOST_REGIONS)(
+    'keeps the session of the SPA on the API host of %s and refuses a request from another origin',
+    async (region) => {
+      const account = await seedAccount();
+      const login = await api(region, '/auth/login', {
+        method: 'POST',
+        origin: TOPOLOGY_SPA_ORIGIN,
+        body: { email: account.email, password: PASSWORD }
+      });
+
+      expect(login.status).toBe(200);
+      expect(cors(login)).toEqual({
+        origin: TOPOLOGY_SPA_ORIGIN,
+        credentials: 'true'
+      });
+
+      // A host-only SameSite=Strict cookie: the browser sends it to the API
+      // host from a page of the SPA, which is on the same site.
+      const [pair, ...attributes] = refreshCookie(login);
+
+      expect(attributes).toEqual(
+        expect.arrayContaining(['Path=/', 'HttpOnly', 'Secure'])
+      );
+      expect(attributes).toContain('SameSite=Strict');
+      expect(attributes.some((a) => /^domain=/i.test(a))).toBe(false);
+
+      const preflight = (origin: string): Promise<ApiAnswer> =>
+        api(region, '/auth/refresh-token', {
+          method: 'OPTIONS',
+          origin,
+          headers: { 'access-control-request-method': 'POST' }
+        });
+
+      await expect(preflight(TOPOLOGY_SPA_ORIGIN).then(cors)).resolves.toEqual({
+        origin: TOPOLOGY_SPA_ORIGIN,
+        credentials: 'true'
+      });
+      await expect(
+        preflight(OTHER_ORIGIN).then(({ headers }) =>
+          headers.get('access-control-allow-origin')
+        )
+      ).resolves.toBeNull();
+
+      const refused = await api(region, '/auth/refresh-token', {
+        method: 'POST',
+        origin: OTHER_ORIGIN,
+        cookie: pair
+      });
+
+      expect(refused.status).toBe(403);
+      expect(refused.body).toMatchObject({ message: 'Origin not allowed' });
+
+      // The refused request did not reach the handler, so the cookie still
+      // holds a session that the SPA can refresh.
+      const refreshed = await api(region, '/auth/refresh-token', {
+        method: 'POST',
+        origin: TOPOLOGY_SPA_ORIGIN,
+        cookie: pair
+      });
+
+      expect(refreshed.status).toBe(200);
+      expect(cors(refreshed)).toEqual({
+        origin: TOPOLOGY_SPA_ORIGIN,
+        credentials: 'true'
+      });
+      expect(refreshCookie(refreshed)[0]).not.toBe(pair);
+    },
+    60000
   );
 
   it('refuses a grant that the home pool revoked on the pool of every region, and audits the revoke only at home', async () => {
