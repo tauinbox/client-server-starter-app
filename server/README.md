@@ -120,7 +120,6 @@ Copy `.env.example` to `.env`, and then configure it:
 | `DB_LOGGER` | - | TypeORM logger type, for example `advanced-console` or `file`. A value replaces the default logger |
 | `REQUEST_LOG_LEVEL` | `all` | Request logging level. `all` logs each request. `warn` logs a 4xx and a 5xx. `error` logs a 5xx. The logged URL never carries the value of a `code`, `state` or `token` query parameter |
 | `DATA_REGION` | `intl` | Necessary. The data region of this deployment (a cell): `intl` or `ru` (`DATA_REGIONS`). Another value aborts the boot. The JWT issuer is `nexus-api@<region>`, so a cell refuses a token of another cell. A set key of an integration outside its regions in `REGION_INTEGRATIONS` also aborts the boot (Paddle, Turnstile, Google and Facebook OAuth: `intl`; YooKassa: `ru`; VK: both) |
-| `PEER_REGIONS` | `{}` | JSON object of the other cells: region to public `https` URL. An unknown region, a URL that is not `https`, a value that is not JSON and the own region abort the boot |
 | `JWT_ALGORITHM` | `RS256` | Signing algorithm: `HS256` (symmetric) or `RS256` (asymmetric) |
 | `JWT_SECRET` | - | Symmetric secret, a minimum of 32 characters, that is the 256-bit key size RFC 7518 makes necessary for HS256. It is necessary when `JWT_ALGORITHM=HS256` |
 | `JWT_PRIVATE_KEY` | - | RSA private key PEM in base64. It is necessary when `JWT_ALGORITHM=RS256` |
@@ -307,10 +306,13 @@ URL in a log message (`GlobalExceptionFilter`, `RequestLoggingMiddleware` and th
 `query`, no `params` and no `x-forwarded-for`. The client IP of a security event stays in
 `audit_logs`. Add a header to the allowlist only after you make sure that it cannot carry a secret.
 
-`region/` holds `RegionModule`, with `RegionService` (the `DATA_REGION` and `PEER_REGIONS` of the
-cell, validated at boot) and `GET /api/v1/config/region`. `RegionService.assertServesCountry`
+`region/` holds `RegionModule`, with `RegionService` (the `DATA_REGION` of the pool, validated at
+boot). `region-registry/` holds `RegionRegistryModule` (the public status of each region in the
+settings) and `RegionRegistryApiModule` (`GET /api/v1/config/region` and the admin route; a module
+of its own, because `AuthModule` imports the registry). `RegionRegistryService.assertServesCountry`
 refuses a registration whose declared country of residence belongs to another region, before any
-other check of `POST /auth/register`. `POST /auth/oauth/signup` and both residence routes call it
+other check of `POST /auth/register`: `errors.auth.residenceOtherRegion` while that region is
+public, else `errors.auth.residenceRegionNotServed`. `POST /auth/oauth/signup` and both residence routes call it
 first too. `POST /auth/profile/residence` is the first declaration of an account with no country
 (an account from before the column, or one that an administrator created) and needs no step-up,
 because it grants nothing. `PATCH /auth/profile/residence` changes a declared country: it needs
@@ -2670,7 +2672,7 @@ The base URL is `/api/v1`.
 
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
-| GET | `/region` | None | `{ region, peers }`: `DATA_REGION` of this cell and `PEER_REGIONS` (`core/region/`, `RegionService`) |
+| GET | `/region` | None | `{ region, publicRegions }`: `DATA_REGION` of this pool and the public regions of the settings registry (`core/region-registry/`, `RegionConfigController`) |
 
 ### Auth (`/api/v1/auth`)
 

@@ -84,9 +84,9 @@ services:
       DB_HOST: db
       REDIS_URL: redis://redis:6379
       ENVIRONMENT: production
-      # The data region of this cell. This value wins over the env file. The
-      # intl cell has no PEER_REGIONS: no other cell runs yet, so a
-      # registration for another region is refused.
+      # The data region of this cell. This value wins over the env file. Only
+      # the home region is public in the settings registry, so a registration
+      # for another region is refused.
       DATA_REGION: ${CELL:-intl}
       # The region of the SMTP provider in the SMTP_* secrets, which is in
       # Russia. Change it together with SMTP_HOST: a ru cell accepts only ru.

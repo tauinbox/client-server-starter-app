@@ -142,9 +142,9 @@ E-->5
 E-->U
 E-->W
 E-->Z
-E-->2
-E-->C
 E-->4
+E-->C
+E-->2
 E-->B
 E-->10
 E-->D
@@ -251,20 +251,21 @@ end
 subgraph 5["modules"]
 subgraph 6["core"]
 7["core.module.ts"]
-subgraph C["region"]
-D["region.module.ts"]
+subgraph C["region-registry"]
+D["region-registry.module.ts"]
+15["region-registry-api.module.ts"]
 end
-subgraph O["settings-change-log"]
-P["settings-change-log.module.ts"]
+subgraph E["region"]
+F["region.module.ts"]
 end
-subgraph W["metrics"]
-X["metrics.module.ts"]
+subgraph G["settings-change-log"]
+H["settings-change-log.module.ts"]
 end
-subgraph 11["health"]
-12["health.module.ts"]
+subgraph Y["metrics"]
+Z["metrics.module.ts"]
 end
-subgraph 13["region-registry"]
-14["region-registry.module.ts"]
+subgraph 13["health"]
+14["health.module.ts"]
 end
 end
 subgraph 8["audit"]
@@ -272,79 +273,82 @@ subgraph 8["audit"]
 end
 subgraph A["auth"]
 B["auth.module.ts"]
-subgraph I["breached-password"]
-J["breached-password.module.ts"]
+subgraph M["breached-password"]
+N["breached-password.module.ts"]
 end
-subgraph K["captcha"]
-L["captcha.module.ts"]
+subgraph O["captcha"]
+P["captcha.module.ts"]
 end
-subgraph M["casl"]
-N["casl.module.ts"]
+subgraph Q["casl"]
+R["casl.module.ts"]
 end
 end
-subgraph E["entitlements"]
-F["entitlements.module.ts"]
+subgraph I["entitlements"]
+J["entitlements.module.ts"]
 end
-subgraph G["users"]
-H["users.module.ts"]
-10["users-api.module.ts"]
+subgraph K["users"]
+L["users.module.ts"]
+12["users-api.module.ts"]
 end
-subgraph Q["billing"]
-R["billing.module.ts"]
+subgraph S["billing"]
+T["billing.module.ts"]
 end
-subgraph S["feature-flags"]
-T["feature-flags.module.ts"]
+subgraph U["feature-flags"]
+V["feature-flags.module.ts"]
 end
-subgraph U["notifications"]
-V["notifications.module.ts"]
+subgraph W["notifications"]
+X["notifications.module.ts"]
 end
-subgraph Y["mail"]
-Z["mail.module.ts"]
+subgraph 10["mail"]
+11["mail.module.ts"]
 end
 end
 end
 end
 7-->9
 7-->B
-7-->R
 7-->T
-7-->Z
 7-->V
-7-->10
-7-->H
-7-->12
+7-->11
 7-->X
+7-->12
+7-->L
 7-->14
-7-->D
+7-->Z
+7-->15
+7-->F
 B-->4
 B-->D
 B-->F
-B-->H
 B-->J
 B-->L
 B-->N
-H-->J
-N-->4
-N-->D
-N-->P
-P-->D
-R-->B
+B-->P
+B-->R
+D-->F
+D-->H
+H-->F
+L-->N
+R-->4
 R-->F
-R-->T
-R-->V
+R-->H
 T-->B
-T-->P
+T-->J
 T-->V
-T-->H
+T-->X
 V-->B
-V-->N
 V-->H
-Z-->D
-10-->B
-10-->H
-14-->B
-14-->D
-14-->P
+V-->X
+V-->L
+X-->B
+X-->R
+X-->L
+11-->F
+12-->B
+12-->L
+15-->B
+15-->F
+15-->D
 ```
 
 ## Client modules
@@ -532,7 +536,6 @@ end
 4-->3
 4-->5
 4-->7
-4-->9
 4-->A
 4-->B
 4-->E

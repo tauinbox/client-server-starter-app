@@ -42,7 +42,7 @@ describe('SignInRegionService', () => {
 
     httpTesting
       .expectOne(REGION_CONFIG_API_V1)
-      .flush({ region: 'intl', peers: {}, publicRegions });
+      .flush({ region: 'intl', publicRegions });
 
     return result;
   }
@@ -102,7 +102,7 @@ describe('SignInRegionService', () => {
     expect(service.pending()).toBe(true);
     httpTesting
       .expectOne(REGION_CONFIG_API_V1)
-      .flush({ region: 'intl', peers: {}, publicRegions: ['intl'] });
+      .flush({ region: 'intl', publicRegions: ['intl'] });
     await result;
 
     expect(service.pending()).toBe(false);

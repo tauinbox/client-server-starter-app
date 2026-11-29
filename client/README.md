@@ -1336,10 +1336,9 @@ The session tests carry a control route of their own. `POST /__control/age-sessi
 of each live session of a user back, thus the next refresh of that session reads as past the absolute
 cap. It stands in for a 30-day wait, the same way `POST /__control/expire-token` stands in for the
 deadline of a mailed token.
-The region tests set the other cells with `POST /__control/region-peers` (`setRegionPeers`): the
-login page then shows its links to the peers, and a registration for the region of a peer gets the
-peer link. It stands in for `PEER_REGIONS` of a server, and refuses the values that the server boot
-check refuses.
+The region tests open a region with `PUT /api/v1/admin/regions/:region` on each mock instance that
+the client reads (`setPublic` of `e2e/fixtures/regions.fixture.ts`), because each instance keeps a
+registry of its own.
 The two-factor tests carry one more control route. A code is single use on the server and on the
 mock, and the mock answers one fixed code, so a test that must present that code a second time
 calls `POST /__control/totp-ledger` to clear the recorded step. It stands in for the wait a real

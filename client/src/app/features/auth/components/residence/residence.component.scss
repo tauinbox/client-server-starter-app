@@ -23,11 +23,6 @@
     @include mix.error-message;
   }
 
-  .peer-region-link {
-    display: block;
-    margin-top: vars.$spacing-xs;
-  }
-
   button[type='submit'] {
     width: 100%;
 

@@ -19,13 +19,12 @@ export class RegionConfigController {
   @Public()
   @Get()
   @ApiOperation({
-    summary:
-      'Get the data region of this deployment, the other regions and the public regions'
+    summary: 'Get the data region of this deployment and the public regions'
   })
-  @ApiOkResponse({ description: 'Region, peer URLs and public regions' })
+  @ApiOkResponse({ description: 'Region and public regions' })
   async getRegion(): Promise<RegionConfigResponse> {
     return {
-      ...this.regionService.config(),
+      region: this.regionService.region,
       publicRegions: await this.registry.publicRegions()
     };
   }

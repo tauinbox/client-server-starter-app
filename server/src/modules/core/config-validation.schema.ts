@@ -9,7 +9,6 @@ import {
   REGIONS,
   type CaptchaProvider,
   type DataRegion,
-  type PeerRegions,
   type RegionIntegration
 } from '@app/shared/constants';
 import {
@@ -20,36 +19,6 @@ import {
   DEFAULT_WEBHOOK_PAYLOAD_RETENTION_DAYS,
   DEFAULT_WEBHOOK_RETENTION_DAYS
 } from '../billing/webhooks/billing-webhook-queue.constants';
-
-function parseJson(raw: string): unknown {
-  try {
-    return JSON.parse(raw) as unknown;
-  } catch {
-    return raw;
-  }
-}
-
-const PEER_REGIONS_SCHEMA = Joi.object()
-  .pattern(
-    Joi.string().valid(...DATA_REGIONS),
-    Joi.string().uri({ scheme: ['https'] })
-  )
-  .prefs({ errors: { label: 'key' } });
-
-// A cell cannot be its own peer: the client would send a user of this region
-// to this cell again.
-function refuseOwnRegionAsPeer(
-  env: { DATA_REGION?: DataRegion; PEER_REGIONS?: PeerRegions },
-  helpers: Joi.CustomHelpers
-): unknown {
-  const { DATA_REGION: region, PEER_REGIONS: peers = {} } = env;
-
-  return region && Object.hasOwn(peers, region)
-    ? helpers.message({
-        custom: 'PEER_REGIONS must not name the own DATA_REGION'
-      })
-    : env;
-}
 
 const CAPTCHA_PROVIDER_ENV_KEYS: Record<CaptchaProvider, readonly string[]> = {
   turnstile: ['TURNSTILE_SITE_KEY', 'TURNSTILE_SECRET_KEY']
@@ -167,20 +136,6 @@ export const configValidationSchema = Joi.object({
   DATA_REGION: Joi.string()
     .valid(...DATA_REGIONS)
     .required(),
-  // JSON object of region to the public https URL of that cell. Joi.object()
-  // does not parse a JSON string, so the rule parses it. The rule at the end
-  // of the schema refuses the own region.
-  PEER_REGIONS: Joi.string()
-    .empty('')
-    .default({})
-    .custom((raw: string, helpers) => {
-      const result = PEER_REGIONS_SCHEMA.validate(parseJson(raw));
-
-      return result.error
-        ? helpers.error('any.invalid', { reason: result.error.message })
-        : (result.value as PeerRegions);
-    })
-    .messages({ 'any.invalid': '{{#label}} is invalid: {{#reason}}' }),
   DB_HOST: Joi.string().required(),
   DB_PORT: Joi.number().default(5432),
   DB_NAME: Joi.string().required(),
@@ -322,6 +277,5 @@ export const configValidationSchema = Joi.object({
     .min(1)
     .default(DEFAULT_WEBHOOK_PAYLOAD_RETENTION_DAYS)
 })
-  .custom(refuseOwnRegionAsPeer)
   .custom(refuseIncompleteCaptcha)
   .custom(refuseEgressOutsideRegion);

@@ -34,7 +34,7 @@ import { AccountRefusedException } from '../exceptions/account-refused.exception
 import { AuthCookies } from '../utils/auth-cookies';
 import { OAuthFailureAudit } from '../utils/oauth-failure-audit';
 import { AccessRefusalService } from '../../audit/access-refusal.service';
-import { RegionService } from '../../core/region/region.service';
+import { RegionRegistryService } from '../../core/region-registry/region-registry.service';
 import { emailExistsConflict } from '../../users/utils/email-taken';
 
 // Epoch milliseconds, as the `iatMs` of a purpose token is, and the same
@@ -217,7 +217,22 @@ describe('OAuthController', () => {
         AccessRefusalService,
         { provide: MailService, useValue: mailServiceMock },
         { provide: AuthService, useValue: authServiceMock },
-        RegionService,
+        {
+          provide: RegionRegistryService,
+          // An intl pool while no other region is public.
+          useValue: {
+            assertServesCountry: jest.fn((country: string) =>
+              country === 'RU'
+                ? Promise.reject(
+                    new ApiError(
+                      ErrorKeys.AUTH.RESIDENCE_REGION_NOT_SERVED,
+                      'Accounts for this country are not available yet'
+                    )
+                  )
+                : Promise.resolve()
+            )
+          } satisfies Pick<RegionRegistryService, 'assertServesCountry'>
+        },
         { provide: CACHE_MANAGER, useValue: createMockCache() },
         {
           provide: ConfigService,

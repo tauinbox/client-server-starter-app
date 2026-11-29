@@ -18,11 +18,6 @@
     @include mix.error-message;
   }
 
-  .peer-region-link {
-    display: block;
-    margin-top: vars.$spacing-xs;
-  }
-
   .residence-links {
     display: flex;
     justify-content: center;

@@ -113,7 +113,6 @@ export {
   writesSettings,
   type CountryCode,
   type DataRegion,
-  type PeerRegions,
   type RegionIntegration
 } from './data-region.constants';
 

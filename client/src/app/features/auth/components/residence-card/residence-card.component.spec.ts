@@ -5,7 +5,6 @@ import { of, throwError } from 'rxjs';
 import { ErrorKeys } from '@app/shared/constants';
 import type { UserResponse } from '@app/shared/types';
 import { NotifyService } from '@core/services/notify.service';
-import { RegionConfigService } from '@core/services/region-config.service';
 import { provideNoopMaterialAnimations } from '../../../../../test-utils/material-animations';
 import { TranslocoTestingModuleWithLangs } from '../../../../../test-utils/transloco-testing';
 import { AuthService } from '../../services/auth.service';
@@ -31,7 +30,6 @@ describe('ResidenceCardComponent', () => {
   let fixture: ComponentFixture<ResidenceCardComponent>;
   let component: ResidenceCardComponent;
   let authServiceMock: { changeResidence: ReturnType<typeof vi.fn> };
-  let regionConfigMock: { peerUrl: ReturnType<typeof vi.fn> };
   let notifyMock: { success: ReturnType<typeof vi.fn> };
 
   async function setUp(inputs: {
@@ -40,7 +38,6 @@ describe('ResidenceCardComponent', () => {
     reauthProviderLabel?: string;
   }): Promise<void> {
     authServiceMock = { changeResidence: vi.fn() };
-    regionConfigMock = { peerUrl: vi.fn().mockReturnValue(of(null)) };
     notifyMock = { success: vi.fn() };
 
     await TestBed.configureTestingModule({
@@ -48,7 +45,6 @@ describe('ResidenceCardComponent', () => {
       providers: [
         provideNoopMaterialAnimations(),
         { provide: AuthService, useValue: authServiceMock },
-        { provide: RegionConfigService, useValue: regionConfigMock },
         { provide: NotifyService, useValue: notifyMock }
       ]
     }).compileComponents();
@@ -171,7 +167,7 @@ describe('ResidenceCardComponent', () => {
     expect(authServiceMock.changeResidence).toHaveBeenCalledWith('FR', {});
   });
 
-  it('keeps the form open with the refusal and asks for the peer link', async () => {
+  it('keeps the form open with the refusal', async () => {
     await setUp({});
     authServiceMock.changeResidence.mockReturnValue(
       throwError(
@@ -193,9 +189,5 @@ describe('ResidenceCardComponent', () => {
       'Accounts for this country are not available yet.'
     );
     expect(component['editing']()).toBe(true);
-    expect(regionConfigMock.peerUrl).toHaveBeenCalledWith(
-      'RU',
-      ErrorKeys.AUTH.RESIDENCE_REGION_NOT_SERVED
-    );
   });
 });

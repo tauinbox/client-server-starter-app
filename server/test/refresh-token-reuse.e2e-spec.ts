@@ -16,7 +16,7 @@ import { repositoryToken } from '../src/common/testing/repository-token';
 import { AuthService } from '../src/modules/auth/services/auth.service';
 import { MfaService } from '../src/modules/auth/services/mfa.service';
 import { OAuthAccountService } from '../src/modules/auth/services/oauth-account.service';
-import { RegionService } from '../src/modules/core/region/region.service';
+import { RegionRegistryService } from '../src/modules/core/region-registry/region-registry.service';
 import { RefreshTokenService } from '../src/modules/auth/services/refresh-token.service';
 import { GeoIpService } from '../src/modules/auth/services/geo-ip.service';
 import { SessionIssuerService } from '../src/modules/auth/services/session-issuer.service';
@@ -243,7 +243,7 @@ describe('Refresh token reuse detection (e2e)', () => {
         // No suite here resets a password, so no provider row is removed.
         { provide: OAuthAccountService, useValue: {} },
         // No suite here registers an account.
-        { provide: RegionService, useValue: {} },
+        { provide: RegionRegistryService, useValue: {} },
         {
           // These suites never present a second factor. The mock answers the two
           // members AuthService and AuthController read, so the branch is simply

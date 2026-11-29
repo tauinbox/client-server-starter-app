@@ -62,7 +62,7 @@ import {
 } from '../constants/oauth.constants';
 import type { OAuthResidenceRequiredResponse } from '@app/shared/types';
 import { ResidenceDeclarationDto } from '../dtos/register.dto';
-import { RegionService } from '../../core/region/region.service';
+import { RegionRegistryService } from '../../core/region-registry/region-registry.service';
 import { User } from '../../users/entities/user.entity';
 import { isEmailExistsConflict } from '../../users/utils/email-taken';
 import { AuthCookies, claimedFlow } from '../utils/auth-cookies';
@@ -188,7 +188,7 @@ export class OAuthController {
     private readonly failureAudit: OAuthFailureAudit,
     private readonly usersService: UsersService,
     private readonly signIn: SignInCompletionService,
-    private readonly regionService: RegionService,
+    private readonly regionRegistry: RegionRegistryService,
     @Inject(CLIENT_URL) private readonly clientUrl: string,
     @Inject(CACHE_MANAGER) cache: Cache
   ) {
@@ -594,7 +594,7 @@ export class OAuthController {
     // Before the cookie is spent, so a refused country can be corrected
     // without a second provider round trip. The verdict depends on the
     // country only and writes no audit row, as at registration.
-    this.regionService.assertServesCountry(dto.residenceCountry);
+    await this.regionRegistry.assertServesCountry(dto.residenceCountry);
 
     this.cookies.clear(res, OAUTH_SIGNUP_COOKIE);
 

@@ -95,9 +95,6 @@ export class RegisterComponent {
   protected readonly appRouteSegmentEnum = AppRouteSegmentEnum;
   protected readonly legalKinds = ['terms', 'privacy'] as const;
 
-  /** The cell that serves the declared country, after a refusal that names one. */
-  protected readonly peerUrl = signal<string | null>(null);
-
   readonly registerModel = signal<RegisterData>({
     email: '',
     name: '',
@@ -144,7 +141,6 @@ export class RegisterComponent {
 
     this.loading.set(true);
     this.error.set(null);
-    this.peerUrl.set(null);
 
     this.#regionConfig
       .registrationRegion(residenceCountry)
@@ -192,8 +188,6 @@ export class RegisterComponent {
             return;
           }
 
-          this.showPeerRegion(residenceCountry, errorKey);
-
           if (errorKey === ErrorKeys.USERS.EMAIL_EXISTS) {
             this.error.set(
               this.#translocoService.translate('auth.register.errorEmailExists')
@@ -209,15 +203,5 @@ export class RegisterComponent {
           }
         }
       });
-  }
-
-  private showPeerRegion(
-    country: CountryCode,
-    errorKey: string | undefined
-  ): void {
-    this.#regionConfig
-      .peerUrl(country, errorKey)
-      .pipe(takeUntilDestroyed(this.#destroyRef))
-      .subscribe((url) => this.peerUrl.set(url));
   }
 }

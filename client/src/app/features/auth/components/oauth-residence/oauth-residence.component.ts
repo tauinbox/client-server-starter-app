@@ -83,7 +83,6 @@ export class OAuthResidenceComponent {
 
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
-  protected readonly peerUrl = signal<string | null>(null);
   protected readonly legalKinds = ['terms', 'privacy'] as const;
 
   readonly residenceModel = linkedSignal<{
@@ -110,7 +109,6 @@ export class OAuthResidenceComponent {
 
     this.loading.set(true);
     this.error.set(null);
-    this.peerUrl.set(null);
 
     this.#regionConfig
       .registrationRegion(residenceCountry)
@@ -141,11 +139,6 @@ export class OAuthResidenceComponent {
 
             return;
           }
-
-          this.#regionConfig
-            .peerUrl(residenceCountry, errorKey)
-            .pipe(takeUntilDestroyed(this.#destroyRef))
-            .subscribe((url) => this.peerUrl.set(url));
 
           this.error.set(
             parseHttpErrorMessage(
