@@ -158,7 +158,7 @@ Copy `.env.example` to `.env`, and then configure it:
 | `DB_POOL_MAX` | `10` | Maximum size of the PostgreSQL connection pool |
 | `DB_POOL_IDLE_TIMEOUT` | `30000` | Milliseconds before the pool closes an idle connection |
 | `DB_POOL_CONNECTION_TIMEOUT` | `5000` | Milliseconds to wait for a connection before an error |
-| `CORS_ORIGINS` | - | Permitted origins, separated by commas, for example `https://app.example.com,https://admin.example.com`. Production rejects the value `*` |
+| `CORS_ORIGINS` | - | Permitted origins, separated by commas, for example `https://app.example.com,https://admin.example.com`. Production rejects the value `*`. A pool whose region has an `apiSubdomain` permits the origin of `CLIENT_URL` only and refuses to start when this variable is set |
 | `TRUSTED_PROXIES` | - (local), `loopback,uniquelocal` (docker-compose) | The Express `trust proxy` setting. It is necessary behind a reverse proxy, thus `req.ip` gives the true client. Refer to [Deployment behind a reverse proxy](#deployment-behind-a-reverse-proxy). It accepts `loopback`, `linklocal`, `uniquelocal`, a list of IPs and CIDRs separated by commas, a hop count such as `1`, or `true`. The application has no built-in default, thus an empty value disables the setting. The `docker-compose.yml` file of the repository sets `loopback,uniquelocal` for a production deployment behind a host-local reverse proxy or a docker-bridge sidecar. To change it, export `TRUSTED_PROXIES` in the shell |
 | `PADDLE_API_KEY` | - | Paddle server API key. Use it with `PADDLE_WEBHOOK_SECRET`. The two values are necessary before Paddle counts as configured |
 | `PADDLE_WEBHOOK_SECRET` | - | Paddle webhook HMAC secret for the signature verification |

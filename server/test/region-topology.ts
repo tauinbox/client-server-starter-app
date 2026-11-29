@@ -93,12 +93,18 @@ function dropDatabases(names: readonly string[]): Promise<void> {
   });
 }
 
+/** The origin of the SPA that every pool of the topology serves. */
+export const TOPOLOGY_SPA_ORIGIN = 'https://app.example.com';
+
 /** The environment of the process of a pool: its region and its regional database. */
 function poolEnv(region: DataRegion): Record<string, string> {
   return {
     DATA_REGION: region,
     DB_NAME: poolDatabase(region),
     REDIS_URL: poolRedisUrl(region),
+    CLIENT_URL: `${TOPOLOGY_SPA_ORIGIN}/`,
+    // Production sets no CORS_ORIGINS, and a local .env must not hide that.
+    CORS_ORIGINS: '',
     // Each test sends its own client address, so its rate limits are its own.
     TRUSTED_PROXIES: 'loopback',
     // Mail goes only through a provider of the region of the pool.
