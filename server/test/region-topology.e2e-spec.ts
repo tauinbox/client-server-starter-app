@@ -4,9 +4,14 @@ import {
   HOME_DATA_REGION,
   type DataRegion
 } from '@app/shared/constants';
+import { AuditAction } from '@app/shared/enums/audit-action.enum';
 import { hashPassword } from '../src/common/utils/password-hash';
+import { AuditLog } from '../src/modules/audit/entities/audit-log.entity';
 import { RefreshToken } from '../src/modules/auth/entities/refresh-token.entity';
+import { UserRole } from '../src/modules/users/entities/user-role.entity';
 import { User } from '../src/modules/users/entities/user.entity';
+import { withAdminDataSource } from './admin-data-source';
+import { waitUntil } from './eventually';
 import {
   type RegionTopology,
   startRegionTopology,
@@ -19,18 +24,27 @@ const runWithRedis = topologyAvailable() ? describe : describe.skip;
 
 const PASSWORD = 'Lantern-Quartz-7319';
 
-function poolUrl(topology: RegionTopology, region: DataRegion): string {
-  return `http://127.0.0.1:${topology.pools[region].server.port}/api/v1`;
+// A pool applies the change log of another pool on its poll, every 5 s.
+const APPLY_WAIT = { timeoutMs: 30000, intervalMs: 500 };
+
+interface Account {
+  id: string;
+  email: string;
 }
 
-// Each test sends its own client address, so the login throttle of one test
+interface ApiAnswer {
+  status: number;
+  body: unknown;
+}
+
+// Each request sends its own client address, so the throttle of one request
 // does not reach the next one.
-let clientAddress = 10;
+let clientAddress = 0;
 
 function nextClientAddress(): string {
   clientAddress += 1;
 
-  return `198.51.100.${clientAddress}`;
+  return `198.18.${clientAddress >> 8}.${clientAddress & 255}`;
 }
 
 runWithRedis('the regions topology (e2e)', () => {
@@ -44,53 +58,92 @@ runWithRedis('the regions topology (e2e)', () => {
     await topology?.stop();
   }, 60000);
 
+  async function api(
+    region: DataRegion,
+    path: string,
+    {
+      method = 'GET',
+      token,
+      body
+    }: { method?: string; token?: string; body?: unknown } = {}
+  ): Promise<ApiAnswer> {
+    const { port } = topology.pools[region].server;
+    const response = await fetch(`http://127.0.0.1:${port}/api/v1${path}`, {
+      method,
+      headers: {
+        'x-forwarded-for': nextClientAddress(),
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
+        ...(body === undefined ? {} : { 'content-type': 'application/json' })
+      },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) })
+    });
+    const text = await response.text();
+
+    return { status: response.status, body: text ? JSON.parse(text) : null };
+  }
+
   /**
-   * The access token of an account from the pool of `region`. The same account,
-   * with the same id, is in the regional database of every region, so only the
-   * region of the token can make another pool refuse it.
+   * Writes one account, with the same id and the membership rows of
+   * `roleIds`, into the regional database of every region, so only the region
+   * of a token or the apply of each pool can make the pools answer apart.
    */
-  async function signIn(region: DataRegion): Promise<string> {
-    const email = `topology-${region}-${Date.now()}@example.com`;
+  async function seedAccount(
+    roleIds: readonly string[] = []
+  ): Promise<Account> {
     const { hash, version } = await hashPassword(PASSWORD);
     const account = {
       id: randomUUID(),
-      email,
-      name: 'Topology Probe',
-      password: hash,
-      passwordHashVersion: version,
-      isEmailVerified: true
+      email: `topology-${randomUUID()}@example.com`
     };
 
     for (const pool of Object.values(topology.pools)) {
       const users = pool.admin.getRepository(User);
 
-      await users.save(users.create(account));
+      await users.save(
+        users.create({
+          ...account,
+          name: 'Topology Probe',
+          password: hash,
+          passwordHashVersion: version,
+          isEmailVerified: true
+        })
+      );
+      await pool.admin
+        .getRepository(UserRole)
+        .save(roleIds.map((roleId) => ({ userId: account.id, roleId })));
     }
 
-    const response = await fetch(`${poolUrl(topology, region)}/auth/login`, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        'x-forwarded-for': nextClientAddress()
-      },
-      body: JSON.stringify({ email, password: PASSWORD })
-    });
-    const body = (await response.json()) as {
-      tokens?: { access_token?: string };
-    };
-    const token = body.tokens?.access_token;
+    return account;
+  }
 
-    if (response.status !== 200 || !token) {
+  /**
+   * The access token of `account` from the pool of `region`, with its session
+   * row copied into every regional database: a pool also refuses a token
+   * whose session it does not hold, and that check would hide the one under
+   * test.
+   */
+  async function signIn(region: DataRegion, account: Account): Promise<string> {
+    const refreshTokens =
+      topology.pools[region].admin.getRepository(RefreshToken);
+    const earlier = new Set(
+      (await refreshTokens.findBy({ userId: account.id })).map(({ id }) => id)
+    );
+    const { status, body } = await api(region, '/auth/login', {
+      method: 'POST',
+      body: { email: account.email, password: PASSWORD }
+    });
+    const token = (body as { tokens?: { access_token?: string } }).tokens
+      ?.access_token;
+
+    if (status !== 200 || !token) {
       throw new Error(
-        `sign-in on ${region} answered ${response.status}: ${JSON.stringify(body)}`
+        `sign-in on ${region} answered ${status}: ${JSON.stringify(body)}`
       );
     }
 
-    // The session row too: a pool also refuses a token whose session it does
-    // not hold, and that check would hide a missing region check.
-    const sessions = await topology.pools[region].admin
-      .getRepository(RefreshToken)
-      .findBy({ userId: account.id });
+    const sessions = (
+      await refreshTokens.findBy({ userId: account.id })
+    ).filter(({ id }) => !earlier.has(id));
 
     expect(sessions).toHaveLength(1);
 
@@ -103,13 +156,84 @@ runWithRedis('the regions topology (e2e)', () => {
     return token;
   }
 
-  function profileStatus(region: DataRegion, token: string): Promise<number> {
-    return fetch(`${poolUrl(topology, region)}/auth/profile`, {
-      headers: {
-        authorization: `Bearer ${token}`,
-        'x-forwarded-for': nextClientAddress()
+  /** A token of the home pool for an account that holds the super role. */
+  async function signInAdministrator(): Promise<string> {
+    const [{ id }] = await withAdminDataSource(
+      (settings) =>
+        settings.query<Array<{ id: string }>>(
+          'SELECT "id" FROM "settings"."roles" WHERE "is_super" LIMIT 1'
+        ),
+      { source: 'settings' }
+    );
+
+    return signIn(HOME_DATA_REGION, await seedAccount([id]));
+  }
+
+  /** A new role on the home pool that holds the `read:Role` permission. */
+  async function createReaderRole(
+    adminToken: string
+  ): Promise<{ roleId: string; permissionId: string }> {
+    const permissions = await api(HOME_DATA_REGION, '/roles/permissions', {
+      token: adminToken
+    });
+    const permission = (
+      permissions.body as Array<{
+        id: string;
+        resource: { subject: string };
+        action: { name: string };
+      }>
+    ).find(
+      ({ resource, action }) =>
+        resource.subject === 'Role' && action.name === 'read'
+    );
+    const created = await api(HOME_DATA_REGION, '/roles', {
+      method: 'POST',
+      token: adminToken,
+      body: { name: `topology-${randomUUID()}` }
+    });
+    const { id: roleId } = created.body as { id: string };
+
+    expect(permission).toBeDefined();
+    expect(created.status).toBe(201);
+
+    const granted = await api(
+      HOME_DATA_REGION,
+      `/roles/${roleId}/permissions`,
+      {
+        method: 'POST',
+        token: adminToken,
+        body: { permissionIds: [permission?.id] }
       }
-    }).then((response) => response.status);
+    );
+
+    expect(granted.status).toBe(201);
+
+    return { roleId, permissionId: permission?.id ?? '' };
+  }
+
+  /** The audit rows of `action` on `targetId` in the database of each region. */
+  async function auditRowsByRegion(
+    action: AuditAction,
+    targetId: string
+  ): Promise<Record<string, number>> {
+    const rows: Record<string, number> = {};
+
+    for (const pool of Object.values(topology.pools)) {
+      rows[pool.region] = await pool.admin
+        .getRepository(AuditLog)
+        .countBy({ action, targetId });
+    }
+
+    return rows;
+  }
+
+  function onlyHome(count: number): Record<string, number> {
+    return Object.fromEntries(
+      DATA_REGIONS.map((region) => [
+        region,
+        region === HOME_DATA_REGION ? count : 0
+      ])
+    );
   }
 
   it('runs one pool for each region of the code', () => {
@@ -122,13 +246,90 @@ runWithRedis('the regions topology (e2e)', () => {
   it.each(DATA_REGIONS.map((region) => [region, region]))(
     'accepts a token of %s only on the pool of %s',
     async (region) => {
-      const token = await signIn(region);
+      const token = await signIn(region, await seedAccount());
 
       for (const other of DATA_REGIONS) {
-        await expect(profileStatus(other, token)).resolves.toBe(
-          other === region ? 200 : 401
-        );
+        const { status } = await api(other, '/auth/profile', { token });
+
+        expect({ pool: other, status }).toEqual({
+          pool: other,
+          status: other === region ? 200 : 401
+        });
       }
     }
   );
+
+  it('refuses a grant that the home pool revoked on the pool of every region, and audits the revoke only at home', async () => {
+    const adminToken = await signInAdministrator();
+    const { roleId, permissionId } = await createReaderRole(adminToken);
+    const holder = await seedAccount([roleId]);
+    const tokens = {} as Record<DataRegion, string>;
+
+    // The first read fills the permission cache of the holder in each pool,
+    // so only the apply of the change log can make the pool refuse it.
+    for (const region of DATA_REGIONS) {
+      tokens[region] = await signIn(region, holder);
+
+      await expect(
+        api(region, '/roles', { token: tokens[region] })
+      ).resolves.toMatchObject({ status: 200 });
+    }
+
+    const revoked = await api(
+      HOME_DATA_REGION,
+      `/roles/${roleId}/permissions/${permissionId}`,
+      { method: 'DELETE', token: adminToken }
+    );
+
+    expect(revoked.status).toBe(200);
+
+    for (const region of DATA_REGIONS) {
+      await waitUntil(
+        `the pool of ${region} refuses the revoked grant`,
+        async () => {
+          const { status } = await api(region, '/roles', {
+            token: tokens[region]
+          });
+
+          return status === 403 ? status : null;
+        },
+        APPLY_WAIT
+      );
+    }
+
+    await expect(
+      auditRowsByRegion(AuditAction.PERMISSION_UNASSIGN, roleId)
+    ).resolves.toEqual(onlyHome(1));
+  }, 120000);
+
+  it('deletes the membership rows of a role that the home pool deleted in the database of every region', async () => {
+    const adminToken = await signInAdministrator();
+    const { roleId } = await createReaderRole(adminToken);
+    const holder = await seedAccount([roleId]);
+
+    const deleted = await api(HOME_DATA_REGION, `/roles/${roleId}`, {
+      method: 'DELETE',
+      token: adminToken
+    });
+
+    expect(deleted.status).toBe(200);
+
+    for (const pool of Object.values(topology.pools)) {
+      await waitUntil(
+        `the pool of ${pool.region} deletes the membership rows of the role`,
+        async () => {
+          const rows = await pool.admin
+            .getRepository(UserRole)
+            .countBy({ userId: holder.id, roleId });
+
+          return rows === 0 ? rows : null;
+        },
+        APPLY_WAIT
+      );
+    }
+
+    await expect(
+      auditRowsByRegion(AuditAction.ROLE_DELETE, roleId)
+    ).resolves.toEqual(onlyHome(1));
+  }, 120000);
 });
