@@ -8,6 +8,7 @@ import { AuditAction } from '@app/shared/enums/audit-action.enum';
 import { hashPassword } from '../src/common/utils/password-hash';
 import { AuditLog } from '../src/modules/audit/entities/audit-log.entity';
 import { RefreshToken } from '../src/modules/auth/entities/refresh-token.entity';
+import { FeatureFlagRuleUser } from '../src/modules/feature-flags/entities/feature-flag-rule-user.entity';
 import { UserRole } from '../src/modules/users/entities/user-role.entity';
 import { User } from '../src/modules/users/entities/user.entity';
 import { withAdminDataSource } from './admin-data-source';
@@ -330,6 +331,84 @@ runWithRedis('the regions topology (e2e)', () => {
 
     await expect(
       auditRowsByRegion(AuditAction.ROLE_DELETE, roleId)
+    ).resolves.toEqual(onlyHome(1));
+  }, 120000);
+
+  it('deletes the members of the user rules of a flag that the home pool deleted in the database of every region', async () => {
+    const adminToken = await signInAdministrator();
+    const member = await seedAccount();
+    const created = await api(HOME_DATA_REGION, '/admin/feature-flags', {
+      method: 'POST',
+      token: adminToken,
+      body: {
+        key: `topology-${randomUUID()}`,
+        enabled: true,
+        rules: [
+          { effect: 'include', payload: { type: 'user', userIds: [member.id] } }
+        ]
+      }
+    });
+    const {
+      id: flagId,
+      rules: [{ id: ruleId }]
+    } = created.body as { id: string; rules: Array<{ id: string }> };
+
+    expect(created.status).toBe(201);
+
+    // The home pool writes the member row of its own region. No route writes
+    // the members through the pool of another region yet, so the test writes
+    // them there.
+    for (const pool of Object.values(topology.pools)) {
+      if (pool.region !== HOME_DATA_REGION) {
+        await pool.admin
+          .getRepository(FeatureFlagRuleUser)
+          .save({ ruleId, userId: member.id });
+      }
+    }
+
+    const membersByRegion = async (): Promise<Record<string, number>> => {
+      const rows: Record<string, number> = {};
+
+      for (const pool of Object.values(topology.pools)) {
+        rows[pool.region] = await pool.admin
+          .getRepository(FeatureFlagRuleUser)
+          .countBy({ ruleId });
+      }
+
+      return rows;
+    };
+
+    await expect(membersByRegion()).resolves.toEqual(
+      Object.fromEntries(DATA_REGIONS.map((region) => [region, 1]))
+    );
+
+    const deleted = await api(
+      HOME_DATA_REGION,
+      `/admin/feature-flags/${flagId}`,
+      {
+        method: 'DELETE',
+        token: adminToken
+      }
+    );
+
+    expect(deleted.status).toBe(204);
+
+    for (const pool of Object.values(topology.pools)) {
+      await waitUntil(
+        `the pool of ${pool.region} deletes the members of the rule`,
+        async () => {
+          const rows = await pool.admin
+            .getRepository(FeatureFlagRuleUser)
+            .countBy({ ruleId });
+
+          return rows === 0 ? rows : null;
+        },
+        APPLY_WAIT
+      );
+    }
+
+    await expect(
+      auditRowsByRegion(AuditAction.FEATURE_FLAG_DELETE, flagId)
     ).resolves.toEqual(onlyHome(1));
   }, 120000);
 });
