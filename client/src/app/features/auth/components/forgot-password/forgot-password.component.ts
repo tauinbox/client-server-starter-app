@@ -29,6 +29,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { CaptchaWidgetComponent } from '@shared/components/captcha-widget/captcha-widget.component';
 import { SignInRegionComponent } from '../sign-in-region/sign-in-region.component';
+import { SignInRegionService } from '../../services/sign-in-region.service';
 import { ErrorKeys } from '@app/shared/constants';
 import { parseHttpErrorMessage } from '@shared/utils/http-error.utils';
 import type { HttpErrorResponse } from '@angular/common/http';
@@ -71,6 +72,7 @@ export class ForgotPasswordComponent {
   protected readonly error = signal<string | null>(null);
   protected readonly captchaRequired = signal(false);
   protected readonly captchaToken = signal<string | null>(null);
+  protected readonly regionPending = inject(SignInRegionService).pending;
 
   readonly forgotPasswordModel = signal<ForgotPasswordData>({ email: '' });
   readonly forgotPasswordForm = form(this.forgotPasswordModel, (path) => {

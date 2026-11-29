@@ -554,7 +554,9 @@ State:
   (`sign_in_region` in `localStorage`, kept by the session teardown, and written after a
   registration with the region of the new account), else the region of the country of the browser
   languages, else the home region, each only while it is public. The service sets it with
-  `setSignInRegion`, so the calls of the page go to its host.
+  `setSignInRegion`, so the calls of the page go to its host. The submit and provider buttons
+  stay disabled while the registry loads (`SignInRegionService.pending`), so no request goes home
+  before the preset.
   `client/nginx.conf` allows each such host in `connect-src`, and `npm run check:regions` refuses a missing one. The e2e fixture
   `e2e/fixtures/regions.fixture.ts` runs the SPA on `nexus.localhost` and one mock instance for
   each such region on its host.

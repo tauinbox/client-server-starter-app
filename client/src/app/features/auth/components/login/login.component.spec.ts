@@ -873,5 +873,24 @@ describe('LoginComponent', () => {
 
       expect(fixture.nativeElement.querySelector('.peer-regions')).toBeNull();
     });
+
+    // A sign-in sent before the preset would go to the home region.
+    it('keeps the submit disabled until the region of the sign-in is known', async () => {
+      component.loginModel.set({
+        email: 'test@example.com',
+        password: 'password123'
+      });
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const submit = (): HTMLButtonElement =>
+        fixture.nativeElement.querySelector('button[type="submit"]');
+
+      expect(submit().disabled).toBe(true);
+
+      await flushRegionConfig({});
+
+      expect(submit().disabled).toBe(false);
+    });
   });
 });

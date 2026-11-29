@@ -94,6 +94,31 @@ describe('SignInRegionService', () => {
     });
   });
 
+  it('is pending from the subscription until the registry answers', async () => {
+    expect(service.pending()).toBe(false);
+
+    const result = firstValueFrom(service.choice(['en-US']));
+
+    expect(service.pending()).toBe(true);
+    httpTesting
+      .expectOne(REGION_CONFIG_API_V1)
+      .flush({ region: 'intl', peers: {}, publicRegions: ['intl'] });
+    await result;
+
+    expect(service.pending()).toBe(false);
+  });
+
+  it('is no longer pending when the registry does not load', async () => {
+    const result = firstValueFrom(service.choice(['en-US']));
+
+    httpTesting
+      .expectOne(REGION_CONFIG_API_V1)
+      .flush(null, { status: 503, statusText: 'Unavailable' });
+    await result;
+
+    expect(service.pending()).toBe(false);
+  });
+
   it('sets a chosen region as the region of the sign-in and keeps it', () => {
     service.choose('ru');
 

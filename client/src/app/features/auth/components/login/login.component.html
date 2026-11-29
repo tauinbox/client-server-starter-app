@@ -122,7 +122,10 @@
               matButton="filled"
               type="submit"
               [disabled]="
-                loginForm().invalid() || loading() || lockoutSeconds() > 0
+                loginForm().invalid() ||
+                loading() ||
+                lockoutSeconds() > 0 ||
+                regionPending()
               "
             >
               @if (loading()) {
@@ -161,6 +164,7 @@
                 matButton="outlined"
                 type="button"
                 class="oauth-button"
+                [disabled]="regionPending()"
                 (click)="onOAuthLogin(provider.id)"
               >
                 <span class="oauth-btn-content">

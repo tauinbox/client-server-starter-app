@@ -1,6 +1,6 @@
-import { inject, Injectable } from '@angular/core';
+import { inject, Injectable, signal } from '@angular/core';
 import type { Observable } from 'rxjs';
-import { map, tap } from 'rxjs';
+import { defer, finalize, map, tap } from 'rxjs';
 import {
   HOME_DATA_REGION,
   isDataRegion,
@@ -34,18 +34,30 @@ export class SignInRegionService {
   readonly #storage = inject(LocalStorageService);
 
   /**
+   * True while `choice` loads. A page keeps its submit and provider buttons
+   * disabled meanwhile: a request sent before the preset would go to the home
+   * region, which does not hold an account of another region.
+   */
+  readonly pending = signal(false);
+
+  /**
    * Loads the public regions and sets the preset one as the region of the
    * sign-in: the region that this browser chose last, else the region of the
    * country of the browser languages, else the home region. Each candidate
    * counts only while the registry lists it as public.
    */
   choice(languages: readonly string[]): Observable<SignInRegionChoice> {
-    return this.#regionConfig.publicRegions().pipe(
+    return defer(() => {
+      this.pending.set(true);
+
+      return this.#regionConfig.publicRegions();
+    }).pipe(
       map((regions) => ({
         regions,
         selected: this.#preset(regions, languages)
       })),
-      tap(({ selected }) => this.#authStore.setSignInRegion(selected))
+      tap(({ selected }) => this.#authStore.setSignInRegion(selected)),
+      finalize(() => this.pending.set(false))
     );
   }
 
