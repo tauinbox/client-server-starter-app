@@ -49,6 +49,8 @@ import type {
 import { PasswordToggleComponent } from '@shared/components/password-toggle/password-toggle.component';
 import { CaptchaWidgetComponent } from '@shared/components/captcha-widget/captcha-widget.component';
 import { MfaChallengeComponent } from '../mfa-challenge/mfa-challenge.component';
+import { SignInRegionComponent } from '../sign-in-region/sign-in-region.component';
+import { SignInRegionService } from '../../services/sign-in-region.service';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { parseHttpErrorMessage } from '@shared/utils/http-error.utils';
 import { FeatureFlagsStore } from '@features/feature-flags/store/feature-flags.store';
@@ -95,6 +97,7 @@ const PEER_REGION_LABEL_KEYS: Record<DataRegion, string> = {
     PasswordToggleComponent,
     CaptchaWidgetComponent,
     MfaChallengeComponent,
+    SignInRegionComponent,
     TranslocoDirective
   ],
   templateUrl: './login.component.html',
@@ -128,6 +131,7 @@ export class LoginComponent implements OnInit, OnDestroy {
 
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
+  protected readonly regionPending = inject(SignInRegionService).pending;
 
   // A provider button is shown only when its public feature flag resolves true,
   // which the server gates on the provider being configured. The whole OAuth

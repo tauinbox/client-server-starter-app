@@ -168,16 +168,13 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
   }
 });
 
-/**
- * Creates a resident of the region in its instance and signs in on the API
- * host of the region from the SPA origin, so the browser keeps the host-only
- * refresh cookie of that host, as after a sign-in in the app. Answers the
- * user and the signed-in user of the answer.
- */
-export async function signInOnRegionHost(
-  page: Page,
-  { region, url, apiOrigin }: RegionMock
-): Promise<{ user: Partial<MockUser>; signedIn: unknown }> {
+/** Creates a resident of the region in its instance only, and answers it. */
+export async function seedResident({
+  region,
+  url
+}: Pick<RegionMock, 'region' | 'url'>): Promise<
+  Partial<MockUser> & { email: string; password: string }
+> {
   const [residenceCountry] = REGIONS[region].countries;
   // The control route stores a field that a test leaves out as null.
   const user = {
@@ -202,6 +199,21 @@ export async function signInOnRegionHost(
     body: JSON.stringify([user])
   });
 
+  return user;
+}
+
+/**
+ * Creates a resident of the region in its instance and signs in on the API
+ * host of the region from the SPA origin, so the browser keeps the host-only
+ * refresh cookie of that host, as after a sign-in in the app. Answers the
+ * user and the signed-in user of the answer.
+ */
+export async function signInOnRegionHost(
+  page: Page,
+  mock: RegionMock
+): Promise<{ user: Partial<MockUser>; signedIn: unknown }> {
+  const user = await seedResident(mock);
+
   await page.goto('/assets/i18n/en.json');
   const signedIn = await page.evaluate(
     async ({ origin, email, password }) => {
@@ -214,7 +226,7 @@ export async function signInOnRegionHost(
 
       return ((await response.json()) as { user: unknown }).user;
     },
-    { origin: apiOrigin, email: user.email, password: user.password }
+    { origin: mock.apiOrigin, email: user.email, password: user.password }
   );
 
   return { user, signedIn };

@@ -546,6 +546,17 @@ State:
   registration does; for another region than the round trip, the callback page sets that region
   and starts the round trip again on its host (`startOAuth` with the provider of the intent and
   the declared country, which the next form shows already).
+  A flow with no session that names an account (the sign-in, the resend of the verification
+  mail, the OAuth sign-in, the forgot-password request) takes its region from
+  `nxs-sign-in-region` on `/login` and `/forgot-password` (`SignInRegionService`). It shows only
+  while `publicRegions` lists more than one region; the registry is read from the home API
+  (`RegionConfigService.publicRegions`). The preset is the region that this browser chose last
+  (`sign_in_region` in `localStorage`, kept by the session teardown, and written after a
+  registration with the region of the new account), else the region of the country of the browser
+  languages, else the home region, each only while it is public. The service sets it with
+  `setSignInRegion`, so the calls of the page go to its host. The submit and provider buttons
+  stay disabled while the registry loads (`SignInRegionService.pending`), so no request goes home
+  before the preset.
   `client/nginx.conf` allows each such host in `connect-src`, and `npm run check:regions` refuses a missing one. The e2e fixture
   `e2e/fixtures/regions.fixture.ts` runs the SPA on `nexus.localhost` and one mock instance for
   each such region on its host.

@@ -20,6 +20,7 @@ import { RegisterComponent } from './register.component';
 import { AuthService } from '../../services/auth.service';
 import { presetResidenceCountry } from '../../utils/residence-country';
 import { REGION_CONFIG_API_V1 } from '@core/services/region-config.service';
+import { SIGN_IN_REGION_KEY } from '../../services/sign-in-region.service';
 
 const mockRegisterResponse = {
   message:
@@ -34,6 +35,7 @@ describe('RegisterComponent', () => {
   let httpTesting: HttpTestingController;
 
   beforeEach(async () => {
+    localStorage.removeItem(SIGN_IN_REGION_KEY);
     authServiceMock = { register: vi.fn() };
 
     await TestBed.configureTestingModule({
@@ -286,6 +288,20 @@ describe('RegisterComponent', () => {
         { ...validForm, residenceCountry: 'RU' },
         { captchaToken: null, region: 'ru' }
       );
+      expect(localStorage.getItem(SIGN_IN_REGION_KEY)).toBe('ru');
+    });
+
+    it('keeps no sign-in region when the registration is refused', async () => {
+      authServiceMock.register.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 400 }))
+      );
+
+      component.registerModel.set({ ...validForm, residenceCountry: 'RU' });
+      await fixture.whenStable();
+      component.onSubmit();
+      flushPublicRegions(['intl', 'ru']);
+
+      expect(localStorage.getItem(SIGN_IN_REGION_KEY)).toBeNull();
     });
 
     it('should navigate to login with pending-verification on success', async () => {

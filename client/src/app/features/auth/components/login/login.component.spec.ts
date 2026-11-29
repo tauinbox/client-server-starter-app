@@ -834,9 +834,17 @@ describe('LoginComponent', () => {
     async function flushRegionConfig(
       peers: Record<string, string>
     ): Promise<void> {
-      TestBed.inject(HttpTestingController)
-        .expectOne(REGION_CONFIG_API_V1)
-        .flush({ region: 'intl', peers });
+      // The peer links and the region choice of the sign-in each read it.
+      const reads = TestBed.inject(HttpTestingController).match(
+        REGION_CONFIG_API_V1
+      );
+
+      expect(reads).toHaveLength(2);
+
+      for (const read of reads) {
+        read.flush({ region: 'intl', peers, publicRegions: ['intl'] });
+      }
+
       fixture.detectChanges();
       await fixture.whenStable();
     }
@@ -864,6 +872,25 @@ describe('LoginComponent', () => {
       await flushRegionConfig({});
 
       expect(fixture.nativeElement.querySelector('.peer-regions')).toBeNull();
+    });
+
+    // A sign-in sent before the preset would go to the home region.
+    it('keeps the submit disabled until the region of the sign-in is known', async () => {
+      component.loginModel.set({
+        email: 'test@example.com',
+        password: 'password123'
+      });
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      const submit = (): HTMLButtonElement =>
+        fixture.nativeElement.querySelector('button[type="submit"]');
+
+      expect(submit().disabled).toBe(true);
+
+      await flushRegionConfig({});
+
+      expect(submit().disabled).toBe(false);
     });
   });
 });

@@ -28,7 +28,8 @@ import { AuthService } from '../../services/auth.service';
 import type { HttpErrorResponse } from '@angular/common/http';
 import { AppRouteSegmentEnum } from '../../../../app.route-segment.enum';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { switchMap } from 'rxjs';
+import { map, switchMap } from 'rxjs';
+import { SignInRegionService } from '../../services/sign-in-region.service';
 import { PasswordToggleComponent } from '@shared/components/password-toggle/password-toggle.component';
 import { PasswordStrengthComponent } from '@shared/components/password-strength/password-strength.component';
 import { CaptchaWidgetComponent } from '@shared/components/captcha-widget/captcha-widget.component';
@@ -82,6 +83,7 @@ export class RegisterComponent {
   readonly #destroyRef = inject(DestroyRef);
   readonly #translocoService = inject(TranslocoService);
   readonly #regionConfig = inject(RegionConfigService);
+  readonly #signInRegion = inject(SignInRegionService);
 
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
@@ -156,15 +158,20 @@ export class RegisterComponent {
             this.captchaToken.set(null);
           }
 
-          return this.#authService.register(
-            { ...fields, residenceCountry },
-            { captchaToken: this.captchaToken(), region }
-          );
+          return this.#authService
+            .register(
+              { ...fields, residenceCountry },
+              { captchaToken: this.captchaToken(), region }
+            )
+            .pipe(map(() => region));
         }),
         takeUntilDestroyed(this.#destroyRef)
       )
       .subscribe({
-        next: () => {
+        next: (region) => {
+          // The sign-in after the verification goes to the pool that holds
+          // the new account.
+          this.#signInRegion.remember(region);
           this.loading.set(false);
           void this.#router.navigate([`/${AppRouteSegmentEnum.Login}`], {
             queryParams: { registered: 'pending-verification' }

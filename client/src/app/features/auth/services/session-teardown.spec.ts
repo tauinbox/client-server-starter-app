@@ -202,9 +202,15 @@ describe('session teardown', () => {
     httpMock
       .expectOne(FEATURE_FLAGS_URL)
       .flush({ flags: { 'oauth-google': true }, evaluatedAt: '' });
-    httpMock
-      .expectOne(REGION_CONFIG_API_V1)
-      .flush({ region: 'intl', peers: {} });
+    // The peer links and the region choice of the sign-in each read it.
+    const configReads = httpMock.match(REGION_CONFIG_API_V1);
+
+    expect(configReads).toHaveLength(2);
+
+    for (const read of configReads) {
+      read.flush({ region: 'intl', peers: {}, publicRegions: ['intl'] });
+    }
+
     await fixture.whenStable();
     fixture.detectChanges();
 
