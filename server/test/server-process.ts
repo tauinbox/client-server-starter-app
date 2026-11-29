@@ -3,7 +3,9 @@ import { existsSync } from 'fs';
 import { createServer, type AddressInfo } from 'net';
 import { join } from 'path';
 
-const MAIN = join(__dirname, '..', 'dist', 'server', 'src', 'main.js');
+const DIST = join(__dirname, '..', 'dist', 'server', 'src');
+const MAIN = join(DIST, 'main.js');
+const MIGRATE = join(DIST, 'run-migrations.js');
 
 export interface ServerProcess {
   port: number;
@@ -54,6 +56,39 @@ export async function spawnServer(
   child.stderr.on('data', (chunk: Buffer) => (output += chunk.toString()));
 
   return { port, process: child, output: () => output };
+}
+
+/**
+ * Runs `npm run migrations:run` of the built server as its own process with
+ * the environment of the test run and the given overrides, and rejects with
+ * its output when it fails.
+ */
+export function runMigrations(
+  overrides: Record<string, string> = {}
+): Promise<void> {
+  if (!existsSync(MIGRATE)) {
+    return Promise.reject(
+      new Error(`${MIGRATE} does not exist: run npm run build first`)
+    );
+  }
+
+  const child = spawn(process.execPath, [MIGRATE], {
+    cwd: join(__dirname, '..'),
+    env: { ...process.env, ...overrides },
+    stdio: ['ignore', 'pipe', 'pipe']
+  });
+  let output = '';
+
+  child.stdout.on('data', (chunk: Buffer) => (output += chunk.toString()));
+  child.stderr.on('data', (chunk: Buffer) => (output += chunk.toString()));
+
+  return new Promise((resolve, reject) => {
+    child.once('error', reject);
+    child.once('exit', (code) => {
+      if (code === 0) resolve();
+      else reject(new Error(`migrations exited with ${code}:\n${output}`));
+    });
+  });
 }
 
 export const LISTENING = 'Server started listening';
