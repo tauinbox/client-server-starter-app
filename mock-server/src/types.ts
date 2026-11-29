@@ -4,7 +4,6 @@ import type {
   DataRegion,
   LegalDocumentVersion,
   LegalJurisdiction,
-  PeerRegions,
   StepUpOperation
 } from '@app/shared/constants';
 import type {
@@ -520,10 +519,6 @@ export interface State {
   // Default: disabled. Tests can flip via /__control/captcha to exercise the
   // soft-trigger flow without an external Turnstile dependency.
   captchaConfig: CaptchaConfigResponse;
-  // The other cells (PEER_REGIONS of the server), advertised via
-  // /api/v1/config/region. Default: none, as production. E2E sets them via
-  // /__control/region-peers.
-  regionPeers: PeerRegions;
   // The public status of each region (the settings registry of the server).
   // A region with no value is not public; the home region is public in code.
   regionRegistry: Partial<Record<DataRegion, boolean>>;

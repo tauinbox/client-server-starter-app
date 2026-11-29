@@ -46,11 +46,6 @@
         @if (error()) {
           <div class="error-message" role="alert">
             {{ error() }}
-            @if (peerUrl(); as url) {
-              <a class="peer-region-link" [href]="url">{{
-                t('auth.register.openPeerRegion')
-              }}</a>
-            }
           </div>
         }
 

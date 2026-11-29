@@ -29,7 +29,7 @@ import {
   AuditLogParams
 } from '../../audit/audit.service';
 import { MetricsService } from '../../core/metrics/metrics.service';
-import { RegionService } from '../../core/region/region.service';
+import { RegionRegistryService } from '../../core/region-registry/region-registry.service';
 import { BreachedPasswordService } from '../breached-password/breached-password.service';
 import { MfaService } from './mfa.service';
 import { OAuthAccountService } from './oauth-account.service';
@@ -205,7 +205,7 @@ export class AuthService {
     private breachedPasswordService: BreachedPasswordService,
     private mfaService: MfaService,
     private oauthAccountService: OAuthAccountService,
-    private regionService: RegionService,
+    private regionRegistry: RegionRegistryService,
     private eventEmitter: EventEmitter2,
     @Inject(CACHE_MANAGER) cache: Cache
   ) {
@@ -347,7 +347,7 @@ export class AuthService {
   ): Promise<{ message: string }> {
     // First: the verdict depends on the country only, so it says nothing about
     // the address, and a refused resident costs no breach lookup.
-    this.regionService.assertServesCountry(registerDto.residenceCountry);
+    await this.regionRegistry.assertServesCountry(registerDto.residenceCountry);
 
     // Ahead of the address conflict below, so the caller reads the same verdict
     // whether or not the address happens to be taken, and ahead of the hash so
@@ -457,7 +457,7 @@ export class AuthService {
       auditContext
     }: { residenceCountry: CountryCode; auditContext?: AuditContext }
   ): Promise<User> {
-    this.regionService.assertServesCountry(residenceCountry);
+    await this.regionRegistry.assertServesCountry(residenceCountry);
 
     const user = await this.writeResidence(userId, {
       country: residenceCountry,
@@ -498,7 +498,7 @@ export class AuthService {
       auditContext?: AuditContext;
     }
   ): Promise<User> {
-    this.regionService.assertServesCountry(residenceCountry);
+    await this.regionRegistry.assertServesCountry(residenceCountry);
 
     const verified = await this.assertStepUpForUser(userId, {
       currentPassword: factors.currentPassword,

@@ -13,7 +13,6 @@ import {
 } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { ErrorKeys } from '@app/shared/constants';
-import { REGION_CONFIG_API_V1 } from '@core/services/region-config.service';
 import { provideNoopMaterialAnimations } from '../../../../../test-utils/material-animations';
 import { TranslocoTestingModuleWithLangs } from '../../../../../test-utils/transloco-testing';
 import { AuthService } from '../../services/auth.service';
@@ -118,27 +117,21 @@ describe('ResidenceComponent', () => {
     expect(component['error']()).toBe(
       'Accounts for this country are not available yet.'
     );
-    expect(component['peerUrl']()).toBeNull();
     expect(component['loading']()).toBe(false);
     expect(navigateByUrl).not.toHaveBeenCalled();
   });
 
-  it('links to the site of another region', async () => {
+  it('says the country belongs to another region, with no request after the refusal', async () => {
     await setUp('/billing');
     authServiceMock.declareResidence.mockReturnValue(
       throwError(() => refusal(ErrorKeys.AUTH.RESIDENCE_OTHER_REGION))
     );
 
     await submit('RU');
-    httpTesting
-      .expectOne(REGION_CONFIG_API_V1)
-      .flush({ region: 'intl', peers: { ru: 'https://ru.example.com' } });
-    fixture.detectChanges();
 
-    const link: HTMLAnchorElement =
-      fixture.nativeElement.querySelector('.peer-region-link');
-
-    expect(link.getAttribute('href')).toBe('https://ru.example.com');
+    expect(component['error']()).toBe(
+      'Accounts for this country are kept in another region.'
+    );
     expect(navigateByUrl).not.toHaveBeenCalled();
   });
 

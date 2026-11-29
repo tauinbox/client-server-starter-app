@@ -22,11 +22,6 @@
     @include mix.error-message;
   }
 
-  .peer-region-link {
-    display: block;
-    margin-top: vars.$spacing-xs;
-  }
-
   mat-card-actions {
     flex-wrap: wrap;
     row-gap: vars.$spacing-sm;

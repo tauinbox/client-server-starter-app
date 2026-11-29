@@ -64,7 +64,6 @@ export function freshState(): State {
     auditLogs: [],
     paddleClientConfig: { clientToken: null, environment: 'sandbox' },
     captchaConfig: { enabled: false, provider: null, siteKey: null },
-    regionPeers: {},
     regionRegistry: {},
     captchaAttempts: new Map(),
     mfaChallengeFailures: new Map(),

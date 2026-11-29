@@ -24,7 +24,6 @@ import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import type { CountryCode } from '@app/shared/constants';
 import type { UserResponse } from '@app/shared/types';
 import { NotifyService } from '@core/services/notify.service';
-import { RegionConfigService } from '@core/services/region-config.service';
 import { NxsFormFieldComponent } from '@shared/forms/nxs-form-field/nxs-form-field.component';
 import { PasswordToggleComponent } from '@shared/components/password-toggle/password-toggle.component';
 import { parseHttpErrorMessage } from '@shared/utils/http-error.utils';
@@ -67,7 +66,6 @@ type StepUpFactor = 'password' | 'code' | 'provider';
 })
 export class ResidenceCardComponent {
   readonly #authService = inject(AuthService);
-  readonly #regionConfig = inject(RegionConfigService);
   readonly #notify = inject(NotifyService);
   readonly #transloco = inject(TranslocoService);
   readonly #destroyRef = inject(DestroyRef);
@@ -106,7 +104,6 @@ export class ResidenceCardComponent {
   protected readonly editing = signal(false);
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
-  protected readonly peerUrl = signal<string | null>(null);
 
   readonly countryModel = signal<{ residenceCountry: CountryCode | '' }>({
     residenceCountry: ''
@@ -165,7 +162,6 @@ export class ResidenceCardComponent {
   startChange(): void {
     this.#stepUp.reset();
     this.error.set(null);
-    this.peerUrl.set(null);
     this.countryModel.set({
       residenceCountry: this.user()?.residenceCountry ?? ''
     });
@@ -175,7 +171,6 @@ export class ResidenceCardComponent {
   cancel(): void {
     this.#stepUp.reset();
     this.error.set(null);
-    this.peerUrl.set(null);
     this.editing.set(false);
   }
 
@@ -196,7 +191,6 @@ export class ResidenceCardComponent {
   #change(country: CountryCode, factors: StepUpFactorsRequest): void {
     this.busy.set(true);
     this.error.set(null);
-    this.peerUrl.set(null);
 
     this.#authService
       .changeResidence(country, factors)
@@ -209,14 +203,8 @@ export class ResidenceCardComponent {
           this.#notify.success('auth.residenceCard.successChanged');
         },
         error: (err: HttpErrorResponse) => {
-          const errorKey = err.error?.errorKey as string | undefined;
-
           this.busy.set(false);
           this.editing.set(true);
-          this.#regionConfig
-            .peerUrl(country, errorKey)
-            .pipe(takeUntilDestroyed(this.#destroyRef))
-            .subscribe((url) => this.peerUrl.set(url));
           this.error.set(
             parseHttpErrorMessage(
               err,

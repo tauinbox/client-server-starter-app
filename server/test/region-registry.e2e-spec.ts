@@ -1,15 +1,21 @@
 import { INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
-import { HOME_DATA_REGION } from '@app/shared/constants';
+import { ErrorKeys, HOME_DATA_REGION } from '@app/shared/constants';
 import { AuditAction } from '@app/shared/enums/audit-action.enum';
+import { expectApiRejection } from '../src/common/testing/api-error.expect';
 import { CoreModule } from '../src/modules/core/core.module';
 import { RegionRegistryService } from '../src/modules/core/region-registry/region-registry.service';
+import {
+  holdRegionRegistryLock,
+  REGION_REGISTRY_LOCK_TIMEOUT_MS
+} from './region-registry-lock';
 import { settingsDataSourceOf } from './settings-data-source';
 
 // The registry of the public regions on real Postgres: a status change is a
 // settings write with one regional audit row and one change log entry, and a
-// repeat writes neither. Runs only when DB_HOST is set.
+// repeat writes neither; the refusal of a resident of another region follows
+// the status. Runs only when DB_HOST is set.
 const runWithInfra = process.env['DB_HOST'] ? describe : describe.skip;
 
 interface AuditRow {
@@ -25,6 +31,7 @@ runWithInfra('Region registry (e2e)', () => {
   let dataSource: DataSource;
   let settingsDataSource: DataSource;
   let registry: RegionRegistryService;
+  let releaseRegionRegistryLock: (() => Promise<void>) | undefined;
 
   const actor = {
     actorId: null,
@@ -40,6 +47,7 @@ runWithInfra('Region registry (e2e)', () => {
     );
 
   beforeAll(async () => {
+    releaseRegionRegistryLock = await holdRegionRegistryLock('writer');
     const moduleRef: TestingModule = await Test.createTestingModule({
       imports: [CoreModule.forRoot()]
     }).compile();
@@ -52,20 +60,30 @@ runWithInfra('Region registry (e2e)', () => {
     await settingsDataSource.query(
       `DELETE FROM "region_registry" WHERE "region" = 'ru'`
     );
-  }, 60000);
+  }, REGION_REGISTRY_LOCK_TIMEOUT_MS);
 
   afterAll(async () => {
-    await settingsDataSource.query(
+    await settingsDataSource?.query(
       `DELETE FROM "region_registry" WHERE "region" = 'ru'`
     );
-    await dataSource.query(`DELETE FROM "audit_logs" WHERE "request_id" = $1`, [
-      requestId
-    ]);
-    await app.close();
+    await dataSource?.query(
+      `DELETE FROM "audit_logs" WHERE "request_id" = $1`,
+      [requestId]
+    );
+    await app?.close();
+    await releaseRegionRegistryLock?.();
   });
 
   it('lists only the home region while no other region has a public row', async () => {
     await expect(registry.publicRegions()).resolves.toEqual([HOME_DATA_REGION]);
+  });
+
+  it('accepts a country of its own region and says a closed region is not served', async () => {
+    await expect(registry.assertServesCountry('DE')).resolves.toBeUndefined();
+    await expectApiRejection(
+      registry.assertServesCountry('RU'),
+      ErrorKeys.AUTH.RESIDENCE_REGION_NOT_SERVED
+    );
   });
 
   it('opens a region with one audit row and one change log entry of that row', async () => {
@@ -95,6 +113,13 @@ runWithInfra('Region registry (e2e)', () => {
     );
 
     expect(entries).toEqual([{ table_name: 'region_registry', keys: ['ru'] }]);
+  });
+
+  it('names the region of a public region in the refusal of its resident', async () => {
+    await expectApiRejection(
+      registry.assertServesCountry('RU'),
+      ErrorKeys.AUTH.RESIDENCE_OTHER_REGION
+    );
   });
 
   it('writes no audit row and no log entry for a repeat of the status', async () => {

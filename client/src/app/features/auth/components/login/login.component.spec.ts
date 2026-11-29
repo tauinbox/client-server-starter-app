@@ -830,49 +830,16 @@ describe('LoginComponent', () => {
     });
   });
 
-  describe('links to the other regions', () => {
-    async function flushRegionConfig(
-      peers: Record<string, string>
-    ): Promise<void> {
-      // The peer links and the region choice of the sign-in each read it.
-      const reads = TestBed.inject(HttpTestingController).match(
-        REGION_CONFIG_API_V1
-      );
-
-      expect(reads).toHaveLength(2);
-
-      for (const read of reads) {
-        read.flush({ region: 'intl', peers, publicRegions: ['intl'] });
-      }
+  describe('the region of the sign-in', () => {
+    async function flushRegionConfig(): Promise<void> {
+      // The region choice of the sign-in reads it once.
+      TestBed.inject(HttpTestingController)
+        .expectOne(REGION_CONFIG_API_V1)
+        .flush({ region: 'intl', publicRegions: ['intl'] });
 
       fixture.detectChanges();
       await fixture.whenStable();
     }
-
-    function peerLinks(): HTMLAnchorElement[] {
-      return Array.from(
-        fixture.nativeElement.querySelectorAll('.peer-region-link')
-      );
-    }
-
-    it('links to the site of each peer, with the name of its region', async () => {
-      await flushRegionConfig({ ru: 'https://ru.example.com' });
-
-      const [link] = peerLinks();
-
-      expect(peerLinks()).toHaveLength(1);
-      expect(link.getAttribute('href')).toBe('https://ru.example.com');
-      expect(link.textContent.trim()).toBe('Go to the site for Russia');
-      expect(
-        fixture.nativeElement.querySelector('.peer-regions').textContent
-      ).toContain('Account in another region?');
-    });
-
-    it('shows no line when the cell has no peers', async () => {
-      await flushRegionConfig({});
-
-      expect(fixture.nativeElement.querySelector('.peer-regions')).toBeNull();
-    });
 
     // A sign-in sent before the preset would go to the home region.
     it('keeps the submit disabled until the region of the sign-in is known', async () => {
@@ -888,7 +855,7 @@ describe('LoginComponent', () => {
 
       expect(submit().disabled).toBe(true);
 
-      await flushRegionConfig({});
+      await flushRegionConfig();
 
       expect(submit().disabled).toBe(false);
     });

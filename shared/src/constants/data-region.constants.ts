@@ -105,9 +105,6 @@ export function isDataRegion(value: unknown): value is DataRegion {
   return DATA_REGIONS.some((region) => region === value);
 }
 
-/** The public URL of each other cell. A region with no entry is not served. */
-export type PeerRegions = Partial<Record<DataRegion, string>>;
-
 /** The officially assigned ISO 3166-1 alpha-2 codes. */
 export const COUNTRY_CODES = [
   'AD',

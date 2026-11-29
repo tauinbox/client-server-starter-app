@@ -15,7 +15,6 @@ import { MatCardModule } from '@angular/material/card';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { ErrorKeys, type CountryCode } from '@app/shared/constants';
-import { RegionConfigService } from '@core/services/region-config.service';
 import { parseHttpErrorMessage } from '@shared/utils/http-error.utils';
 import { AuthService } from '../../services/auth.service';
 import { presetResidenceCountry } from '../../utils/residence-country';
@@ -42,7 +41,6 @@ import { ResidenceCountryFieldComponent } from '../residence-country-field/resid
 })
 export class ResidenceComponent {
   readonly #authService = inject(AuthService);
-  readonly #regionConfig = inject(RegionConfigService);
   readonly #translocoService = inject(TranslocoService);
   readonly #router = inject(Router);
   readonly #route = inject(ActivatedRoute);
@@ -51,7 +49,6 @@ export class ResidenceComponent {
 
   protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
-  protected readonly peerUrl = signal<string | null>(null);
 
   readonly residenceModel = signal<{ residenceCountry: CountryCode | '' }>({
     residenceCountry: presetResidenceCountry(navigator.languages)
@@ -74,7 +71,6 @@ export class ResidenceComponent {
 
     this.loading.set(true);
     this.error.set(null);
-    this.peerUrl.set(null);
 
     this.#authService
       .declareResidence(residenceCountry)
@@ -96,11 +92,6 @@ export class ResidenceComponent {
 
             return;
           }
-
-          this.#regionConfig
-            .peerUrl(residenceCountry, errorKey)
-            .pipe(takeUntilDestroyed(this.#destroyRef))
-            .subscribe((url) => this.peerUrl.set(url));
 
           this.#showError(err);
         }

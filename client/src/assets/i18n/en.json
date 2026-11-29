@@ -156,7 +156,7 @@
       "sessionNotFound": "That session has already ended.",
       "sessionIsCurrent": "Use Sign out to end the session of this device.",
       "refreshTokenRequired": "Your session has ended. Please sign in again.",
-      "residenceOtherRegion": "Accounts for this country are kept on another site.",
+      "residenceOtherRegion": "Accounts for this country are kept in another region.",
       "residenceRegionNotServed": "Accounts for this country are not available yet.",
       "residenceAlreadyDeclared": "Your country of residence is already set.",
       "residenceConflict": "Your country of residence was changed in another window. Reload the page and try again."

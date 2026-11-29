@@ -44,6 +44,10 @@ import {
   writtenAuditRows
 } from '@app/shared/utils/request-scenarios';
 import { ACCOUNT_STATE_SETUP } from './account-states';
+import {
+  holdRegionRegistryLock,
+  REGION_REGISTRY_LOCK_TIMEOUT_MS
+} from './region-registry-lock';
 import { SCENARIO_CLOCK } from './scenario-clock';
 import { trackAuditWrites } from './audit-writes';
 import { ApiValidationPipe } from '../src/common/pipes/api-validation.pipe';
@@ -143,6 +147,7 @@ runWithInfra('Request scenarios (e2e)', () => {
   let app: INestApplication;
   let dataSource: DataSource;
   let settingsDataSource: DataSource;
+  let releaseRegionRegistryLock: (() => Promise<void>) | undefined;
   let auditWrites: ReturnType<typeof trackAuditWrites>;
   let refreshCookieName: string;
   let oauthDataCookieName: string;
@@ -180,6 +185,8 @@ runWithInfra('Request scenarios (e2e)', () => {
   };
 
   beforeAll(async () => {
+    // A scenario asserts the refusal of a region that is not public.
+    releaseRegionRegistryLock = await holdRegionRegistryLock('reader');
     process.env['MFA_ENCRYPTION_KEY'] = randomBytes(32).toString('base64');
     process.env['PADDLE_WEBHOOK_SECRET'] = 'scenario-webhook-secret';
 
@@ -295,7 +302,7 @@ runWithInfra('Request scenarios (e2e)', () => {
         status: 'captured'
       })
     );
-  }, 60000);
+  }, REGION_REGISTRY_LOCK_TIMEOUT_MS);
 
   afterAll(async () => {
     if (previousKey === undefined) delete process.env['MFA_ENCRYPTION_KEY'];
@@ -374,6 +381,7 @@ runWithInfra('Request scenarios (e2e)', () => {
     }
 
     await app?.close();
+    await releaseRegionRegistryLock?.();
   });
 
   function http(): Server {

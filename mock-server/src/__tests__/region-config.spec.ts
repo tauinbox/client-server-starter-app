@@ -23,14 +23,6 @@ beforeEach(() => {
   resetState();
 });
 
-function setPeers(peers: unknown): Promise<Response> {
-  return fetch(`${baseUrl}/__control/region-peers`, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ peers })
-  });
-}
-
 async function regionConfig(): Promise<RegionConfigResponse> {
   const res = await fetch(`${baseUrl}/api/v1/config/region`);
 
@@ -39,84 +31,50 @@ async function regionConfig(): Promise<RegionConfigResponse> {
   return (await res.json()) as RegionConfigResponse;
 }
 
-// Mirrors RegionService of the server: DATA_REGION and PEER_REGIONS.
-describe('GET /api/v1/config/region', () => {
-  it('answers the intl cell with no peers, as production', async () => {
-    await expect(regionConfig()).resolves.toEqual({
-      region: 'intl',
-      peers: {},
-      publicRegions: ['intl']
-    });
+async function setRuPublic(isPublic: boolean): Promise<void> {
+  const login = await fetch(`${baseUrl}/api/v1/auth/login`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      email: 'admin@example.com',
+      password: 'Password1'
+    })
+  });
+  const {
+    tokens: { access_token: token }
+  } = (await login.json()) as { tokens: { access_token: string } };
+  const res = await fetch(`${baseUrl}/api/v1/admin/regions/ru`, {
+    method: 'PUT',
+    headers: {
+      'content-type': 'application/json',
+      authorization: `Bearer ${token}`
+    },
+    body: JSON.stringify({ public: isPublic })
   });
 
-  it('answers the peers that a test sets, until the next reset', async () => {
-    expect((await setPeers({ ru: 'https://ru.example.com' })).status).toBe(200);
+  expect(res.status).toBe(200);
+}
 
+// Mirrors the region config route of the server.
+describe('GET /api/v1/config/region', () => {
+  it('answers the intl instance with only the home region public, as production', async () => {
     await expect(regionConfig()).resolves.toEqual({
       region: 'intl',
-      peers: { ru: 'https://ru.example.com' },
-      publicRegions: ['intl']
-    });
-
-    resetState();
-
-    await expect(regionConfig()).resolves.toEqual({
-      region: 'intl',
-      peers: {},
       publicRegions: ['intl']
     });
   });
 
   // Mirrors RegionRegistryService of the server.
   it('lists a region that an administrator opens, until it is closed', async () => {
-    const login = await fetch(`${baseUrl}/api/v1/auth/login`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({
-        email: 'admin@example.com',
-        password: 'Password1'
-      })
-    });
-    const {
-      tokens: { access_token: token }
-    } = (await login.json()) as { tokens: { access_token: string } };
-    const setStatus = (isPublic: boolean) =>
-      fetch(`${baseUrl}/api/v1/admin/regions/ru`, {
-        method: 'PUT',
-        headers: {
-          'content-type': 'application/json',
-          authorization: `Bearer ${token}`
-        },
-        body: JSON.stringify({ public: isPublic })
-      });
-
-    expect((await setStatus(true)).status).toBe(200);
+    await setRuPublic(true);
     expect((await regionConfig()).publicRegions).toEqual(['intl', 'ru']);
 
-    expect((await setStatus(false)).status).toBe(200);
+    await setRuPublic(false);
     expect((await regionConfig()).publicRegions).toEqual(['intl']);
-  });
-
-  // The boot check of the server refuses the same values.
-  it.each([
-    ['an unknown region', { eu: 'https://eu.example.com' }],
-    ['the own region', { intl: 'https://app.example.com' }],
-    ['a URL that is not https', { ru: 'http://ru.example.com' }],
-    ['a value that is not a URL', { ru: 'ru.example.com' }],
-    ['a value that is not a string', { ru: 1 }],
-    ['an array', ['https://ru.example.com']]
-  ])('refuses %s and keeps the peers', async (_case, peers) => {
-    expect((await setPeers(peers)).status).toBe(400);
-
-    await expect(regionConfig()).resolves.toEqual({
-      region: 'intl',
-      peers: {},
-      publicRegions: ['intl']
-    });
   });
 });
 
-describe('the residence refusal follows the peers', () => {
+describe('the residence refusal follows the registry', () => {
   async function registerRussianResident(): Promise<string> {
     const res = await fetch(`${baseUrl}/api/v1/auth/register`, {
       method: 'POST',
@@ -134,14 +92,14 @@ describe('the residence refusal follows the peers', () => {
     return ((await res.json()) as { errorKey: string }).errorKey;
   }
 
-  it('names a region that no cell serves while there is no peer', async () => {
+  it('says a region that is not public is not served', async () => {
     await expect(registerRussianResident()).resolves.toBe(
       ErrorKeys.AUTH.RESIDENCE_REGION_NOT_SERVED
     );
   });
 
-  it('names another region once a peer serves it', async () => {
-    await setPeers({ ru: 'https://ru.example.com' });
+  it('names another region once that region is public', async () => {
+    await setRuPublic(true);
 
     await expect(registerRussianResident()).resolves.toBe(
       ErrorKeys.AUTH.RESIDENCE_OTHER_REGION

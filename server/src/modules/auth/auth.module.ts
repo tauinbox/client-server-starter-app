@@ -35,6 +35,7 @@ import { CaslModule } from './casl/casl.module';
 import { CaptchaModule } from './captcha/captcha.module';
 import { BreachedPasswordModule } from './breached-password/breached-password.module';
 import { RegionModule } from '../core/region/region.module';
+import { RegionRegistryModule } from '../core/region-registry/region-registry.module';
 import { EntitlementsModule } from '../entitlements/entitlements.module';
 import { SessionLimitService } from './services/session-limit.service';
 import { SessionIssuerService } from './services/session-issuer.service';
@@ -77,6 +78,7 @@ function conditionalProvider(
     CaptchaModule,
     BreachedPasswordModule,
     RegionModule,
+    RegionRegistryModule,
     // The concurrent-session allowance is plan-driven; the resolver carries no
     // auth dependency of its own, so this edge is one-way.
     EntitlementsModule,

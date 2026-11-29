@@ -52,7 +52,6 @@ describe('OAuthResidenceComponent', () => {
   function flushPublicRegions(publicRegions: DataRegion[]): void {
     httpTesting.expectOne(REGION_CONFIG_API_V1).flush({
       region: HOME_DATA_REGION,
-      peers: {},
       publicRegions
     } satisfies RegionConfigResponse);
     fixture.detectChanges();
@@ -174,28 +173,8 @@ describe('OAuthResidenceComponent', () => {
     expect(component['error']()).toBe(
       'Accounts for this country are not available yet.'
     );
-    expect(component['peerUrl']()).toBeNull();
     expect(failed).not.toHaveBeenCalled();
     expect(component['loading']()).toBe(false);
-  });
-
-  it('links to the site of another region', async () => {
-    authServiceMock.completeOAuthSignup.mockReturnValue(
-      throwError(() => refusal(ErrorKeys.AUTH.RESIDENCE_OTHER_REGION))
-    );
-
-    await submit('RU');
-    flushPublicRegions([]);
-    httpTesting
-      .expectOne(REGION_CONFIG_API_V1)
-      .flush({ region: 'intl', peers: { ru: 'https://ru.example.com' } });
-    fixture.detectChanges();
-
-    const link: HTMLAnchorElement =
-      fixture.nativeElement.querySelector('.peer-region-link');
-
-    expect(link.getAttribute('href')).toBe('https://ru.example.com');
-    expect(failed).not.toHaveBeenCalled();
   });
 
   // The sign-up cannot go on: the cookie is gone, or the address belongs to

@@ -62,7 +62,7 @@ describe('RegisterComponent', () => {
   function flushPublicRegions(publicRegions: DataRegion[]): void {
     httpTesting
       .expectOne(REGION_CONFIG_API_V1)
-      .flush({ region: 'intl', peers: {}, publicRegions });
+      .flush({ region: 'intl', publicRegions });
   }
 
   it('should create', () => {
@@ -334,7 +334,7 @@ describe('RegisterComponent', () => {
       expect(component['loading']()).toBe(false);
     });
 
-    it('says a region with no site is not served, with no link', async () => {
+    it('says a region with no site is not served', async () => {
       authServiceMock.register.mockReturnValue(
         throwError(
           () =>
@@ -360,54 +360,30 @@ describe('RegisterComponent', () => {
       expect(component['error']()).toBe(
         'Accounts for this country are not available yet.'
       );
-      expect(component['peerUrl']()).toBeNull();
     });
 
-    describe('a country of another region', () => {
-      const otherRegion = new HttpErrorResponse({
-        error: {
-          message: 'Other region',
-          errorKey: ErrorKeys.AUTH.RESIDENCE_OTHER_REGION
-        },
-        status: 409
-      });
+    it('says the country belongs to another region, with no request after the refusal', async () => {
+      authServiceMock.register.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              error: {
+                message: 'Other region',
+                errorKey: ErrorKeys.AUTH.RESIDENCE_OTHER_REGION
+              },
+              status: 409
+            })
+        )
+      );
 
-      async function submitAs(peers: Record<string, string>): Promise<void> {
-        authServiceMock.register.mockReturnValue(throwError(() => otherRegion));
-        component.registerModel.set({ ...validForm, residenceCountry: 'RU' });
-        await fixture.whenStable();
-        component.onSubmit();
-        flushPublicRegions(['intl']);
-        httpTesting
-          .expectOne(REGION_CONFIG_API_V1)
-          .flush({ region: 'intl', peers, publicRegions: ['intl'] });
-        fixture.detectChanges();
-      }
+      component.registerModel.set({ ...validForm, residenceCountry: 'RU' });
+      await fixture.whenStable();
+      component.onSubmit();
+      flushPublicRegions(['intl']);
 
-      it('links to the site of that region', async () => {
-        await submitAs({ ru: 'https://ru.example.com' });
-
-        expect(component['error']()).toBe(
-          'Accounts for this country are kept on another site.'
-        );
-
-        const link: HTMLAnchorElement =
-          fixture.nativeElement.querySelector('.peer-region-link');
-
-        expect(link.getAttribute('href')).toBe('https://ru.example.com');
-        expect(link.textContent?.trim()).toBe(
-          'Go to the site for this country'
-        );
-      });
-
-      it('makes no link of a URL that is not https', async () => {
-        await submitAs({ ru: 'javascript:alert(1)' });
-
-        expect(component['peerUrl']()).toBeNull();
-        expect(
-          fixture.nativeElement.querySelector('.peer-region-link')
-        ).toBeNull();
-      });
+      expect(component['error']()).toBe(
+        'Accounts for this country are kept in another region.'
+      );
     });
 
     it('should show fallback translation on non-409 error without errorKey', async () => {
@@ -569,7 +545,7 @@ describe('RegisterComponent', () => {
       component.onSubmit();
       httpTesting
         .expectOne(REGION_CONFIG_API_V1)
-        .flush({ region: 'intl', peers: {}, publicRegions: ['intl', 'ru'] });
+        .flush({ region: 'intl', publicRegions: ['intl', 'ru'] });
 
       expect(authServiceMock.register).toHaveBeenLastCalledWith(
         { ...validForm, residenceCountry: 'RU' },

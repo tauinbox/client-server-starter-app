@@ -46,8 +46,8 @@ import { createMockCache } from '../../../common/testing/cache.mock';
 import { hashToken } from '../../../common/utils/hash-token';
 import { AccessRefusalService } from '../../audit/access-refusal.service';
 import { OAuthAccountService } from './oauth-account.service';
-import { RegionService } from '../../core/region/region.service';
-import { isolatedConfig } from '../../../common/testing/isolated-config';
+import { RegionRegistryService } from '../../core/region-registry/region-registry.service';
+import { ApiError } from '../../../common/errors/api-error';
 import { expectApiRejection } from '../../../common/testing/api-error.expect';
 import type { RegisterDto } from '../dtos/register.dto';
 import { addUserRole } from '../../users/utils/user-roles';
@@ -383,13 +383,20 @@ describe('AuthService', () => {
         { provide: MfaService, useValue: mockMfaService },
         { provide: OAuthAccountService, useValue: mockOAuthAccountService },
         {
-          provide: RegionService,
-          useValue: new RegionService(
-            isolatedConfig({
-              DATA_REGION: 'intl',
-              PEER_REGIONS: { ru: 'https://ru.example.com' }
-            })
-          )
+          provide: RegionRegistryService,
+          // An intl pool while the ru region is public.
+          useValue: {
+            assertServesCountry: jest.fn((country: string) =>
+              country === 'RU'
+                ? Promise.reject(
+                    new ApiError(
+                      ErrorKeys.AUTH.RESIDENCE_OTHER_REGION,
+                      'Accounts for this country are kept in another region'
+                    )
+                  )
+                : Promise.resolve()
+            )
+          } satisfies Pick<RegionRegistryService, 'assertServesCountry'>
         },
         { provide: EventEmitter2, useValue: mockEventEmitter },
         { provide: CACHE_MANAGER, useValue: createMockCache() }
@@ -992,7 +999,7 @@ describe('AuthService', () => {
       );
     });
 
-    it('refuses a resident of a region that a peer cell serves, before any other check', async () => {
+    it('refuses a resident of a region that another pool serves, before any other check', async () => {
       await expectApiRejection(
         service.register({ ...registerDto, residenceCountry: 'RU' }),
         ErrorKeys.AUTH.RESIDENCE_OTHER_REGION

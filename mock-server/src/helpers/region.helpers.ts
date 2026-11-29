@@ -9,22 +9,21 @@ import { publicRegions } from '@app/shared/utils/public-regions';
 import { mockRegion } from '../instance';
 import { getState } from '../state';
 
-/**
- * Mirrors `GET /config/region` of the server: the region of this instance,
- * its peers and the public regions. An instance has no peers until a test
- * sets them through /__control/region-peers.
- */
-export function regionConfig(): RegionConfigResponse {
-  const { regionPeers, regionRegistry } = getState();
+function registryPublicRegions(): RegionConfigResponse['publicRegions'] {
+  const { regionRegistry } = getState();
 
-  return {
-    region: mockRegion(),
-    peers: regionPeers,
-    publicRegions: publicRegions((region) => regionRegistry[region] === true)
-  };
+  return publicRegions((region) => regionRegistry[region] === true);
 }
 
-/** Mirrors `RegionService.assertServesCountry`. */
+/**
+ * Mirrors `GET /config/region` of the server: the region of this instance and
+ * the public regions of its registry.
+ */
+export function regionConfig(): RegionConfigResponse {
+  return { region: mockRegion(), publicRegions: registryPublicRegions() };
+}
+
+/** Mirrors `RegionRegistryService.assertServesCountry`. */
 export function residenceRefusal(
   country: CountryCode
 ): { errorKey: ErrorKey; message: string } | null {
@@ -32,7 +31,7 @@ export function residenceRefusal(
 
   if (region === mockRegion()) return null;
 
-  if (getState().regionPeers[region]) {
+  if (registryPublicRegions().includes(region)) {
     return {
       errorKey: ErrorKeys.AUTH.RESIDENCE_OTHER_REGION,
       message: 'Accounts for this country are kept in another region'

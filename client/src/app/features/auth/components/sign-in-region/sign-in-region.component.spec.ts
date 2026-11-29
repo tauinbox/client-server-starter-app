@@ -36,7 +36,7 @@ describe('SignInRegionComponent', () => {
   async function flushPublic(publicRegions: DataRegion[]): Promise<void> {
     httpTesting
       .expectOne(REGION_CONFIG_API_V1)
-      .flush({ region: 'intl', peers: {}, publicRegions });
+      .flush({ region: 'intl', publicRegions });
     fixture.detectChanges();
     await fixture.whenStable();
   }
