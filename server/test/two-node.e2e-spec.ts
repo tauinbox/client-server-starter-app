@@ -25,9 +25,8 @@ import { User } from '../src/modules/users/entities/user.entity';
 import { cookieName } from '../src/common/utils/host-cookie';
 import { waitUntil } from './eventually';
 import {
-  LISTENING,
   type ServerProcess,
-  spawnServer,
+  startListeningServer,
   stopServer
 } from './server-process';
 
@@ -41,25 +40,9 @@ const runWithRedis =
 
 type Node = ServerProcess;
 
-async function startNode(name: string): Promise<Node> {
+function startNode(name: string): Promise<Node> {
   // Each test sends its own client address, so its rate limits are its own.
-  const node = await spawnServer({ TRUSTED_PROXIES: 'loopback' });
-
-  await waitUntil(
-    `node ${name} listens on port ${node.port}`,
-    () => {
-      if (node.process.exitCode !== null) {
-        throw new Error(
-          `node ${name} exited with ${node.process.exitCode}:\n${node.output()}`
-        );
-      }
-
-      return Promise.resolve(node.output().includes(LISTENING) || null);
-    },
-    { timeoutMs: 60000, intervalMs: 100 }
-  );
-
-  return node;
+  return startListeningServer(`node ${name}`, { TRUSTED_PROXIES: 'loopback' });
 }
 
 runWithRedis('two nodes of one pool (e2e)', () => {

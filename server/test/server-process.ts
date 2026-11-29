@@ -2,8 +2,11 @@ import { type ChildProcess, spawn } from 'child_process';
 import { existsSync } from 'fs';
 import { createServer, type AddressInfo } from 'net';
 import { join } from 'path';
+import { waitUntil } from './eventually';
 
-const MAIN = join(__dirname, '..', 'dist', 'server', 'src', 'main.js');
+const DIST = join(__dirname, '..', 'dist', 'server', 'src');
+const MAIN = join(DIST, 'main.js');
+const MIGRATE = join(DIST, 'run-migrations.js');
 
 export interface ServerProcess {
   port: number;
@@ -56,7 +59,67 @@ export async function spawnServer(
   return { port, process: child, output: () => output };
 }
 
+/**
+ * Runs `npm run migrations:run` of the built server as its own process with
+ * the environment of the test run and the given overrides, and rejects with
+ * its output when it fails.
+ */
+export function runMigrations(
+  overrides: Record<string, string> = {}
+): Promise<void> {
+  if (!existsSync(MIGRATE)) {
+    return Promise.reject(
+      new Error(`${MIGRATE} does not exist: run npm run build first`)
+    );
+  }
+
+  const child = spawn(process.execPath, [MIGRATE], {
+    cwd: join(__dirname, '..'),
+    env: { ...process.env, ...overrides },
+    stdio: ['ignore', 'pipe', 'pipe']
+  });
+  let output = '';
+
+  child.stdout.on('data', (chunk: Buffer) => (output += chunk.toString()));
+  child.stderr.on('data', (chunk: Buffer) => (output += chunk.toString()));
+
+  return new Promise((resolve, reject) => {
+    child.once('error', reject);
+    child.once('exit', (code) => {
+      if (code === 0) resolve();
+      else reject(new Error(`migrations exited with ${code}:\n${output}`));
+    });
+  });
+}
+
 export const LISTENING = 'Server started listening';
+
+/**
+ * Starts the built server as `spawnServer` does and waits until it listens.
+ * It rejects with the output of the process when the process exits first.
+ */
+export async function startListeningServer(
+  name: string,
+  overrides: Record<string, string> = {}
+): Promise<ServerProcess> {
+  const server = await spawnServer(overrides);
+
+  await waitUntil(
+    `${name} listens on port ${server.port}`,
+    () => {
+      if (server.process.exitCode !== null) {
+        throw new Error(
+          `${name} exited with ${server.process.exitCode}:\n${server.output()}`
+        );
+      }
+
+      return Promise.resolve(server.output().includes(LISTENING) || null);
+    },
+    { timeoutMs: 60000, intervalMs: 100 }
+  );
+
+  return server;
+}
 
 export function stopServer(server: ServerProcess | undefined): Promise<void> {
   if (!server || server.process.exitCode !== null) return Promise.resolve();
