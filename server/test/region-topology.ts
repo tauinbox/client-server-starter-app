@@ -5,7 +5,6 @@ import {
   type DataRegion
 } from '@app/shared/constants';
 import { adminOptions, settingsHaveOwnDatabase } from './admin-data-source';
-import { waitUntil } from './eventually';
 import {
   flushRedisDatabase,
   readE2eRedisDb,
@@ -13,10 +12,9 @@ import {
   withRedisDatabase
 } from './redis-e2e-isolation';
 import {
-  LISTENING,
   runMigrations,
   type ServerProcess,
-  spawnServer,
+  startListeningServer,
   stopServer
 } from './server-process';
 
@@ -108,24 +106,8 @@ function poolEnv(region: DataRegion): Record<string, string> {
   };
 }
 
-async function startPool(region: DataRegion): Promise<ServerProcess> {
-  const server = await spawnServer(poolEnv(region));
-
-  await waitUntil(
-    `the pool of ${region} listens on port ${server.port}`,
-    () => {
-      if (server.process.exitCode !== null) {
-        throw new Error(
-          `the pool of ${region} exited with ${server.process.exitCode}:\n${server.output()}`
-        );
-      }
-
-      return Promise.resolve(server.output().includes(LISTENING) || null);
-    },
-    { timeoutMs: 60000, intervalMs: 100 }
-  );
-
-  return server;
+function startPool(region: DataRegion): Promise<ServerProcess> {
+  return startListeningServer(`the pool of ${region}`, poolEnv(region));
 }
 
 /**

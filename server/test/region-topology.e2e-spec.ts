@@ -17,7 +17,7 @@ import {
 // suites by it: a production node refuses to start without Redis.
 const runWithRedis = topologyAvailable() ? describe : describe.skip;
 
-const PASSWORD = 'Topology-Probe-7319';
+const PASSWORD = 'Lantern-Quartz-7319';
 
 function poolUrl(topology: RegionTopology, region: DataRegion): string {
   return `http://127.0.0.1:${topology.pools[region].server.port}/api/v1`;

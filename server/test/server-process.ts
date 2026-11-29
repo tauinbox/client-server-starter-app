@@ -2,6 +2,7 @@ import { type ChildProcess, spawn } from 'child_process';
 import { existsSync } from 'fs';
 import { createServer, type AddressInfo } from 'net';
 import { join } from 'path';
+import { waitUntil } from './eventually';
 
 const DIST = join(__dirname, '..', 'dist', 'server', 'src');
 const MAIN = join(DIST, 'main.js');
@@ -92,6 +93,33 @@ export function runMigrations(
 }
 
 export const LISTENING = 'Server started listening';
+
+/**
+ * Starts the built server as `spawnServer` does and waits until it listens.
+ * It rejects with the output of the process when the process exits first.
+ */
+export async function startListeningServer(
+  name: string,
+  overrides: Record<string, string> = {}
+): Promise<ServerProcess> {
+  const server = await spawnServer(overrides);
+
+  await waitUntil(
+    `${name} listens on port ${server.port}`,
+    () => {
+      if (server.process.exitCode !== null) {
+        throw new Error(
+          `${name} exited with ${server.process.exitCode}:\n${server.output()}`
+        );
+      }
+
+      return Promise.resolve(server.output().includes(LISTENING) || null);
+    },
+    { timeoutMs: 60000, intervalMs: 100 }
+  );
+
+  return server;
+}
 
 export function stopServer(server: ServerProcess | undefined): Promise<void> {
   if (!server || server.process.exitCode !== null) return Promise.resolve();
