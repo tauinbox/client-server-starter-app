@@ -1,0 +1,23 @@
+@use 'abstracts/variables' as vars;
+
+:host {
+  display: block;
+
+  .sign-in-region {
+    margin-bottom: vars.$spacing-md;
+  }
+
+  .sign-in-region-label {
+    margin: 0 0 vars.$spacing-sm;
+    font-size: vars.$font-size-sm;
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  mat-button-toggle-group {
+    display: flex;
+  }
+
+  mat-button-toggle {
+    flex: 1 1 0;
+  }
+}

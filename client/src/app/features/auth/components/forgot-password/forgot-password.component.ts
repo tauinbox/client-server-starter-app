@@ -28,6 +28,7 @@ import { AuthService } from '../../services/auth.service';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { CaptchaWidgetComponent } from '@shared/components/captcha-widget/captcha-widget.component';
+import { SignInRegionComponent } from '../sign-in-region/sign-in-region.component';
 import { ErrorKeys } from '@app/shared/constants';
 import { parseHttpErrorMessage } from '@shared/utils/http-error.utils';
 import type { HttpErrorResponse } from '@angular/common/http';
@@ -50,6 +51,7 @@ type ForgotPasswordData = {
     RouterLink,
     NxsFormFieldComponent,
     CaptchaWidgetComponent,
+    SignInRegionComponent,
     TranslocoDirective
   ],
   templateUrl: './forgot-password.component.html',

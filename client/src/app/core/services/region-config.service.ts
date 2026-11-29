@@ -1,5 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
+import { API_REGION_HTTP_CONTEXT_TOKEN } from '@core/context-tokens/api-region';
+import { silentContext } from '@core/context-tokens/error-notifications';
 import type { Observable } from 'rxjs';
 import { catchError, map, of } from 'rxjs';
 import {
@@ -32,6 +34,25 @@ export class RegionConfigService {
 
   get(): Observable<RegionConfigResponse> {
     return this.#http.get<RegionConfigResponse>(REGION_CONFIG_API_V1);
+  }
+
+  /**
+   * The regions that the registry lists as public, read from the home API:
+   * the region choice of the sign-in comes before the region is known. A
+   * failed load gives the home region only, so no choice is shown.
+   */
+  publicRegions(): Observable<DataRegion[]> {
+    return this.#http
+      .get<RegionConfigResponse>(REGION_CONFIG_API_V1, {
+        context: silentContext().set(
+          API_REGION_HTTP_CONTEXT_TOKEN,
+          HOME_DATA_REGION
+        )
+      })
+      .pipe(
+        map(({ publicRegions }) => publicRegions),
+        catchError(() => of([HOME_DATA_REGION]))
+      );
   }
 
   /**

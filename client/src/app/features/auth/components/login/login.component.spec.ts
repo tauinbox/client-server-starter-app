@@ -834,9 +834,17 @@ describe('LoginComponent', () => {
     async function flushRegionConfig(
       peers: Record<string, string>
     ): Promise<void> {
-      TestBed.inject(HttpTestingController)
-        .expectOne(REGION_CONFIG_API_V1)
-        .flush({ region: 'intl', peers });
+      // The peer links and the region choice of the sign-in each read it.
+      const reads = TestBed.inject(HttpTestingController).match(
+        REGION_CONFIG_API_V1
+      );
+
+      expect(reads).toHaveLength(2);
+
+      for (const read of reads) {
+        read.flush({ region: 'intl', peers, publicRegions: ['intl'] });
+      }
+
       fixture.detectChanges();
       await fixture.whenStable();
     }

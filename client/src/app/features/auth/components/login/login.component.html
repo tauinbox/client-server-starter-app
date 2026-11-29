@@ -40,6 +40,8 @@
           (expired)="onMfaExpired($event)"
         />
       } @else {
+        <nxs-sign-in-region />
+
         <form (submit)="$event.preventDefault(); onSubmit()">
           <nxs-form-field
             [field]="loginForm.email"

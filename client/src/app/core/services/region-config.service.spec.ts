@@ -5,6 +5,7 @@ import {
   provideHttpClientTesting
 } from '@angular/common/http/testing';
 import { firstValueFrom } from 'rxjs';
+import { API_REGION_HTTP_CONTEXT_TOKEN } from '@core/context-tokens/api-region';
 import {
   ErrorKeys,
   HOME_DATA_REGION,
@@ -79,6 +80,30 @@ describe('RegionConfigService', () => {
         .flush(null, { status: 503, statusText: 'Unavailable' });
 
       await expect(result).resolves.toBe(null);
+    });
+  });
+
+  describe('publicRegions', () => {
+    it('reads the registry from the home API', async () => {
+      const result = firstValueFrom(service.publicRegions());
+      const read = httpTesting.expectOne(REGION_CONFIG_API_V1);
+
+      expect(read.request.context.get(API_REGION_HTTP_CONTEXT_TOKEN)).toBe(
+        HOME_DATA_REGION
+      );
+      read.flush({ region: 'intl', peers: {}, publicRegions: ['intl', 'ru'] });
+
+      await expect(result).resolves.toEqual(['intl', 'ru']);
+    });
+
+    it('gives the home region only when the config does not load', async () => {
+      const result = firstValueFrom(service.publicRegions());
+
+      httpTesting
+        .expectOne(REGION_CONFIG_API_V1)
+        .flush(null, { status: 503, statusText: 'Unavailable' });
+
+      await expect(result).resolves.toEqual([HOME_DATA_REGION]);
     });
   });
 

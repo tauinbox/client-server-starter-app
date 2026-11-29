@@ -49,6 +49,7 @@ import type {
 import { PasswordToggleComponent } from '@shared/components/password-toggle/password-toggle.component';
 import { CaptchaWidgetComponent } from '@shared/components/captcha-widget/captcha-widget.component';
 import { MfaChallengeComponent } from '../mfa-challenge/mfa-challenge.component';
+import { SignInRegionComponent } from '../sign-in-region/sign-in-region.component';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { parseHttpErrorMessage } from '@shared/utils/http-error.utils';
 import { FeatureFlagsStore } from '@features/feature-flags/store/feature-flags.store';
@@ -95,6 +96,7 @@ const PEER_REGION_LABEL_KEYS: Record<DataRegion, string> = {
     PasswordToggleComponent,
     CaptchaWidgetComponent,
     MfaChallengeComponent,
+    SignInRegionComponent,
     TranslocoDirective
   ],
   templateUrl: './login.component.html',

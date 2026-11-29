@@ -1,0 +1,21 @@
+@if (choice(); as current) {
+  @if (current.regions.length > 1) {
+    <div class="sign-in-region" *transloco="let t; scope: 'auth'">
+      <p id="sign-in-region-label" class="sign-in-region-label">
+        {{ t('auth.signInRegion.label') }}
+      </p>
+      <mat-button-toggle-group
+        aria-labelledby="sign-in-region-label"
+        [value]="selected()"
+        [hideSingleSelectionIndicator]="true"
+        (change)="onChange($event.value)"
+      >
+        @for (region of current.regions; track region) {
+          <mat-button-toggle [value]="region">{{
+            t(labelKeys[region])
+          }}</mat-button-toggle>
+        }
+      </mat-button-toggle-group>
+    </div>
+  }
+}
