@@ -180,10 +180,17 @@ jobs:
       - name: Start postgres, mailpit and redis
         working-directory: .
         run: |
-          docker run -d --name postgres -p 5432:5432 \
+          docker network create e2e
+          docker run -d --name postgres --network e2e -p 5432:5432 \
             -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=testdb \
             --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 30 \
             postgres:18-alpine
+          # The settings primary of test/region-topology.ts, which the replica
+          # in the server above subscribes to by the name of this container.
+          docker run -d --name postgres-settings --network e2e -p 5433:5432 \
+            -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=postgres \
+            --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 30 \
+            postgres:18-alpine postgres -c wal_level=logical -c max_slot_wal_keep_size=256MB
           docker run -d --name mailpit -p 1025:1025 -p 8025:8025 axllent/mailpit:v1.30.0
           # The same image as production.
           docker run -d --name redis -p 6379:6379 \
@@ -194,7 +201,7 @@ jobs:
           docker run -d --name redis-full -p 6380:6379 \
             --health-cmd "redis-cli ping" --health-interval 2s --health-timeout 5s --health-retries 30 \
             redis:7.4-alpine redis-server --maxmemory 8mb --maxmemory-policy noeviction
-          for name in postgres redis redis-full; do
+          for name in postgres postgres-settings redis redis-full; do
             for _ in $(seq 1 60); do
               status="$(docker inspect -f '{{.State.Status}} {{.State.Health.Status}}' "$name")"
               case "$status" in
@@ -242,6 +249,7 @@ jobs:
         env:
           REDIS_URL: redis://localhost:6379
           REDIS_FULL_URL: redis://localhost:6380
+          E2E_SETTINGS_PORT: 5433
         run: |
           suites="$(grep -l runWithRedis test/*.e2e-spec.ts | paste -sd '|')"
           if [ -z "$suites" ]; then

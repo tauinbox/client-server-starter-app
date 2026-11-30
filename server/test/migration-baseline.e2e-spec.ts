@@ -3,12 +3,14 @@ import { HOME_DATA_REGION } from '@app/shared/constants';
 import {
   runMigrationSets,
   settingsMigrationOptions,
-  SETTINGS_MIGRATIONS_TABLE,
   type MigrationSources
 } from '../src/migration-sets';
 import { RegionalBaseline1795600000000 } from '../src/migrations/regional/1795600000000-regional-baseline';
 import { SettingsBaseline1795600000000 } from '../src/migrations/settings/1795600000000-settings-baseline';
-import { SETTINGS_SCHEMA } from '../src/database-roles';
+import {
+  SETTINGS_MIGRATIONS_TABLE,
+  SETTINGS_SCHEMA
+} from '../src/database-roles';
 import { migrateAndReport } from '../src/run-boot-steps';
 import { postgresConfig } from '../src/postgres.config';
 import { catalogDigest, describeSchema } from './schema-catalog';

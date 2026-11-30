@@ -1,5 +1,5 @@
 import { createHash, createHmac, pbkdf2Sync, randomBytes } from 'node:crypto';
-import type { DataSource } from 'typeorm';
+import type { DataSource, EntityManager } from 'typeorm';
 
 /** The iteration count of Postgres (`scram_iterations`, default 4096). */
 const SCRAM_ITERATIONS = 4096;
@@ -28,6 +28,13 @@ export function scramVerifier(
  * of the regional data source (`DB_SCHEMA`, by default `public`).
  */
 export const SETTINGS_SCHEMA = 'settings';
+
+/**
+ * The migrations table of the settings set. It is a settings table, so the
+ * replica of the settings in each region also holds the version of the
+ * settings schema.
+ */
+export const SETTINGS_MIGRATIONS_TABLE = 'settings_migrations';
 
 /** The schema of the regional data source when `DB_SCHEMA` is not set. */
 export const DEFAULT_REGIONAL_SCHEMA = 'public';
@@ -79,12 +86,48 @@ export async function createSettingsSchema(
   await settings.query(`CREATE SCHEMA IF NOT EXISTS "${SETTINGS_SCHEMA}"`);
 }
 
+/** A replica of the settings is read only: only the replication writes it. */
+export type SourceAccess = 'read' | 'write';
+
+/**
+ * Creates or updates a LOGIN role with no privilege on any row, in the
+ * transaction of `manager`.
+ */
+export async function createLoginRole(
+  manager: EntityManager,
+  {
+    role,
+    password,
+    replication
+  }: { role: string; password: string; replication: 'none' | 'logical' }
+): Promise<void> {
+  await manager.query(
+    `DO $$ BEGIN
+      IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${role}') THEN
+        CREATE ROLE "${role}";
+      END IF;
+    END $$`
+  );
+  // Only the SCRAM verifier leaves the process: a statement that a log
+  // writes with its parameters holds no password that signs in.
+  await manager.query(`SELECT set_config('app.role_verifier', $1, true)`, [
+    scramVerifier(password)
+  ]);
+  await manager.query(
+    `DO $$ BEGIN
+      EXECUTE format(
+        'ALTER ROLE %I WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE ${replication === 'logical' ? 'REPLICATION' : 'NOREPLICATION'} NOBYPASSRLS NOINHERIT PASSWORD %L',
+        '${role}', current_setting('app.role_verifier'));
+    END $$`
+  );
+}
+
 /**
  * Creates or updates the role of `kind` on the database of `source`, which
  * is connected as the administrator, after the migrations: a table that a
  * migration moved keeps the privileges of its old schema until this step
  * runs. The role gets the rows of the tables and the sequences of `schema`
- * and of no other schema; it owns no object and runs no DDL, because the
+ * and of no other schema, only to read them with the access `read`; it owns no object and runs no DDL, because the
  * migrations and the seeders keep the login of the administrator.
  */
 export async function grantSourceRole(
@@ -94,37 +137,37 @@ export async function grantSourceRole(
     password,
     schema,
     otherSchema,
-    migrationsTable
+    migrationsTable,
+    access
   }: {
     kind: SourceKind;
     password: string;
     schema: string;
     otherSchema: string;
     migrationsTable: string;
+    access: SourceAccess;
   }
 ): Promise<void> {
   const { role } = SOURCE_ROLES[kind];
   const own = `"${schema}"`;
   const other = `"${otherSchema}"`;
+  const grants =
+    access === 'write'
+      ? [
+          `GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA ${own} TO "${role}"`,
+          `GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA ${own} TO "${role}"`,
+          `ALTER DEFAULT PRIVILEGES IN SCHEMA ${own} GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO "${role}"`,
+          `ALTER DEFAULT PRIVILEGES IN SCHEMA ${own} GRANT USAGE, SELECT ON SEQUENCES TO "${role}"`
+        ]
+      : [
+          `GRANT SELECT ON ALL TABLES IN SCHEMA ${own} TO "${role}"`,
+          `ALTER DEFAULT PRIVILEGES IN SCHEMA ${own} GRANT SELECT ON TABLES TO "${role}"`
+        ];
 
   await source.transaction(async (manager) => {
+    await createLoginRole(manager, { role, password, replication: 'none' });
     await manager.query(
       `DO $$ BEGIN
-        IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${role}') THEN
-          CREATE ROLE "${role}";
-        END IF;
-      END $$`
-    );
-    // Only the SCRAM verifier leaves the process: a statement that a log
-    // writes with its parameters holds no password that signs in.
-    await manager.query(`SELECT set_config('app.role_verifier', $1, true)`, [
-      scramVerifier(password)
-    ]);
-    await manager.query(
-      `DO $$ BEGIN
-        EXECUTE format(
-          'ALTER ROLE %I WITH LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS NOINHERIT PASSWORD %L',
-          '${role}', current_setting('app.role_verifier'));
         EXECUTE format('ALTER ROLE %I IN DATABASE %I SET search_path = %I',
           '${role}', current_database(), '${schema}');
       END $$`
@@ -149,10 +192,7 @@ export async function grantSourceRole(
     for (const statement of [
       ...revokes,
       `GRANT USAGE ON SCHEMA ${own} TO "${role}"`,
-      `GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA ${own} TO "${role}"`,
-      `GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA ${own} TO "${role}"`,
-      `ALTER DEFAULT PRIVILEGES IN SCHEMA ${own} GRANT SELECT, INSERT, UPDATE, DELETE ON TABLES TO "${role}"`,
-      `ALTER DEFAULT PRIVILEGES IN SCHEMA ${own} GRANT USAGE, SELECT ON SEQUENCES TO "${role}"`,
+      ...grants,
       `REVOKE ALL ON TABLE ${own}."${migrationsTable}" FROM "${role}"`
     ]) {
       await manager.query(statement);

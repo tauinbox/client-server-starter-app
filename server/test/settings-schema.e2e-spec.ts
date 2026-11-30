@@ -1,10 +1,12 @@
 import { DataSource, MigrationInterface } from 'typeorm';
 import { DATA_REGIONS, HOME_DATA_REGION } from '@app/shared/constants';
-import { SETTINGS_SCHEMA } from '../src/database-roles';
+import {
+  SETTINGS_MIGRATIONS_TABLE,
+  SETTINGS_SCHEMA
+} from '../src/database-roles';
 import { postgresConfig } from '../src/postgres.config';
 import {
   runMigrationSets,
-  SETTINGS_MIGRATIONS_TABLE,
   settingsMigrationOptions,
   type MigrationSources
 } from '../src/migration-sets';

@@ -1,5 +1,6 @@
 import { randomUUID } from 'crypto';
 import { setTimeout as pause } from 'timers/promises';
+import { inspect } from 'util';
 import { DataSource } from 'typeorm';
 import {
   DATA_REGIONS,
@@ -10,15 +11,26 @@ import {
 import { AuditAction } from '@app/shared/enums/audit-action.enum';
 import { hashPassword } from '../src/common/utils/password-hash';
 import {
+  SETTINGS_MIGRATIONS_TABLE,
+  SETTINGS_SCHEMA,
+  SOURCE_ROLES,
   sourceLogin,
   sourceSchema,
   type SourceKind
 } from '../src/database-roles';
-import { SETTINGS_MIGRATIONS_TABLE } from '../src/migration-sets';
 import { settingsMigrations } from '../src/postgres.config';
+import {
+  ensureSettingsReplica,
+  PUBLISHED_TABLES,
+  publishSettings,
+  REPLICATION_ROLE,
+  SETTINGS_PUBLICATION,
+  settingsSubscription
+} from '../src/settings-replication';
 import { AuditLog } from '../src/modules/audit/entities/audit-log.entity';
 import { RefreshToken } from '../src/modules/auth/entities/refresh-token.entity';
 import { SETTINGS_POLL_INTERVAL_MS } from '../src/modules/core/settings-change-log/settings-change-log.service';
+import { SETTINGS_TABLES } from '../src/modules/core/settings-change-log/settings-change.types';
 import { FLAGS_BROADCAST_COALESCE_MS } from '../src/modules/feature-flags/listeners/feature-flag-changed.listener';
 import { FeatureFlagRuleUser } from '../src/modules/feature-flags/entities/feature-flag-rule-user.entity';
 import { UserRole } from '../src/modules/users/entities/user-role.entity';
@@ -29,13 +41,16 @@ import { waitsOnLock } from './lock-wait';
 import {
   poolAdminOptions,
   type RegionTopology,
+  replicaOptions,
   startRegionTopology,
   TOPOLOGY_SPA_ORIGIN,
   topologyAvailable,
   topologySettingsOptions,
+  whileSettingsPrimaryIsDown,
+  withNewReplicaDatabase,
   withOlderSettings
 } from './region-topology';
-import type { ServerProcess } from './server-process';
+import { type ServerProcess, stopServer } from './server-process';
 
 // The name puts the suite in the Redis-backed step of CI, which selects the
 // suites by it: a production node refuses to start without Redis.
@@ -289,6 +304,8 @@ runWithRedis('the regions topology (e2e)', () => {
     );
 
     expect(granted.status).toBe(201);
+    // A pool deletes a membership row whose role its replica does not hold.
+    await waitUntilApplied(await settingsVersion());
 
     return { roleId, permissionId: permission?.id ?? '' };
   }
@@ -363,6 +380,22 @@ runWithRedis('the regions topology (e2e)', () => {
     }
 
     return { readable, refused };
+  }
+
+  /** Runs `run` on an administrator connection to the settings replica of a pool. */
+  async function withReplica<T>(
+    region: DataRegion,
+    run: (replica: DataSource) => Promise<T>
+  ): Promise<T> {
+    const replica = new DataSource(replicaOptions(region));
+
+    await replica.initialize();
+
+    try {
+      return await run(replica);
+    } finally {
+      await replica.destroy();
+    }
   }
 
   /** The version of the last settings change, or 0. */
@@ -509,18 +542,281 @@ runWithRedis('the regions topology (e2e)', () => {
     }
   );
 
-  it('lets the regional role read no table of the settings database', async () => {
-    const options = topologySettingsOptions();
-    const own = await tablesForRole(options, 'settings');
+  it.each([...OTHER_REGIONS])(
+    'lets the regional role read no table of the settings replica of %s',
+    async (region) => {
+      const options = replicaOptions(region);
+      const own = await tablesForRole(options, 'settings');
 
-    expect(own.readable).toContain('roles');
-    expect(own.refused).toEqual([SETTINGS_MIGRATIONS_TABLE]);
+      expect(own.readable).toContain('roles');
+      expect(own.refused).toEqual([SETTINGS_MIGRATIONS_TABLE]);
 
-    const other = await tablesForRole(options, 'regional');
+      const other = await tablesForRole(options, 'regional');
 
-    expect(other.readable).toEqual([]);
-    expect(other.refused).toContain('roles');
+      expect(other.readable).toEqual([]);
+      expect(other.refused).toContain('roles');
+    }
+  );
+
+  it('lets the regional role not log in on the server of the settings primary', async () => {
+    const regional = new DataSource({
+      ...topologySettingsOptions(),
+      entities: [],
+      ...sourceLogin('regional')
+    });
+
+    await expect(regional.initialize()).rejects.toThrow(
+      `password authentication failed for user "${SOURCE_ROLES.regional.role}"`
+    );
   });
+
+  it('publishes each table of the settings schema, with a key, and the settings tables with both log triggers', async () => {
+    const tables = await topology.settings.query<
+      Array<{ name: string; hasKey: boolean; triggers: string[] }>
+    >(
+      `SELECT c."relname" AS "name",
+              EXISTS (SELECT 1 FROM "pg_index" i
+                      WHERE i."indrelid" = c."oid" AND i."indisprimary") AS "hasKey",
+              ARRAY(SELECT t."tgname"::text FROM "pg_trigger" t
+                    WHERE t."tgrelid" = c."oid" AND NOT t."tgisinternal"
+                    ORDER BY t."tgname") AS "triggers"
+       FROM "pg_publication_tables" p
+       JOIN "pg_namespace" n ON n."nspname" = p."schemaname"
+       JOIN "pg_class" c ON c."relnamespace" = n."oid" AND c."relname" = p."tablename"
+       WHERE p."pubname" = $1 AND p."schemaname" = $2`,
+      [SETTINGS_PUBLICATION, SETTINGS_SCHEMA]
+    );
+    const [{ published }] = await topology.settings.query<
+      Array<{ published: number }>
+    >(
+      'SELECT count(*)::int AS "published" FROM "pg_publication_tables" WHERE "pubname" = $1',
+      [SETTINGS_PUBLICATION]
+    );
+    const existing = await topology.settings.query<Array<{ name: string }>>(
+      'SELECT "tablename" AS "name" FROM "pg_tables" WHERE "schemaname" = $1',
+      [SETTINGS_SCHEMA]
+    );
+
+    expect(tables.map(({ name }) => name).toSorted()).toEqual(
+      [...PUBLISHED_TABLES].toSorted()
+    );
+    expect(published).toBe(PUBLISHED_TABLES.length);
+    expect(existing.map(({ name }) => name).toSorted()).toEqual(
+      [...PUBLISHED_TABLES].toSorted()
+    );
+    expect(tables.filter(({ hasKey }) => !hasKey)).toEqual([]);
+
+    for (const name of SETTINGS_TABLES) {
+      expect(tables.find((table) => table.name === name)?.triggers).toEqual([
+        `TRG_${name}_settings_change_row`,
+        `TRG_${name}_settings_change_truncate`
+      ]);
+    }
+  });
+
+  it('lets the replication role only read the published tables, and publishes from no server that holds a regional database', async () => {
+    const privileges = await topology.settings.query<
+      Array<{ table: string; privilege: string }>
+    >(
+      `SELECT c."relname" AS "table", p."privilege"
+       FROM "pg_class" c
+       JOIN "pg_namespace" n ON n."oid" = c."relnamespace"
+       CROSS JOIN (VALUES ('SELECT'), ('INSERT'), ('UPDATE'), ('DELETE'), ('TRUNCATE')) AS p("privilege")
+       WHERE c."relkind" = 'r' AND n."nspname" NOT IN ('pg_catalog', 'information_schema')
+         AND has_table_privilege($1, c."oid", p."privilege")`,
+      [REPLICATION_ROLE]
+    );
+    const [role] = await topology.settings.query<
+      Array<{ superuser: boolean; bypass: boolean }>
+    >(
+      'SELECT "rolsuper" AS "superuser", "rolbypassrls" AS "bypass" FROM "pg_roles" WHERE "rolname" = $1',
+      [REPLICATION_ROLE]
+    );
+
+    expect(
+      privileges
+        .map(({ table, privilege }) => `${privilege} ${table}`)
+        .toSorted()
+    ).toEqual(PUBLISHED_TABLES.map((table) => `SELECT ${table}`).toSorted());
+    expect(role).toEqual({ superuser: false, bypass: false });
+
+    // A role with REPLICATION reads the changes of every table of its server
+    // through a slot with the test_decoding plugin.
+    const home = topology.pools[HOME_DATA_REGION].admin;
+
+    await expect(
+      publishSettings(
+        { regional: home, settings: home },
+        { password: 'not-used' }
+      )
+    ).rejects.toThrow(
+      'The settings can be published only from a Postgres server that holds no regional database'
+    );
+  });
+
+  it.each([...OTHER_REGIONS])(
+    'lets the settings role write no table of the settings replica of %s',
+    async (region) => {
+      const writable = await withReplica(region, (replica) =>
+        replica.query<Array<{ name: string }>>(
+          `SELECT "tablename" AS "name" FROM "pg_tables"
+           WHERE "schemaname" = $1
+             AND has_table_privilege($2, format('%I.%I', "schemaname", "tablename"), 'INSERT, UPDATE, DELETE, TRUNCATE')`,
+          [SETTINGS_SCHEMA, SOURCE_ROLES.settings.role]
+        )
+      );
+
+      expect(writable).toEqual([]);
+    }
+  );
+
+  it.each([...OTHER_REGIONS])(
+    'refuses to boot the pool of %s while its replica lacks a migration of its build',
+    async (region) => {
+      const last = settingsMigrations().at(-1)?.name ?? '';
+      const applied = () =>
+        withReplica(region, async (replica) => {
+          const rows = await replica.query<unknown[]>(
+            `SELECT 1 FROM "${SETTINGS_MIGRATIONS_TABLE}" WHERE "name" = $1`,
+            [last]
+          );
+
+          return rows.length > 0;
+        });
+      const [row] = await topology.settings.query<
+        Array<{ id: number; timestamp: string }>
+      >(
+        `SELECT "id", "timestamp" FROM "${SETTINGS_MIGRATIONS_TABLE}" WHERE "name" = $1`,
+        [last]
+      );
+
+      await topology.settings.query(
+        `DELETE FROM "${SETTINGS_MIGRATIONS_TABLE}" WHERE "name" = $1`,
+        [last]
+      );
+
+      try {
+        await waitUntil(
+          'the replica loses the migration',
+          async () => ((await applied()) ? null : true),
+          APPLY_WAIT
+        );
+        await expect(topology.boot(region)).rejects.toThrow(
+          `The settings schema is older than this build. Not applied: ${last}.`
+        );
+      } finally {
+        await topology.settings.query(
+          `INSERT INTO "${SETTINGS_MIGRATIONS_TABLE}" ("id", "timestamp", "name") VALUES ($1, $2, $3)`,
+          [row.id, row.timestamp, last]
+        );
+      }
+
+      await waitUntil(
+        'the replica gets the migration',
+        async () => ((await applied()) ? true : null),
+        APPLY_WAIT
+      );
+      await expect(topology.boot(region)).resolves.toBeUndefined();
+    },
+    120000
+  );
+
+  it.each([...OTHER_REGIONS])(
+    'refuses to boot the pool of %s on a primary that does not publish a table of its build, and copies that table after the home pool publishes it',
+    async (region) => {
+      const table = `"${SETTINGS_SCHEMA}"."region_registry"`;
+
+      await topology.settings.query(
+        `ALTER PUBLICATION "${SETTINGS_PUBLICATION}" DROP TABLE ${table}`
+      );
+      await withReplica(region, (replica) =>
+        replica.query(
+          `ALTER SUBSCRIPTION "${settingsSubscription(region)}" REFRESH PUBLICATION`
+        )
+      );
+      await expect(topology.boot(region)).rejects.toThrow(
+        'The settings primary does not publish: region_registry.'
+      );
+
+      await topology.boot(HOME_DATA_REGION);
+      await topology.settings.query(
+        `INSERT INTO ${table} ("region", "public") VALUES ('probe', false)`
+      );
+
+      try {
+        await topology.boot(region);
+
+        // The boot waits for the copy of the table.
+        await expect(
+          withReplica(region, (replica) =>
+            replica.query(`SELECT "region", "public" FROM ${table}`)
+          )
+        ).resolves.toEqual([{ region: 'probe', public: false }]);
+      } finally {
+        await topology.settings.query(
+          `DELETE FROM ${table} WHERE "region" = 'probe'`
+        );
+      }
+    },
+    120000
+  );
+
+  it.each([...OTHER_REGIONS])(
+    'leaves an empty schema when the replica of %s cannot subscribe, and names no password',
+    async (region) => {
+      await withNewReplicaDatabase(region, async (settings) => {
+        const failed = await ensureSettingsReplica(settings, {
+          region,
+          primaryUrl: 'postgresql://app_replication:wrong-secret@127.0.0.1:1/db'
+        }).then(
+          () => null,
+          (error: unknown) => error
+        );
+
+        expect(failed).toBeInstanceOf(Error);
+        expect((failed as Error).message).toContain(
+          'Cannot subscribe to the settings primary'
+        );
+        expect(inspect(failed, { depth: null })).not.toContain('wrong-secret');
+        await expect(
+          settings.query(
+            'SELECT "tablename" FROM "pg_tables" WHERE "schemaname" = $1',
+            [SETTINGS_SCHEMA]
+          )
+        ).resolves.toEqual([]);
+      });
+    },
+    60000
+  );
+
+  it.each([...OTHER_REGIONS])(
+    'refuses to create a replica of %s in a schema that holds tables',
+    async (region) => {
+      const home = new DataSource(topologySettingsOptions());
+
+      await home.initialize();
+
+      try {
+        const before = await home.query<unknown[]>('SELECT 1 FROM "roles"');
+
+        // A pool of another region that points at the primary by mistake.
+        await expect(
+          ensureSettingsReplica(home, {
+            region,
+            primaryUrl: 'postgresql://unused'
+          })
+        ).rejects.toThrow(
+          'a replica of the settings is created only in an empty schema'
+        );
+        expect(before.length).toBeGreaterThan(0);
+        await expect(
+          home.query<unknown[]>('SELECT 1 FROM "roles"')
+        ).resolves.toHaveLength(before.length);
+      } finally {
+        await home.destroy();
+      }
+    }
+  );
 
   it('refuses to boot the pool of another region on settings older than its build, until the home pool migrates them', async () => {
     const build = settingsMigrations().map(({ name }) => name);
@@ -712,6 +1008,8 @@ runWithRedis('the regions topology (e2e)', () => {
     } = created.body as { id: string; rules: Array<{ id: string }> };
 
     expect(created.status).toBe(201);
+    // A pool deletes a member row whose rule its replica does not hold.
+    await waitUntilApplied(await settingsVersion());
 
     // The home pool writes the member row of its own region. No route writes
     // the members through the pool of another region yet, so the test writes
@@ -851,4 +1149,73 @@ runWithRedis('the regions topology (e2e)', () => {
       )
     );
   }, 120000);
+
+  it('keeps every other pool serving while the settings primary is down, starts a node there, and applies a later change when it returns', async () => {
+    const adminToken = await signInAdministrator();
+    const { roleId, permissionId } = await createReaderRole(adminToken);
+    const holder = await seedAccount([roleId]);
+    const tokens = {} as Record<DataRegion, string>;
+
+    await whileSettingsPrimaryIsDown(async () => {
+      // The outage is real: the home pool cannot read its settings.
+      await expect(
+        api(HOME_DATA_REGION, '/roles', { token: adminToken })
+      ).resolves.toMatchObject({ status: 500 });
+
+      for (const region of OTHER_REGIONS) {
+        tokens[region] = await signIn(region, holder);
+
+        for (const _node of topology.pools[region].nodes) {
+          await expect(
+            api(region, '/roles', { token: tokens[region] })
+          ).resolves.toMatchObject({ status: 200 });
+        }
+
+        await topology.boot(region);
+
+        const node = await topology.startNode(region);
+
+        try {
+          const { status } = await fetch(
+            `http://127.0.0.1:${node.port}/api/v1/roles`,
+            { headers: { authorization: `Bearer ${tokens[region]}` } }
+          );
+
+          expect(status).toBe(200);
+        } finally {
+          await stopServer(node);
+        }
+      }
+    });
+
+    const revoked = await waitUntil(
+      'the home pool writes the settings again',
+      async () => {
+        const answer = await api(
+          HOME_DATA_REGION,
+          `/roles/${roleId}/permissions/${permissionId}`,
+          { method: 'DELETE', token: adminToken }
+        );
+
+        return answer.status === 500 ? null : answer;
+      },
+      APPLY_WAIT
+    );
+
+    expect(revoked.status).toBe(200);
+
+    for (const region of OTHER_REGIONS) {
+      await waitUntil(
+        `the pool of ${region} refuses the revoked grant`,
+        async () => {
+          const { status } = await api(region, '/roles', {
+            token: tokens[region]
+          });
+
+          return status === 403 ? status : null;
+        },
+        APPLY_WAIT
+      );
+    }
+  }, 180000);
 });

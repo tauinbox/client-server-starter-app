@@ -18,6 +18,8 @@ npm run start:dev          # Dev server at http://localhost:3000
 `server/docker-compose.yml` is the local **dev** stack. It holds Postgres on `:5432`, Redis on
 `:6379`, and Mailpit with SMTP on `:1025` and a UI on `:8025`. `redis-full` on `:6380` is a Redis
 with an 8 MB `maxmemory` and `noeviction` for one e2e suite only (`REDIS_FULL_URL`).
+`postgres-settings` on `:5433` is a Postgres with `wal_level=logical`, also for one e2e suite only
+(`E2E_SETTINGS_PORT`).
 
 That file is different from the `docker-compose.yml` file in the root of the repository. The root
 file is the **production** deployment, and you must not run it locally.
@@ -114,6 +116,8 @@ Copy `.env.example` to `.env`, and then configure it:
 | `DB_REGIONAL_PASSWORD` | `regional-password` | Necessary. The password of the login role `app_regional` of the regional data source, which reads and writes only the regional schema. The boot steps (and `npm run migrations:run`) create the role and set the password |
 | `DB_SETTINGS_PASSWORD` | `settings-password` | Necessary. The password of the login role `app_settings` of the settings data source, which reads and writes only the `settings` schema |
 | `SETTINGS_DB_HOST`, `SETTINGS_DB_PORT`, `SETTINGS_DB_NAME`, `SETTINGS_DB_USER`, `SETTINGS_DB_PASSWORD` | - | Optional. The database of the settings data source and its administrator login (`settingsConnection` of `src/postgres.config.ts`). Each key that is not set takes the `DB_*` value, so with none of them both data sources use one database in two schemas, as production does. `npm run db:create-settings` creates the database of `SETTINGS_DB_NAME` for a test run; the CI server job runs the e2e on such a database |
+| `SETTINGS_REPLICATION_PASSWORD` | - | Optional, the home pool only (`src/settings-replication.ts`). The boot steps create the role `app_replication` with this password and the publication `app_settings`. They refuse it while the regional database is on the same Postgres server, because a replication role can read every change of its server through a logical slot. The entrypoint starts the server without it |
+| `SETTINGS_PRIMARY_URL` | - | Optional, a pool of another region only. The boot steps create a read-only replica of the settings in the database of `SETTINGS_DB_*`, which subscribes to this `postgresql://` URL, and wait until it is complete. The settings schema must be empty before the first start. Outside `ENVIRONMENT=local` the URL must set `sslmode=verify-full`. The entrypoint starts the server without it |
 | `DB_SCHEMA` | `public` | The schema of the regional tables. The settings tables are in the `settings` schema |
 | `DB_LOGGING` | `["warn","error","slow"]` | TypeORM logging levels. The value `"slow"` logs a query that takes more than `DB_SLOW_QUERY_THRESHOLD` |
 | `DB_SLOW_QUERY_THRESHOLD` | `200` | Slow query threshold in milliseconds |
@@ -150,6 +154,7 @@ Copy `.env.example` to `.env`, and then configure it:
 | `REDIS_URL` | - | Redis connection URL. Necessary in production: `main.ts` refuses to start a production process without it (`assertProductionRedis`), because each node keeps its single-use ledgers, attempt counters, rate limits, cache versions and SSE registry in Redis. Optional in the other environments, where the server keeps that state in the memory of the process |
 | `E2E_REDIS_DB` | `15` | For a test only. `npm run test:e2e` uses this logical Redis database, and it clears the database before each run. The value must not be `0`. Refer to [E2E Tests](#e2e-tests-jest) |
 | `REDIS_FULL_URL` | - | For a test only. `test/redis-full.e2e-spec.ts` fills this Redis to its `maxmemory` and clears it with `FLUSHALL`, so it must be a Redis of its own (`redis-full` of `server/docker-compose.yml`, `redis://localhost:6380`). The suite skips without it |
+| `E2E_SETTINGS_PORT` | - | For a test only. The port of the Postgres server of the settings primary of `test/region-topology.e2e-spec.ts` on `DB_HOST` (`postgres-settings` of `server/docker-compose.yml`, `5433`). The server of the replicas connects to it by the container name `postgres-settings`. The suite skips without it |
 | `AUDIT_LOG_RETENTION_DAYS` | `90` | Days to keep an audit log entry before the nightly deletion |
 | `CAPTCHA_PROVIDER` | - | The CAPTCHA vendor of this cell: `turnstile`, or empty for no CAPTCHA. The boot is refused when a key of the selected vendor is empty, and when a key of a vendor that is not selected is set. Turnstile receives the IP of the caller, thus it runs only in an `intl` cell. Refer to [Enabling CAPTCHA in production](#enabling-captcha-in-production) |
 | `TURNSTILE_SITE_KEY` | - | Cloudflare Turnstile site key, which is public. Necessary when `CAPTCHA_PROVIDER` is `turnstile` |
@@ -3002,6 +3007,9 @@ skips, because a skip there means that the suites did not see Redis. The step al
 `REDIS_FULL_URL` to a second Redis with an 8 MB `maxmemory` and `noeviction`, which
 `redis-full.e2e-spec.ts` fills to show how the server answers when Redis refuses writes. Locally,
 start `redis-full` of `server/docker-compose.yml` and set `REDIS_FULL_URL=redis://localhost:6380`.
+The step also sets `E2E_SETTINGS_PORT` to a second Postgres with `wal_level=logical`, the settings
+primary of `region-topology.e2e-spec.ts`. Locally, start `postgres-settings` and set
+`E2E_SETTINGS_PORT=5433`.
 
 ## Shared Module
 
