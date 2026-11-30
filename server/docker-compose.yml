@@ -5,7 +5,7 @@
 # ports and pin different settings). Run the API itself on the host with
 # `npm run start:dev`; it connects to these services on localhost.
 #
-#   docker compose up -d            # start all three
+#   docker compose up -d            # start all of them
 #   docker compose down             # stop them (add -v to wipe the DB volume)
 #
 # Variable defaults below fall back to the values in server/.env.example, so the
@@ -30,6 +30,26 @@ services:
     healthcheck:
       test:
         ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres} -d ${DB_NAME:-my-db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  # A second Postgres server, the settings primary of the region topology of the
+  # e2e suite: a replica of the settings subscribes to it from the server above.
+  # It holds no development data. A slot that a killed run leaves behind keeps
+  # at most 256 MB of WAL.
+  postgres-settings:
+    container_name: postgres_settings_container
+    image: postgres:18-alpine
+    command: ["postgres", "-c", "wal_level=logical", "-c", "max_slot_wal_keep_size=256MB"]
+    environment:
+      POSTGRES_USER: ${DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-password}
+    ports:
+      - "5433:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-postgres}"]
       interval: 10s
       timeout: 5s
       retries: 5

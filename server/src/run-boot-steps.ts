@@ -7,18 +7,20 @@ import {
 } from './common/utils/pool-lock.util';
 import {
   grantSourceRole,
+  SETTINGS_MIGRATIONS_TABLE,
   SETTINGS_SCHEMA,
   sourceLogin,
   sourceSchema,
+  type SourceAccess,
   type SourceKind
 } from './database-roles';
 import {
   dataRegionFromEnv,
   runMigrationSets,
-  SETTINGS_MIGRATIONS_TABLE,
   withMigrationSources,
   type MigrationSources
 } from './migration-sets';
+import { publishSettings, replicationConfig } from './settings-replication';
 
 dotenv.config();
 
@@ -46,9 +48,10 @@ export async function runBootSteps(
 
 /**
  * The migration step of the boot, also run by `npm run migrations:run`: the
- * migrations, then the role of each data source. A missing role password
- * stops the step before the first migration: a rollback to the previous
- * build then finds the schema that it knows.
+ * migrations (or the replica of the settings), then the role of each data
+ * source, then the publication of the settings. A missing role password or a
+ * bad replication value stops the step before the first migration: a rollback
+ * to the previous build then finds the schema that it knows.
  */
 export async function migrateAndReport(
   sources: MigrationSources,
@@ -56,9 +59,16 @@ export async function migrateAndReport(
   env: Readonly<Record<string, string | undefined>> = process.env
 ): Promise<void> {
   const passwords = sourcePasswords(env);
-  const { applied } = await runMigrationSets(sources, region);
+  const { publishPassword, primaryUrl } = replicationConfig(region, env);
+  const { applied } = await runMigrationSets(sources, region, { primaryUrl });
 
-  await grantSourceRoles(sources, passwords);
+  await grantSourceRoles(sources, passwords, {
+    settingsAccess: primaryUrl === null ? 'write' : 'read'
+  });
+
+  if (publishPassword !== null) {
+    await publishSettings(sources, { password: publishPassword });
+  }
 
   console.log(
     applied.length === 0
@@ -82,34 +92,27 @@ export function sourcePasswords(
 /** Creates or updates the role of each data source on its database. */
 export async function grantSourceRoles(
   sources: MigrationSources,
-  passwords: Record<SourceKind, string>
+  passwords: Record<SourceKind, string>,
+  { settingsAccess }: { settingsAccess: SourceAccess }
 ): Promise<void> {
   const regionalSchema = sourceSchema(sources.regional);
 
-  for (const [kind, source, schema, otherSchema, migrationsTable] of [
-    [
-      'regional',
-      sources.regional,
-      regionalSchema,
-      SETTINGS_SCHEMA,
-      'migrations'
-    ],
-    [
-      'settings',
-      sources.settings,
-      SETTINGS_SCHEMA,
-      regionalSchema,
-      SETTINGS_MIGRATIONS_TABLE
-    ]
-  ] as const) {
-    await grantSourceRole(source, {
-      kind,
-      password: passwords[kind],
-      schema,
-      otherSchema,
-      migrationsTable
-    });
-  }
+  await grantSourceRole(sources.regional, {
+    kind: 'regional',
+    password: passwords.regional,
+    schema: regionalSchema,
+    otherSchema: SETTINGS_SCHEMA,
+    migrationsTable: 'migrations',
+    access: 'write'
+  });
+  await grantSourceRole(sources.settings, {
+    kind: 'settings',
+    password: passwords.settings,
+    schema: SETTINGS_SCHEMA,
+    otherSchema: regionalSchema,
+    migrationsTable: SETTINGS_MIGRATIONS_TABLE,
+    access: settingsAccess
+  });
 }
 
 async function main(): Promise<void> {

@@ -141,7 +141,7 @@ flowchart LR
   b_server_ctx -->|"COPY server/docker-entrypoint.sh"| b_server_runner
   b_server_image["image of service server<br/>compose: ${SERVER_IMAGE:-nexus-server:latest}<br/>pushed to ghcr.io/#lt;OWNER#gt;/nexus-server<br/>runs as node"]
   b_server_runner --> b_server_image
-  b_server_image_entry["entrypoint at container start<br/>1. node dist/server/src/run-boot-steps.js<br/>2. exec env -u DB_PASSWORD node dist/server/src/main"]
+  b_server_image_entry["entrypoint at container start<br/>1. node dist/server/src/run-boot-steps.js<br/>2. exec env -u DB_PASSWORD -u SETTINGS_DB_PASSWORD -u SETTINGS_REPLICATION_PASSWORD -u SETTINGS_PRIMARY_URL node dist/server/src/main"]
   b_server_image -.-> b_server_image_entry
   b_client_ctx[/"build context .<br/>Dockerfile client/Dockerfile"/]
   subgraph b_client["client/Dockerfile"]
@@ -329,6 +329,7 @@ flowchart LR
   dev_client -.->|"or http://localhost:3000"| dev_mock
   subgraph devcompose["server/docker-compose.yml: backing services"]
     dev_postgres["postgres<br/>postgres:18-alpine<br/>localhost:5432 to 5432"]
+    dev_postgres_settings["postgres-settings<br/>postgres:18-alpine<br/>localhost:5433 to 5432"]
     dev_redis["redis<br/>redis:7.4-alpine<br/>localhost:6379 to 6379"]
     dev_redis_full["redis-full<br/>redis:7.4-alpine<br/>localhost:6380 to 6379"]
     dev_mailpit["mailpit<br/>axllent/mailpit:v1.30.0<br/>localhost:1025 to 1025, localhost:8025 to 8025"]
@@ -339,6 +340,7 @@ flowchart LR
   dev_server -->|"SMTP_PORT=1025"| dev_mailpit
   subgraph ci_server_tests["CI job Server – Tests & Build (.github/workflows/ci.yml)"]
     ci_server_tests_postgres["docker run postgres<br/>postgres:18-alpine<br/>-p 5432:5432"]
+    ci_server_tests_postgres_settings["docker run postgres-settings<br/>postgres:18-alpine<br/>-p 5433:5432"]
     ci_server_tests_mailpit["docker run mailpit<br/>axllent/mailpit:v1.30.0<br/>-p 1025:1025 -p 8025:8025"]
     ci_server_tests_redis["docker run redis<br/>redis:7.4-alpine<br/>-p 6379:6379"]
     ci_server_tests_redis_full["docker run redis-full<br/>redis:7.4-alpine<br/>-p 6380:6379"]

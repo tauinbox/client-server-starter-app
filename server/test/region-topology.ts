@@ -4,13 +4,14 @@ import {
   HOME_DATA_REGION,
   type DataRegion
 } from '@app/shared/constants';
-import { createSettingsSchema } from '../src/database-roles';
 import {
-  SETTINGS_MIGRATIONS_TABLE,
-  settingsMigrationOptions
-} from '../src/migration-sets';
+  createSettingsSchema,
+  SETTINGS_MIGRATIONS_TABLE
+} from '../src/database-roles';
 import { settingsMigrations } from '../src/postgres.config';
+import { REPLICATION_ROLE } from '../src/settings-replication';
 import { adminOptions } from './admin-data-source';
+import { waitUntil } from './eventually';
 import {
   flushRedisDatabase,
   readE2eRedisDb,
@@ -25,16 +26,21 @@ import {
 } from './server-process';
 
 /**
- * The CI topology of the regions: one settings database, and for each region
- * of `DATA_REGIONS` its own regional database and two processes of the built
- * server, as two nodes of one pool. Every pool reads the settings database
- * that the home pool writes, as with a replica after the split. No other suite
- * writes that database, so a test can count what one settings change does.
+ * The CI topology of the regions: one settings primary on a Postgres server of
+ * its own, and for each region of `DATA_REGIONS` its own regional database and
+ * two processes of the built server, as two nodes of one pool. The home pool
+ * writes the primary; each other pool reads its own replica, a logical
+ * subscription that its boot steps create. No other suite writes the primary,
+ * so a test can count what one settings change does.
  */
 export interface RegionTopology {
   pools: Readonly<Record<DataRegion, RegionPool>>;
-  /** An administrator data source of the settings database. */
+  /** An administrator data source of the settings primary. */
   settings: DataSource;
+  /** Runs the boot steps of the pool of a region again, as a new node does. */
+  boot: (region: DataRegion) => Promise<void>;
+  /** Starts one more node of the pool of a region; the caller stops it. */
+  startNode: (region: DataRegion) => Promise<ServerProcess>;
   stop: () => Promise<void>;
 }
 
@@ -48,23 +54,70 @@ export interface RegionPool {
 const NODE_NAMES = ['A', 'B'] as const;
 
 /**
- * True when a topology can run: a database server, and Redis, which a
- * production node refuses to start without.
+ * The name of the server of the settings primary on the network of the
+ * containers, where the Postgres server of a replica connects to it.
+ */
+const SETTINGS_SERVER = 'postgres-settings';
+
+const REPLICATION_PASSWORD = 'topology-replication';
+
+/**
+ * True when a topology can run: the server of the regional databases, the
+ * server of the settings primary, and Redis, which a production node refuses
+ * to start without.
  */
 export function topologyAvailable(): boolean {
-  return Boolean(process.env['DB_HOST']) && Boolean(readRedisUrl());
+  return (
+    Boolean(process.env['DB_HOST']) &&
+    Boolean(process.env['E2E_SETTINGS_PORT']) &&
+    Boolean(readRedisUrl())
+  );
 }
 
 function poolDatabase(region: DataRegion): string {
   return `${adminOptions('regional').database}_topology_${region}`;
 }
 
-/** The options of an administrator connection to the settings database of the topology. */
-export function topologySettingsOptions(): ReturnType<typeof adminOptions> {
-  const options = adminOptions('settings');
-
-  return { ...options, database: `${options.database}_topology_settings` };
+/** The keys of the server of the settings primary. */
+function settingsServer(): { host: string; port: number } {
+  return {
+    host: String(adminOptions('regional').host),
+    port: Number(process.env['E2E_SETTINGS_PORT'])
+  };
 }
+
+/** The options of an administrator connection to the settings primary. */
+export function topologySettingsOptions(): ReturnType<typeof adminOptions> {
+  const { database, username, password } = adminOptions('regional');
+
+  return {
+    ...adminOptions('settings'),
+    ...settingsServer(),
+    username,
+    password,
+    database: `${database}_topology_settings`
+  };
+}
+
+/** The options of an administrator connection to the settings replica of a pool. */
+export function replicaOptions(
+  region: DataRegion
+): ReturnType<typeof adminOptions> {
+  const { host, port, username, password } = adminOptions('regional');
+
+  return {
+    ...adminOptions('settings'),
+    host,
+    port,
+    username,
+    password,
+    database: `${topologySettingsOptions().database}_${region}`
+  };
+}
+
+const REPLICA_REGIONS = DATA_REGIONS.filter(
+  (region) => region !== HOME_DATA_REGION
+);
 
 /** The options of an administrator connection to the regional database of a pool. */
 export function poolAdminOptions(
@@ -87,14 +140,14 @@ function quoted(identifier: string): string {
   return `"${identifier.replaceAll('"', '""')}"`;
 }
 
-async function withServerAdmin<T>(
+type DatabaseOptions = ReturnType<typeof adminOptions>;
+
+/** Runs `run` on an administrator connection to `database` of the server of `options`. */
+async function withDatabase<T>(
+  { options, database }: { options: DatabaseOptions; database: string },
   run: (admin: DataSource) => Promise<T>
 ): Promise<T> {
-  const admin = new DataSource({
-    ...adminOptions('regional'),
-    database: 'postgres',
-    entities: []
-  });
+  const admin = new DataSource({ ...options, database, entities: [] });
 
   await admin.initialize();
 
@@ -105,10 +158,136 @@ async function withServerAdmin<T>(
   }
 }
 
-function dropDatabases(names: readonly string[]): Promise<void> {
-  return withServerAdmin(async (admin) => {
-    for (const name of names) {
-      await admin.query(`DROP DATABASE IF EXISTS ${quoted(name)} WITH (FORCE)`);
+/** Runs `run` beside the database of `options`, on its server. */
+function withServerOf<T>(
+  options: DatabaseOptions,
+  run: (server: DataSource, name: string) => Promise<T>
+): Promise<T> {
+  return withDatabase({ options, database: 'postgres' }, (server) =>
+    run(server, String(options.database))
+  );
+}
+
+async function databaseExists(
+  server: DataSource,
+  name: string
+): Promise<boolean> {
+  const rows = await server.query<unknown[]>(
+    'SELECT 1 FROM "pg_database" WHERE "datname" = $1',
+    [name]
+  );
+
+  return rows.length > 0;
+}
+
+/**
+ * Drops a database with its subscriptions, which detach from their slots
+ * first, and then its own replication slots: either of them blocks the drop.
+ */
+function dropDatabase(options: DatabaseOptions): Promise<void> {
+  return withServerOf(options, async (server, name) => {
+    if (!(await databaseExists(server, name))) return;
+
+    await server.query(`ALTER DATABASE ${quoted(name)} ALLOW_CONNECTIONS true`);
+    await withDatabase({ options, database: name }, async (admin) => {
+      const subscriptions = await admin.query<Array<{ name: string }>>(
+        `SELECT s."subname" AS "name" FROM "pg_subscription" s
+         JOIN "pg_database" d ON d."oid" = s."subdbid"
+         WHERE d."datname" = current_database()`
+      );
+
+      for (const subscription of subscriptions) {
+        const own = quoted(subscription.name);
+
+        await admin.query(`ALTER SUBSCRIPTION ${own} DISABLE`);
+        await admin.query(`ALTER SUBSCRIPTION ${own} SET (slot_name = NONE)`);
+        await admin.query(`DROP SUBSCRIPTION ${own}`);
+      }
+    });
+    await waitUntil(`the slots of ${name} are free`, async () => {
+      const slots = await server.query<Array<{ pid: number | null }>>(
+        `SELECT "active_pid" AS "pid" FROM "pg_replication_slots" WHERE "database" = $1`,
+        [name]
+      );
+
+      for (const { pid } of slots) {
+        if (pid !== null) {
+          await server.query('SELECT pg_terminate_backend($1)', [pid]);
+        }
+      }
+
+      return slots.every(({ pid }) => pid === null) || null;
+    });
+    await server.query(
+      'SELECT pg_drop_replication_slot("slot_name") FROM "pg_replication_slots" WHERE "database" = $1',
+      [name]
+    );
+    await server.query(`DROP DATABASE ${quoted(name)} WITH (FORCE)`);
+  });
+}
+
+function createDatabase(options: DatabaseOptions): Promise<void> {
+  return withServerOf(options, async (server, name) => {
+    await server.query(`CREATE DATABASE ${quoted(name)}`);
+  });
+}
+
+/**
+ * Runs `run` on a new database beside the replicas, as the administrator of
+ * the settings of a pool that has no replica yet, and drops it.
+ */
+export async function withNewReplicaDatabase<T>(
+  region: DataRegion,
+  run: (settings: DataSource) => Promise<T>
+): Promise<T> {
+  const replica = replicaOptions(region);
+  const options = { ...replica, database: `${replica.database}_new` };
+
+  await dropDatabase(options);
+  await createDatabase(options);
+
+  const settings = new DataSource({
+    ...options,
+    migrationsTableName: SETTINGS_MIGRATIONS_TABLE,
+    migrations: settingsMigrations()
+  });
+
+  try {
+    await settings.initialize();
+    await createSettingsSchema(settings);
+
+    return await run(settings);
+  } finally {
+    if (settings.isInitialized) await settings.destroy();
+
+    await dropDatabase(options);
+  }
+}
+
+/**
+ * Runs `run` while the settings primary takes no connection: it closes each
+ * one, the ones of the home pool and of the replication included.
+ */
+export async function whileSettingsPrimaryIsDown(
+  run: () => Promise<void>
+): Promise<void> {
+  const options = topologySettingsOptions();
+
+  await withServerOf(options, async (server, name) => {
+    await server.query(
+      `ALTER DATABASE ${quoted(name)} ALLOW_CONNECTIONS false`
+    );
+
+    try {
+      await server.query(
+        'SELECT pg_terminate_backend("pid") FROM "pg_stat_activity" WHERE "datname" = $1',
+        [name]
+      );
+      await run();
+    } finally {
+      await server.query(
+        `ALTER DATABASE ${quoted(name)} ALLOW_CONNECTIONS true`
+      );
     }
   });
 }
@@ -116,12 +295,45 @@ function dropDatabases(names: readonly string[]): Promise<void> {
 /** The origin of the SPA that every pool of the topology serves. */
 export const TOPOLOGY_SPA_ORIGIN = 'https://app.example.com';
 
+/** The settings database of a pool: the primary at home, else its replica. */
+function settingsEnv(options: DatabaseOptions): Record<string, string> {
+  return {
+    SETTINGS_DB_HOST: String(options.host),
+    SETTINGS_DB_PORT: String(options.port),
+    SETTINGS_DB_NAME: String(options.database),
+    SETTINGS_DB_USER: String(options.username),
+    SETTINGS_DB_PASSWORD: String(options.password)
+  };
+}
+
+/** The connection of the Postgres server of a replica to the primary. */
+function primaryUrl(): string {
+  const { database } = topologySettingsOptions();
+
+  return `postgresql://${REPLICATION_ROLE}:${REPLICATION_PASSWORD}@${SETTINGS_SERVER}:5432/${database}`;
+}
+
+/** The environment of the boot steps of a pool. */
+function bootEnv(region: DataRegion): Record<string, string> {
+  return {
+    ...poolEnv(region),
+    // The containers of the test serve no TLS, which only `local` accepts.
+    ENVIRONMENT: 'local',
+    SETTINGS_REPLICATION_PASSWORD: REPLICATION_PASSWORD,
+    SETTINGS_PRIMARY_URL: primaryUrl()
+  };
+}
+
 /** The environment of each node of a pool: its region and its databases. */
 function poolEnv(region: DataRegion): Record<string, string> {
   return {
     DATA_REGION: region,
     DB_NAME: poolDatabase(region),
-    SETTINGS_DB_NAME: String(topologySettingsOptions().database),
+    ...settingsEnv(
+      region === HOME_DATA_REGION
+        ? topologySettingsOptions()
+        : replicaOptions(region)
+    ),
     REDIS_URL: poolRedisUrl(region),
     CLIENT_URL: `${TOPOLOGY_SPA_ORIGIN}/`,
     // Production sets no CORS_ORIGINS, and a local .env must not hide that.
@@ -167,28 +379,26 @@ export interface OlderSettings {
 
 /**
  * Runs `run` on a settings database of its own, which the settings migrations
- * of the build except the last one built, and drops it. The topology must
- * run, because the boot steps use the regional databases of its pools.
+ * of the build except the last one built, and drops it. Each pool reads it
+ * with no replica. The topology must run, because the boot steps use the
+ * regional databases of its pools.
  */
 export async function withOlderSettings<T>(
   run: (older: OlderSettings) => Promise<T>
 ): Promise<T> {
-  const options = settingsMigrationOptions();
-  const database = `${options.database}_topology_older`;
+  const primary = topologySettingsOptions();
+  const options = { ...primary, database: `${primary.database}_older` };
   const migrations = settingsMigrations();
   const last = migrations.at(-1);
 
   if (!last) throw new Error('the settings set has no migration');
 
-  await dropDatabases([database]);
-  await withServerAdmin((admin) =>
-    admin.query(`CREATE DATABASE ${quoted(database)}`)
-  );
+  await dropDatabase(options);
+  await createDatabase(options);
 
   const settings = new DataSource({
     ...options,
-    database,
-    logging: false,
+    migrationsTableName: SETTINGS_MIGRATIONS_TABLE,
     migrations: migrations.slice(0, -1)
   });
 
@@ -200,7 +410,11 @@ export async function withOlderSettings<T>(
     return await run({
       missing: last.name,
       boot: (region) =>
-        runBootSteps({ ...poolEnv(region), SETTINGS_DB_NAME: database }),
+        runBootSteps({
+          ...bootEnv(region),
+          ...settingsEnv(options),
+          SETTINGS_PRIMARY_URL: ''
+        }),
       applied: async () => {
         const rows = await settings.query<Array<{ name: string }>>(
           `SELECT "name" FROM ${quoted(SETTINGS_MIGRATIONS_TABLE)} ORDER BY "id"`
@@ -212,27 +426,27 @@ export async function withOlderSettings<T>(
   } finally {
     if (settings.isInitialized) await settings.destroy();
 
-    await dropDatabases([database]);
+    await dropDatabase(options);
   }
 }
 
 /**
- * Creates the settings database and the regional database of each region,
- * and starts the pools as a deploy does: the home pool first, because only it
- * runs the settings set and writes the resources, then the other pools.
+ * Creates the settings primary, the replica of each other region and the
+ * regional database of each region, and starts the pools as a deploy does: the
+ * home pool first, because only it runs the settings set, writes the resources
+ * and publishes the settings, then the other pools.
  */
 export async function startRegionTopology(): Promise<RegionTopology> {
+  // The replicas go first in a drop: a primary has their slots.
   const databases = [
-    String(topologySettingsOptions().database),
-    ...DATA_REGIONS.map(poolDatabase)
+    ...REPLICA_REGIONS.map(replicaOptions),
+    topologySettingsOptions(),
+    ...DATA_REGIONS.map(poolAdminOptions)
   ];
 
-  await dropDatabases(databases);
-  await withServerAdmin(async (admin) => {
-    for (const name of databases) {
-      await admin.query(`CREATE DATABASE ${quoted(name)}`);
-    }
-  });
+  for (const database of databases) await dropDatabase(database);
+
+  for (const database of databases) await createDatabase(database);
 
   const pools = {} as Record<DataRegion, RegionPool>;
   const settings = new DataSource(topologySettingsOptions());
@@ -245,18 +459,15 @@ export async function startRegionTopology(): Promise<RegionTopology> {
 
     if (settings.isInitialized) await settings.destroy();
 
-    await dropDatabases(databases);
+    for (const database of databases) await dropDatabase(database);
   };
 
   try {
     await settings.initialize();
 
-    for (const region of [
-      HOME_DATA_REGION,
-      ...DATA_REGIONS.filter((other) => other !== HOME_DATA_REGION)
-    ]) {
+    for (const region of [HOME_DATA_REGION, ...REPLICA_REGIONS]) {
       await flushRedisDatabase(poolRedisUrl(region));
-      await runBootSteps(poolEnv(region));
+      await runBootSteps(bootEnv(region));
 
       const nodes = await startNodes(region);
       const admin = new DataSource(poolAdminOptions(region));
@@ -270,5 +481,12 @@ export async function startRegionTopology(): Promise<RegionTopology> {
     throw error;
   }
 
-  return { pools, settings, stop };
+  return {
+    pools,
+    settings,
+    boot: (region) => runBootSteps(bootEnv(region)),
+    startNode: (region) =>
+      startListeningServer(`one more node of ${region}`, poolEnv(region)),
+    stop
+  };
 }

@@ -7,6 +7,7 @@ import {
 } from '@app/shared/constants';
 import {
   createSettingsSchema,
+  SETTINGS_MIGRATIONS_TABLE,
   SETTINGS_SCHEMA,
   sourceSchema
 } from './database-roles';
@@ -16,13 +17,7 @@ import {
   settingsConnection,
   settingsMigrations
 } from './postgres.config';
-
-/**
- * The migrations table of the settings set. It is a settings table, so the
- * replica of the settings in each region also holds the version of the
- * settings schema.
- */
-export const SETTINGS_MIGRATIONS_TABLE = 'settings_migrations';
+import { ensureSettingsReplica } from './settings-replication';
 
 /** One data source of each migration set. */
 export interface MigrationSources {
@@ -89,11 +84,13 @@ export interface MigrationSetsResult {
  * Creates the settings schema, then runs the regional set, then the settings
  * set on the home pool only, then refuses a settings schema that is older
  * than this build. A non-home pool reads the settings schema that the home
- * pool migrated, so the home pool deploys first.
+ * pool migrated, so the home pool deploys first; with a `primaryUrl` it reads
+ * its own replica of the settings, which it creates when it is absent.
  */
 export async function runMigrationSets(
   sources: MigrationSources,
-  region: DataRegion
+  region: DataRegion,
+  { primaryUrl = null }: { primaryUrl?: string | null } = {}
 ): Promise<MigrationSetsResult> {
   await createSettingsSchema(sources.settings);
 
@@ -101,6 +98,8 @@ export async function runMigrationSets(
 
   if (writesSettings(region)) {
     applied.push(...(await sources.settings.runMigrations()));
+  } else if (primaryUrl !== null) {
+    await ensureSettingsReplica(sources.settings, { region, primaryUrl });
   }
 
   await assertSettingsSchemaCurrent(sources.settings);
