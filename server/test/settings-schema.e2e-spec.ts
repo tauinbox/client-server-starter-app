@@ -1,18 +1,21 @@
 import { DataSource, MigrationInterface } from 'typeorm';
 import { DATA_REGIONS, HOME_DATA_REGION } from '@app/shared/constants';
+import { SETTINGS_SCHEMA } from '../src/database-roles';
 import { postgresConfig } from '../src/postgres.config';
 import {
   runMigrationSets,
+  SETTINGS_MIGRATIONS_TABLE,
   settingsMigrationOptions,
   type MigrationSources
 } from '../src/migration-sets';
+import { withAdminDataSource } from './admin-data-source';
 
 // Runs only when DB_HOST is set: CI provides Postgres.
 const runWithInfra = process.env['DB_HOST'] ? describe : describe.skip;
 
-// An own migrations table, so the probe does not touch the settings set of
-// the shared e2e database.
-const PROBE_TABLE = `settings_migrations_probe_${process.pid}`;
+// A database of this suite only: a table that it creates and drops in the
+// shared settings schema breaks a grant or a read of every table there.
+const PROBE_DATABASE = `settings_schema_probe_${process.pid}`;
 
 class SettingsSchemaProbe1999999999998 implements MigrationInterface {
   name = 'SettingsSchemaProbe1999999999998';
@@ -25,20 +28,25 @@ class SettingsSchemaProbe1999999999998 implements MigrationInterface {
 const OTHER_REGION = DATA_REGIONS.find((region) => region !== HOME_DATA_REGION);
 
 runWithInfra('settings schema version of a pool (e2e)', () => {
+  const probe = { database: PROBE_DATABASE, logging: false } as const;
+
   let sources: MigrationSources;
 
   beforeAll(async () => {
+    await withAdminDataSource(
+      (admin) => admin.query(`CREATE DATABASE "${PROBE_DATABASE}"`),
+      { source: 'settings' }
+    );
     sources = {
       regional: new DataSource({
         ...postgresConfig(),
-        logging: false,
+        ...probe,
         migrations: []
       }),
       settings: new DataSource({
         ...settingsMigrationOptions(),
-        logging: false,
-        migrations: [SettingsSchemaProbe1999999999998],
-        migrationsTableName: PROBE_TABLE
+        ...probe,
+        migrations: [SettingsSchemaProbe1999999999998]
       })
     };
     await sources.regional.initialize();
@@ -46,12 +54,14 @@ runWithInfra('settings schema version of a pool (e2e)', () => {
   }, 60000);
 
   afterAll(async () => {
-    if (sources?.settings.isInitialized) {
-      await sources.settings.query(`DROP TABLE IF EXISTS "${PROBE_TABLE}"`);
-      await sources.settings.destroy();
+    for (const source of [sources?.settings, sources?.regional]) {
+      if (source?.isInitialized) await source.destroy();
     }
 
-    if (sources?.regional.isInitialized) await sources.regional.destroy();
+    await withAdminDataSource(
+      (admin) => admin.query(`DROP DATABASE IF EXISTS "${PROBE_DATABASE}"`),
+      { source: 'settings' }
+    );
   });
 
   it('refuses to start a non-home pool on an older settings schema, and runs no settings migration there', async () => {
@@ -65,7 +75,9 @@ runWithInfra('settings schema version of a pool (e2e)', () => {
 
     const [{ found }] = await sources.settings.query<
       Array<{ found: string | null }>
-    >('SELECT to_regclass($1) AS "found"', [`"${PROBE_TABLE}"`]);
+    >('SELECT to_regclass($1) AS "found"', [
+      `"${SETTINGS_SCHEMA}"."${SETTINGS_MIGRATIONS_TABLE}"`
+    ]);
 
     expect(found).toBeNull();
   });
