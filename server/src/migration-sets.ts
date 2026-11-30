@@ -17,7 +17,11 @@ import {
   settingsConnection,
   settingsMigrations
 } from './postgres.config';
-import { ensureSettingsReplica } from './settings-replication';
+import { migrationName } from './settings-migration';
+import {
+  contractSettingsReplica,
+  ensureSettingsReplica
+} from './settings-replication';
 
 /** One data source of each migration set. */
 export interface MigrationSources {
@@ -85,7 +89,9 @@ export interface MigrationSetsResult {
  * set on the home pool only, then refuses a settings schema that is older
  * than this build. A non-home pool reads the settings schema that the home
  * pool migrated, so the home pool deploys first; with a `primaryUrl` it reads
- * its own replica of the settings, which it creates when it is absent.
+ * its own replica of the settings, which it creates when it is absent, and
+ * runs the DDL of the settings set there: the expand part first, and the
+ * contract part only after the check.
  */
 export async function runMigrationSets(
   sources: MigrationSources,
@@ -104,6 +110,10 @@ export async function runMigrationSets(
 
   await assertSettingsSchemaCurrent(sources.settings);
 
+  if (!writesSettings(region) && primaryUrl !== null) {
+    await contractSettingsReplica(sources.settings);
+  }
+
   return { applied: applied.map(({ name }) => name) };
 }
 
@@ -115,9 +125,7 @@ export async function runMigrationSets(
 export async function assertSettingsSchemaCurrent(
   settings: DataSource
 ): Promise<void> {
-  const needed = settings.migrations.map(
-    (migration) => migration.name ?? migration.constructor.name
-  );
+  const needed = settings.migrations.map(migrationName);
 
   if (needed.length === 0) return;
 

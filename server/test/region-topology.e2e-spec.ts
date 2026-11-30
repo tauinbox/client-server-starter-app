@@ -35,6 +35,7 @@ import { FLAGS_BROADCAST_COALESCE_MS } from '../src/modules/feature-flags/listen
 import { FeatureFlagRuleUser } from '../src/modules/feature-flags/entities/feature-flag-rule-user.entity';
 import { UserRole } from '../src/modules/users/entities/user-role.entity';
 import { User } from '../src/modules/users/entities/user.entity';
+import { SettingsMigration } from '../src/settings-migration';
 import { type EventStream, openEventStream } from './event-stream';
 import { waitUntil } from './eventually';
 import { waitsOnLock } from './lock-wait';
@@ -48,6 +49,7 @@ import {
   topologySettingsOptions,
   whileSettingsPrimaryIsDown,
   withNewReplicaDatabase,
+  withNextBuild,
   withOlderSettings
 } from './region-topology';
 import { type ServerProcess, stopServer } from './server-process';
@@ -90,6 +92,44 @@ const OTHER_REGIONS = DATA_REGIONS.filter(
 );
 
 const OTHER_ORIGIN = 'https://other.app.example.com';
+
+/** A column that a later build adds to a published table, fills and tightens. */
+class AddProbeColumn1999999999990 extends SettingsMigration {
+  readonly name = 'AddProbeColumn1999999999990';
+
+  readonly expand = [
+    `ALTER TABLE "region_registry" ADD "probe" character varying(64) DEFAULT 'old'`
+  ];
+
+  readonly rows = [
+    `UPDATE "region_registry" SET "probe" = 'filled ' || "region"`
+  ];
+
+  readonly contract = [
+    'ALTER TABLE "region_registry" ALTER COLUMN "probe" SET NOT NULL'
+  ];
+
+  async down(): Promise<void> {}
+}
+
+/** The removal of that column in the build after it. */
+class DropProbeColumn1999999999991 extends SettingsMigration {
+  readonly name = 'DropProbeColumn1999999999991';
+
+  readonly expand = [
+    'ALTER TABLE "region_registry" ALTER COLUMN "probe" DROP NOT NULL',
+    'ALTER TABLE "region_registry" ALTER COLUMN "probe" DROP DEFAULT'
+  ];
+
+  readonly contract = ['ALTER TABLE "region_registry" DROP COLUMN "probe"'];
+
+  async down(): Promise<void> {}
+}
+
+const PROBE_MIGRATIONS = [
+  AddProbeColumn1999999999990,
+  DropProbeColumn1999999999991
+];
 
 // Each request sends its own client address, so the throttle of one request
 // does not reach the next one.
@@ -395,6 +435,123 @@ runWithRedis('the regions topology (e2e)', () => {
       return await run(replica);
     } finally {
       await replica.destroy();
+    }
+  }
+
+  /** The probe column of a database of the settings, or null when it is absent. */
+  async function probeColumn(
+    source: DataSource
+  ): Promise<{ nullable: boolean } | null> {
+    const rows = await source.query<Array<{ nullable: boolean }>>(
+      `SELECT "is_nullable" = 'YES' AS "nullable" FROM "information_schema"."columns"
+       WHERE "table_schema" = $1 AND "table_name" = 'region_registry' AND "column_name" = 'probe'`,
+      [SETTINGS_SCHEMA]
+    );
+
+    return rows.at(0) ?? null;
+  }
+
+  /** How many times the apply of the subscription of `region` failed. */
+  function applyErrors(region: DataRegion): Promise<number> {
+    return withReplica(region, async (replica) => {
+      const [{ errors }] = await replica.query<Array<{ errors: string }>>(
+        'SELECT "apply_error_count" AS "errors" FROM "pg_stat_subscription_stats" WHERE "subname" = $1',
+        [settingsSubscription(region)]
+      );
+
+      return Number(errors);
+    });
+  }
+
+  /** Writes a registry row on the primary, as a node of the home pool does. */
+  async function writeProbeRow(region: string): Promise<void> {
+    await topology.settings.query(
+      'INSERT INTO "region_registry" ("region", "public") VALUES ($1, false)',
+      [region]
+    );
+  }
+
+  /** The registry rows of a replica by region. */
+  function registryRows(
+    region: DataRegion
+  ): Promise<Array<Record<string, unknown>>> {
+    return withReplica(region, (replica) =>
+      replica.query('SELECT * FROM "region_registry" ORDER BY "region"')
+    );
+  }
+
+  /** Waits until the replica of each other region holds a registry row. */
+  async function waitUntilReplicated(row: string): Promise<void> {
+    for (const region of OTHER_REGIONS) {
+      await waitUntil(
+        `the replica of ${region} gets the row ${row}`,
+        async () =>
+          (await registryRows(region)).some((r) => r['region'] === row) || null,
+        APPLY_WAIT
+      );
+    }
+  }
+
+  /** Waits until each replica holds a migration name that the primary wrote. */
+  async function waitUntilMigrated(name: string): Promise<void> {
+    for (const region of OTHER_REGIONS) {
+      await waitUntil(
+        `the replica of ${region} gets the migration ${name}`,
+        () =>
+          withReplica(region, async (replica) => {
+            const rows = await replica.query<unknown[]>(
+              `SELECT 1 FROM "${SETTINGS_MIGRATIONS_TABLE}" WHERE "name" = $1`,
+              [name]
+            );
+
+            return rows.length > 0 || null;
+          }),
+        APPLY_WAIT
+      );
+    }
+  }
+
+  /**
+   * Removes what the probe migrations left. A failed test can leave a
+   * subscription stopped, so each replica first takes every row of the probe.
+   */
+  async function removeProbeMigrations(): Promise<void> {
+    const names = PROBE_MIGRATIONS.map(({ name }) => name);
+    const dropColumn =
+      'ALTER TABLE "region_registry" DROP COLUMN IF EXISTS "probe"';
+
+    for (const region of OTHER_REGIONS) {
+      await withReplica(region, async (replica) => {
+        for (const statement of [
+          'ALTER TABLE "region_registry" ADD COLUMN IF NOT EXISTS "probe" character varying(64)',
+          'ALTER TABLE "region_registry" ALTER COLUMN "probe" DROP NOT NULL'
+        ]) {
+          await replica.query(statement);
+        }
+
+        await replica.query(
+          'DELETE FROM "settings_replica_ddl" WHERE "name" = ANY ($1)',
+          [names]
+        );
+      });
+    }
+
+    await topology.settings.query(dropColumn);
+    await topology.settings.query(
+      `DELETE FROM "${SETTINGS_MIGRATIONS_TABLE}" WHERE "name" = ANY ($1)`,
+      [names]
+    );
+    await topology.settings.query(
+      `DELETE FROM "region_registry" WHERE "region" LIKE 'probe%'`
+    );
+
+    for (const region of OTHER_REGIONS) {
+      await waitUntil(
+        `the replica of ${region} loses the rows of the probe`,
+        async () => (await registryRows(region)).length === 0 || null,
+        APPLY_WAIT
+      );
+      await withReplica(region, (replica) => replica.query(dropColumn));
     }
   }
 
@@ -839,6 +996,141 @@ runWithRedis('the regions topology (e2e)', () => {
       for (const region of OTHER_REGIONS) await boot(region);
     });
   }, 120000);
+
+  it('migrates the settings with the subscriptions streaming: the replicas expand before the primary and contract after it', async () => {
+    const errorsBefore = new Map<DataRegion, number>();
+
+    for (const region of OTHER_REGIONS) {
+      errorsBefore.set(region, await applyErrors(region));
+    }
+
+    try {
+      await writeProbeRow('probe-old');
+      await waitUntilReplicated('probe-old');
+
+      await withNextBuild([AddProbeColumn1999999999990], async (next) => {
+        for (const region of OTHER_REGIONS) {
+          await expect(next.expand(region)).resolves.toEqual([
+            AddProbeColumn1999999999990.name
+          ]);
+          await expect(next.expand(region)).resolves.toEqual([]);
+          await expect(withReplica(region, probeColumn)).resolves.toEqual({
+            nullable: true
+          });
+        }
+
+        // The primary of the previous build still streams to the replicas.
+        await writeProbeRow('probe-expanded');
+        await waitUntilReplicated('probe-expanded');
+        await expect(probeColumn(topology.settings)).resolves.toBeNull();
+
+        for (const region of OTHER_REGIONS) {
+          await expect(next.migrate(region)).rejects.toThrow(
+            `Not applied: ${AddProbeColumn1999999999990.name}.`
+          );
+        }
+
+        await next.migrate(HOME_DATA_REGION);
+        await waitUntilMigrated(AddProbeColumn1999999999990.name);
+
+        for (const region of OTHER_REGIONS) {
+          // The subscription carried the rows that the migration wrote.
+          expect(
+            (await registryRows(region)).map(({ probe }) => probe)
+          ).toEqual(['filled probe-expanded', 'filled probe-old']);
+          await expect(withReplica(region, probeColumn)).resolves.toEqual({
+            nullable: true
+          });
+          await next.migrate(region);
+          await expect(withReplica(region, probeColumn)).resolves.toEqual({
+            nullable: false
+          });
+        }
+      });
+
+      await withNextBuild(PROBE_MIGRATIONS, async (next) => {
+        for (const region of OTHER_REGIONS) await next.expand(region);
+
+        await next.migrate(HOME_DATA_REGION);
+        await expect(probeColumn(topology.settings)).resolves.toBeNull();
+
+        // The replica still has the column that the primary dropped.
+        await writeProbeRow('probe-contracted');
+        await waitUntilReplicated('probe-contracted');
+        await waitUntilMigrated(DropProbeColumn1999999999991.name);
+
+        for (const region of OTHER_REGIONS) {
+          await expect(withReplica(region, probeColumn)).resolves.toEqual({
+            nullable: true
+          });
+          await next.migrate(region);
+          await expect(withReplica(region, probeColumn)).resolves.toBeNull();
+          await expect(next.migrate(region)).resolves.toEqual({ applied: [] });
+        }
+      });
+
+      await writeProbeRow('probe-last');
+      await waitUntilReplicated('probe-last');
+
+      for (const region of OTHER_REGIONS) {
+        expect(await applyErrors(region)).toBe(errorsBefore.get(region));
+      }
+    } finally {
+      await removeProbeMigrations();
+    }
+  }, 180000);
+
+  it('stops the subscription of a replica when the primary migrates before it, until the boot of its pool expands the replica', async () => {
+    const errorsBefore = new Map<DataRegion, number>();
+
+    for (const region of OTHER_REGIONS) {
+      errorsBefore.set(region, await applyErrors(region));
+    }
+
+    try {
+      await withNextBuild([AddProbeColumn1999999999990], async (next) => {
+        await next.migrate(HOME_DATA_REGION);
+        await writeProbeRow('probe-stopped');
+
+        for (const region of OTHER_REGIONS) {
+          await waitUntil(
+            `the apply of ${region} fails`,
+            async () =>
+              (await applyErrors(region)) > (errorsBefore.get(region) ?? 0) ||
+              null,
+            APPLY_WAIT
+          );
+          await expect(registryRows(region)).resolves.toEqual([]);
+        }
+
+        for (const region of OTHER_REGIONS) {
+          await waitUntil(
+            `the pool of ${region} migrates`,
+            () =>
+              next.migrate(region).then(
+                () => true,
+                (error: Error) => {
+                  if (!error.message.includes('Not applied')) throw error;
+
+                  return null;
+                }
+              ),
+            APPLY_WAIT
+          );
+        }
+
+        await waitUntilReplicated('probe-stopped');
+      });
+    } finally {
+      await removeProbeMigrations();
+    }
+  }, 180000);
+
+  it('finds nothing to expand on a pool of the current build', async () => {
+    for (const region of DATA_REGIONS) {
+      await expect(topology.expand(region)).resolves.toBeUndefined();
+    }
+  }, 60000);
 
   it('has a region whose API is on a host of its own', () => {
     expect(OWN_HOST_REGIONS.length).toBeGreaterThan(0);
