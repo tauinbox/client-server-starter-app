@@ -253,7 +253,8 @@ export default defineConfig(
       'src/seed-admin.ts',
       'src/run-boot-steps.ts',
       'src/run-expand-settings.ts',
-      'src/run-migrations.ts'
+      'src/run-migrations.ts',
+      'src/run-resync-settings.ts'
     ],
     rules: { 'no-console': 'error' }
   },

@@ -8,6 +8,7 @@ const DIST = join(__dirname, '..', 'dist', 'server', 'src');
 const MAIN = join(DIST, 'main.js');
 const BOOT_STEPS = join(DIST, 'run-boot-steps.js');
 const EXPAND_SETTINGS = join(DIST, 'run-expand-settings.js');
+const RESYNC_SETTINGS = join(DIST, 'run-resync-settings.js');
 
 export interface ServerProcess {
   port: number;
@@ -79,6 +80,16 @@ export function runExpandSettings(
   overrides: Record<string, string> = {}
 ): Promise<void> {
   return runStep('the expand step', EXPAND_SETTINGS, overrides);
+}
+
+/**
+ * Runs the resync step of the built server, which an operator runs on each
+ * pool with a replica after a restore of the settings, as `runBootSteps` does.
+ */
+export function runResyncSettings(
+  overrides: Record<string, string> = {}
+): Promise<void> {
+  return runStep('the resync step', RESYNC_SETTINGS, overrides);
 }
 
 function runStep(

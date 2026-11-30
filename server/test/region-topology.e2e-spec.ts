@@ -40,9 +40,11 @@ import { type EventStream, openEventStream } from './event-stream';
 import { waitUntil } from './eventually';
 import { waitsOnLock } from './lock-wait';
 import {
+  dumpSettings,
   poolAdminOptions,
   type RegionTopology,
   replicaOptions,
+  restoreSettings,
   startRegionTopology,
   TOPOLOGY_SPA_ORIGIN,
   topologyAvailable,
@@ -1441,6 +1443,250 @@ runWithRedis('the regions topology (e2e)', () => {
       )
     );
   }, 120000);
+
+  it('makes every pool take the settings of a restored primary, and shows no pool a part of them', async () => {
+    const adminToken = await signInAdministrator();
+    const kept = await createReaderRole(adminToken);
+
+    await dumpSettings();
+
+    const removed = await waitUntil(
+      'the home pool writes the settings again',
+      () => createReaderRole(adminToken).catch(() => null),
+      APPLY_WAIT
+    );
+    const keptHolder = await seedAccount([kept.roleId]);
+    const removedHolder = await seedAccount([removed.roleId]);
+    const keptTokens = {} as Record<DataRegion, string>;
+    const removedTokens = {} as Record<DataRegion, string>;
+
+    for (const region of DATA_REGIONS) {
+      keptTokens[region] = await signIn(region, keptHolder);
+      removedTokens[region] = await signIn(region, removedHolder);
+
+      await expect(
+        api(region, '/roles', { token: keptTokens[region] })
+      ).resolves.toMatchObject({ status: 200 });
+      await expect(
+        api(region, '/roles', { token: removedTokens[region] })
+      ).resolves.toMatchObject({ status: 200 });
+    }
+
+    const members = (region: DataRegion, roleId: string): Promise<number> =>
+      topology.pools[region].admin.getRepository(UserRole).countBy({ roleId });
+    const replicaHolds = (
+      region: DataRegion,
+      roleId: string
+    ): Promise<boolean> =>
+      withReplica(region, async (replica) => {
+        const rows = await replica.query<unknown[]>(
+          'SELECT 1 FROM "roles" WHERE "id" = $1',
+          [roleId]
+        );
+
+        return rows.length > 0;
+      });
+
+    await restoreSettings();
+    await waitUntil(
+      'the home pool takes the restored settings',
+      () =>
+        topology.boot(HOME_DATA_REGION).then(
+          () => true,
+          () => null
+        ),
+      APPLY_WAIT
+    );
+
+    // The subscription of a replica has nothing to continue.
+    await expect(
+      topology.settings.query('SELECT 1 FROM "pg_replication_slots"')
+    ).resolves.toEqual([]);
+
+    for (const region of OTHER_REGIONS) {
+      // A boot of the pool does not notice it.
+      await topology.boot(region);
+      await expect(replicaHolds(region, removed.roleId)).resolves.toBe(true);
+
+      // The copy of one table fails until its privilege returns. A lock would
+      // hold the creation of the slot, before the replica is emptied.
+      await topology.settings.query(
+        `REVOKE SELECT ON "roles" FROM "${REPLICATION_ROLE}"`
+      );
+
+      const resync = topology.resync(region);
+
+      resync.catch(() => undefined);
+
+      try {
+        // The new epoch makes an apply check every membership row.
+        await waitUntil(
+          `the replica of ${region} copies the new epoch and no role`,
+          () =>
+            withReplica(region, async (replica) => {
+              const [{ epochs, roles }] = await replica.query<
+                Array<{ epochs: number; roles: number }>
+              >(
+                `SELECT (SELECT count(*)::int FROM "settings_change_epoch") AS "epochs",
+                        (SELECT count(*)::int FROM "roles") AS "roles"`
+              );
+
+              return (epochs === 1 && roles === 0) || null;
+            }),
+          APPLY_WAIT
+        );
+        // The poll of each node comes in this time.
+        await pause(SETTINGS_POLL_INTERVAL_MS * 2);
+        expect(await members(region, kept.roleId)).toBe(1);
+
+        const settingsRole = new DataSource({
+          ...replicaOptions(region),
+          entities: [],
+          ...sourceLogin('settings')
+        });
+
+        await settingsRole.initialize();
+
+        try {
+          for (const table of SETTINGS_TABLES) {
+            await expect(
+              settingsRole.query(`SELECT 1 FROM "${table}" LIMIT 0`)
+            ).rejects.toThrow(`permission denied for table ${table}`);
+          }
+        } finally {
+          await settingsRole.destroy();
+        }
+      } finally {
+        await topology.settings.query(
+          `GRANT SELECT ON "roles" TO "${REPLICATION_ROLE}"`
+        );
+      }
+
+      await resync;
+    }
+
+    for (const region of DATA_REGIONS) {
+      await waitUntil(
+        `the pool of ${region} refuses a role that the restore removed`,
+        async () => {
+          const { status } = await api(region, '/roles', {
+            token: removedTokens[region]
+          });
+
+          return status === 403 ? status : null;
+        },
+        APPLY_WAIT
+      );
+      await waitUntil(
+        `the pool of ${region} deletes the membership rows of that role`,
+        async () => (await members(region, removed.roleId)) === 0 || null,
+        APPLY_WAIT
+      );
+
+      expect(await members(region, kept.roleId)).toBe(1);
+      await expect(
+        api(region, '/roles', { token: keptTokens[region] })
+      ).resolves.toMatchObject({ status: 200 });
+    }
+
+    // The replica follows the restored primary.
+    const revoked = await api(
+      HOME_DATA_REGION,
+      `/roles/${kept.roleId}/permissions/${kept.permissionId}`,
+      { method: 'DELETE', token: adminToken }
+    );
+
+    expect(revoked.status).toBe(200);
+
+    for (const region of DATA_REGIONS) {
+      await waitUntil(
+        `the pool of ${region} refuses the revoked grant`,
+        async () => {
+          const { status } = await api(region, '/roles', {
+            token: keptTokens[region]
+          });
+
+          return status === 403 ? status : null;
+        },
+        APPLY_WAIT
+      );
+    }
+  }, 300000);
+
+  it.each([...OTHER_REGIONS])(
+    'refuses a resync of %s from a primary that still has its slot or does not publish a table, and keeps the replica',
+    async (region) => {
+      const table = `"${SETTINGS_SCHEMA}"."region_registry"`;
+      const subscriptions = () =>
+        withReplica(region, (replica) =>
+          replica.query<Array<{ name: string; enabled: boolean }>>(
+            `SELECT s."subname" AS "name", s."subenabled" AS "enabled"
+             FROM "pg_subscription" s JOIN "pg_database" d ON d."oid" = s."subdbid"
+             WHERE d."datname" = current_database()`
+          )
+        );
+      const before = await subscriptions();
+      const slot = settingsSubscription(region);
+
+      expect(before).toEqual([{ name: slot, enabled: true }]);
+
+      // A run that stopped before its swap left a subscription.
+      await withReplica(region, (replica) =>
+        replica.query(
+          `CREATE SUBSCRIPTION "${slot}_next" CONNECTION 'dbname=unused' PUBLICATION "${SETTINGS_PUBLICATION}" WITH (connect = false, slot_name = NONE)`
+        )
+      );
+      await expect(topology.resync(region)).rejects.toThrow(
+        `replication slot "${slot}" already exists`
+      );
+      await expect(subscriptions()).resolves.toEqual(before);
+
+      // Without its slot the primary is as a restored one.
+      await withReplica(region, (replica) =>
+        replica.query(`ALTER SUBSCRIPTION "${slot}" DISABLE`)
+      );
+
+      try {
+        await waitUntil('the slot is free', async () => {
+          const slots = await topology.settings.query<unknown[]>(
+            'SELECT 1 FROM "pg_replication_slots" WHERE "slot_name" = $1 AND "active"',
+            [slot]
+          );
+
+          return slots.length === 0 || null;
+        });
+        await topology.settings.query('SELECT pg_drop_replication_slot($1)', [
+          slot
+        ]);
+        await topology.settings.query(
+          `ALTER PUBLICATION "${SETTINGS_PUBLICATION}" DROP TABLE ${table}`
+        );
+        await expect(topology.resync(region)).rejects.toThrow(
+          'The settings primary does not publish: region_registry.'
+        );
+        await expect(subscriptions()).resolves.toEqual([
+          { name: slot, enabled: false }
+        ]);
+        await expect(
+          withReplica(region, (replica) =>
+            replica.query<unknown[]>('SELECT 1 FROM "roles" LIMIT 1')
+          )
+        ).resolves.toHaveLength(1);
+      } finally {
+        await topology.boot(HOME_DATA_REGION);
+        await topology.resync(region);
+      }
+
+      await expect(subscriptions()).resolves.toEqual(before);
+    },
+    120000
+  );
+
+  it('refuses a resync of a pool that has no replica', async () => {
+    await expect(topology.resync(HOME_DATA_REGION)).rejects.toThrow(
+      'has no replica of the settings'
+    );
+  });
 
   it('keeps every other pool serving while the settings primary is down, starts a node there, and applies a later change when it returns', async () => {
     const adminToken = await signInAdministrator();

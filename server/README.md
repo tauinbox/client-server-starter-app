@@ -58,6 +58,7 @@ npm run start:dev          # Starts in-memory Express API on port 3000 (watch mo
 | Run migrations | `npm run migrations:run` (build first). It creates the settings schema, runs the regional set, then the settings set when `DATA_REGION` is the home region, then refuses a settings schema older than the build. A database of the old history with no baseline row is not supported |
 | Generate migration | `npm run migrations:gen -- ./src/migrations/<settings\|regional>/<kebab-name>` (build first). Each set starts with its baseline (`1795600000000-<set>-baseline.ts`), which is applied history: never edit it. A migration of settings tables goes into `settings/`, every other one into `regional/` |
 | Expand a settings replica | `npm run migrations:expand-settings` (build first). It runs the `expand` DDL of the settings migrations on the replica of this pool; a database with no replica needs nothing |
+| Copy a settings replica again | `npm run settings:resync` (build first). Only after a restore of the settings primary, on each pool with a replica |
 | Revert migration | `npm run migrations:revert` (regional set) or `npm run migrations:revert:settings` (settings set) (build first) |
 | Run seeders | `npm run seed:run` (build first). The seeders write settings rows, so they run on the settings database (`settings-data-source.ts`) and refuse to run when `DATA_REGION` is not the home region |
 | Check the migration sets | `npm run check:migration-sets` fails on a file at the top of `src/migrations/`, on a set with no baseline or with a migration older than it, on a migration in `settings/` that names a regional table, on a migration in `regional/` that names a settings table, on a settings migration that does not extend `SettingsMigration` or holds a statement in the wrong part (`expand`, `rows`, `contract`), and on a seeder that does not call `assertSettingsWriter()`. `--self-test` runs planted cases. CI applies both in the `Repo - Checks` job |
@@ -2655,6 +2656,28 @@ settings migration deploys in this order:
 
 In another order the replica refuses a row of the new schema, and its settings stay old until the
 boot steps of its pool run.
+
+**After a restore of the settings primary.** The restored primary has no replication slot, so the
+subscription of each replica fails every 5 s (`replication slot "app_settings_<region>" does not
+exist`), and its pool keeps the settings that it had before the restore, the removed grants included.
+A boot of the pool does not notice it. Do these steps:
+
+1. Restore the primary into a new database, and run `scripts/restore-renew-settings-epoch.sql` on it
+   (`scripts/cell.sh restore` does both).
+2. Start the home pool. Its boot steps migrate the settings, and create the replication role and the
+   publication again.
+3. On each pool with a replica, run `node dist/server/src/run-resync-settings.js`
+   (`npm run settings:resync`) with the environment of the boot steps. The nodes keep running.
+
+The step first creates the new subscription and its slot. Until then a failure changes nothing, and a
+primary that still has the slot is refused: it was not restored, or the slot is of an earlier run. A
+`app_settings_<region>_next` that cannot be dropped, because its slot is gone, is detached by hand
+(`ALTER SUBSCRIPTION ... SET (slot_name = NONE)`). Then one transaction empties the replica, replaces
+the old subscription and takes the rows from the role of the settings, because the tables are copied
+one by one. Until each table is copied, a request that reads the settings fails; a pool never sees a
+part of them. A step that stops in the copy (its limit is 60 s) is finished by the next boot of a node
+of the pool. Then each pool sees the new epoch, drops its caches of the settings and deletes the
+regional rows of the settings that the restore removed.
 
 When several nodes of a pool
 start at the same time, they run the steps one at a time: a node that starts second waits, then
