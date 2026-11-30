@@ -12,6 +12,7 @@ export const POOL_LOCK_KEYS = {
   refreshTokenCleanup: 'nexus:refresh-token-cleanup',
   settingsChangeApply: 'nexus:settings-change-apply',
   settingsChangeLogCleanup: 'nexus:settings-change-log-cleanup',
+  settingsHeartbeat: 'nexus:settings-heartbeat',
   settingsWriteSettle: 'nexus:settings-write-settle'
 } as const;
 

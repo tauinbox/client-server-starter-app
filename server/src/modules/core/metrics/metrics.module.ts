@@ -26,6 +26,10 @@ import {
   createRedisMemoryGauge,
   createRedisMemoryRef
 } from './redis-memory.gauge';
+import {
+  SETTINGS_HEARTBEAT_METRIC_NAME,
+  createSettingsHeartbeatGauge
+} from './settings-heartbeat.gauge';
 
 export interface SseConnectionsRef {
   getCount: () => number;
@@ -170,6 +174,12 @@ export const MAIL_QUEUE_REF = Symbol('MAIL_QUEUE_REF');
       useFactory: (regional: DataSource, settings: DataSource): Gauge<string> =>
         createDbPoolGauge({ regional, settings }),
       inject: [getDataSourceToken(), getDataSourceToken(SETTINGS_DATA_SOURCE)]
+    },
+    {
+      provide: getToken(SETTINGS_HEARTBEAT_METRIC_NAME),
+      useFactory: (settings: DataSource): Gauge<string> =>
+        createSettingsHeartbeatGauge(settings),
+      inject: [getDataSourceToken(SETTINGS_DATA_SOURCE)]
     },
     {
       provide: DEPENDENCY_HEALTH_REF,

@@ -29,6 +29,8 @@ import {
 } from '../src/settings-replication';
 import { AuditLog } from '../src/modules/audit/entities/audit-log.entity';
 import { RefreshToken } from '../src/modules/auth/entities/refresh-token.entity';
+import { SETTINGS_HEARTBEAT_METRIC_NAME } from '../src/modules/core/metrics/settings-heartbeat.gauge';
+import { SETTINGS_HEARTBEAT_INTERVAL_MS } from '../src/modules/core/settings-change-log/settings-heartbeat.service';
 import { SETTINGS_POLL_INTERVAL_MS } from '../src/modules/core/settings-change-log/settings-change-log.service';
 import { SETTINGS_TABLES } from '../src/modules/core/settings-change-log/settings-change.types';
 import { FLAGS_BROADCAST_COALESCE_MS } from '../src/modules/feature-flags/listeners/feature-flag-changed.listener';
@@ -64,6 +66,14 @@ const PASSWORD = 'Lantern-Quartz-7319';
 
 // A pool applies the change log of another pool on its poll, every 5 s.
 const APPLY_WAIT = { timeoutMs: 30000, intervalMs: 500 };
+
+// Two missed heartbeats and a half: more than a healthy replica can show.
+const STALE_HEARTBEAT_S = (SETTINGS_HEARTBEAT_INTERVAL_MS * 2.5) / 1000;
+const HEARTBEAT_WAIT = { timeoutMs: 60000, intervalMs: 1000 };
+const HEARTBEAT_SERIES = new RegExp(
+  `^${SETTINGS_HEARTBEAT_METRIC_NAME} (\\S+)$`,
+  'm'
+);
 
 interface Account {
   id: string;
@@ -440,6 +450,36 @@ runWithRedis('the regions topology (e2e)', () => {
     }
   }
 
+  /** The age of the settings heartbeat that each node of a pool reports, or null with no series. */
+  function heartbeatAges(region: DataRegion): Promise<Array<number | null>> {
+    return Promise.all(
+      topology.pools[region].nodes.map(async ({ port }) => {
+        const response = await fetch(`http://127.0.0.1:${port}/metrics`);
+
+        expect(response.status).toBe(200);
+
+        const [, age] =
+          HEARTBEAT_SERIES.exec(await response.text()) ?? ([] as string[]);
+
+        return age === undefined ? null : Number(age);
+      })
+    );
+  }
+
+  async function waitUntilHeartbeat(
+    region: DataRegion,
+    matches: (age: number) => boolean
+  ): Promise<void> {
+    await waitUntil(
+      `the age of the heartbeat in the pool of ${region}`,
+      async () =>
+        (await heartbeatAges(region)).every(
+          (age) => age !== null && matches(age)
+        ) || null,
+      HEARTBEAT_WAIT
+    );
+  }
+
   /** The probe column of a database of the settings, or null when it is absent. */
   async function probeColumn(
     source: DataSource
@@ -812,6 +852,29 @@ runWithRedis('the regions topology (e2e)', () => {
       'The settings can be published only from a Postgres server that holds no regional database'
     );
   });
+
+  it('publishes from no server that keeps the WAL of a slot without a limit', async () => {
+    // The server of the regional databases has the default, which is no limit.
+    await expect(
+      publishSettings(
+        {
+          regional: topology.settings,
+          settings: topology.pools[HOME_DATA_REGION].admin
+        },
+        { password: 'not-used' }
+      )
+    ).rejects.toThrow(
+      'The settings can be published only from a Postgres server with a limit in max_slot_wal_keep_size'
+    );
+  });
+
+  it.each([...DATA_REGIONS])(
+    'reports the age of the settings heartbeat on each node of the pool of %s',
+    async (region) => {
+      await waitUntilHeartbeat(region, (age) => age < STALE_HEARTBEAT_S);
+    },
+    70000
+  );
 
   it.each([...OTHER_REGIONS])(
     'lets the settings role write no table of the settings replica of %s',
@@ -1507,6 +1570,12 @@ runWithRedis('the regions topology (e2e)', () => {
       // A boot of the pool does not notice it.
       await topology.boot(region);
       await expect(replicaHolds(region, removed.roleId)).resolves.toBe(true);
+      // Only the age of the heartbeat shows it, while the home pool writes it.
+      await waitUntilHeartbeat(region, (age) => age > STALE_HEARTBEAT_S);
+      await waitUntilHeartbeat(
+        HOME_DATA_REGION,
+        (age) => age < STALE_HEARTBEAT_S
+      );
 
       // The copy of one table fails until its privilege returns. A lock would
       // hold the creation of the slot, before the replica is emptied.
@@ -1538,6 +1607,10 @@ runWithRedis('the regions topology (e2e)', () => {
         // The poll of each node comes in this time.
         await pause(SETTINGS_POLL_INTERVAL_MS * 2);
         expect(await members(region, kept.roleId)).toBe(1);
+        // The settings role reads nothing: no series, and no scrape that fails.
+        expect(await heartbeatAges(region)).toEqual(
+          topology.pools[region].nodes.map(() => null)
+        );
 
         const settingsRole = new DataSource({
           ...replicaOptions(region),
@@ -1563,6 +1636,7 @@ runWithRedis('the regions topology (e2e)', () => {
       }
 
       await resync;
+      await waitUntilHeartbeat(region, (age) => age < STALE_HEARTBEAT_S);
     }
 
     for (const region of DATA_REGIONS) {
@@ -1723,6 +1797,8 @@ runWithRedis('the regions topology (e2e)', () => {
         } finally {
           await stopServer(node);
         }
+
+        await waitUntilHeartbeat(region, (age) => age > STALE_HEARTBEAT_S);
       }
     });
 
@@ -1754,6 +1830,7 @@ runWithRedis('the regions topology (e2e)', () => {
         },
         APPLY_WAIT
       );
+      await waitUntilHeartbeat(region, (age) => age < STALE_HEARTBEAT_S);
     }
   }, 180000);
 });

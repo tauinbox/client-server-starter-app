@@ -118,7 +118,7 @@ Copy `.env.example` to `.env`, and then configure it:
 | `DB_REGIONAL_PASSWORD` | `regional-password` | Necessary. The password of the login role `app_regional` of the regional data source, which reads and writes only the regional schema. The boot steps (and `npm run migrations:run`) create the role and set the password |
 | `DB_SETTINGS_PASSWORD` | `settings-password` | Necessary. The password of the login role `app_settings` of the settings data source, which reads and writes only the `settings` schema |
 | `SETTINGS_DB_HOST`, `SETTINGS_DB_PORT`, `SETTINGS_DB_NAME`, `SETTINGS_DB_USER`, `SETTINGS_DB_PASSWORD` | - | Optional. The database of the settings data source and its administrator login (`settingsConnection` of `src/postgres.config.ts`). Each key that is not set takes the `DB_*` value, so with none of them both data sources use one database in two schemas, as production does. `npm run db:create-settings` creates the database of `SETTINGS_DB_NAME` for a test run; the CI server job runs the e2e on such a database |
-| `SETTINGS_REPLICATION_PASSWORD` | - | Optional, the home pool only (`src/settings-replication.ts`). The boot steps create the role `app_replication` with this password and the publication `app_settings`. They refuse it while the regional database is on the same Postgres server, because a replication role can read every change of its server through a logical slot. The entrypoint starts the server without it |
+| `SETTINGS_REPLICATION_PASSWORD` | - | Optional, the home pool only (`src/settings-replication.ts`). The boot steps create the role `app_replication` with this password and the publication `app_settings`. They refuse it while the regional database is on the same Postgres server, because a replication role can read every change of its server through a logical slot, and while the server has no limit in `max_slot_wal_keep_size`, because the slot of a pool that is down would fill its disk. The entrypoint starts the server without it |
 | `SETTINGS_PRIMARY_URL` | - | Optional, a pool of another region only. The boot steps create a read-only replica of the settings in the database of `SETTINGS_DB_*`, which subscribes to this `postgresql://` URL, and wait until it is complete. The settings schema must be empty before the first start. Outside `ENVIRONMENT=local` the URL must set `sslmode=verify-full`. The entrypoint starts the server without it |
 | `DB_SCHEMA` | `public` | The schema of the regional tables. The settings tables are in the `settings` schema |
 | `DB_LOGGING` | `["warn","error","slow"]` | TypeORM logging levels. The value `"slow"` logs a query that takes more than `DB_SLOW_QUERY_THRESHOLD` |
@@ -366,7 +366,7 @@ other source.
 The metrics are `http_requests_total`, `http_request_duration_seconds`, `auth_events_total`,
 `rbac_permission_denied_total{action,subject,level}`, `mail_queue_jobs{state}`,
 `mail_jobs_processed_total{outcome}`, `db_pool_connections{pool,state}`,
-`cache_requests_total{cache,outcome}`,
+`settings_heartbeat_age_seconds`, `cache_requests_total{cache,outcome}`,
 `password_breach_lookups_total{outcome}`, `audit_write_failures_total{action}` and
 `dependency_up{dependency}`. The module also supplies `HttpMetricsInterceptor`. Its `route` label is
 the route template that Express matched (`/api/v1/users/:id`), never the raw path, so no label holds
@@ -2504,6 +2504,7 @@ These are the counters and the histograms:
 | `cache_requests_total` | counter | `cache`, one of `permissions`, `roles`, `resources`, `feature_flags_all`, `entitlements`; and `outcome`, one of `hit` or `miss` | The lookups in each Redis-backed cache, by logical cache and by outcome. The hit ratio of a cache is `hit / (hit + miss)`. A ratio that stays low means that the invalidation is faster than the hits |
 | `dependency_up` | gauge | `dependency`, one of `smtp` or `redis` | The health of an external dependency, as `/health/ready` last observed it. `1` is healthy, and `0` is degraded or down. A series appears only after its indicator runs. Thus a deployment with no SMTP configuration never emits `dependency="smtp"`. This is the only machine-readable signal for a degradation that readiness intentionally reports as up. Refer to [Alerting](../README.md#alerting) |
 | `redis_memory_used_ratio` | gauge | `dependency`, always `redis` | `used_memory / maxmemory` of Redis, as `/health/ready` last read it from `INFO memory`. The series is absent until the first probe and while Redis has no `maxmemory`. At `1` Redis refuses writes (`noeviction`); Grafana alerts above `0.8` for 5 minutes |
+| `settings_heartbeat_age_seconds` | gauge | - | The age of the heartbeat of the settings primary in the settings database of this pool, read at each scrape. The home pool writes the heartbeat every 10 seconds. The series is absent while the settings cannot be read. Grafana alerts above `60` for 2 minutes |
 
 `prom-client` also supplies the default Node.js process metrics. Those cover the heap, the GC, the
 event-loop lag and the file descriptors.
@@ -2660,7 +2661,8 @@ boot steps of its pool run.
 **After a restore of the settings primary.** The restored primary has no replication slot, so the
 subscription of each replica fails every 5 s (`replication slot "app_settings_<region>" does not
 exist`), and its pool keeps the settings that it had before the restore, the removed grants included.
-A boot of the pool does not notice it. Do these steps:
+A boot of the pool does not notice it; the alert "Settings out of date" does, after about 3 minutes.
+Do these steps:
 
 1. Restore the primary into a new database, and run `scripts/restore-renew-settings-epoch.sql` on it
    (`scripts/cell.sh restore` does both).
@@ -2678,6 +2680,10 @@ one by one. Until each table is copied, a request that reads the settings fails;
 part of them. A step that stops in the copy (its limit is 60 s) is finished by the next boot of a node
 of the pool. Then each pool sees the new epoch, drops its caches of the settings and deletes the
 regional rows of the settings that the restore removed.
+
+**After a long stop of a pool.** The primary drops the WAL of a slot that passes
+`max_slot_wal_keep_size` (`wal_status` is `lost` in `pg_replication_slots`), and the subscription
+never continues. Drop the slot on the primary with `pg_drop_replication_slot`, then do step 3.
 
 When several nodes of a pool
 start at the same time, they run the steps one at a time: a node that starts second waits, then
