@@ -4,6 +4,12 @@ import {
   HOME_DATA_REGION,
   type DataRegion
 } from '@app/shared/constants';
+import { createSettingsSchema } from '../src/database-roles';
+import {
+  SETTINGS_MIGRATIONS_TABLE,
+  settingsMigrationOptions
+} from '../src/migration-sets';
+import { settingsMigrations } from '../src/postgres.config';
 import { adminOptions, settingsHaveOwnDatabase } from './admin-data-source';
 import {
   flushRedisDatabase,
@@ -12,7 +18,7 @@ import {
   withRedisDatabase
 } from './redis-e2e-isolation';
 import {
-  runMigrations,
+  runBootSteps,
   type ServerProcess,
   startListeningServer,
   stopServer
@@ -105,6 +111,8 @@ function poolEnv(region: DataRegion): Record<string, string> {
     CLIENT_URL: `${TOPOLOGY_SPA_ORIGIN}/`,
     // Production sets no CORS_ORIGINS, and a local .env must not hide that.
     CORS_ORIGINS: '',
+    // Each test seeds its own accounts; a local .env must not add one.
+    ADMIN_EMAIL: '',
     // Each test sends its own client address, so its rate limits are its own.
     TRUSTED_PROXIES: 'loopback',
     // Mail goes only through a provider of the region of the pool.
@@ -116,10 +124,70 @@ function startPool(region: DataRegion): Promise<ServerProcess> {
   return startListeningServer(`the pool of ${region}`, poolEnv(region));
 }
 
+/** A settings database that lacks the last settings migration of the build. */
+export interface OlderSettings {
+  missing: string;
+  /** Runs the boot steps of the pool of a region on these settings. */
+  boot: (region: DataRegion) => Promise<void>;
+  /** The names of the settings migrations that these settings hold. */
+  applied: () => Promise<string[]>;
+}
+
 /**
- * Creates the regional database of each region, migrates it (the home pool
- * first, because only it runs the settings set), and starts one server for
- * each region.
+ * Runs `run` on a settings database of its own, which the settings migrations
+ * of the build except the last one built, and drops it. The topology must
+ * run, because the boot steps use the regional databases of its pools.
+ */
+export async function withOlderSettings<T>(
+  run: (older: OlderSettings) => Promise<T>
+): Promise<T> {
+  const options = settingsMigrationOptions();
+  const database = `${options.database}_topology_older`;
+  const migrations = settingsMigrations();
+  const last = migrations.at(-1);
+
+  if (!last) throw new Error('the settings set has no migration');
+
+  await dropDatabases([database]);
+  await withServerAdmin((admin) =>
+    admin.query(`CREATE DATABASE ${quoted(database)}`)
+  );
+
+  const settings = new DataSource({
+    ...options,
+    database,
+    logging: false,
+    migrations: migrations.slice(0, -1)
+  });
+
+  try {
+    await settings.initialize();
+    await createSettingsSchema(settings);
+    await settings.runMigrations();
+
+    return await run({
+      missing: last.name,
+      boot: (region) =>
+        runBootSteps({ ...poolEnv(region), SETTINGS_DB_NAME: database }),
+      applied: async () => {
+        const rows = await settings.query<Array<{ name: string }>>(
+          `SELECT "name" FROM ${quoted(SETTINGS_MIGRATIONS_TABLE)} ORDER BY "id"`
+        );
+
+        return rows.map(({ name }) => name);
+      }
+    });
+  } finally {
+    if (settings.isInitialized) await settings.destroy();
+
+    await dropDatabases([database]);
+  }
+}
+
+/**
+ * Creates the regional database of each region, runs the boot steps on it
+ * (the home pool first, because only it runs the settings set), and starts
+ * one server for each region.
  */
 export async function startRegionTopology(): Promise<RegionTopology> {
   const databases = DATA_REGIONS.map(poolDatabase);
@@ -138,7 +206,7 @@ export async function startRegionTopology(): Promise<RegionTopology> {
 
   for (const region of ordered) {
     await flushRedisDatabase(poolRedisUrl(region));
-    await runMigrations(poolEnv(region));
+    await runBootSteps(poolEnv(region));
   }
 
   const servers = await Promise.all(DATA_REGIONS.map(startPool));

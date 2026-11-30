@@ -6,7 +6,7 @@ import { waitUntil } from './eventually';
 
 const DIST = join(__dirname, '..', 'dist', 'server', 'src');
 const MAIN = join(DIST, 'main.js');
-const MIGRATE = join(DIST, 'run-migrations.js');
+const BOOT_STEPS = join(DIST, 'run-boot-steps.js');
 
 export interface ServerProcess {
   port: number;
@@ -60,20 +60,20 @@ export async function spawnServer(
 }
 
 /**
- * Runs `npm run migrations:run` of the built server as its own process with
- * the environment of the test run and the given overrides, and rejects with
- * its output when it fails.
+ * Runs the boot steps of the built server, which the container entrypoint
+ * runs before `main`, as their own process with the environment of the test
+ * run and the given overrides, and rejects with their output when they fail.
  */
-export function runMigrations(
+export function runBootSteps(
   overrides: Record<string, string> = {}
 ): Promise<void> {
-  if (!existsSync(MIGRATE)) {
+  if (!existsSync(BOOT_STEPS)) {
     return Promise.reject(
-      new Error(`${MIGRATE} does not exist: run npm run build first`)
+      new Error(`${BOOT_STEPS} does not exist: run npm run build first`)
     );
   }
 
-  const child = spawn(process.execPath, [MIGRATE], {
+  const child = spawn(process.execPath, [BOOT_STEPS], {
     cwd: join(__dirname, '..'),
     env: { ...process.env, ...overrides },
     stdio: ['ignore', 'pipe', 'pipe']
@@ -87,7 +87,7 @@ export function runMigrations(
     child.once('error', reject);
     child.once('exit', (code) => {
       if (code === 0) resolve();
-      else reject(new Error(`migrations exited with ${code}:\n${output}`));
+      else reject(new Error(`the boot steps exited with ${code}:\n${output}`));
     });
   });
 }
