@@ -131,7 +131,7 @@ export async function deleteOrphanRows(
 
   const ids = named.map(({ id }) => id);
   const found = await settings.query<Array<{ id: string }>>(
-    `SELECT "id" FROM "${parent}" WHERE "id" = ANY($1::uuid[])`,
+    `SELECT "id" FROM "settings"."${parent}" WHERE "id" = ANY($1::uuid[])`,
     [ids]
   );
   const live = new Set(found.map(({ id }) => id));

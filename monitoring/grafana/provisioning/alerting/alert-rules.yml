@@ -108,6 +108,52 @@ groups:
                     params:
                       - 0.8
 
+      # The lag limit of the settings of a pool: a grant that the home pool
+      # revokes stays live here for that time. The home pool writes a heartbeat
+      # every 10 s, and a replica that stops for any reason does not receive it.
+      - uid: nexus-settings-lag
+        title: Settings out of date
+        condition: B
+        # Above the restart of the home pool, which writes no heartbeat then.
+        for: 2m
+        annotations:
+          summary: 'The settings of this pool are more than 60 s old'
+          description: 'The heartbeat of the settings primary has been older than 60 s in this pool for 2 minutes, so a revoked grant can still be live here. On the home pool: its nodes do not write the heartbeat, see the server log for "Settings heartbeat failed". On another pool, when the home pool is healthy: its subscription stopped. A subscription never continues after a restore of the primary, or when its slot has wal_status lost there, and its statistics count no error: drop a lost slot on the primary, then run settings:resync on this pool. Else read the log of the Postgres server of the replica for the row that it cannot apply, or for the connection.'
+        labels:
+          severity: critical
+        # A copy of the replica or a restart has no series, and neither is a
+        # recovery; nexus-server-down reports a dead server.
+        noDataState: KeepLast
+        execErrState: Error
+        isPaused: false
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: max(settings_heartbeat_age_seconds)
+              instant: true
+          - refId: B
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              datasource:
+                type: __expr__
+                uid: __expr__
+              conditions:
+                - evaluator:
+                    type: gt
+                    params:
+                      - 60
+
       # Without this a dead server reports nothing: the dependency rule keeps
       # the state it last evaluated, which for a healthy stack is Normal.
       - uid: nexus-server-down

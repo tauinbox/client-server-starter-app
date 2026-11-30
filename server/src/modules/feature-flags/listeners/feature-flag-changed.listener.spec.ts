@@ -57,7 +57,7 @@ describe('FeatureFlagChangedListener', () => {
       );
 
       expect(settings.query).toHaveBeenCalledWith(
-        expect.stringContaining('FROM "feature_flag_rules"'),
+        expect.stringContaining('FROM "settings"."feature_flag_rules"'),
         [['rule-gone']]
       );
       expect(manager.query).toHaveBeenLastCalledWith(

@@ -61,7 +61,7 @@ export class SettingsWriteSettleService {
     const logged = await this.settingsDataSource.query<
       Array<{ audit_id: string }>
     >(
-      `SELECT DISTINCT "audit_id" FROM "settings_change_log"
+      `SELECT DISTINCT "audit_id" FROM "settings"."settings_change_log"
        WHERE "audit_id" = ANY($1::uuid[])`,
       [ids]
     );

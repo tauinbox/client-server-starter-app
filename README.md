@@ -1154,7 +1154,7 @@ Then edit `.env`. Put your database credentials and your settings there.
 | `DB_REGIONAL_PASSWORD` | `regional-password` | Necessary. The password of the login role `app_regional` of the regional data source, which reads and writes only the regional schema. The boot steps create the role and set the password on each start |
 | `DB_SETTINGS_PASSWORD` | `settings-password` | Necessary. The password of the login role `app_settings` of the settings data source, which reads and writes only the `settings` schema |
 | `SETTINGS_DB_HOST`, `SETTINGS_DB_PORT`, `SETTINGS_DB_NAME`, `SETTINGS_DB_USER`, `SETTINGS_DB_PASSWORD` | - | Optional. The database of the settings data source and its administrator login. Each key that is not set takes the `DB_*` value, so with none of them both data sources use one database in two schemas, as production does. The CI server job sets `SETTINGS_DB_NAME` to a database of its own |
-| `SETTINGS_REPLICATION_PASSWORD` | - | Optional, the home pool only. The boot steps create the role `app_replication` with it and publish the settings. They refuse it while a regional database is on the same Postgres server. Production does not set it |
+| `SETTINGS_REPLICATION_PASSWORD` | - | Optional, the home pool only. The boot steps create the role `app_replication` with it and publish the settings. They refuse it while a regional database is on the same Postgres server, or while that server has no limit in `max_slot_wal_keep_size`. Production does not set it |
 | `SETTINGS_PRIMARY_URL` | - | Optional, a pool of another region only. The boot steps create a read-only replica of the settings that subscribes to this `postgresql://` URL. Outside `ENVIRONMENT=local` it must set `sslmode=verify-full` |
 | `DATA_REGION` | `intl` | Necessary. The data region of this deployment: `intl` or `ru`. Another value aborts the boot. It is part of the JWT issuer, so a deployment refuses a token of another region. A set key of an integration that may not run in the region also aborts the boot: Paddle, Turnstile, Google and Facebook only in `intl`, YooKassa only in `ru`, VK in both |
 | `JWT_ALGORITHM` | `RS256` | Signing algorithm: `HS256` (symmetric) or `RS256` (asymmetric) |
@@ -1432,6 +1432,13 @@ with `provenance: file`:
 | Dependency degraded | `min_over_time(dependency_up[15m]) < 1` | 10m | `KeepLast`. A missing series is a scrape gap, and the rule below owns a dead server |
 | Server unreachable | `up{job="nestjs-server"} < 1` | 5m | `Alerting` |
 | Redis memory near its cap | `max(redis_memory_used_ratio) > 0.8` | 5m | `OK`. The series exists only when Redis has a `maxmemory` |
+| Settings out of date | `max(settings_heartbeat_age_seconds) > 60` | 2m | `KeepLast`. A copy of the settings replica and a restart have no series |
+
+The home pool writes a heartbeat into the settings every 10 seconds, and each pool reports its age.
+An old heartbeat in the home pool means that its nodes do not write it. In another pool it means that
+the replica of the settings does not follow the primary, so a revoked grant can still be live there.
+After a restore of the primary, or when the primary dropped the slot of the replica, refer to
+"After a restore of the settings primary" in [server/README.md](server/README.md).
 
 A full Redis still answers PING, so `dependency_up` stays `1`. Production Redis runs with
 `--maxmemory 72mb --maxmemory-policy noeviction`, and at the cap it refuses every write: step-up,
@@ -2128,8 +2135,8 @@ activates the git hooks through the `prepare` script.
 
 | Type | Tool | Scope | Status |
 |------|------|-------|--------|
-| Server unit tests | Jest | A `*.spec.ts` file beside its source file | 3518 tests pass |
-| Server E2E tests | Jest | A separate configuration in `test/` | 1121 tests. The database settings and the mail settings come from the environment first, and from `.env` for the rest. The mail suite skips until `SMTP_HOST` points at a sink, the Redis suites skip without `REDIS_URL`, and the full-Redis suite skips without `REDIS_FULL_URL`. With Postgres and a mail sink and no Redis (the main CI run), 1055 pass and 66 skip. CI then runs the Redis suites and the mail suite with Redis: 86 pass and none skip. `production-boot.e2e-spec.ts` (main run), `two-node.e2e-spec.ts` and `region-topology.e2e-spec.ts` (Redis run) start processes of the built server, so `npm run build` comes first. `region-topology.e2e-spec.ts` creates its own databases and starts one pool of two nodes for each region. It skips without `E2E_SETTINGS_PORT`, the second Postgres of the settings primary |
+| Server unit tests | Jest | A `*.spec.ts` file beside its source file | 3526 tests pass |
+| Server E2E tests | Jest | A separate configuration in `test/` | 1124 tests. The database settings and the mail settings come from the environment first, and from `.env` for the rest. The mail suite skips until `SMTP_HOST` points at a sink, the Redis suites skip without `REDIS_URL`, and the full-Redis suite skips without `REDIS_FULL_URL`. With Postgres and a mail sink and no Redis (the main CI run), 1055 pass and 69 skip. CI then runs the Redis suites and the mail suite with Redis: 89 pass and none skip. `production-boot.e2e-spec.ts` (main run), `two-node.e2e-spec.ts` and `region-topology.e2e-spec.ts` (Redis run) start processes of the built server, so `npm run build` comes first. `region-topology.e2e-spec.ts` creates its own databases and starts one pool of two nodes for each region. It skips without `E2E_SETTINGS_PORT`, the second Postgres of the settings primary |
 | Client unit tests | Vitest | A `*.spec.ts` file beside its source file. The runner options are in `client/vitest-base.config.mjs` | 1927 tests pass |
 | Client E2E tests | Playwright | The `e2e/` directory. It uses the mock-server with 4 parallel workers | 380 tests |
 | Mock server | Express | The `mock-server/` directory. It gives a full API simulation with RBAC support. The parity specs in `src/__tests__/` assert that its answers agree with the server | 1549 tests pass |

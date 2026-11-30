@@ -174,7 +174,7 @@ describe('data sources', () => {
           expect.stringContaining(`DELETE FROM ${table}`)
         ]);
         expect(deleted).toEqual([['a', 'c']]);
-        expect(settingsSql).toContain(`FROM ${parent}`);
+        expect(settingsSql).toContain(`FROM "settings".${parent}`);
         expect(settingsParams).toEqual([['a', 'b', 'c']]);
         // No statement joins a table of the other data source.
         expect(

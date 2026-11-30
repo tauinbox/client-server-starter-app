@@ -114,7 +114,10 @@ async function systemIdentifier(source: DataSource): Promise<string> {
  * Throws when a regional database is on the same Postgres server: a role with
  * the REPLICATION attribute can open a logical slot with the `test_decoding`
  * plugin in each database of its server and read the changes of every table
- * there, whatever its privileges on the rows are.
+ * there, whatever its privileges on the rows are. Throws also when the server
+ * keeps the WAL of a slot without a limit: the slot of a pool that is down
+ * would fill the disk of the primary. A pool whose slot passed the limit copies
+ * its replica again (`resyncSettingsReplica`).
  */
 export async function publishSettings(
   { regional, settings }: { regional: DataSource; settings: DataSource },
@@ -125,6 +128,16 @@ export async function publishSettings(
   ) {
     throw new Error(
       'The settings can be published only from a Postgres server that holds no regional database'
+    );
+  }
+
+  const [{ unlimited }] = await settings.query<Array<{ unlimited: boolean }>>(
+    `SELECT current_setting('max_slot_wal_keep_size') = '-1' AS "unlimited"`
+  );
+
+  if (unlimited) {
+    throw new Error(
+      'The settings can be published only from a Postgres server with a limit in max_slot_wal_keep_size'
     );
   }
 
@@ -231,6 +244,9 @@ export async function resyncSettingsReplica(
 
   await settings.transaction(async (manager) => {
     for (const statement of [
+      // A join of a node can take the tables in another order than TRUNCATE:
+      // the node looks for the deadlock after 1 s, so it is the one that stops.
+      `SET LOCAL deadlock_timeout = '1min'`,
       `ALTER SUBSCRIPTION "${subscription}" DISABLE`,
       `ALTER SUBSCRIPTION "${subscription}" SET (slot_name = NONE)`,
       `DROP SUBSCRIPTION "${subscription}"`,
