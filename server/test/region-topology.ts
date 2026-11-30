@@ -1,3 +1,5 @@
+import { readFileSync } from 'fs';
+import { join } from 'path';
 import { DataSource } from 'typeorm';
 import {
   DATA_REGIONS,
@@ -25,6 +27,7 @@ import {
 import {
   runBootSteps,
   runExpandSettings,
+  runResyncSettings,
   type ServerProcess,
   startListeningServer,
   stopServer
@@ -46,6 +49,8 @@ export interface RegionTopology {
   boot: (region: DataRegion) => Promise<void>;
   /** Runs the expand step of the pool of a region, as a deploy does first. */
   expand: (region: DataRegion) => Promise<void>;
+  /** Copies the replica of a region again, as after a restore of the settings. */
+  resync: (region: DataRegion) => Promise<void>;
   /** Starts one more node of the pool of a region; the caller stops it. */
   startNode: (region: DataRegion) => Promise<ServerProcess>;
   stop: () => Promise<void>;
@@ -211,6 +216,10 @@ function dropDatabase(options: DatabaseOptions): Promise<void> {
         await admin.query(`DROP SUBSCRIPTION ${own}`);
       }
     });
+    // A subscription whose connection was closed connects again every 5 s.
+    await server.query(
+      `ALTER DATABASE ${quoted(name)} ALLOW_CONNECTIONS false`
+    );
     await waitUntil(`the slots of ${name} are free`, async () => {
       const slots = await server.query<Array<{ pid: number | null }>>(
         `SELECT "active_pid" AS "pid" FROM "pg_replication_slots" WHERE "database" = $1`,
@@ -297,6 +306,53 @@ export async function whileSettingsPrimaryIsDown(
       );
     }
   });
+}
+
+/** The database that keeps the dump of the settings primary. */
+function settingsDumpOptions(): DatabaseOptions {
+  const primary = topologySettingsOptions();
+
+  return { ...primary, database: `${primary.database}_dump` };
+}
+
+/** Creates the database of `copy` as a copy of the one of `source`, which has no slots. */
+async function copyDatabase(
+  source: DatabaseOptions,
+  copy: DatabaseOptions
+): Promise<void> {
+  await withServerOf(copy, async (server, name) => {
+    await server.query(
+      `CREATE DATABASE ${quoted(name)} TEMPLATE ${quoted(String(source.database))}`
+    );
+  });
+}
+
+/** Takes a dump of the settings primary, which is down for that time. */
+export async function dumpSettings(): Promise<void> {
+  await dropDatabase(settingsDumpOptions());
+  await whileSettingsPrimaryIsDown(() =>
+    copyDatabase(topologySettingsOptions(), settingsDumpOptions())
+  );
+}
+
+const RENEW_EPOCH_SQL = readFileSync(
+  join(__dirname, '..', '..', 'scripts', 'restore-renew-settings-epoch.sql'),
+  'utf8'
+);
+
+/**
+ * Restores the settings primary from the dump into a new database, as the
+ * restore of a cell does: it has no slot of a replica and a new epoch.
+ */
+export async function restoreSettings(): Promise<void> {
+  const primary = topologySettingsOptions();
+
+  await dropDatabase(primary);
+  await copyDatabase(settingsDumpOptions(), primary);
+  await withDatabase(
+    { options: primary, database: String(primary.database) },
+    (admin) => admin.query(RENEW_EPOCH_SQL)
+  );
 }
 
 /** The origin of the SPA that every pool of the topology serves. */
@@ -509,13 +565,18 @@ export async function startRegionTopology(): Promise<RegionTopology> {
   // The replicas go first in a drop: a primary has their slots.
   const databases = [
     ...REPLICA_REGIONS.map(replicaOptions),
+    settingsDumpOptions(),
     topologySettingsOptions(),
     ...DATA_REGIONS.map(poolAdminOptions)
   ];
 
   for (const database of databases) await dropDatabase(database);
 
-  for (const database of databases) await createDatabase(database);
+  for (const database of databases) {
+    if (database.database !== settingsDumpOptions().database) {
+      await createDatabase(database);
+    }
+  }
 
   const pools = {} as Record<DataRegion, RegionPool>;
   const settings = new DataSource(topologySettingsOptions());
@@ -555,6 +616,7 @@ export async function startRegionTopology(): Promise<RegionTopology> {
     settings,
     boot: (region) => runBootSteps(bootEnv(region)),
     expand: (region) => runExpandSettings(bootEnv(region)),
+    resync: (region) => runResyncSettings(bootEnv(region)),
     startNode: (region) =>
       startListeningServer(`one more node of ${region}`, poolEnv(region)),
     stop

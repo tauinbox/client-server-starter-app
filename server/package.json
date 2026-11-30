@@ -29,6 +29,7 @@
     "migrations:gen": "npx typeorm-ts-node-esm migration:generate -d dist/server/src/postgres-data-source.js",
     "migrations:run": "node dist/server/src/run-migrations.js",
     "migrations:expand-settings": "node dist/server/src/run-expand-settings.js",
+    "settings:resync": "node dist/server/src/run-resync-settings.js",
     "db:create-settings": "ts-node -r tsconfig-paths/register scripts/create-settings-database.ts",
     "migrations:revert": "npx typeorm-ts-node-esm migration:revert -d dist/server/src/postgres-data-source.js",
     "migrations:revert:settings": "npx typeorm-ts-node-esm migration:revert -d dist/server/src/settings-data-source.js",

@@ -1,5 +1,5 @@
 import { setTimeout as pause } from 'node:timers/promises';
-import { DataSource } from 'typeorm';
+import { DataSource, EntityManager } from 'typeorm';
 import {
   HOME_DATA_REGION,
   writesSettings,
@@ -9,7 +9,8 @@ import {
   createLoginRole,
   createSettingsSchema,
   SETTINGS_MIGRATIONS_TABLE,
-  SETTINGS_SCHEMA
+  SETTINGS_SCHEMA,
+  SOURCE_ROLES
 } from './database-roles';
 import { SETTINGS_TABLES } from './modules/core/settings-change-log/settings-change.types';
 import {
@@ -185,6 +186,68 @@ export async function ensureSettingsReplica(
 }
 
 /**
+ * Starts the copy of every table of the replica again, after a restore of the
+ * primary: the restored primary has no slot of this replica, so the old
+ * subscription never continues and the replica keeps rows that the restore
+ * removed. The new subscription takes the same slot name, so a primary that
+ * still has the slot refuses it, and a refusal leaves the replica as it was.
+ * The tables are copied one by one, and half of the settings is worse than
+ * none (a flag without its rules is on for everyone, a membership of a role
+ * that is not copied yet is deleted), so the same transaction takes the rows
+ * from the settings role. The boot steps give them back after the copy.
+ */
+export async function resyncSettingsReplica(
+  settings: DataSource,
+  { region, primaryUrl }: { region: DataRegion; primaryUrl: string }
+): Promise<void> {
+  const subscription = settingsSubscription(region);
+  const next = `${subscription}_next`;
+
+  if ((await subscribedTables(settings, subscription)) === null) {
+    throw new Error(
+      `No subscription "${subscription}" in this database: the boot steps create a new replica`
+    );
+  }
+
+  // A run that stopped before its swap left it.
+  if ((await subscribedTables(settings, next)) !== null) {
+    await settings.query(`DROP SUBSCRIPTION "${next}"`);
+  }
+
+  await subscribe(settings, {
+    subscription: next,
+    primaryUrl,
+    slot: subscription,
+    enabled: false
+  });
+
+  try {
+    assertPublished((await subscribedTables(settings, next)) ?? new Map());
+  } catch (error) {
+    await settings.query(`DROP SUBSCRIPTION "${next}"`);
+
+    throw error;
+  }
+
+  await settings.transaction(async (manager) => {
+    for (const statement of [
+      `ALTER SUBSCRIPTION "${subscription}" DISABLE`,
+      `ALTER SUBSCRIPTION "${subscription}" SET (slot_name = NONE)`,
+      `DROP SUBSCRIPTION "${subscription}"`,
+      `REVOKE SELECT ON ALL TABLES IN SCHEMA "${SETTINGS_SCHEMA}" FROM "${SOURCE_ROLES.settings.role}"`
+    ]) {
+      await manager.query(statement);
+    }
+
+    await emptyReplica(manager);
+    await manager.query(
+      `ALTER SUBSCRIPTION "${next}" RENAME TO "${subscription}"`
+    );
+    await manager.query(`ALTER SUBSCRIPTION "${subscription}" ENABLE`);
+  });
+}
+
+/**
  * Runs the expand DDL of this build on the replica of a region, before the
  * home pool migrates the primary: a row of a column or of a table that the
  * replica does not have stops the subscription for every table. A database
@@ -316,14 +379,13 @@ async function createReplica(
   try {
     await settings.runMigrations();
     await recordNewReplica(settings);
-    await settings.transaction(async (manager) => {
-      // The triggers of the change log do not run for this session.
-      await manager.query(`SET LOCAL session_replication_role = 'replica'`);
-      await manager.query(
-        `TRUNCATE ${PUBLISHED_TABLES.map(settingsTable).join(', ')}`
-      );
+    await settings.transaction(emptyReplica);
+    await subscribe(settings, {
+      subscription,
+      primaryUrl,
+      slot: subscription,
+      enabled: true
     });
-    await subscribe(settings, { subscription, primaryUrl });
   } catch (error) {
     // The next start then finds an empty schema again.
     await settings.query(`DROP SCHEMA "${SETTINGS_SCHEMA}" CASCADE`);
@@ -333,14 +395,45 @@ async function createReplica(
   }
 }
 
+/** Empties the published tables in the transaction of `manager`. */
+async function emptyReplica(manager: EntityManager): Promise<void> {
+  // The triggers of the change log do not run for this session.
+  await manager.query(`SET LOCAL session_replication_role = 'replica'`);
+  await manager.query(
+    `TRUNCATE ${PUBLISHED_TABLES.map(settingsTable).join(', ')}`
+  );
+}
+
+/** Throws when a subscription with `states` lacks a table of this build. */
+function assertPublished(states: ReadonlyMap<string, string>): void {
+  const missing = PUBLISHED_TABLES.filter((table) => !states.has(table));
+
+  if (missing.length > 0) {
+    throw new Error(
+      `The settings primary does not publish: ${missing.join(', ')}. ` +
+        `Deploy the ${HOME_DATA_REGION} pool first.`
+    );
+  }
+}
+
 /**
- * Creates the subscription. Its statement holds the password of the
- * replication role, so it runs on a connection of its own that writes it to no
- * log, and a failure carries only the message of the database.
+ * Creates a subscription and its slot on the primary. Its statement holds the
+ * password of the replication role, so it runs on a connection of its own that
+ * writes it to no log, and a failure carries only the message of the database.
  */
 async function subscribe(
   settings: DataSource,
-  { subscription, primaryUrl }: { subscription: string; primaryUrl: string }
+  {
+    subscription,
+    primaryUrl,
+    slot,
+    enabled
+  }: {
+    subscription: string;
+    primaryUrl: string;
+    slot: string;
+    enabled: boolean;
+  }
 ): Promise<void> {
   const quiet = new DataSource({
     ...settings.options,
@@ -359,7 +452,7 @@ async function subscribe(
     await runner.query(`SET log_min_error_statement = 'panic'`);
     await runner.query(`SET log_min_duration_statement = -1`);
     await runner.query(
-      `CREATE SUBSCRIPTION "${subscription}" CONNECTION '${primaryUrl.replaceAll("'", "''")}' PUBLICATION "${SETTINGS_PUBLICATION}"`
+      `CREATE SUBSCRIPTION "${subscription}" CONNECTION '${primaryUrl.replaceAll("'", "''")}' PUBLICATION "${SETTINGS_PUBLICATION}" WITH (slot_name = '${slot}', enabled = ${enabled})`
     );
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
@@ -381,14 +474,8 @@ async function waitUntilCopied(
   for (;;) {
     const states =
       (await subscribedTables(settings, subscription)) ?? new Map();
-    const missing = PUBLISHED_TABLES.filter((table) => !states.has(table));
 
-    if (missing.length > 0) {
-      throw new Error(
-        `The settings primary does not publish: ${missing.join(', ')}. ` +
-          `Deploy the ${HOME_DATA_REGION} pool first.`
-      );
-    }
+    assertPublished(states);
 
     const waiting = PUBLISHED_TABLES.filter(
       (table) => states.get(table) !== COPIED
