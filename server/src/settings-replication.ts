@@ -244,6 +244,9 @@ export async function resyncSettingsReplica(
 
   await settings.transaction(async (manager) => {
     for (const statement of [
+      // A join of a node can take the tables in another order than TRUNCATE:
+      // the node looks for the deadlock after 1 s, so it is the one that stops.
+      `SET LOCAL deadlock_timeout = '1min'`,
       `ALTER SUBSCRIPTION "${subscription}" DISABLE`,
       `ALTER SUBSCRIPTION "${subscription}" SET (slot_name = NONE)`,
       `DROP SUBSCRIPTION "${subscription}"`,

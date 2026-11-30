@@ -450,6 +450,49 @@ runWithRedis('the regions topology (e2e)', () => {
     }
   }
 
+  /**
+   * Starts a resync whose swap meets a reader that takes the tables in the
+   * opposite order: the reader is the one that the deadlock stops.
+   */
+  function resyncAgainstReader(
+    region: DataRegion
+  ): Promise<{ resync: Promise<void> }> {
+    return withReplica(region, async (replica) => {
+      const reader = replica.createQueryRunner();
+
+      await reader.startTransaction();
+
+      try {
+        await reader.query('SELECT 1 FROM "settings_change_epoch" LIMIT 0');
+
+        const resync = topology.resync(region);
+
+        resync.catch(() => undefined);
+        await waitUntil(
+          `the resync of ${region} waits for the reader`,
+          async () => {
+            const waiting = await replica.query<unknown[]>(
+              `SELECT 1 FROM "pg_stat_activity"
+               WHERE "datname" = current_database()
+                 AND "wait_event_type" = 'Lock' AND "query" LIKE 'TRUNCATE%'`
+            );
+
+            return waiting.length > 0 || null;
+          },
+          { timeoutMs: 30000, intervalMs: 20 }
+        );
+        await expect(
+          reader.query('SELECT 1 FROM "roles" LIMIT 0')
+        ).rejects.toThrow('deadlock detected');
+
+        return { resync };
+      } finally {
+        await reader.rollbackTransaction();
+        await reader.release();
+      }
+    });
+  }
+
   /** The age of the settings heartbeat that each node of a pool reports, or null with no series. */
   function heartbeatAges(region: DataRegion): Promise<Array<number | null>> {
     return Promise.all(
@@ -1589,9 +1632,7 @@ runWithRedis('the regions topology (e2e)', () => {
         `REVOKE SELECT ON "roles" FROM "${REPLICATION_ROLE}"`
       );
 
-      const resync = topology.resync(region);
-
-      resync.catch(() => undefined);
+      const { resync } = await resyncAgainstReader(region);
 
       try {
         // The new epoch makes an apply check every membership row.
@@ -1602,8 +1643,8 @@ runWithRedis('the regions topology (e2e)', () => {
               const [{ epochs, roles }] = await replica.query<
                 Array<{ epochs: number; roles: number }>
               >(
-                `SELECT (SELECT count(*)::int FROM "settings_change_epoch") AS "epochs",
-                        (SELECT count(*)::int FROM "roles") AS "roles"`
+                `SELECT (SELECT count(*)::int FROM "roles") AS "roles",
+                        (SELECT count(*)::int FROM "settings_change_epoch") AS "epochs"`
               );
 
               return (epochs === 1 && roles === 0) || null;
