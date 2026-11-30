@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from 'crypto';
-import { get, type IncomingMessage, type Server } from 'http';
+import type { Server } from 'http';
 import type { AddressInfo } from 'net';
 import type { Response } from 'express';
 import { INestApplication, VersioningType } from '@nestjs/common';
@@ -27,6 +27,7 @@ import { NotificationsService } from '../src/modules/notifications/notifications
 import { UsersService } from '../src/modules/users/services/users.service';
 import { User } from '../src/modules/users/entities/user.entity';
 import { hashToken } from '../src/common/utils/hash-token';
+import { type EventStream, openEventStream } from './event-stream';
 import { eventually } from './eventually';
 
 // Every write that changes a column of the admin user list must reach the
@@ -71,7 +72,7 @@ runWithInfra(
     let plain: User;
     let target: User;
     const pushes: Promise<void>[] = [];
-    const requests: { destroy: () => void }[] = [];
+    const streams: EventStream[] = [];
 
     const saveUser = (email: string, extra: Partial<User> = {}) => {
       const repository = dataSource.getRepository(User);
@@ -152,7 +153,7 @@ runWithInfra(
     }, 60000);
 
     afterAll(async () => {
-      for (const req of requests) req.destroy();
+      for (const stream of streams) stream.close();
 
       if (dataSource) {
         await settingsDataSource
@@ -172,44 +173,18 @@ runWithInfra(
         { userAgent: 'crud-events-triggers-e2e', ipAddress: '203.0.113.11' }
       );
 
-      return new Promise((resolve, reject) => {
-        const req = get(
-          {
-            port,
-            path: '/api/v1/notifications/stream',
-            headers: { authorization: `Bearer ${tokens.access_token}` }
-          },
-          (res: IncomingMessage) => {
-            if (res.statusCode !== 200) {
-              reject(new Error(`stream status ${res.statusCode}`));
+      const stream = await openEventStream(port, tokens.access_token);
 
-              return;
-            }
+      streams.push(stream);
 
-            let body = '';
-
-            res.setEncoding('utf8');
-            res.on('data', (chunk: string) => {
-              body += chunk;
-            });
-            res.on('error', () => undefined);
-            resolve(() =>
-              body
-                .split('\n')
-                .filter((line) => line.startsWith('data: {'))
-                .map((line) => JSON.parse(line.slice(6)) as NotificationEvent)
-                .filter(
-                  (event): event is ListEvent =>
-                    event.type === 'user_crud_events' ||
-                    event.type === 'user_list_stale'
-                )
-            );
-          }
-        );
-
-        req.on('error', () => undefined);
-        requests.push(req);
-      });
+      return () =>
+        stream
+          .events()
+          .filter(
+            (event): event is ListEvent =>
+              event.type === 'user_crud_events' ||
+              event.type === 'user_list_stale'
+          );
     }
 
     const superAbility = (): AppAbility => {

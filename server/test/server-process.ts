@@ -104,19 +104,25 @@ export async function startListeningServer(
 ): Promise<ServerProcess> {
   const server = await spawnServer(overrides);
 
-  await waitUntil(
-    `${name} listens on port ${server.port}`,
-    () => {
-      if (server.process.exitCode !== null) {
-        throw new Error(
-          `${name} exited with ${server.process.exitCode}:\n${server.output()}`
-        );
-      }
+  try {
+    await waitUntil(
+      `${name} listens on port ${server.port}`,
+      () => {
+        if (server.process.exitCode !== null) {
+          throw new Error(
+            `${name} exited with ${server.process.exitCode}:\n${server.output()}`
+          );
+        }
 
-      return Promise.resolve(server.output().includes(LISTENING) || null);
-    },
-    { timeoutMs: 60000, intervalMs: 100 }
-  );
+        return Promise.resolve(server.output().includes(LISTENING) || null);
+      },
+      { timeoutMs: 60000, intervalMs: 100 }
+    );
+  } catch (error) {
+    await stopServer(server);
+
+    throw error;
+  }
 
   return server;
 }

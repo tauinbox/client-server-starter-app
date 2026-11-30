@@ -1,5 +1,5 @@
 import { randomUUID } from 'crypto';
-import { get, type IncomingMessage, type Server } from 'http';
+import type { Server } from 'http';
 import type { AddressInfo } from 'net';
 import { INestApplication, VersioningType } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
@@ -21,6 +21,7 @@ import { NotificationsBus } from '../src/modules/notifications/notifications-bus
 import { RedisNotificationsBus } from '../src/modules/notifications/redis-notifications-bus';
 import { UsersService } from '../src/modules/users/services/users.service';
 import { User } from '../src/modules/users/entities/user.entity';
+import { type EventStream, openEventStream } from './event-stream';
 import { waitUntil } from './eventually';
 import { stopSettingsPoll } from './settings-poll';
 
@@ -50,7 +51,7 @@ runWithRedis('server pushes across instances (e2e)', () => {
   let idle: User;
   let role: Role;
   let searchUser: Permission;
-  const requests: { destroy: () => void }[] = [];
+  const streams: EventStream[] = [];
   const SENTINEL = { type: 'entitlements_updated' } as const;
   // The instances share the settings change log with every suite of the
   // Redis run: an apply of a write of another suite pushes these on their own.
@@ -153,7 +154,7 @@ runWithRedis('server pushes across instances (e2e)', () => {
   }, 60000);
 
   afterAll(async () => {
-    for (const req of requests) req.destroy();
+    for (const stream of streams) stream.close();
 
     if (first) {
       const dataSource = first.get(DataSource);
@@ -185,41 +186,14 @@ runWithRedis('server pushes across instances (e2e)', () => {
       });
     const { port } = (app.getHttpServer() as Server).address() as AddressInfo;
 
-    return new Promise((resolve, reject) => {
-      const req = get(
-        {
-          port,
-          path: '/api/v1/notifications/stream',
-          headers: { authorization: `Bearer ${tokens.access_token}` }
-        },
-        (res: IncomingMessage) => {
-          if (res.statusCode !== 200) {
-            reject(new Error(`stream status ${res.statusCode}`));
+    const stream = await openEventStream(port, tokens.access_token);
 
-            return;
-          }
+    streams.push(stream);
+    sentinels.push(() =>
+      stream.events().some(({ type }) => type === SENTINEL.type)
+    );
 
-          let body = '';
-
-          res.setEncoding('utf8');
-          res.on('data', (chunk: string) => {
-            body += chunk;
-          });
-          res.on('error', () => undefined);
-          resolve(() =>
-            body
-              .split('\n')
-              .filter((line) => line.startsWith('data: {'))
-              .map((line) => JSON.parse(line.slice(6)) as NotificationEvent)
-              .filter(({ type }) => type !== SENTINEL.type)
-          );
-          sentinels.push(() => body.includes(`"type":"${SENTINEL.type}"`));
-        }
-      );
-
-      req.on('error', () => undefined);
-      requests.push(req);
-    });
+    return () => stream.events().filter(({ type }) => type !== SENTINEL.type);
   }
 
   // Redis delivers the messages of one channel in order, so a frame that was

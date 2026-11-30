@@ -1,5 +1,5 @@
 import { randomUUID } from 'crypto';
-import { get, type IncomingMessage, type Server } from 'http';
+import type { Server } from 'http';
 import type { AddressInfo } from 'net';
 import { INestApplication, VersioningType } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -25,6 +25,7 @@ import { NotificationsService } from '../src/modules/notifications/notifications
 import { UsersController } from '../src/modules/users/controllers/users.controller';
 import { UsersService } from '../src/modules/users/services/users.service';
 import { User } from '../src/modules/users/entities/user.entity';
+import { type EventStream, openEventStream } from './event-stream';
 import { eventually, waitUntil } from './eventually';
 
 // The user list applies the conditions of a `search:User` grant in SQL, so the
@@ -55,7 +56,7 @@ runWithInfra('user_crud_events follow the search:User grant (e2e)', () => {
   let port: number;
   const users = {} as Record<keyof typeof emails, User>;
   const pushes: Promise<void>[] = [];
-  const requests: { destroy: () => void }[] = [];
+  const streams: EventStream[] = [];
 
   beforeAll(async () => {
     const moduleRef: TestingModule = await Test.createTestingModule({
@@ -184,7 +185,7 @@ runWithInfra('user_crud_events follow the search:User grant (e2e)', () => {
   }, 60000);
 
   afterAll(async () => {
-    for (const req of requests) req.destroy();
+    for (const stream of streams) stream.close();
 
     if (dataSource) {
       await settingsDataSource.getRepository(Role).delete({
@@ -209,43 +210,16 @@ runWithInfra('user_crud_events follow the search:User grant (e2e)', () => {
       { userAgent: 'crud-events-e2e', ipAddress: '203.0.113.10' }
     );
 
-    return new Promise((resolve, reject) => {
-      const req = get(
-        {
-          port,
-          path: '/api/v1/notifications/stream',
-          headers: { authorization: `Bearer ${tokens.access_token}` }
-        },
-        (res: IncomingMessage) => {
-          if (res.statusCode !== 200) {
-            reject(new Error(`stream status ${res.statusCode}`));
+    const stream = await openEventStream(port, tokens.access_token);
 
-            return;
-          }
+    streams.push(stream);
 
-          let body = '';
-
-          res.setEncoding('utf8');
-          res.on('data', (chunk: string) => {
-            body += chunk;
-          });
-          res.on('error', () => undefined);
-          resolve(() =>
-            body
-              .split('\n')
-              .filter((line) => line.startsWith('data: {'))
-              .map((line) => JSON.parse(line.slice(6)) as NotificationEvent)
-              .filter(
-                (event): event is UserCrudEvent =>
-                  event.type === 'user_crud_events'
-              )
-          );
-        }
-      );
-
-      req.on('error', () => undefined);
-      requests.push(req);
-    });
+    return () =>
+      stream
+        .events()
+        .filter(
+          (event): event is UserCrudEvent => event.type === 'user_crud_events'
+        );
   }
 
   const superAbility = (): AppAbility => {
