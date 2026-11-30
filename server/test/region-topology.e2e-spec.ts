@@ -1,4 +1,5 @@
 import { randomUUID } from 'crypto';
+import { DataSource } from 'typeorm';
 import {
   DATA_REGIONS,
   HOME_DATA_REGION,
@@ -7,18 +8,26 @@ import {
 } from '@app/shared/constants';
 import { AuditAction } from '@app/shared/enums/audit-action.enum';
 import { hashPassword } from '../src/common/utils/password-hash';
+import {
+  sourceLogin,
+  sourceSchema,
+  type SourceKind
+} from '../src/database-roles';
+import { SETTINGS_MIGRATIONS_TABLE } from '../src/migration-sets';
+import { settingsMigrations } from '../src/postgres.config';
 import { AuditLog } from '../src/modules/audit/entities/audit-log.entity';
 import { RefreshToken } from '../src/modules/auth/entities/refresh-token.entity';
 import { FeatureFlagRuleUser } from '../src/modules/feature-flags/entities/feature-flag-rule-user.entity';
 import { UserRole } from '../src/modules/users/entities/user-role.entity';
 import { User } from '../src/modules/users/entities/user.entity';
-import { withAdminDataSource } from './admin-data-source';
+import { adminOptions, withAdminDataSource } from './admin-data-source';
 import { waitUntil } from './eventually';
 import {
   type RegionTopology,
   startRegionTopology,
   TOPOLOGY_SPA_ORIGIN,
-  topologyAvailable
+  topologyAvailable,
+  withOlderSettings
 } from './region-topology';
 
 // The name puts the suite in the Redis-backed step of CI, which selects the
@@ -52,6 +61,10 @@ interface ApiRequest {
 
 const OWN_HOST_REGIONS = DATA_REGIONS.filter(
   (region) => REGIONS[region].apiSubdomain !== null
+);
+
+const OTHER_REGIONS = DATA_REGIONS.filter(
+  (region) => region !== HOME_DATA_REGION
 );
 
 const OTHER_ORIGIN = 'https://other.app.example.com';
@@ -282,6 +295,53 @@ runWithRedis('the regions topology (e2e)', () => {
     );
   }
 
+  /**
+   * Every table of the schema of an administrator connection, split by
+   * whether the role of the data source `kind` can read it.
+   */
+  async function tablesForRole(
+    options: ReturnType<typeof adminOptions>,
+    kind: SourceKind
+  ): Promise<{ readable: string[]; refused: string[] }> {
+    const admin = new DataSource({ ...options, entities: [] });
+    const role = new DataSource({
+      ...options,
+      entities: [],
+      ...sourceLogin(kind)
+    });
+    const readable: string[] = [];
+    const refused: string[] = [];
+
+    try {
+      await admin.initialize();
+      await role.initialize();
+
+      const schema = sourceSchema(admin);
+      const tables = await admin.query<Array<{ name: string }>>(
+        'SELECT "tablename" AS "name" FROM "pg_tables" WHERE "schemaname" = $1',
+        [schema]
+      );
+
+      for (const { name } of tables) {
+        try {
+          await role.query(`SELECT 1 FROM "${schema}"."${name}" LIMIT 0`);
+          readable.push(name);
+        } catch (error) {
+          // Another failure (an absent table) is not a refusal.
+          if (!/^permission denied/.test((error as Error).message)) throw error;
+
+          refused.push(name);
+        }
+      }
+    } finally {
+      if (role.isInitialized) await role.destroy();
+
+      if (admin.isInitialized) await admin.destroy();
+    }
+
+    return { readable, refused };
+  }
+
   it('runs one pool for each region of the code', () => {
     expect(Object.keys(topology.pools).toSorted()).toEqual(
       [...DATA_REGIONS].toSorted()
@@ -304,6 +364,61 @@ runWithRedis('the regions topology (e2e)', () => {
       }
     }
   );
+
+  it.each([...DATA_REGIONS])(
+    'lets the settings role read no table of the regional database of %s',
+    async (region) => {
+      const options = {
+        ...adminOptions('regional'),
+        database: topology.pools[region].database
+      };
+      const own = await tablesForRole(options, 'regional');
+
+      // The role of the pool reads every table of it except the migrations.
+      expect(own.readable).toContain('users');
+      expect(own.refused).toEqual(['migrations']);
+
+      const other = await tablesForRole(options, 'settings');
+
+      expect(other.readable).toEqual([]);
+      expect(other.refused).toContain('users');
+    }
+  );
+
+  it('lets the regional role read no table of the settings database', async () => {
+    const options = adminOptions('settings');
+    const own = await tablesForRole(options, 'settings');
+
+    expect(own.readable).toContain('roles');
+    expect(own.refused).toEqual([SETTINGS_MIGRATIONS_TABLE]);
+
+    const other = await tablesForRole(options, 'regional');
+
+    expect(other.readable).toEqual([]);
+    expect(other.refused).toContain('roles');
+  });
+
+  it('refuses to boot the pool of another region on settings older than its build, until the home pool migrates them', async () => {
+    const build = settingsMigrations().map(({ name }) => name);
+
+    expect(OTHER_REGIONS.length).toBeGreaterThan(0);
+
+    await withOlderSettings(async ({ missing, boot, applied }) => {
+      for (const region of OTHER_REGIONS) {
+        await expect(boot(region)).rejects.toThrow(
+          `The settings schema is older than this build. Not applied: ${missing}.`
+        );
+      }
+
+      // A refused pool runs no settings migration.
+      await expect(applied()).resolves.toEqual(build.slice(0, -1));
+
+      await boot(HOME_DATA_REGION);
+      await expect(applied()).resolves.toEqual(build);
+
+      for (const region of OTHER_REGIONS) await boot(region);
+    });
+  }, 120000);
 
   it('has a region whose API is on a host of its own', () => {
     expect(OWN_HOST_REGIONS.length).toBeGreaterThan(0);
