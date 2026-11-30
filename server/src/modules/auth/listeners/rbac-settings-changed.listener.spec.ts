@@ -140,7 +140,7 @@ describe('RbacSettingsChangedListener', () => {
     expect(permissionService.invalidateAll).toHaveBeenCalledTimes(1);
     expect(resourceService.invalidateSubjectMapCache).toHaveBeenCalledTimes(1);
     expect(settings.query).toHaveBeenCalledWith(
-      expect.stringContaining('FROM "roles"'),
+      expect.stringContaining('FROM "settings"."roles"'),
       [['r-live', 'r-gone']]
     );
     expect(manager.query).toHaveBeenLastCalledWith(

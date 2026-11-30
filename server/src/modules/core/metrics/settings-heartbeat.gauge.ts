@@ -24,7 +24,7 @@ export function createSettingsHeartbeatGauge(
     async collect() {
       try {
         const [{ age }] = await settings.query(
-          'SELECT EXTRACT(EPOCH FROM now() - "heartbeat_at")::float8 AS "age" FROM "settings_change_epoch" WHERE "id" = 1'
+          'SELECT EXTRACT(EPOCH FROM now() - "heartbeat_at")::float8 AS "age" FROM "settings"."settings_change_epoch" WHERE "id" = 1'
         );
 
         this.set(age);

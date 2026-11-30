@@ -8,6 +8,7 @@ import unicorn from 'eslint-plugin-unicorn';
 import stylistic from '@stylistic/eslint-plugin';
 import globals from 'globals';
 import baseRules, { errorKeyLiteralSyntax } from '../eslint.base.config.mjs';
+import { SETTINGS_TABLES } from './src/modules/core/settings-change-log/settings-change.types';
 
 type RestrictedSyntax = { selector: string; message: string };
 
@@ -87,6 +88,24 @@ const isolatedConfigSyntax: RestrictedSyntax[] = [
   }
 ];
 
+// The search path of the settings role is a setting of the database, so a
+// restored database has none before the boot steps, and a pooled connection
+// keeps the path that it opened with. The log and its epoch have no entity.
+const UNQUALIFIED_SETTINGS_SQL = `/(FROM|JOIN|INTO|UPDATE) "(${[
+  ...SETTINGS_TABLES,
+  'settings_change_log',
+  'settings_change_epoch',
+  'settings_migrations'
+].join('|')})"/`;
+const settingsSqlSyntax: RestrictedSyntax[] = [
+  `Literal[value=${UNQUALIFIED_SETTINGS_SQL}]`,
+  `TemplateElement[value.raw=${UNQUALIFIED_SETTINGS_SQL}]`
+].map((selector) => ({
+  selector,
+  message:
+    'Name the schema of a settings table in SQL: "settings"."<table>". A connection that opened before the boot steps has no search path.'
+}));
+
 export default defineConfig(
   eslint.configs.recommended,
   tseslint.configs.recommendedTypeChecked,
@@ -152,6 +171,20 @@ export default defineConfig(
     basePath: __dirname,
     files: ['src/**/*.ts'],
     ignores: ['**/*.spec.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...restrictedSyntax,
+        ...keylessExceptionSyntax,
+        ...handBuiltErrorSyntax,
+        ...settingsSqlSyntax
+      ]
+    }
+  },
+  {
+    // A migration sets the search path of its own connection.
+    basePath: __dirname,
+    files: ['src/migrations/**/*.ts'],
     rules: {
       'no-restricted-syntax': [
         'error',

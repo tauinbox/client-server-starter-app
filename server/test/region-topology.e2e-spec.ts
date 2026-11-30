@@ -1551,6 +1551,12 @@ runWithRedis('the regions topology (e2e)', () => {
       });
 
     await restoreSettings();
+    // The search path of a role is not in a restored database before the boot
+    // steps, and a node keeps the connections that it opens until then.
+    await waitUntilHeartbeat(
+      HOME_DATA_REGION,
+      (age) => age < STALE_HEARTBEAT_S
+    );
     await waitUntil(
       'the home pool takes the restored settings',
       () =>

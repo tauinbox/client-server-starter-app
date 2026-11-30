@@ -39,7 +39,7 @@ export class SettingsHeartbeatService {
         POOL_LOCK_KEYS.settingsHeartbeat,
         async () => {
           await this.settingsDataSource.query(
-            'UPDATE "settings_change_epoch" SET "heartbeat_at" = now() WHERE "id" = 1'
+            'UPDATE "settings"."settings_change_epoch" SET "heartbeat_at" = now() WHERE "id" = 1'
           );
         }
       );

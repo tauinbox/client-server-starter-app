@@ -143,7 +143,7 @@ describe('summarizeSettingsChanges', () => {
  */
 function fakeLog(state: { epoch: string; entries: Row[] }) {
   const query = jest.fn((sql: string, params: unknown[] = []) => {
-    if (sql.includes('FROM "settings_change_epoch"')) {
+    if (sql.includes('FROM "settings"."settings_change_epoch"')) {
       return Promise.resolve([{ epoch: state.epoch }]);
     }
 
@@ -321,7 +321,7 @@ describe('SettingsChangeLogService.removeOldEntries', () => {
 
     expect(regional.transaction).toHaveBeenCalledTimes(1);
     expect(settings.query).toHaveBeenCalledWith(
-      expect.stringContaining('DELETE FROM "settings_change_log"'),
+      expect.stringContaining('DELETE FROM "settings"."settings_change_log"'),
       [7]
     );
   });

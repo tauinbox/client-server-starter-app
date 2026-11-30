@@ -230,7 +230,10 @@ export async function writeSettings<T>(
  * version is a row of the regional database; with the in-memory store each
  * process applies every entry for itself. The log and its epoch are settings
  * rows: they are read through the settings data source, one statement at a
- * time, so the apply holds no settings connection while it waits.
+ * time, so the apply holds no settings connection while it waits. A statement
+ * names the schema: the search path of the role is a setting of the database,
+ * which a restored one does not have until the boot steps, and a pooled
+ * connection keeps the path that it opened with.
  */
 @Injectable()
 export class SettingsChangeLogService {
@@ -297,7 +300,7 @@ export class SettingsChangeLogService {
         POOL_LOCK_KEYS.settingsChangeLogCleanup,
         async () => {
           await this.settingsDataSource.query(
-            `DELETE FROM "settings_change_log" WHERE "created_at" < now() - make_interval(days => $1)`,
+            `DELETE FROM "settings"."settings_change_log" WHERE "created_at" < now() - make_interval(days => $1)`,
             [RETENTION_DAYS]
           );
         }
@@ -365,12 +368,12 @@ export class SettingsChangeLogService {
         new SettingsChangedEvent(change, { regional, settings }, scope)
       );
     const [{ epoch }] = await settings.query<Array<{ epoch: string }>>(
-      'SELECT "epoch" FROM "settings_change_epoch" WHERE "id" = 1'
+      'SELECT "epoch" FROM "settings"."settings_change_epoch" WHERE "id" = 1'
     );
     const [bounds] = await settings.query<
       Array<{ first: string | null; last: string | null }>
     >(
-      'SELECT min("version") AS "first", max("version") AS "last" FROM "settings_change_log"'
+      'SELECT min("version") AS "first", max("version") AS "last" FROM "settings"."settings_change_log"'
     );
     const first = bounds.first === null ? null : Number(bounds.first);
     const last = bounds.last === null ? 0 : Number(bounds.last);
@@ -391,7 +394,7 @@ export class SettingsChangeLogService {
     for (;;) {
       const entries = await settings.query<LogRow[]>(
         `SELECT "version", "table_name", "operation", "keys"
-         FROM "settings_change_log" WHERE "version" > $1
+         FROM "settings"."settings_change_log" WHERE "version" > $1
          ORDER BY "version" LIMIT $2`,
         [version, APPLY_BATCH]
       );
