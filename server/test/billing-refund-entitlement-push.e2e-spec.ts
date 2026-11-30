@@ -1,4 +1,4 @@
-import { get, type IncomingMessage, type Server } from 'http';
+import type { Server } from 'http';
 import type { AddressInfo } from 'net';
 import { INestApplication, VersioningType } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -17,6 +17,7 @@ import { EntitlementService } from '../src/modules/entitlements/entitlement.serv
 import { UsersService } from '../src/modules/users/services/users.service';
 import { SYSTEM_ABILITY } from '../src/modules/auth/casl/app-ability';
 import { User } from '../src/modules/users/entities/user.entity';
+import { type EventStream, openEventStream } from './event-stream';
 import { eventually } from './eventually';
 
 // A full refund of a one-time purchase revokes its grant. The client mirror of
@@ -35,7 +36,7 @@ runWithInfra(
     let port: number;
     let user: User;
     let customer: Customer;
-    const requests: { destroy: () => void }[] = [];
+    const streams: EventStream[] = [];
 
     beforeAll(async () => {
       const moduleRef: TestingModule = await Test.createTestingModule({
@@ -86,7 +87,7 @@ runWithInfra(
     }, 60000);
 
     afterAll(async () => {
-      for (const req of requests) req.destroy();
+      for (const stream of streams) stream.close();
 
       if (dataSource && customer) {
         await dataSource
@@ -109,39 +110,11 @@ runWithInfra(
           ipAddress: '203.0.113.12'
         });
 
-      return new Promise((resolve, reject) => {
-        const req = get(
-          {
-            port,
-            path: '/api/v1/notifications/stream',
-            headers: { authorization: `Bearer ${tokens.access_token}` }
-          },
-          (res: IncomingMessage) => {
-            if (res.statusCode !== 200) {
-              reject(new Error(`stream status ${res.statusCode}`));
+      const stream = await openEventStream(port, tokens.access_token);
 
-              return;
-            }
+      streams.push(stream);
 
-            let body = '';
-
-            res.setEncoding('utf8');
-            res.on('data', (chunk: string) => {
-              body += chunk;
-            });
-            res.on('error', () => undefined);
-            resolve(() =>
-              body
-                .split('\n')
-                .filter((line) => line.startsWith('data: {'))
-                .map((line) => JSON.parse(line.slice(6)) as NotificationEvent)
-            );
-          }
-        );
-
-        req.on('error', () => undefined);
-        requests.push(req);
-      });
+      return stream.events;
     }
 
     async function seedGrantedPurchase(): Promise<Invoice> {

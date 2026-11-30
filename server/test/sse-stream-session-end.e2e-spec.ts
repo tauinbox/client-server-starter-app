@@ -1,5 +1,5 @@
 import { randomUUID } from 'crypto';
-import { get, type IncomingMessage, type Server } from 'http';
+import type { Server } from 'http';
 import type { AddressInfo } from 'net';
 import { INestApplication, VersioningType } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -24,6 +24,7 @@ import { UsersController } from '../src/modules/users/controllers/users.controll
 import { UsersService } from '../src/modules/users/services/users.service';
 import { User } from '../src/modules/users/entities/user.entity';
 import { SSE_HEARTBEAT_INTERVAL_MS } from '../src/modules/notifications/notifications.constants';
+import { type EventStream, openEventStream } from './event-stream';
 import { eventually } from './eventually';
 import { stopSettingsPoll } from './settings-poll';
 
@@ -33,12 +34,6 @@ import { stopSettingsPoll } from './settings-poll';
 const runWithInfra = process.env['DB_HOST'] ? describe : describe.skip;
 
 const HEARTBEAT_MS = 300;
-
-interface OpenStream {
-  body: () => string;
-  ended: () => boolean;
-  close: () => void;
-}
 
 runWithInfra('An SSE stream ends with its session (e2e)', () => {
   let app: INestApplication;
@@ -53,7 +48,7 @@ runWithInfra('An SSE stream ends with its session (e2e)', () => {
   const email = `sse-session-end-${Date.now()}@example.com`;
   const roleName = `sse-session-end-${Date.now()}`;
   let userId: string;
-  const streams: OpenStream[] = [];
+  const streams: EventStream[] = [];
 
   beforeAll(async () => {
     const moduleRef: TestingModule = await Test.createTestingModule({
@@ -137,45 +132,12 @@ runWithInfra('An SSE stream ends with its session (e2e)', () => {
     };
   }
 
-  function openStream(token: string): Promise<OpenStream> {
-    return new Promise((resolve, reject) => {
-      const req = get(
-        {
-          port,
-          path: '/api/v1/notifications/stream',
-          headers: { authorization: `Bearer ${token}` }
-        },
-        (res: IncomingMessage) => {
-          if (res.statusCode !== 200) {
-            reject(new Error(`stream status ${res.statusCode}`));
+  async function openStream(token: string): Promise<EventStream> {
+    const stream = await openEventStream(port, token);
 
-            return;
-          }
+    streams.push(stream);
 
-          let body = '';
-          let ended = false;
-
-          res.setEncoding('utf8');
-          res.on('data', (chunk: string) => {
-            body += chunk;
-          });
-          res.on('end', () => {
-            ended = true;
-          });
-          res.on('error', () => undefined);
-          const stream: OpenStream = {
-            body: () => body,
-            ended: () => ended,
-            close: () => req.destroy()
-          };
-
-          streams.push(stream);
-          resolve(stream);
-        }
-      );
-
-      req.on('error', () => undefined);
-    });
+    return stream;
   }
 
   const superAbility = (): AppAbility => {
@@ -202,7 +164,7 @@ runWithInfra('An SSE stream ends with its session (e2e)', () => {
     return req;
   };
 
-  const expectInvalidatedAndEnded = async (stream: OpenStream) => {
+  const expectInvalidatedAndEnded = async (stream: EventStream) => {
     await eventually(
       () => Promise.resolve(stream.ended() ? true : null),
       HEARTBEAT_MS * 10
@@ -270,15 +232,11 @@ runWithInfra('An SSE stream ends with its session (e2e)', () => {
     await expectInvalidatedAndEnded(stream);
     // The role create above pushes the flag broadcast 500 ms after its apply
     // (FLAGS_BROADCAST_COALESCE_MS); it is not a push of the session end.
-    const frames = stream
-      .body()
-      .split('\n')
-      .filter((line) => line.startsWith('data: {'))
-      .filter((line) => !line.includes('"feature_flags_updated"'));
+    const events = stream
+      .events()
+      .filter(({ type }) => type !== 'feature_flags_updated');
 
-    expect(frames).toEqual([
-      `data: ${JSON.stringify({ type: 'session_invalidated' })}`
-    ]);
+    expect(events).toEqual([{ type: 'session_invalidated' }]);
   }, 30000);
 
   it('keeps the stream of a live session open across heartbeats', async () => {

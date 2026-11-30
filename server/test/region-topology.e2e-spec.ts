@@ -1,4 +1,5 @@
 import { randomUUID } from 'crypto';
+import { setTimeout as pause } from 'timers/promises';
 import { DataSource } from 'typeorm';
 import {
   DATA_REGIONS,
@@ -17,18 +18,24 @@ import { SETTINGS_MIGRATIONS_TABLE } from '../src/migration-sets';
 import { settingsMigrations } from '../src/postgres.config';
 import { AuditLog } from '../src/modules/audit/entities/audit-log.entity';
 import { RefreshToken } from '../src/modules/auth/entities/refresh-token.entity';
+import { SETTINGS_POLL_INTERVAL_MS } from '../src/modules/core/settings-change-log/settings-change-log.service';
+import { FLAGS_BROADCAST_COALESCE_MS } from '../src/modules/feature-flags/listeners/feature-flag-changed.listener';
 import { FeatureFlagRuleUser } from '../src/modules/feature-flags/entities/feature-flag-rule-user.entity';
 import { UserRole } from '../src/modules/users/entities/user-role.entity';
 import { User } from '../src/modules/users/entities/user.entity';
-import { adminOptions, withAdminDataSource } from './admin-data-source';
+import { type EventStream, openEventStream } from './event-stream';
 import { waitUntil } from './eventually';
+import { waitsOnLock } from './lock-wait';
 import {
+  poolAdminOptions,
   type RegionTopology,
   startRegionTopology,
   TOPOLOGY_SPA_ORIGIN,
   topologyAvailable,
+  topologySettingsOptions,
   withOlderSettings
 } from './region-topology';
+import type { ServerProcess } from './server-process';
 
 // The name puts the suite in the Redis-backed step of CI, which selects the
 // suites by it: a production node refuses to start without Redis.
@@ -81,6 +88,8 @@ function nextClientAddress(): string {
 
 runWithRedis('the regions topology (e2e)', () => {
   let topology: RegionTopology;
+  const turns: Partial<Record<DataRegion, number>> = {};
+  const streams: EventStream[] = [];
 
   beforeAll(async () => {
     topology = await startRegionTopology();
@@ -90,12 +99,30 @@ runWithRedis('the regions topology (e2e)', () => {
     await topology?.stop();
   }, 60000);
 
+  afterEach(() => {
+    for (const stream of streams.splice(0)) stream.close();
+  });
+
+  /**
+   * The node of the next request to the pool of `region`: each request goes
+   * to another node than the one before it, the worst case of a round-robin
+   * load balancer.
+   */
+  function nextNode(region: DataRegion): ServerProcess {
+    const { nodes } = topology.pools[region];
+    const turn = turns[region] ?? 0;
+
+    turns[region] = turn + 1;
+
+    return nodes[turn % nodes.length];
+  }
+
   async function api(
     region: DataRegion,
     path: string,
     { method = 'GET', token, body, origin, cookie, headers }: ApiRequest = {}
   ): Promise<ApiAnswer> {
-    const { port } = topology.pools[region].server;
+    const { port } = nextNode(region);
     const response = await fetch(`http://127.0.0.1:${port}/api/v1${path}`, {
       method,
       headers: {
@@ -217,12 +244,8 @@ runWithRedis('the regions topology (e2e)', () => {
 
   /** A token of the home pool for an account that holds the super role. */
   async function signInAdministrator(): Promise<string> {
-    const [{ id }] = await withAdminDataSource(
-      (settings) =>
-        settings.query<Array<{ id: string }>>(
-          'SELECT "id" FROM "settings"."roles" WHERE "is_super" LIMIT 1'
-        ),
-      { source: 'settings' }
+    const [{ id }] = await topology.settings.query<Array<{ id: string }>>(
+      'SELECT "id" FROM "roles" WHERE "is_super" LIMIT 1'
     );
 
     return signIn(HOME_DATA_REGION, await seedAccount([id]));
@@ -300,7 +323,7 @@ runWithRedis('the regions topology (e2e)', () => {
    * whether the role of the data source `kind` can read it.
    */
   async function tablesForRole(
-    options: ReturnType<typeof adminOptions>,
+    options: ReturnType<typeof topologySettingsOptions>,
     kind: SourceKind
   ): Promise<{ readable: string[]; refused: string[] }> {
     const admin = new DataSource({ ...options, entities: [] });
@@ -342,11 +365,115 @@ runWithRedis('the regions topology (e2e)', () => {
     return { readable, refused };
   }
 
-  it('runs one pool for each region of the code', () => {
+  /** The version of the last settings change, or 0. */
+  async function settingsVersion(): Promise<number> {
+    const [{ version }] = await topology.settings.query<
+      Array<{ version: string | null }>
+    >('SELECT max("version") AS "version" FROM "settings_change_log"');
+
+    return Number(version);
+  }
+
+  /** The settings version that the pool of `region` applied, or null. */
+  async function appliedVersion(region: DataRegion): Promise<number | null> {
+    const rows = await topology.pools[region].admin.query<
+      Array<{ version: string }>
+    >('SELECT "version" FROM "settings_change_applied"');
+
+    return rows.length > 0 ? Number(rows[0].version) : null;
+  }
+
+  async function waitUntilApplied(version: number): Promise<void> {
+    for (const region of DATA_REGIONS) {
+      await waitUntil(
+        `the pool of ${region} applies the settings version ${version}`,
+        async () => ((await appliedVersion(region)) === version ? true : null),
+        APPLY_WAIT
+      );
+    }
+  }
+
+  /**
+   * Records each write of the applied version in the database of every
+   * region while `run` runs, and returns the versions that it wrote.
+   */
+  async function recordAppliedVersions(
+    run: () => Promise<void>
+  ): Promise<Record<string, number[]>> {
+    const recorded: Record<string, number[]> = {};
+
+    for (const pool of Object.values(topology.pools)) {
+      await pool.admin.query(`
+        CREATE SCHEMA "apply_probe";
+        CREATE TABLE "apply_probe"."writes" (
+          "id" int GENERATED ALWAYS AS IDENTITY, "version" bigint NOT NULL
+        );
+        CREATE FUNCTION "apply_probe"."record"() RETURNS trigger
+          LANGUAGE plpgsql SECURITY DEFINER AS $$
+          BEGIN
+            INSERT INTO "apply_probe"."writes" ("version") VALUES (NEW."version");
+            RETURN NULL;
+          END $$;
+        CREATE TRIGGER "apply_probe" AFTER INSERT OR UPDATE
+          ON "settings_change_applied"
+          FOR EACH ROW EXECUTE FUNCTION "apply_probe"."record"();
+      `);
+    }
+
+    try {
+      await run();
+
+      for (const pool of Object.values(topology.pools)) {
+        const writes = await pool.admin.query<Array<{ version: string }>>(
+          'SELECT "version" FROM "apply_probe"."writes" ORDER BY "id"'
+        );
+
+        recorded[pool.region] = writes.map(({ version }) => Number(version));
+      }
+    } finally {
+      for (const pool of Object.values(topology.pools)) {
+        await pool.admin.query('DROP SCHEMA "apply_probe" CASCADE');
+      }
+    }
+
+    return recorded;
+  }
+
+  /**
+   * Holds the applied version of every pool while `run` runs: an apply waits
+   * at its first read, and each other apply that its pool lets start waits
+   * there too.
+   */
+  async function whileAppliesWait(run: () => Promise<void>): Promise<void> {
+    const runners = Object.values(topology.pools).map(({ admin }) =>
+      admin.createQueryRunner()
+    );
+
+    try {
+      for (const runner of runners) {
+        await runner.startTransaction();
+        await runner.query('LOCK TABLE "settings_change_applied"');
+      }
+
+      await run();
+    } finally {
+      for (const runner of runners) {
+        if (runner.isTransactionActive) await runner.rollbackTransaction();
+
+        await runner.release();
+      }
+    }
+  }
+
+  it('runs one pool of two nodes for each region of the code', () => {
     expect(Object.keys(topology.pools).toSorted()).toEqual(
       [...DATA_REGIONS].toSorted()
     );
     expect(DATA_REGIONS).toContain(HOME_DATA_REGION);
+
+    for (const { nodes } of Object.values(topology.pools)) {
+      expect(new Set(nodes.map(({ port }) => port)).size).toBe(2);
+    }
   });
 
   it.each(DATA_REGIONS.map((region) => [region, region]))(
@@ -368,10 +495,7 @@ runWithRedis('the regions topology (e2e)', () => {
   it.each([...DATA_REGIONS])(
     'lets the settings role read no table of the regional database of %s',
     async (region) => {
-      const options = {
-        ...adminOptions('regional'),
-        database: topology.pools[region].database
-      };
+      const options = poolAdminOptions(region);
       const own = await tablesForRole(options, 'regional');
 
       // The role of the pool reads every table of it except the migrations.
@@ -386,7 +510,7 @@ runWithRedis('the regions topology (e2e)', () => {
   );
 
   it('lets the regional role read no table of the settings database', async () => {
-    const options = adminOptions('settings');
+    const options = topologySettingsOptions();
     const own = await tablesForRole(options, 'settings');
 
     expect(own.readable).toContain('roles');
@@ -644,5 +768,87 @@ runWithRedis('the regions topology (e2e)', () => {
     await expect(
       auditRowsByRegion(AuditAction.FEATURE_FLAG_DELETE, flagId)
     ).resolves.toEqual(onlyHome(1));
+  }, 120000);
+
+  it('applies a flag change of the home pool once in each pool, with one frame on a stream of each node', async () => {
+    const adminToken = await signInAdministrator();
+    const reader = await seedAccount();
+    const readers: Array<{ node: string; stream: EventStream }> = [];
+
+    for (const region of DATA_REGIONS) {
+      const token = await signIn(region, reader);
+
+      for (const { port } of topology.pools[region].nodes) {
+        const stream = await openEventStream(port, token);
+
+        streams.push(stream);
+        readers.push({ node: `${region} on port ${port}`, stream });
+      }
+    }
+
+    const flagFrames = (): Record<string, number> =>
+      Object.fromEntries(
+        readers.map(({ node, stream }) => [
+          node,
+          stream.events().filter(({ type }) => type === 'feature_flags_updated')
+            .length
+        ])
+      );
+
+    await waitUntilApplied(await settingsVersion());
+
+    let before: Record<string, number> = {};
+    let created: Promise<ApiAnswer> | undefined;
+
+    const writes = await recordAppliedVersions(async () => {
+      await whileAppliesWait(async () => {
+        // The poll of each node comes once in this time. In each pool one
+        // holds the apply lock and waits for the table; the other one skips,
+        // and without the lock it would wait beside it with the same version.
+        await pause(SETTINGS_POLL_INTERVAL_MS);
+
+        for (const { admin } of Object.values(topology.pools)) {
+          await expect(
+            waitsOnLock(admin, '%FROM "settings_change_applied"%')
+          ).resolves.toBe(true);
+        }
+
+        // The broadcast of an earlier apply is out: its delay is shorter.
+        before = flagFrames();
+
+        const earlier = await settingsVersion();
+
+        created = api(HOME_DATA_REGION, '/admin/feature-flags', {
+          method: 'POST',
+          token: adminToken,
+          body: { key: `topology-${randomUUID()}`, enabled: true }
+        });
+        await waitUntil('the home pool commits the flag', async () =>
+          (await settingsVersion()) > earlier ? true : null
+        );
+      });
+
+      await expect(created).resolves.toMatchObject({ status: 201 });
+      await waitUntilApplied(await settingsVersion());
+      await waitUntil('each stream receives the flag change', () => {
+        const now = flagFrames();
+
+        return Promise.resolve(
+          Object.keys(now).every((node) => now[node] > before[node]) || null
+        );
+      });
+      // A node that applies the entry again does so at its next poll.
+      await pause(SETTINGS_POLL_INTERVAL_MS + FLAGS_BROADCAST_COALESCE_MS);
+    });
+    const version = await settingsVersion();
+
+    expect(writes).toEqual(
+      Object.fromEntries(DATA_REGIONS.map((region) => [region, [version]]))
+    );
+    expect(flagFrames()).toEqual(
+      Object.fromEntries(
+        Object.entries(before).map(([node, frames]) => [node, frames + 1])
+      )
+    );
   }, 120000);
 });

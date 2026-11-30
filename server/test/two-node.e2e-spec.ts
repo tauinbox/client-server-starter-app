@@ -1,5 +1,4 @@
 import { randomUUID } from 'crypto';
-import { get, type IncomingMessage } from 'http';
 import { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import Redis from 'ioredis';
@@ -23,6 +22,7 @@ import { REAUTH_PROOF_COOKIE } from '../src/modules/auth/constants/oauth.constan
 import { UsersService } from '../src/modules/users/services/users.service';
 import { User } from '../src/modules/users/entities/user.entity';
 import { cookieName } from '../src/common/utils/host-cookie';
+import { type EventStream, openEventStream } from './event-stream';
 import { waitUntil } from './eventually';
 import {
   type ServerProcess,
@@ -59,7 +59,7 @@ runWithRedis('two nodes of one pool (e2e)', () => {
   let nodeB: Node;
   let viewer: User;
   let prover: User;
-  const streams: { destroy: () => void }[] = [];
+  const streams: EventStream[] = [];
 
   beforeAll(async () => {
     const moduleRef = await Test.createTestingModule({
@@ -123,7 +123,7 @@ runWithRedis('two nodes of one pool (e2e)', () => {
   }, 120000);
 
   afterAll(async () => {
-    for (const stream of streams) stream.destroy();
+    for (const stream of streams) stream.close();
 
     await Promise.all([stopServer(nodeA), stopServer(nodeB)]);
 
@@ -230,33 +230,9 @@ runWithRedis('two nodes of one pool (e2e)', () => {
 
   it('delivers to a stream on node B the push that a request on node A raises', async () => {
     const accessToken = await accessTokenOf(viewer);
-    let body = '';
+    const stream = await openEventStream(nodeB.port, accessToken);
 
-    await new Promise<void>((resolve, reject) => {
-      const req = get(
-        {
-          host: '127.0.0.1',
-          port: nodeB.port,
-          path: '/api/v1/notifications/stream',
-          headers: { authorization: `Bearer ${accessToken}` }
-        },
-        (res: IncomingMessage) => {
-          if (res.statusCode !== 200) {
-            reject(new Error(`stream status ${res.statusCode}`));
-
-            return;
-          }
-
-          res.setEncoding('utf8');
-          res.on('data', (chunk: string) => (body += chunk));
-          res.on('error', () => undefined);
-          resolve();
-        }
-      );
-
-      req.on('error', () => undefined);
-      streams.push(req);
-    });
+    streams.push(stream);
 
     // Node A finds the recipients in the shared registry, so the stream on
     // node B must be in it before node A raises the push.
@@ -276,14 +252,11 @@ runWithRedis('two nodes of one pool (e2e)', () => {
 
     await waitUntil('node B delivers the push of node A', () =>
       Promise.resolve(
-        body
-          .split('\n')
-          .filter((line) => line.startsWith('data: {'))
-          .map((line) => JSON.parse(line.slice(6)) as Record<string, unknown>)
+        stream
+          .events()
           .find(
             (event) =>
-              event['type'] === 'user_crud_events' &&
-              event['userId'] === viewer.id
+              event.type === 'user_crud_events' && event.userId === viewer.id
           ) ?? null
       )
     );
