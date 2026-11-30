@@ -7,6 +7,7 @@ import { waitUntil } from './eventually';
 const DIST = join(__dirname, '..', 'dist', 'server', 'src');
 const MAIN = join(DIST, 'main.js');
 const BOOT_STEPS = join(DIST, 'run-boot-steps.js');
+const EXPAND_SETTINGS = join(DIST, 'run-expand-settings.js');
 
 export interface ServerProcess {
   port: number;
@@ -67,13 +68,31 @@ export async function spawnServer(
 export function runBootSteps(
   overrides: Record<string, string> = {}
 ): Promise<void> {
-  if (!existsSync(BOOT_STEPS)) {
+  return runStep('the boot steps', BOOT_STEPS, overrides);
+}
+
+/**
+ * Runs the expand step of the built server, which a deploy runs on each pool
+ * with a replica of the settings before the home pool, as `runBootSteps` does.
+ */
+export function runExpandSettings(
+  overrides: Record<string, string> = {}
+): Promise<void> {
+  return runStep('the expand step', EXPAND_SETTINGS, overrides);
+}
+
+function runStep(
+  name: string,
+  file: string,
+  overrides: Record<string, string>
+): Promise<void> {
+  if (!existsSync(file)) {
     return Promise.reject(
-      new Error(`${BOOT_STEPS} does not exist: run npm run build first`)
+      new Error(`${file} does not exist: run npm run build first`)
     );
   }
 
-  const child = spawn(process.execPath, [BOOT_STEPS], {
+  const child = spawn(process.execPath, [file], {
     cwd: join(__dirname, '..'),
     env: { ...process.env, ...overrides },
     stdio: ['ignore', 'pipe', 'pipe']
@@ -87,7 +106,7 @@ export function runBootSteps(
     child.once('error', reject);
     child.once('exit', (code) => {
       if (code === 0) resolve();
-      else reject(new Error(`the boot steps exited with ${code}:\n${output}`));
+      else reject(new Error(`${name} exited with ${code}:\n${output}`));
     });
   });
 }

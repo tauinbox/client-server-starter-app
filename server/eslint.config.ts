@@ -252,6 +252,7 @@ export default defineConfig(
       '**/*.spec.ts',
       'src/seed-admin.ts',
       'src/run-boot-steps.ts',
+      'src/run-expand-settings.ts',
       'src/run-migrations.ts'
     ],
     rules: { 'no-console': 'error' }

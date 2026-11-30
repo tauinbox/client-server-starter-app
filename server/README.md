@@ -57,9 +57,10 @@ npm run start:dev          # Starts in-memory Express API on port 3000 (watch mo
 | E2E tests | `npm run test:e2e` |
 | Run migrations | `npm run migrations:run` (build first). It creates the settings schema, runs the regional set, then the settings set when `DATA_REGION` is the home region, then refuses a settings schema older than the build. A database of the old history with no baseline row is not supported |
 | Generate migration | `npm run migrations:gen -- ./src/migrations/<settings\|regional>/<kebab-name>` (build first). Each set starts with its baseline (`1795600000000-<set>-baseline.ts`), which is applied history: never edit it. A migration of settings tables goes into `settings/`, every other one into `regional/` |
+| Expand a settings replica | `npm run migrations:expand-settings` (build first). It runs the `expand` DDL of the settings migrations on the replica of this pool; a database with no replica needs nothing |
 | Revert migration | `npm run migrations:revert` (regional set) or `npm run migrations:revert:settings` (settings set) (build first) |
 | Run seeders | `npm run seed:run` (build first). The seeders write settings rows, so they run on the settings database (`settings-data-source.ts`) and refuse to run when `DATA_REGION` is not the home region |
-| Check the migration sets | `npm run check:migration-sets` fails on a file at the top of `src/migrations/`, on a set with no baseline or with a migration older than it, on a migration in `settings/` that names a regional table, on a migration in `regional/` that names a settings table, and on a seeder that does not call `assertSettingsWriter()`. `--self-test` runs planted cases. CI applies both in the `Repo - Checks` job |
+| Check the migration sets | `npm run check:migration-sets` fails on a file at the top of `src/migrations/`, on a set with no baseline or with a migration older than it, on a migration in `settings/` that names a regional table, on a migration in `regional/` that names a settings table, on a settings migration that does not extend `SettingsMigration` or holds a statement in the wrong part (`expand`, `rows`, `contract`), and on a seeder that does not call `assertSettingsWriter()`. `--self-test` runs planted cases. CI applies both in the `Repo - Checks` job |
 | Validate the controller layout | `npm run check:controllers` fails when a module keeps a controller outside its `controllers/` folder, when a sub-feature folder holds more than one controller, when a controller registers `ClassSerializerInterceptor` (`CoreModule` registers it for every route), or when a test app mounts a production controller without `CoreModule` and without `RESPONSE_SERIALIZER`. CI applies it in the `Repo - Checks` job |
 | Find read-then-write races | `npm run check:race` scans each service and listener method under `src/modules`. It fails on a read (`findOne*`, `exists*`, or a method of the same file that makes one), then a delete (`delete`, `remove`, `softDelete`, `softRemove`) that reads no `affected`, has no `where`, and takes no pessimistic lock in the method or in a method of the same file that it calls. It fails on an entity loaded by `find*` without a pessimistic lock and then given to `save`, in the method or through a parameter of a method of the same file: `save` writes back every column of the loaded copy, so write the changed columns with a keyed update (`keyedUpdate` in `src/common/utils/keyed-update.util.ts`). It also fails on a read check that refuses a duplicate (`*_EXISTS`, `ALREADY_*`) before a `save` or `insert`, when no unique violation is mapped to the same key. It fails on an instance check (`assertCan`, `assertCanWrite`, `assertCanRole`, `assertCanUpdate`, `assertCanWiden`, `assertNotSuperTarget`) that runs before the transaction of the write and not again inside it, on the row read `FOR UPDATE`; inside means in a callback of `transaction` or `withTransaction`, or of a method of the same file that runs one, or in a function that such a callback calls or receives. It fails on an entity loaded by `find*` without a pessimistic lock, a read of one of its columns, and then an `update` keyed only on the id that writes that column, in the method or through a parameter of a method of the same file: put the read value in the `where` of the update and decide from `affected`. A method with `// race-checked: <reason>` on the line above it is skipped. `--self-test` runs planted cases. CI applies both in the `Repo - Checks` job |
 | Find RegExp modifiers in shared code | `npm run check:regex-modifiers` (`scripts/check-regex-modifiers.ts`) scans `shared/src`. It fails on a modifier group such as `(?i:...)` in a regex literal or in the string argument of `RegExp(...)`. The client compiles `shared/src`, and Safari before 26 cannot parse a modifier. The client ESLint config refuses the same pattern in `client/`. `--self-test` runs planted cases. CI applies both in the `Repo - Checks` job |
@@ -2640,7 +2641,22 @@ the settings set, but only on the pool of the
 home region (`DATA_REGION`). Then every pool checks that each settings migration of its build is in
 `settings_migrations`; when one is missing, the step fails and the node does not start, because the
 home pool must deploy first. `npm run migrations:run` runs the same migration step with no admin
-seed. When several nodes of a pool
+seed.
+
+A pool with a replica of the settings (`SETTINGS_PRIMARY_URL`) runs no settings migration, because
+the rows come from the primary, but it runs the DDL of each one (`SettingsMigration`,
+`src/settings-migration.ts`): `expand` before the check, `contract` after it. A release with a
+settings migration deploys in this order:
+
+1. `node dist/server/src/run-expand-settings.js` (`npm run migrations:expand-settings`) of the new
+   build on each pool with a replica, while the nodes of the previous build serve.
+2. The home pool.
+3. The other pools.
+
+In another order the replica refuses a row of the new schema, and its settings stay old until the
+boot steps of its pool run.
+
+When several nodes of a pool
 start at the same time, they run the steps one at a time: a node that starts second waits, then
 finds no pending migration and an existing administrator. It does not skip the steps, because a
 node must not serve on an old schema.

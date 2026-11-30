@@ -12,6 +12,11 @@ import {
   SETTINGS_SCHEMA
 } from './database-roles';
 import { SETTINGS_TABLES } from './modules/core/settings-change-log/settings-change.types';
+import {
+  migrationName,
+  SettingsMigration,
+  type ReplicaPhase
+} from './settings-migration';
 
 type Env = Readonly<Record<string, string | undefined>>;
 
@@ -31,6 +36,13 @@ export const PUBLISHED_TABLES: readonly string[] = [
   'settings_change_epoch',
   SETTINGS_MIGRATIONS_TABLE
 ];
+
+/**
+ * The parts of the settings migrations that this replica ran. Only a replica
+ * has this table: `settings_migrations` comes from the primary and says
+ * nothing about the DDL of the replica.
+ */
+const REPLICA_DDL_TABLE = 'settings_replica_ddl';
 
 /** The `srsubstate` of a table that is copied and follows the primary. */
 const COPIED = 'r';
@@ -143,12 +155,12 @@ export async function publishSettings(
 }
 
 /**
- * Creates the replica of the settings in the database of `settings`, or adds
- * the published tables that its subscription does not have, then waits until
- * each table is copied: the tables are copied one by one, so a node that
- * started earlier could read a grant without its role. A complete replica
- * needs no connection to the primary, so a node also starts while the primary
- * is down.
+ * Creates the replica of the settings in the database of `settings`, or runs
+ * the expand DDL that it lacks and adds the published tables that its
+ * subscription does not have, then waits until each table is copied: the
+ * tables are copied one by one, so a node that started earlier could read a
+ * grant without its role. A complete replica needs no connection to the
+ * primary, so a node also starts while the primary is down.
  */
 export async function ensureSettingsReplica(
   settings: DataSource,
@@ -159,13 +171,99 @@ export async function ensureSettingsReplica(
 
   if (states === null) {
     await createReplica(settings, { subscription, primaryUrl });
-  } else if (PUBLISHED_TABLES.some((table) => !states.has(table))) {
-    await settings.query(
-      `ALTER SUBSCRIPTION "${subscription}" REFRESH PUBLICATION`
-    );
+  } else {
+    await runReplicaDdl(settings, 'expand');
+
+    if (PUBLISHED_TABLES.some((table) => !states.has(table))) {
+      await settings.query(
+        `ALTER SUBSCRIPTION "${subscription}" REFRESH PUBLICATION`
+      );
+    }
   }
 
   await waitUntilCopied(settings, subscription);
+}
+
+/**
+ * Runs the expand DDL of this build on the replica of a region, before the
+ * home pool migrates the primary: a row of a column or of a table that the
+ * replica does not have stops the subscription for every table. A database
+ * with no replica yet needs nothing. Returns the names of the migrations.
+ */
+export async function expandSettingsReplica(
+  settings: DataSource,
+  region: DataRegion
+): Promise<string[]> {
+  const states = await subscribedTables(settings, settingsSubscription(region));
+
+  return states === null ? [] : runReplicaDdl(settings, 'expand');
+}
+
+/**
+ * Runs the contract DDL of this build on a replica that holds each settings
+ * migration of the build. The primary commits the rows of a migration with its
+ * name, so the replica holds both before this DDL tightens a column.
+ */
+export async function contractSettingsReplica(
+  settings: DataSource
+): Promise<string[]> {
+  return runReplicaDdl(settings, 'contract');
+}
+
+/**
+ * Runs one part of each settings migration that the replica did not run. Each
+ * migration commits with its record.
+ */
+async function runReplicaDdl(
+  settings: DataSource,
+  phase: ReplicaPhase
+): Promise<string[]> {
+  const rows = await settings.query<Array<{ name: string }>>(
+    `SELECT "name" FROM ${settingsTable(REPLICA_DDL_TABLE)} WHERE "phase" = $1`,
+    [phase]
+  );
+  const ran = new Set(rows.map(({ name }) => name));
+  const pending = settings.migrations.filter(
+    (migration) => !ran.has(migrationName(migration))
+  );
+
+  for (const migration of pending) {
+    if (!(migration instanceof SettingsMigration)) {
+      throw new Error(
+        `${migrationName(migration)} does not extend SettingsMigration, so a replica of the settings cannot run its DDL`
+      );
+    }
+
+    await settings.transaction(async (manager) => {
+      for (const statement of migration[phase]) await manager.query(statement);
+
+      await manager.query(
+        `INSERT INTO ${settingsTable(REPLICA_DDL_TABLE)} ("name", "phase") VALUES ($1, $2)`,
+        [migration.name, phase]
+      );
+    });
+  }
+
+  return pending.map(migrationName);
+}
+
+/** Records that the schema of a new replica holds each migration of the build. */
+async function recordNewReplica(settings: DataSource): Promise<void> {
+  const table = settingsTable(REPLICA_DDL_TABLE);
+
+  await settings.query(
+    `CREATE TABLE ${table} ("name" varchar NOT NULL, "phase" varchar NOT NULL, PRIMARY KEY ("name", "phase"))`
+  );
+  await settings.query(
+    `INSERT INTO ${table} ("name", "phase")
+     SELECT m."name", p."phase"
+     FROM unnest($1::varchar[]) AS m("name")
+     CROSS JOIN unnest($2::varchar[]) AS p("phase")`,
+    [
+      settings.migrations.map(migrationName),
+      ['expand', 'contract'] satisfies ReplicaPhase[]
+    ]
+  );
 }
 
 /** The copy state of each table of a subscription; `null` when it is absent. */
@@ -217,6 +315,7 @@ async function createReplica(
 
   try {
     await settings.runMigrations();
+    await recordNewReplica(settings);
     await settings.transaction(async (manager) => {
       // The triggers of the change log do not run for this session.
       await manager.query(`SET LOCAL session_replication_role = 'replica'`);

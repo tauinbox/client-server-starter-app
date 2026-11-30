@@ -8,8 +8,12 @@ import {
   createSettingsSchema,
   SETTINGS_MIGRATIONS_TABLE
 } from '../src/database-roles';
+import { type MigrationSources, runMigrationSets } from '../src/migration-sets';
 import { settingsMigrations } from '../src/postgres.config';
-import { REPLICATION_ROLE } from '../src/settings-replication';
+import {
+  expandSettingsReplica,
+  REPLICATION_ROLE
+} from '../src/settings-replication';
 import { adminOptions } from './admin-data-source';
 import { waitUntil } from './eventually';
 import {
@@ -20,6 +24,7 @@ import {
 } from './redis-e2e-isolation';
 import {
   runBootSteps,
+  runExpandSettings,
   type ServerProcess,
   startListeningServer,
   stopServer
@@ -39,6 +44,8 @@ export interface RegionTopology {
   settings: DataSource;
   /** Runs the boot steps of the pool of a region again, as a new node does. */
   boot: (region: DataRegion) => Promise<void>;
+  /** Runs the expand step of the pool of a region, as a deploy does first. */
+  expand: (region: DataRegion) => Promise<void>;
   /** Starts one more node of the pool of a region; the caller stops it. */
   startNode: (region: DataRegion) => Promise<ServerProcess>;
   stop: () => Promise<void>;
@@ -430,6 +437,68 @@ export async function withOlderSettings<T>(
   }
 }
 
+/** A deploy of a build whose settings set has more migrations. */
+export interface NextBuild {
+  /** The step of a pool with a replica, before the home pool. */
+  expand: (region: DataRegion) => Promise<string[]>;
+  /** The migration step of the boot of a pool. */
+  migrate: (region: DataRegion) => Promise<unknown>;
+}
+
+/**
+ * Runs `run` with the steps of a build whose settings set is the one of this
+ * build and `migrations`, on the databases of the topology. The steps run in
+ * this process, because the built server has no such migration.
+ */
+export async function withNextBuild<T>(
+  migrations: NewableFunction[],
+  run: (build: NextBuild) => Promise<T>
+): Promise<T> {
+  const open = new Map<DataRegion, MigrationSources>();
+
+  try {
+    for (const region of DATA_REGIONS) {
+      const sources = {
+        regional: new DataSource(poolAdminOptions(region)),
+        settings: new DataSource({
+          ...(region === HOME_DATA_REGION
+            ? topologySettingsOptions()
+            : replicaOptions(region)),
+          migrationsTableName: SETTINGS_MIGRATIONS_TABLE,
+          migrations: [...settingsMigrations(), ...migrations]
+        })
+      };
+
+      open.set(region, sources);
+      await sources.regional.initialize();
+      await sources.settings.initialize();
+    }
+
+    const sourcesOf = (region: DataRegion): MigrationSources => {
+      const sources = open.get(region);
+
+      if (!sources) throw new Error(`no data sources of ${region}`);
+
+      return sources;
+    };
+
+    return await run({
+      expand: (region) =>
+        expandSettingsReplica(sourcesOf(region).settings, region),
+      migrate: (region) =>
+        runMigrationSets(sourcesOf(region), region, {
+          primaryUrl: region === HOME_DATA_REGION ? null : primaryUrl()
+        })
+    });
+  } finally {
+    for (const { regional, settings } of open.values()) {
+      if (regional.isInitialized) await regional.destroy();
+
+      if (settings.isInitialized) await settings.destroy();
+    }
+  }
+}
+
 /**
  * Creates the settings primary, the replica of each other region and the
  * regional database of each region, and starts the pools as a deploy does: the
@@ -485,6 +554,7 @@ export async function startRegionTopology(): Promise<RegionTopology> {
     pools,
     settings,
     boot: (region) => runBootSteps(bootEnv(region)),
+    expand: (region) => runExpandSettings(bootEnv(region)),
     startNode: (region) =>
       startListeningServer(`one more node of ${region}`, poolEnv(region)),
     stop
