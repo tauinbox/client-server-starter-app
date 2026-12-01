@@ -94,18 +94,24 @@ jobs:
             set -euo pipefail
             cd /home/deploy/nexus
 
-            # Same guard as in deploy-pool.yml.
-            HOST_REGION=$(docker compose config 2>/dev/null | sed -n 's/^ *DATA_REGION: //p' | sort -u)
+            # Same as in deploy-pool.yml, the guard below too.
+            if [ -d "cells/$POOL_REGION" ]; then
+              POOL_ENV=$(bash scripts/cell.sh env "$POOL_REGION")
+              eval "$POOL_ENV"
+            fi
+            SERVER_ENV="${SERVER_ENV:-server/.env}"
+
+            HOST_REGION=$(docker compose config 2>/dev/null | sed -n 's/^ *DATA_REGION: //p' | sort -u) || true
             if [ "$HOST_REGION" != "$POOL_REGION" ]; then
               echo "ERROR: this host serves region '${HOST_REGION}', not '${POOL_REGION}' - refusing to rotate its keys." >&2
               exit 1
             fi
 
-            echo "Updating JWT RS256 config in server/.env..."
+            echo "Updating JWT RS256 config in ${SERVER_ENV}..."
 
             # Backup current .env
-            cp server/.env server/.env.bak
-            chmod 600 server/.env.bak
+            cp "$SERVER_ENV" "$SERVER_ENV.bak"
+            chmod 600 "$SERVER_ENV.bak"
 
             # Build updated .env atomically:
             # - strip old JWT vars
@@ -113,19 +119,19 @@ jobs:
             # - write to temp file first, then mv (atomic on same filesystem)
             {
               grep -v '^JWT_SECRET=\|^JWT_ALGORITHM=\|^JWT_PRIVATE_KEY=\|^JWT_PUBLIC_KEY=\|^JWT_MIN_IAT=' \
-                server/.env || true
+                "$SERVER_ENV" || true
               printf 'JWT_ALGORITHM=RS256\n'
               printf 'JWT_PRIVATE_KEY=%s\n' "$JWT_PRIVATE_KEY"
               printf 'JWT_PUBLIC_KEY=%s\n'  "$JWT_PUBLIC_KEY"
               [ -n "${JWT_MIN_IAT:-}" ] && printf 'JWT_MIN_IAT=%s\n' "$JWT_MIN_IAT" || true
-            } > server/.env.new
+            } > "$SERVER_ENV.new"
 
-            chmod 600 server/.env.new
-            mv server/.env.new server/.env
+            chmod 600 "$SERVER_ENV.new"
+            mv "$SERVER_ENV.new" "$SERVER_ENV"
 
-            echo "server/.env updated — restarting server container..."
+            echo "${SERVER_ENV} updated - restarting server container..."
 
-            # Recreate only the server container so Docker re-reads env_file: server/.env
+            # Recreate only the server container so Docker re-reads its env_file
             # (docker compose restart keeps the old environment; up -d recreates with the new one)
             docker compose up -d server
 
@@ -136,7 +142,7 @@ jobs:
             while [ $ELAPSED -lt $TIMEOUT ]; do
               if docker compose exec server wget -qO- http://127.0.0.1:3000/api/health/ready > /dev/null 2>&1; then
                 echo "Server is healthy — key rotation complete"
-                rm -f server/.env.bak
+                rm -f "$SERVER_ENV.bak"
                 exit 0
               fi
               sleep 5
@@ -144,8 +150,8 @@ jobs:
             done
 
             # Health check failed — restore backup and recreate container
-            echo "Health check failed — rolling back server/.env"
-            mv server/.env.bak server/.env
+            echo "Health check failed - rolling back ${SERVER_ENV}"
+            mv "$SERVER_ENV.bak" "$SERVER_ENV"
             docker compose up -d server
             echo "Rollback complete — investigate server logs"
             exit 1

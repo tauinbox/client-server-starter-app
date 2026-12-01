@@ -228,7 +228,17 @@ jobs:
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
           fingerprint: ${{ steps.ssh-client.outputs.fingerprint }}
+          envs: POOL_REGION
           script: |
             set -euo pipefail
             cd /home/deploy/nexus
+
+            # Same as in deploy-pool.yml.
+            if [ -d "cells/$POOL_REGION" ]; then
+              POOL_ENV=$(bash scripts/cell.sh env "$POOL_REGION")
+              eval "$POOL_ENV"
+            fi
+
             docker compose exec -T server node dist/server/src/run-orphan-resources.js
+        env:
+          POOL_REGION: ${{ needs.pools.outputs.home }}

@@ -14,6 +14,9 @@
  * 4. The deploy list `.github/deploy-pools.json` names regions of the code,
  *    each once, the home region first. A region of the code with no pool in
  *    the list is allowed: its pool is not open yet.
+ * 5. Each SSH script of a workflow that runs `docker compose` on the host of a
+ *    pool first loads the env files of that pool (`scripts/cell.sh env`).
+ *    Without it, the script uses the env files of the home pool.
  *
  * The program resolves only the files of the repository, never
  * `node_modules`: the CI job installs only `server/`, and the type comes from
@@ -38,6 +41,7 @@ const CONSTANTS_FILE = path.join(
 );
 const NGINX_CONF = path.join(REPO, 'client/nginx.conf');
 const DEPLOY_LIST = path.join(REPO, '.github/deploy-pools.json');
+const WORKFLOWS = path.join(REPO, '.github/workflows');
 const ROOTS = ['server/src', 'mock-server/src', 'client/src', 'shared/src'];
 const SKIP_DIRS = new Set([
   'node_modules',
@@ -243,6 +247,33 @@ function deployListErrors(
   return errors;
 }
 
+/** The SSH scripts of a workflow that compose before they load the pool env. */
+function scriptsWithoutPoolEnv(workflow: string): string[] {
+  return workflow
+    .split(/^ *script: \|\n/m)
+    .slice(1)
+    .flatMap((rest, index) => {
+      const indent = /^ */.exec(rest)?.[0] ?? '';
+      const lines = rest.split('\n');
+      const end = lines.findIndex(
+        (line) => line.trim() !== '' && !line.startsWith(indent)
+      );
+      const commands = lines
+        .slice(0, end === -1 ? undefined : end)
+        .filter((line) => !line.trim().startsWith('#'));
+      const load = commands.findIndex((line) =>
+        line.includes('scripts/cell.sh env "$POOL_REGION"')
+      );
+      const compose = commands.findIndex((line) =>
+        line.includes('docker compose')
+      );
+
+      return compose !== -1 && (load === -1 || load > compose)
+        ? [`script ${index + 1}`]
+        : [];
+    });
+}
+
 function selfTest(): void {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'check-regions-'));
   const failures: string[] = [];
@@ -370,6 +401,38 @@ function selfTest(): void {
           `deploy list: expected "${expected}", got "${got}" for ${json}`
         );
     }
+
+    const script = (...lines: string[]) =>
+      [
+        '          script: |',
+        ...lines.map((line) => `            ${line}`),
+        '        env:',
+        '          X: docker compose'
+      ].join('\n');
+    const load = 'POOL_ENV=$(bash scripts/cell.sh env "$POOL_REGION")';
+    const scriptCases: { workflow: string; expected: string }[] = [
+      { workflow: script(load, 'docker compose pull'), expected: '' },
+      { workflow: script('docker compose pull'), expected: 'script 1' },
+      { workflow: script('docker compose pull', load), expected: 'script 1' },
+      {
+        workflow: script(`# ${load}`, 'docker compose pull'),
+        expected: 'script 1'
+      },
+      {
+        workflow: `${script(load, 'docker compose pull')}\n${script('docker compose pull')}`,
+        expected: 'script 2'
+      },
+      { workflow: script('cat .deployed-sha'), expected: '' }
+    ];
+
+    for (const { workflow, expected } of scriptCases) {
+      const got = scriptsWithoutPoolEnv(workflow).join(',');
+
+      if (got !== expected)
+        failures.push(
+          `pool env: expected "${expected}", got "${got}" for\n${workflow}`
+        );
+    }
   } finally {
     fs.rmSync(base, { recursive: true, force: true });
   }
@@ -401,6 +464,13 @@ function main(): void {
     regions: DATA_REGIONS,
     home: HOME_DATA_REGION
   });
+  const poolEnvGaps = fs
+    .readdirSync(WORKFLOWS)
+    .flatMap((file) =>
+      scriptsWithoutPoolEnv(
+        fs.readFileSync(path.join(WORKFLOWS, file), 'utf8').replaceAll('\r', '')
+      ).map((gap) => `${file}: ${gap}`)
+    );
   const errors: string[] = [];
 
   if (literals.length > 0)
@@ -427,13 +497,19 @@ function main(): void {
         deployList.map((v) => `  ${v}`).join('\n')
     );
 
+  if (poolEnvGaps.length > 0)
+    errors.push(
+      'an SSH script of .github/workflows runs docker compose before it loads the env files of its pool (scripts/cell.sh env "$POOL_REGION"):\n' +
+        poolEnvGaps.map((v) => `  ${v}`).join('\n')
+    );
+
   if (errors.length > 0) {
     console.error(`ERROR: ${errors.join('\nERROR: ')}`);
     process.exit(1);
   }
 
   console.log(
-    `check-regions: ${files.length} files, no region literal outside the constants; each country has at most one region; the CSP allows the API host of each region; the deploy list names regions of the code.`
+    `check-regions: ${files.length} files, no region literal outside the constants; each country has at most one region; the CSP allows the API host of each region; the deploy list names regions of the code; each SSH script loads the env files of its pool.`
   );
 }
 

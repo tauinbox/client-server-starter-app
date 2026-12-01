@@ -5,7 +5,12 @@
 #   scripts/cell.sh compose <region> <docker compose args...>
 #   scripts/cell.sh backup  <region> [--stop-writers]
 #   scripts/cell.sh restore <region> <backup dir>
+#   scripts/cell.sh env     <region>
 #   scripts/cell.sh --self-test
+#
+# env prints shell lines that make a plain `docker compose` use the cell and
+# name its two env files (ROOT_ENV, SERVER_ENV). The deploy workflows evaluate
+# them, so a deploy writes the secrets where the containers of the cell read.
 #
 # The intl cell uses the root .env and server/.env, as before cells existed.
 # Another cell uses cells/<region>/.env and cells/<region>/server/.env (both
@@ -95,6 +100,18 @@ server_env_of() {
   if [ "$1" = intl ]; then echo server/.env; else echo "cells/$1/server/.env"; fi
 }
 
+root_env_of() {
+  if [ "$1" = intl ]; then echo .env; else echo "cells/$1/.env"; fi
+}
+
+cmd_env() {
+  local region="$1"
+  echo "unset CELL COMPOSE_PROJECT_NAME COMPOSE_ENV_FILES"
+  [ "$region" = intl ] \
+    || echo "export CELL=$region COMPOSE_ENV_FILES=$(root_env_of "$region")"
+  echo "export ROOT_ENV=$(root_env_of "$region") SERVER_ENV=$(server_env_of "$region")"
+}
+
 proxy_network_of() {
   if [ "$1" = intl ]; then echo shared-network; else echo "nexus-$1-proxy"; fi
 }
@@ -108,7 +125,7 @@ cell_compose() {
     env -u CELL -u COMPOSE_PROJECT_NAME docker compose "$@"
   else
     env -u COMPOSE_PROJECT_NAME CELL="$region" \
-      docker compose --env-file "cells/$region/.env" "$@"
+      docker compose --env-file "$(root_env_of "$region")" "$@"
   fi
 }
 
@@ -262,8 +279,9 @@ cmd_restore() {
 }
 
 self_test() {
-  local root failures=0
+  local root scripts failures=0
   root="$(mktemp -d)"
+  scripts="$(cd "$(dirname "$0")" && pwd)"
   trap 'rm -rf "$root"' RETURN
 
   expect() {
@@ -283,6 +301,16 @@ self_test() {
     printf '%s\n' 'CELL="ru"' CLIENT_HOST_PORT=4201 DB_NAME=nexus DB_USER=nexus \
       DB_PASSWORD=secret GRAFANA_ADMIN_PASSWORD=secret > "$root/cells/ru/.env"
   }
+
+  # synced_by ROOT REGION WRITTEN KEPT KEPT_VALUE - the sync script, run as a
+  # deploy of REGION runs it, changes WRITTEN and keeps KEPT.
+  synced_by() (
+    cd "$1" \
+      && eval "$(cmd_env "$2")" \
+      && JWT_PRIVATE_KEY=new bash "$scripts/sync-prod-env.sh" \
+      && grep -qx JWT_PRIVATE_KEY=new "$3" \
+      && grep -qx "JWT_PRIVATE_KEY=$5" "$4"
+  )
 
   : > "$root/.env"
   expect pass "intl with no CELL" check_cell intl "$root"
@@ -323,6 +351,27 @@ self_test() {
   expect pass "set_env_value appends to a file with no final newline" \
     test "$(cat "$env_file")" = "$(printf '%s\n' A=1 JWT_MIN_IAT=9)"
 
+  # The secrets that a deploy writes must reach the env files that the
+  # containers of the cell read, whatever the shell held before.
+  good_ru
+  printf 'JWT_PRIVATE_KEY=old\n' > "$root/cells/ru/server/.env"
+  : > "$root/.env"
+  mkdir -p "$root/server"
+  printf 'JWT_PRIVATE_KEY=home\n' > "$root/server/.env"
+  expect pass "env of ru sends the secrets to the env file of ru only" \
+    synced_by "$root" ru cells/ru/server/.env server/.env home
+  printf 'JWT_PRIVATE_KEY=other\n' > "$root/cells/ru/server/.env"
+  printf 'JWT_PRIVATE_KEY=old\n' > "$root/server/.env"
+  expect pass "env of intl sends the secrets to server/.env only" \
+    synced_by "$root" intl server/.env cells/ru/server/.env other
+  expect pass "env of ru makes compose read the env file of ru" \
+    test "$(CELL=intl COMPOSE_PROJECT_NAME=x; eval "$(cmd_env ru)"; \
+      echo "$CELL ${COMPOSE_PROJECT_NAME-unset} $COMPOSE_ENV_FILES")" \
+    = "ru unset cells/ru/.env"
+  expect pass "env of intl leaves compose with its defaults" \
+    test "$(CELL=ru COMPOSE_ENV_FILES=x; eval "$(cmd_env intl)"; \
+      echo "${CELL-unset} ${COMPOSE_ENV_FILES-unset}")" = "unset unset"
+
   [ "$failures" -eq 0 ] || exit 1
   echo "cell: self-test OK"
 }
@@ -332,7 +381,7 @@ if [ "${1:-}" = --self-test ]; then
   exit 0
 fi
 
-[ $# -ge 2 ] || die "usage: $0 {compose|backup|restore} <region> ... | --self-test"
+[ $# -ge 2 ] || die "usage: $0 {compose|backup|restore|env} <region> ... | --self-test"
 command="$1"
 region="$2"
 shift 2
@@ -344,5 +393,6 @@ case "$command" in
   compose) cell_compose "$region" "$@" ;;
   backup) cmd_backup "$region" "$@" ;;
   restore) cmd_restore "$region" "$@" ;;
+  env) cmd_env "$region" ;;
   *) die "unknown command '$command'" ;;
 esac

@@ -311,6 +311,7 @@ The conditions and the commands that change state, in the order of the script:
 git checkout HEAD -- docker-compose.yml 2>/dev/null || true
 git_authed_retry pull --ff-only
 git checkout "${DEPLOY_SHA}" -- docker-compose.yml
+if [ -d "cells/$POOL_REGION" ]; then
 if [ "$HOST_REGION" != "$POOL_REGION" ]; then
   exit 1
 if [ -f .deployed-sha ]; then
@@ -358,6 +359,7 @@ exit 1
 The conditions and the commands that change state, in the order of the script:
 
 ```text
+if [ -d "cells/$POOL_REGION" ]; then
 docker compose exec -T server node dist/server/src/run-orphan-resources.js
 ```
 

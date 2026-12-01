@@ -142,12 +142,20 @@ jobs:
             # container is touched.
             git checkout "${DEPLOY_SHA}" -- docker-compose.yml
 
+            # The env files of a pool other than the home pool are in
+            # cells/<region>. Without this, compose and sync-prod-env.sh would
+            # use the env files of the home pool.
+            if [ -d "cells/$POOL_REGION" ]; then
+              POOL_ENV=$(bash scripts/cell.sh env "$POOL_REGION")
+              eval "$POOL_ENV"
+            fi
+
             # Refuse a host of another region before its env files get the
             # secrets of this pool: the host and the secrets come from one
             # environment, and a wrong VPS_HOST there would mix two pools.
-            HOST_REGION=$(docker compose config 2>/dev/null | sed -n 's/^ *DATA_REGION: //p' | sort -u)
+            HOST_REGION=$(docker compose config 2>/dev/null | sed -n 's/^ *DATA_REGION: //p' | sort -u) || true
             if [ "$HOST_REGION" != "$POOL_REGION" ]; then
-              echo "ERROR: this host serves region '${HOST_REGION}', not '${POOL_REGION}' - refusing to deploy. Check VPS_HOST of the environment and CELL in the root .env of the host." >&2
+              echo "ERROR: this host serves region '${HOST_REGION}', not '${POOL_REGION}' - refusing to deploy. Check VPS_HOST of the environment and cells/${POOL_REGION} on the host." >&2
               exit 1
             fi
 
@@ -178,7 +186,7 @@ jobs:
             fi
 
             # Sync managed credentials (SMTP, JWT keys, DB_PASSWORD, OAuth, etc.)
-            # from GitHub Secrets into server/.env (and root .env for DB_PASSWORD).
+            # from GitHub Secrets into the two env files of the pool.
             # Source of truth is the secrets, so a from-scratch rebuild restores
             # them; each key is written only when its secret is non-empty, so this
             # is a safe no-op for any secret not yet populated. See the script.
