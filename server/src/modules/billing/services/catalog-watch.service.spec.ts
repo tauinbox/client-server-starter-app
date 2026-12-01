@@ -34,7 +34,13 @@ function setup({
   const transaction = jest.fn((work: (manager: typeof regional) => unknown) =>
     Promise.resolve(work(regional))
   );
-  const settingsQuery = jest.fn(() => Promise.resolve(current));
+  const settingsQuery = jest.fn((sql: string) =>
+    Promise.resolve(sql.startsWith('SET LOCAL') ? [] : current)
+  );
+  const settingsTransaction = jest.fn(
+    (work: (manager: { query: typeof settingsQuery }) => unknown) =>
+      Promise.resolve(work({ query: settingsQuery }))
+  );
   const log = jest.fn(() => Promise.resolve());
 
   return {
@@ -43,10 +49,12 @@ function setup({
     log,
     stores: () =>
       regional.query.mock.calls.filter(([sql]) => sql.startsWith('INSERT')),
+    marks: () =>
+      regional.query.mock.calls.filter(([sql]) => sql.startsWith('UPDATE')),
     service: new CatalogWatchService(
-      // @ts-expect-error partial mocks: `transaction` of the regional source, `query` of the settings source
+      // @ts-expect-error partial mocks: `transaction` of both sources
       { transaction },
-      { query: settingsQuery },
+      { transaction: settingsTransaction },
       { log }
     )
   };
@@ -70,13 +78,38 @@ describe('CatalogWatchService', () => {
     expect(stores()).toHaveLength(1);
   });
 
-  it('writes nothing for an unchanged catalog', async () => {
-    const { service, log, stores } = setup({ stored: [PLAN], current: [PLAN] });
+  it('writes only the time of the run for an unchanged catalog', async () => {
+    const { service, log, stores, marks } = setup({
+      stored: [PLAN],
+      current: [PLAN]
+    });
 
     await service.watch();
 
     expect(log).not.toHaveBeenCalled();
     expect(stores()).toHaveLength(0);
+    expect(marks()).toHaveLength(1);
+  });
+
+  it('finds no change in a number that the snapshot cannot hold', async () => {
+    const { service, log } = setup({
+      stored: [{ ...PLAN, row: { amount: null } }],
+      current: [{ ...PLAN, row: { amount: Infinity } }]
+    });
+
+    await service.watch();
+
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  it('limits the time of the read of the settings', async () => {
+    const { service, settingsQuery } = setup({ stored: null, current: [] });
+
+    await service.watch();
+
+    expect(settingsQuery.mock.calls[0]).toEqual([
+      'SET LOCAL statement_timeout = 5000'
+    ]);
   });
 
   it('records a removed catalog, and not a first run, when every row is gone', async () => {
@@ -138,8 +171,8 @@ describe('CatalogWatchService', () => {
     expect(stores()).toHaveLength(0);
   });
 
-  it('logs a failed read, does not throw and stores nothing', async () => {
-    const { service, settingsQuery, stores } = setup({
+  it('logs a failed read, does not throw, and leaves the time of the last run', async () => {
+    const { service, settingsQuery, stores, marks } = setup({
       stored: [PLAN],
       current: []
     });
@@ -154,5 +187,6 @@ describe('CatalogWatchService', () => {
       failure
     );
     expect(stores()).toHaveLength(0);
+    expect(marks()).toHaveLength(0);
   });
 });

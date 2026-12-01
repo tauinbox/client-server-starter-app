@@ -1434,6 +1434,7 @@ with `provenance: file`:
 | Redis memory near its cap | `max(redis_memory_used_ratio) > 0.8` | 5m | `OK`. The series exists only when Redis has a `maxmemory` |
 | Settings out of date | `max(settings_heartbeat_age_seconds) > 60` | 2m | `KeepLast`. A copy of the settings replica and a restart have no series |
 | Billing catalog changed | `min(billing_catalog_change_age_seconds) < 900` | 0m | `KeepLast`. The series is absent until the first change |
+| Billing catalog watch stopped | `max(billing_catalog_watch_age_seconds) > 60` | 2m | `KeepLast`. A restart has no series |
 
 Each pool compares the plans and products of its settings with the last ones that it saw, every
 10 seconds, and records each change in `audit_logs` of its own database

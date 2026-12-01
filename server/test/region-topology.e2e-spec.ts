@@ -29,7 +29,10 @@ import {
 } from '../src/settings-replication';
 import { AuditLog } from '../src/modules/audit/entities/audit-log.entity';
 import { RefreshToken } from '../src/modules/auth/entities/refresh-token.entity';
-import { BILLING_CATALOG_CHANGE_METRIC_NAME } from '../src/modules/core/metrics/billing-catalog-change.gauge';
+import {
+  BILLING_CATALOG_CHANGE_METRIC_NAME,
+  BILLING_CATALOG_WATCH_METRIC_NAME
+} from '../src/modules/core/metrics/billing-catalog.gauges';
 import { SETTINGS_HEARTBEAT_METRIC_NAME } from '../src/modules/core/metrics/settings-heartbeat.gauge';
 import { SETTINGS_HEARTBEAT_INTERVAL_MS } from '../src/modules/core/settings-change-log/settings-heartbeat.service';
 import { SETTINGS_POLL_INTERVAL_MS } from '../src/modules/core/settings-change-log/settings-change-log.service';
@@ -1406,6 +1409,13 @@ runWithRedis('the regions topology (e2e)', () => {
 
         // The limit of the alert rule.
         expect(ages.every((age) => age !== null && age < 900)).toBe(true);
+
+        const watched = await gaugeValues(
+          region,
+          BILLING_CATALOG_WATCH_METRIC_NAME
+        );
+
+        expect(watched.every((age) => age !== null && age < 60)).toBe(true);
       }
     } finally {
       await topology.settings.query('DELETE FROM "plans" WHERE "id" = $1', [

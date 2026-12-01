@@ -200,6 +200,48 @@ groups:
                     params:
                       - 900
 
+      # A watch that fails records nothing, so the rule above stays silent.
+      - uid: nexus-billing-catalog-watch-stopped
+        title: Billing catalog watch stopped
+        condition: B
+        for: 2m
+        annotations:
+          summary: 'This pool has not checked its billing catalog for more than 60 s'
+          description: 'No run of the billing catalog watch has ended in this pool for more than 60 s, so a change of a plan or a price is not recorded. See the server log for "Billing catalog watch failed". A copy of the settings replica also stops the watch until it ends.'
+        labels:
+          severity: critical
+        # A restart has no series; nexus-server-down reports a dead server.
+        noDataState: KeepLast
+        execErrState: Error
+        isPaused: false
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: max(billing_catalog_watch_age_seconds)
+              instant: true
+          - refId: B
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              datasource:
+                type: __expr__
+                uid: __expr__
+              conditions:
+                - evaluator:
+                    type: gt
+                    params:
+                      - 60
+
       # Without this a dead server reports nothing: the dependency rule keeps
       # the state it last evaluated, which for a healthy stack is Normal.
       - uid: nexus-server-down

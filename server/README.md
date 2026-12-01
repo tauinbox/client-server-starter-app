@@ -367,6 +367,7 @@ The metrics are `http_requests_total`, `http_request_duration_seconds`, `auth_ev
 `rbac_permission_denied_total{action,subject,level}`, `mail_queue_jobs{state}`,
 `mail_jobs_processed_total{outcome}`, `db_pool_connections{pool,state}`,
 `settings_heartbeat_age_seconds`, `billing_catalog_change_age_seconds`,
+`billing_catalog_watch_age_seconds`,
 `cache_requests_total{cache,outcome}`,
 `password_breach_lookups_total{outcome}`, `audit_write_failures_total{action}` and
 `dependency_up{dependency}`. The module also supplies `HttpMetricsInterceptor`. Its `route` label is
@@ -2513,6 +2514,7 @@ These are the counters and the histograms:
 | `redis_memory_used_ratio` | gauge | `dependency`, always `redis` | `used_memory / maxmemory` of Redis, as `/health/ready` last read it from `INFO memory`. The series is absent until the first probe and while Redis has no `maxmemory`. At `1` Redis refuses writes (`noeviction`); Grafana alerts above `0.8` for 5 minutes |
 | `settings_heartbeat_age_seconds` | gauge | - | The age of the heartbeat of the settings primary in the settings database of this pool, read at each scrape. The home pool writes the heartbeat every 10 seconds. The series is absent while the settings cannot be read. Grafana alerts above `60` for 2 minutes |
 | `billing_catalog_change_age_seconds` | gauge | - | The age of the last `BILLING_CATALOG_CHANGE` audit row of this pool, read at each scrape. Every 10 seconds one node of the pool records the changes of the plans and products (`CatalogWatchService`). The series is absent until the first change. Grafana alerts below `900` |
+| `billing_catalog_watch_age_seconds` | gauge | - | The age of the last run of that watch that ended, read from `billing_catalog_snapshot` at each scrape. Grafana alerts above `60` for 2 minutes |
 
 `prom-client` also supplies the default Node.js process metrics. Those cover the heap, the GC, the
 event-loop lag and the file descriptors.
