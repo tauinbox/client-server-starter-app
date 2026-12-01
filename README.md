@@ -1564,7 +1564,7 @@ Then open http://localhost:3001 on your machine. Do not add a reverse-proxy rout
 `.github/workflows/deploy.yml` starts manually (`workflow_dispatch`) or on a push to `master`. It
 builds the Docker images locally and scans them with Trivy for CRITICAL findings. It pushes
 to GHCR only after the two scans pass. Then it deploys to the VPS with health checks and an automatic
-rollback.
+rollback. Last, after a healthy deploy, it orphans the resources whose controller the build removed.
 
 Each `docker compose up -d` on the host has a bound of `timeout 300`. Compose waits without a limit
 for a `depends_on` target that stays in `health: starting`, and such a wait consumed the whole SSH
@@ -2006,7 +2006,8 @@ TypeORM migrations manage 24 tables. The core tables are below. The billing tabl
 - **roles** has a UUID primary key, a unique name, a description, an `isSystem` flag and an `isSuper`
   flag. Its holders are the `user_roles` rows.
 - **resources** has a UUID primary key, a unique name, a `displayName`, a description and an
-  `isSystem` flag. The `is_orphaned` boolean is true when a person removed the controller. The
+  `isSystem` flag. The `is_orphaned` boolean is true when a person removed the controller: the last
+  step of the deploy sets it, after the new build runs everywhere, and a boot never sets it. The
   permissions of an orphaned resource then give nothing, and a deny rule continues to apply until a
   person restores it. `action_names text[]` and `conditional_action_names text[]` hold the lists that
   `@RegisterResource` declares, and the startup sync rewrites them. `allowed_action_names text[]` is

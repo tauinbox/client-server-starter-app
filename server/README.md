@@ -59,6 +59,7 @@ npm run start:dev          # Starts in-memory Express API on port 3000 (watch mo
 | Generate migration | `npm run migrations:gen -- ./src/migrations/<settings\|regional>/<kebab-name>` (build first). Each set starts with its baseline (`1795600000000-<set>-baseline.ts`), which is applied history: never edit it. A migration of settings tables goes into `settings/`, every other one into `regional/` |
 | Expand a settings replica | `npm run migrations:expand-settings` (build first). It runs the `expand` DDL of the settings migrations on the replica of this pool; a database with no replica needs nothing |
 | Copy a settings replica again | `npm run settings:resync` (build first). Only after a restore of the settings primary, on each pool with a replica |
+| Orphan removed resources | `npm run resources:orphan` (build first). It orphans each resource that the build does not declare. A deploy runs it last, on the home pool only, after every pool runs the build |
 | Revert migration | `npm run migrations:revert` (regional set) or `npm run migrations:revert:settings` (settings set) (build first) |
 | Run seeders | `npm run seed:run` (build first). The seeders write settings rows, so they run on the settings database (`settings-data-source.ts`) and refuse to run when `DATA_REGION` is not the home region |
 | Check the migration sets | `npm run check:migration-sets` fails on a file at the top of `src/migrations/`, on a set with no baseline or with a migration older than it, on a migration in `settings/` that names a regional table, on a migration in `regional/` that names a settings table, on a settings migration that does not extend `SettingsMigration` or holds a statement in the wrong part (`expand`, `rows`, `contract`), and on a seeder that does not call `assertSettingsWriter()`. `--self-test` runs planted cases. CI applies both in the `Repo - Checks` job |
@@ -407,6 +408,11 @@ declared pair only. It never creates an action named `manage` or `all`. The admi
 already read is skipped with an `error` log line, and `npm run check:permissions` fails on it.
 The nodes of a pool run the sync one at a time (`runSerializedInPool`): a second node waits for
 the first, then runs its own sync, which fills its in-memory resource registry.
+The sync orphans no resource: a node of the previous build can still serve it. The last step of a
+deploy does (`src/run-orphan-resources.ts`, `npm run resources:orphan`). It sets `is_orphaned` on
+each resource outside `RESOURCE_NAMES` (`auth/constants/resource-names.ts`), the closed list of the
+names that `@RegisterResource` accepts. A new controller adds its name there, and a removed one
+removes it; the compiler and `npm run check:permissions` refuse a difference.
 
 `utils/auth-cookies.ts` holds `AuthCookies`, the one owner of the auth cookies: the `Secure`
 decision, the refresh cookie (`SameSite=strict`) and its lifetime, and the short-lived cookies
@@ -2130,7 +2136,7 @@ before the row that gave it, and pages then drop or repeat rows silently.
 | `oauth_accounts` | UUID PK. `provider` and `provider_id` are unique together, and so are `user_id` and `provider`. The FK to `users` uses CASCADE and has an index |
 | `refresh_tokens` | UUID PK. `token` is a unique SHA-256 hash, and `@Exclude` keeps it off the wire. The FK to `users` uses CASCADE. The row also holds `expires_at` and `revoked` |
 | `roles` | UUID PK, unique `name`, description, `isSystem` flag, `isSuper` flag |
-| `resources` | UUID PK, unique `name`, unique `subject`, `displayName`, description, `isSystem` flag. CASL cannot resolve an ambiguous subject, and `check:permissions` enforces both uniqueness rules in CI. The `is_orphaned` boolean becomes true when a person removes the controller. The permissions of such a resource then give nothing, and a deny rule continues to apply until a person restores it. `action_names text[]` and `conditional_action_names text[]` hold what `@RegisterResource` declares, and the startup sync rewrites them. `allowed_action_names text[]` is the admin narrowing of `action_names`, and `null` offers every declared action |
+| `resources` | UUID PK, unique `name`, unique `subject`, `displayName`, description, `isSystem` flag. CASL cannot resolve an ambiguous subject, and `check:permissions` enforces both uniqueness rules in CI. The `is_orphaned` boolean becomes true in the last step of the deploy that removes the controller. The permissions of such a resource then give nothing, and a deny rule continues to apply until a person restores it. `action_names text[]` and `conditional_action_names text[]` hold what `@RegisterResource` declares, and the startup sync rewrites them. `allowed_action_names text[]` is the admin narrowing of `action_names`, and `null` offers every declared action |
 | `actions` | UUID PK, unique `name`. The startup sync creates a row for each declared action |
 | `permissions` | UUID PK. `resource_id` and `action_id` are unique together, and the two are FKs to `resources` and `actions` |
 | `role_permissions` | FK to `roles` and FK to `permissions`, plus an optional jsonb `conditions` column |
@@ -2668,6 +2674,9 @@ settings migration deploys in this order:
 In another order the replica refuses a row of the new schema, and its settings stay old until the
 boot steps of its pool run.
 
+Every deploy ends with `node dist/server/src/run-orphan-resources.js` on the home pool, after every
+pool runs the new build. A deploy that fails or rolls back does not run it.
+
 **After a restore of the settings primary.** The restored primary has no replication slot, so the
 subscription of each replica fails every 5 s (`replication slot "app_settings_<region>" does not
 exist`), and its pool keeps the settings that it had before the restore, the removed grants included.
@@ -2981,8 +2990,8 @@ repository.
 
   A `no-restricted-syntax` ESLint rule bans an `as unknown as T` double cast.
 
-  The `no-console` ESLint rule applies to `src/`, except the spec files and the boot steps that
-  run outside Nest (`run-boot-steps.ts`, `run-migrations.ts`, `seed-admin.ts`). Runtime code uses the logger.
+  The `no-console` ESLint rule applies to `src/`, except the spec files and the steps that run
+  outside Nest (`run-*.ts`, `seed-admin.ts`). Runtime code uses the logger.
 
   The reusable fakes for a context, a configuration and an Express object are in
   `src/common/testing/`. A test that needs a real `ConfigService` builds it with

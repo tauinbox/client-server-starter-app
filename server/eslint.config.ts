@@ -287,6 +287,7 @@ export default defineConfig(
       'src/run-boot-steps.ts',
       'src/run-expand-settings.ts',
       'src/run-migrations.ts',
+      'src/run-orphan-resources.ts',
       'src/run-resync-settings.ts'
     ],
     rules: { 'no-console': 'error' }

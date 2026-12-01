@@ -27,6 +27,7 @@ import {
 import {
   runBootSteps,
   runExpandSettings,
+  runOrphanResources,
   runResyncSettings,
   type ServerProcess,
   startListeningServer,
@@ -51,6 +52,8 @@ export interface RegionTopology {
   expand: (region: DataRegion) => Promise<void>;
   /** Copies the replica of a region again, as after a restore of the settings. */
   resync: (region: DataRegion) => Promise<void>;
+  /** Runs the last step of a deploy on the pool of a region. */
+  orphanResources: (region: DataRegion) => Promise<void>;
   /** Starts one more node of the pool of a region; the caller stops it. */
   startNode: (region: DataRegion) => Promise<ServerProcess>;
   stop: () => Promise<void>;
@@ -618,6 +621,7 @@ export async function startRegionTopology(): Promise<RegionTopology> {
     boot: (region) => runBootSteps(bootEnv(region)),
     expand: (region) => runExpandSettings(bootEnv(region)),
     resync: (region) => runResyncSettings(bootEnv(region)),
+    orphanResources: (region) => runOrphanResources(bootEnv(region)),
     startNode: (region) =>
       startListeningServer(`one more node of ${region}`, poolEnv(region)),
     stop

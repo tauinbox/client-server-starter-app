@@ -1,9 +1,10 @@
 import { SetMetadata } from '@nestjs/common';
+import type { ResourceName } from '../constants/resource-names';
 
 export const RESOURCE_METADATA_KEY = 'resource_metadata';
 
 export interface ResourceMetadata {
-  name: string;
+  name: ResourceName;
   /**
    * CASL subject name for this resource.
    * Must be PascalCase (e.g. 'User', 'AuditLog') — CASL is case-sensitive,

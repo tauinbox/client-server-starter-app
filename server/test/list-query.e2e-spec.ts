@@ -252,10 +252,6 @@ runWithInfra('List search and filters (e2e)', () => {
   describe('resources', () => {
     const orphaned = `${stamp}-orphaned`;
 
-    // The resource sync of any app that boots in a parallel spec marks every
-    // resource that no controller registers as orphaned, so a row inserted
-    // here as not orphaned does not stay so. `roles` (RolesController) is
-    // registered by every app that runs the sync, so it is never orphaned.
     beforeAll(async () => {
       await settingsDataSource.getRepository(Resource).save({
         name: orphaned,

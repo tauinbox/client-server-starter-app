@@ -58,8 +58,6 @@ runWithInfra('Offering a resource action again (e2e)', () => {
     );
   };
 
-  // The startup sync of a parallel suite orphans this unregistered resource
-  // at any moment, so only an ability check that expects false is stable.
   // A woken grant is asserted on the offered actions that buildAbility reads.
   const actorCanDelete = async (): Promise<boolean> =>
     (await abilityOf(actor.id)).can('delete', probeSubject as Subjects);
@@ -279,8 +277,7 @@ runWithInfra('Offering a resource action again (e2e)', () => {
     expect(restored.isOrphaned).toBe(false);
   });
 
-  // The `users` resource is registered by every suite, so no parallel startup
-  // sync orphans it, and these cases do not change it.
+  // These cases do not change the shared `users` resource.
   describe('a restore of a resource that is not orphaned', () => {
     const notOrphaned = `409 ${ErrorKeys.RESOURCES.NOT_ORPHANED}`;
     const restoreRows = (): number =>

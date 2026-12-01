@@ -433,7 +433,7 @@ describe('ResourceSyncService', () => {
   // ── syncResources — orphan detection ─────────────────────────────
 
   describe('syncResources — orphaned resource detection', () => {
-    it('should mark resource as orphaned and warn when not registered', async () => {
+    it('should warn and write nothing for a resource that is not registered', async () => {
       discoveryServiceMock.getControllers.mockReturnValue([]);
       const legacy = { id: 'old-res', name: 'legacy', isOrphaned: false };
 
@@ -442,13 +442,10 @@ describe('ResourceSyncService', () => {
 
       await service.onApplicationBootstrap();
 
-      expect(warnSpy).toHaveBeenCalledWith(expect.stringContaining('"legacy"'));
-      // Keyed on the active state: the flag is the only column written, so a
-      // concurrent admin edit of the resource is kept.
-      expect(resourceRepoMock.update).toHaveBeenCalledWith(
-        { id: 'old-res', isOrphaned: false },
-        { isOrphaned: true }
+      expect(warnSpy).toHaveBeenCalledWith(
+        expect.stringContaining('"legacy" has no controller in this build')
       );
+      expect(resourceRepoMock.update).not.toHaveBeenCalled();
       expect(resourceRepoMock.save).not.toHaveBeenCalled();
     });
 
