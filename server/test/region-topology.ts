@@ -75,13 +75,14 @@ const REPLICATION_PASSWORD = 'topology-replication';
 
 /**
  * True when a topology can run: the server of the regional databases, the
- * server of the settings primary, and Redis, which a production node refuses
- * to start without.
+ * server of the settings primary, the mail sink, and Redis, which a production
+ * node refuses to start without.
  */
 export function topologyAvailable(): boolean {
   return (
     Boolean(process.env['DB_HOST']) &&
     Boolean(process.env['E2E_SETTINGS_PORT']) &&
+    Boolean(process.env['SMTP_HOST']) &&
     Boolean(readRedisUrl())
   );
 }
@@ -405,8 +406,8 @@ function poolEnv(region: DataRegion): Record<string, string> {
     ADMIN_EMAIL: '',
     // Each test sends its own client address, so its rate limits are its own.
     TRUSTED_PROXIES: 'loopback',
-    // Mail goes only through a provider of the region of the pool.
-    ...(region === HOME_DATA_REGION ? {} : { SMTP_HOST: '', SMTP_REGION: '' })
+    // Mailpit stands for the mail provider of the region of each pool.
+    SMTP_REGION: region
   };
 }
 

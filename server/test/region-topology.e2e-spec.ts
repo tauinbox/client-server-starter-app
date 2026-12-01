@@ -4,11 +4,15 @@ import { inspect } from 'util';
 import { DataSource } from 'typeorm';
 import {
   DATA_REGIONS,
+  ErrorKeys,
   HOME_DATA_REGION,
+  isDataRegion,
   REGIONS,
+  SYSTEM_ROLES,
   type DataRegion
 } from '@app/shared/constants';
 import { AuditAction } from '@app/shared/enums/audit-action.enum';
+import type { MailedLinkPath } from '@app/shared/utils/mailed-link';
 import { hashPassword } from '../src/common/utils/password-hash';
 import {
   SETTINGS_MIGRATIONS_TABLE,
@@ -45,6 +49,7 @@ import { SettingsMigration } from '../src/settings-migration';
 import { type EventStream, openEventStream } from './event-stream';
 import { waitUntil } from './eventually';
 import { waitsOnLock } from './lock-wait';
+import { mailLink, waitForMailHtml } from './mailpit';
 import {
   dumpSettings,
   poolAdminOptions,
@@ -67,6 +72,7 @@ import { type ServerProcess, stopServer } from './server-process';
 const runWithRedis = topologyAvailable() ? describe : describe.skip;
 
 const PASSWORD = 'Lantern-Quartz-7319';
+const NEW_PASSWORD = 'Meadow-Copper-4826';
 
 // A pool applies the change log of another pool on its poll, every 5 s.
 const APPLY_WAIT = { timeoutMs: 30000, intervalMs: 500 };
@@ -106,6 +112,28 @@ const OTHER_REGIONS = DATA_REGIONS.filter(
 );
 
 const OTHER_ORIGIN = 'https://other.app.example.com';
+
+/** The request of each page that opens a mailed token. */
+const MAILED_PAGES: Record<
+  MailedLinkPath,
+  { route: string; body: object; refusal: string }
+> = {
+  'verify-email': {
+    route: '/auth/verify-email',
+    body: {},
+    refusal: ErrorKeys.AUTH.INVALID_VERIFICATION_TOKEN
+  },
+  'reset-password': {
+    route: '/auth/reset-password',
+    body: { password: NEW_PASSWORD },
+    refusal: ErrorKeys.AUTH.INVALID_RESET_TOKEN
+  },
+  'confirm-email-change': {
+    route: '/auth/profile/email/confirm',
+    body: {},
+    refusal: ErrorKeys.AUTH.PENDING_EMAIL_TOKEN_EXPIRED
+  }
+};
 
 /** A column that a later build adds to a published table, fills and tightens. */
 class AddProbeColumn1999999999990 extends SettingsMigration {
@@ -243,7 +271,8 @@ runWithRedis('the regions topology (e2e)', () => {
    * of a token or the apply of each pool can make the pools answer apart.
    */
   async function seedAccount(
-    roleIds: readonly string[] = []
+    roleIds: readonly string[] = [],
+    { isEmailVerified = true }: { isEmailVerified?: boolean } = {}
   ): Promise<Account> {
     const { hash, version } = await hashPassword(PASSWORD);
     const account = {
@@ -260,7 +289,7 @@ runWithRedis('the regions topology (e2e)', () => {
           name: 'Topology Probe',
           password: hash,
           passwordHashVersion: version,
-          isEmailVerified: true
+          isEmailVerified
         })
       );
       await pool.admin
@@ -318,6 +347,57 @@ runWithRedis('the regions topology (e2e)', () => {
     );
 
     return signIn(HOME_DATA_REGION, await seedAccount([id]));
+  }
+
+  /**
+   * Asks the pool of `region` for the mail of a page as a resident does, and
+   * answers the address that it goes to.
+   */
+  async function requestMail(
+    region: DataRegion,
+    page: MailedLinkPath
+  ): Promise<string> {
+    const post = async (
+      path: string,
+      request: { body: object; token?: string }
+    ): Promise<void> => {
+      await expect(
+        api(region, path, {
+          method: 'POST',
+          origin: TOPOLOGY_SPA_ORIGIN,
+          ...request
+        })
+      ).resolves.toMatchObject({ status: 200 });
+    };
+
+    if (page === 'verify-email') {
+      const { email } = await seedAccount([], { isEmailVerified: false });
+
+      await post('/auth/resend-verification', { body: { email } });
+
+      return email;
+    }
+
+    if (page === 'reset-password') {
+      const { email } = await seedAccount();
+
+      await post('/auth/forgot-password', { body: { email } });
+
+      return email;
+    }
+
+    const [{ id }] = await topology.settings.query<Array<{ id: string }>>(
+      'SELECT "id" FROM "roles" WHERE "name" = $1',
+      [SYSTEM_ROLES.USER]
+    );
+    const newEmail = `topology-${randomUUID()}@example.com`;
+
+    await post('/auth/profile/email/initiate', {
+      token: await signIn(region, await seedAccount([id])),
+      body: { newEmail, currentPassword: PASSWORD }
+    });
+
+    return newEmail;
   }
 
   /** A new role on the home pool that holds the `read:Role` permission. */
@@ -1322,6 +1402,51 @@ runWithRedis('the regions topology (e2e)', () => {
         credentials: 'true'
       });
       expect(refreshCookie(refreshed)[0]).not.toBe(pair);
+    },
+    60000
+  );
+
+  it.each(
+    DATA_REGIONS.flatMap((region) =>
+      (Object.keys(MAILED_PAGES) as MailedLinkPath[]).map(
+        (page) => [region, page] as const
+      )
+    )
+  )(
+    'mails a link of %s to /%s that only the pool of its region accepts',
+    async (region, page) => {
+      const address = await requestMail(region, page);
+      const link = mailLink(await waitForMailHtml(address));
+      const { route, body, refusal } = MAILED_PAGES[page];
+      const linkRegion = link.searchParams.get('region');
+
+      expect(link.origin).toBe(TOPOLOGY_SPA_ORIGIN);
+      // CLIENT_URL ends with a slash, which the SPA drops.
+      expect(link.pathname.replace(/^\/+/, '')).toBe(page);
+
+      if (!isDataRegion(linkRegion)) {
+        throw new Error(`the link names no region: ${link.href}`);
+      }
+
+      // The page sends the token to the API host of the region of the link.
+      const open = (target: DataRegion): Promise<ApiAnswer> =>
+        api(target, route, {
+          method: 'POST',
+          origin: TOPOLOGY_SPA_ORIGIN,
+          body: { ...body, token: link.searchParams.get('token') }
+        });
+
+      // Every region holds the account, so only the token keeps them apart.
+      for (const other of DATA_REGIONS) {
+        if (other === region) continue;
+
+        await expect(open(other)).resolves.toMatchObject({
+          status: 422,
+          body: { errorKey: refusal }
+        });
+      }
+
+      await expect(open(linkRegion)).resolves.toMatchObject({ status: 200 });
     },
     60000
   );
