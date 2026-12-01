@@ -254,17 +254,40 @@ flowchart LR
   reg_ghcr_io__OWNER__nexus_client[("registry ghcr.io/#lt;OWNER#gt;/nexus-client")]
   build_push_12 -->|"tag sha-#lt;COMMIT_HASH#gt;"| reg_ghcr_io__OWNER__nexus_client
   build_push_12 -->|"tag latest"| reg_ghcr_io__OWNER__nexus_client
-  subgraph job_deploy["job Deploy to VPS"]
+  subgraph job_pools["job Pools<br/>./.github/workflows/deploy-pools.yml"]
     direction TB
-    deploy_0["actions/checkout@v6"]
-    deploy_1["Preseed the SSH client<br/>./.github/actions/preseed-ssh-client"]
-    deploy_0 --> deploy_1
-    deploy_2["Deploy via SSH<br/>appleboy/ssh-action@v1"]
-    deploy_1 --> deploy_2
+    pools_0["actions/checkout@v6"]
+    pools_1["Read the list"]
+    pools_0 --> pools_1
+    pools_2["Refuse repository secrets beside several pools"]
+    pools_1 --> pools_2
   end
-  job_build_push -->|"needs"| job_deploy
+  job_build_push -->|"needs"| job_pools
+  subgraph job_deploy_home["job Deploy the home pool<br/>./.github/workflows/deploy-pool.yml"]
+    direction TB
+    deploy_home_0["actions/checkout@v6"]
+    deploy_home_1["Preseed the SSH client<br/>./.github/actions/preseed-ssh-client"]
+    deploy_home_0 --> deploy_home_1
+    deploy_home_2["Deploy via SSH<br/>appleboy/ssh-action@v1"]
+    deploy_home_1 --> deploy_home_2
+  end
+  job_build_push -->|"needs"| job_deploy_home
+  job_pools -->|"needs"| job_deploy_home
   hostcompose["docker compose on the host<br/>docker-compose.yml at the deployed commit"]
-  deploy_2 -->|"SSH script"| hostcompose
+  deploy_home_2 -->|"SSH script"| hostcompose
+  subgraph job_deploy_others["job Deploy pool<br/>./.github/workflows/deploy-pool.yml<br/>for each entry of the matrix"]
+    direction TB
+    deploy_others_0["actions/checkout@v6"]
+    deploy_others_1["Preseed the SSH client<br/>./.github/actions/preseed-ssh-client"]
+    deploy_others_0 --> deploy_others_1
+    deploy_others_2["Deploy via SSH<br/>appleboy/ssh-action@v1"]
+    deploy_others_1 --> deploy_others_2
+  end
+  job_build_push -->|"needs"| job_deploy_others
+  job_pools -->|"needs"| job_deploy_others
+  job_deploy_home -->|"needs"| job_deploy_others
+  hostcompose["docker compose on the host<br/>docker-compose.yml at the deployed commit"]
+  deploy_others_2 -->|"SSH script"| hostcompose
   subgraph job_orphan_resources["job Orphan removed resources"]
     direction TB
     orphan_resources_0["actions/checkout@v6"]
@@ -273,12 +296,14 @@ flowchart LR
     orphan_resources_2["Orphan resources via SSH<br/>appleboy/ssh-action@v1"]
     orphan_resources_1 --> orphan_resources_2
   end
-  job_deploy -->|"needs"| job_orphan_resources
+  job_pools -->|"needs"| job_orphan_resources
+  job_deploy_home -->|"needs"| job_orphan_resources
+  job_deploy_others -->|"needs"| job_orphan_resources
   hostcompose["docker compose on the host<br/>docker-compose.yml at the deployed commit"]
   orphan_resources_2 -->|"SSH script"| hostcompose
 ```
 
-### Deploy to VPS: Deploy via SSH
+### ./.github/workflows/deploy-pool.yml: Deploy via SSH
 
 The conditions and the commands that change state, in the order of the script:
 
@@ -286,6 +311,8 @@ The conditions and the commands that change state, in the order of the script:
 git checkout HEAD -- docker-compose.yml 2>/dev/null || true
 git_authed_retry pull --ff-only
 git checkout "${DEPLOY_SHA}" -- docker-compose.yml
+if [ "$HOST_REGION" != "$POOL_REGION" ]; then
+  exit 1
 if [ -f .deployed-sha ]; then
 if [ -z "${GRAFANA_ADMIN_PASSWORD:-}" ]; then
   exit 1
@@ -309,10 +336,11 @@ if [ "$HEALTHY" -ge "$EXPECTED" ]; then
 if [ -z "$PREV_SHA" ]; then
   docker compose down
   exit 1
-docker pull "ghcr.io/${OWNER}/nexus-server:sha-${PREV_SHA}"
-docker pull "ghcr.io/${OWNER}/nexus-client:sha-${PREV_SHA}"
-docker tag "ghcr.io/${OWNER}/nexus-server:sha-${PREV_SHA}" "ghcr.io/${OWNER}/nexus-server:latest"
-docker tag "ghcr.io/${OWNER}/nexus-client:sha-${PREV_SHA}" "ghcr.io/${OWNER}/nexus-client:latest"
+if [ "$PREV_SHA" = "$DEPLOY_SHA" ] && [ -n "${SAME_SHA_ROLLBACK_TAG:-}" ]; then
+docker pull "ghcr.io/${OWNER}/nexus-server:${ROLLBACK_TAG}"
+docker pull "ghcr.io/${OWNER}/nexus-client:${ROLLBACK_TAG}"
+docker tag "ghcr.io/${OWNER}/nexus-server:${ROLLBACK_TAG}" "ghcr.io/${OWNER}/nexus-server:latest"
+docker tag "ghcr.io/${OWNER}/nexus-client:${ROLLBACK_TAG}" "ghcr.io/${OWNER}/nexus-client:latest"
 git_authed_retry fetch --quiet origin
 git checkout "${PREV_SHA}" -- docker-compose.yml
 docker compose down

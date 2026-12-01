@@ -8,16 +8,53 @@ on:
         type: boolean
         required: false
         default: false
+      region:
+        description: 'Region of the pool whose keys rotate. Each pool has its own keys. Empty: the home pool.'
+        type: string
+        required: false
+        default: ''
 
 concurrency:
   group: deploy-production
   cancel-in-progress: false
 
 jobs:
+  pools:
+    name: Pools
+    permissions:
+      contents: read
+    uses: ./.github/workflows/deploy-pools.yml
+    secrets: inherit
+
+  # A job of its own, with no environment: GitHub creates an environment that a
+  # job names, so the name must be checked before a job takes it.
+  target:
+    name: Resolve the pool
+    needs: pools
+    runs-on: ubuntu-latest
+    permissions: {}
+    timeout-minutes: 5
+    outputs:
+      region: ${{ steps.region.outputs.region }}
+    steps:
+      - name: Refuse a region outside the deploy list
+        id: region
+        env:
+          POOLS: ${{ needs.pools.outputs.all }}
+          REGION: ${{ inputs.region || needs.pools.outputs.home }}
+        run: |
+          if ! jq -en 'env.POOLS | fromjson | index(env.REGION) != null' > /dev/null; then
+            echo "ERROR: no pool '$REGION' in .github/deploy-pools.json" >&2
+            exit 1
+          fi
+          echo "region=$REGION" >> "$GITHUB_OUTPUT"
+
   rotate:
     name: Rotate JWT keys on VPS
+    needs: target
     runs-on: ubuntu-latest
-    # Same bound as the other VPS jobs — see the comment in deploy.yml. This
+    environment: ${{ needs.target.outputs.region }}
+    # Same bound as the other VPS jobs — see the comment in deploy-pool.yml. This
     # script is the lightest of the four (rewrite server/.env, recreate one
     # container, 60 s of health checks), so 15 min is pure headroom.
     timeout-minutes: 15
@@ -36,7 +73,7 @@ jobs:
       - uses: actions/checkout@v6
 
       # Keeps the third-party release download off the path that rewrites the
-      # JWT keys — see deploy.yml for the full rationale.
+      # JWT keys — see deploy-pool.yml for the full rationale.
       - name: Preseed the SSH client
         id: ssh-client
         uses: ./.github/actions/preseed-ssh-client
@@ -49,13 +86,20 @@ jobs:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
-          # See deploy.yml — this job hands the signing keys themselves over
+          # See deploy-pool.yml — this job hands the signing keys themselves over
           # the same connection.
           fingerprint: ${{ steps.ssh-client.outputs.fingerprint }}
-          envs: JWT_PRIVATE_KEY,JWT_PUBLIC_KEY,JWT_MIN_IAT
+          envs: POOL_REGION,JWT_PRIVATE_KEY,JWT_PUBLIC_KEY,JWT_MIN_IAT
           script: |
             set -euo pipefail
             cd /home/deploy/nexus
+
+            # Same guard as in deploy-pool.yml.
+            HOST_REGION=$(docker compose config 2>/dev/null | sed -n 's/^ *DATA_REGION: //p' | sort -u)
+            if [ "$HOST_REGION" != "$POOL_REGION" ]; then
+              echo "ERROR: this host serves region '${HOST_REGION}', not '${POOL_REGION}' - refusing to rotate its keys." >&2
+              exit 1
+            fi
 
             echo "Updating JWT RS256 config in server/.env..."
 
@@ -106,6 +150,7 @@ jobs:
             echo "Rollback complete — investigate server logs"
             exit 1
         env:
+          POOL_REGION: ${{ needs.target.outputs.region }}
           JWT_PRIVATE_KEY: ${{ secrets.JWT_PRIVATE_KEY }}
           JWT_PUBLIC_KEY: ${{ secrets.JWT_PUBLIC_KEY }}
           JWT_MIN_IAT: ${{ steps.min-iat.outputs.value }}

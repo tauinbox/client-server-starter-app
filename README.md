@@ -1479,9 +1479,9 @@ continues to route to its built-in email contact point. Grafana would then try t
 
 **To set up the receiver:** make a webhook endpoint that accepts a `POST` with a JSON body. An n8n
 *Webhook* node with the method `POST` and "Respond immediately" is sufficient. Then store its URL as
-the `ALERT_WEBHOOK_URL` repository secret.
+the `ALERT_WEBHOOK_URL` secret of the pool.
 
-The two deploy workflows stop while that secret is empty. Grafana refuses to start with an empty
+The deploy stops while that secret is empty. Grafana refuses to start with an empty
 webhook URL, and it would stop the monitoring stack.
 
 The payload has the Alertmanager shape. It holds `status`,
@@ -1544,8 +1544,8 @@ nothing when `ADMIN_EMAIL` is empty.
 Set `GRAFANA_ADMIN_PASSWORD` as a shell environment variable before you run `docker-compose up`. It
 controls the Grafana administrator password. The default is `admin`, and it is for local use only.
 
-In production that default never applies. The `deploy.yml` and `rebuild.yml` workflows stop before
-they touch a container when the `GRAFANA_ADMIN_PASSWORD` secret is empty. Thus a cleared secret fails
+In production that default never applies. The `deploy-pool.yml` workflow stops before
+it touches a container when the `GRAFANA_ADMIN_PASSWORD` secret is empty. Thus a cleared secret fails
 the deploy loudly, and it does not ship `admin`/`admin` silently.
 
 #### Grafana access
@@ -1563,7 +1563,7 @@ Then open http://localhost:3001 on your machine. Do not add a reverse-proxy rout
 
 `.github/workflows/deploy.yml` starts manually (`workflow_dispatch`) or on a push to `master`. It
 builds the Docker images locally and scans them with Trivy for CRITICAL findings. It pushes
-to GHCR only after the two scans pass. Then it deploys to the VPS with health checks and an automatic
+to GHCR only after the two scans pass. Then it deploys to each pool with health checks and an automatic
 rollback. Last, after a healthy deploy, it orphans the resources whose controller the build removed.
 
 Each `docker compose up -d` on the host has a bound of `timeout 300`. Compose waits without a limit
@@ -1617,8 +1617,8 @@ file on arrival.
 The pinned version and the checksum are in that one file. Change the two together, and take the value
 from the `checksums.txt` file of the release.
 
-Each workflow that opens an SSH session to the VPS uses the composite action. Those workflows are
-`deploy.yml`, `rollback.yml`, `rebuild.yml` and `rotate-keys.yml`.
+Each workflow that opens an SSH session to a VPS uses the composite action. Those workflows are
+`deploy-pool.yml`, `deploy.yml`, `rollback.yml` and `rotate-keys.yml`.
 
 The same action also computes the SHA256 fingerprint of the `VPS_HOST_KEY` secret and gives it as an
 output. Each of the four workflows passes that output to the `fingerprint` input of the SSH action.
@@ -1626,7 +1626,7 @@ output. Each of the four workflows passes that output to the `fingerprint` input
 That fingerprint is what makes the client verify *which* host it authenticates to. With no fingerprint
 the client accepts the key of whichever host answers. A runner starts each run with an empty
 `known_hosts` file. Thus the first-use trust gap opens again at each deploy, with the deploy key and
-21 other secrets on the other side of it.
+the secrets of the pool on the other side of it.
 
 The derivation lives in the composite action, thus it is in one place and not in four. An empty secret
 fails the step, and it does not restore the unverified behavior silently.
@@ -1664,6 +1664,23 @@ Each job that opens an SSH session also has a `timeout-minutes` value. A person 
 connect timeout and the command timeout of the SSH action do not always end a session against a host
 that does not answer.
 
+#### Deploy list of the pools
+
+`.github/deploy-pools.json` lists the regions that have a pool, the home region first. Each pool is a
+GitHub environment with the name of its region. `deploy.yml` and `rebuild.yml` call
+`deploy-pool.yml` for the home pool, then for each other pool. When the home pool fails, the others
+stay on the previous build. When another pool fails, it rolls back alone and the rest continue.
+`rollback.yml` rolls every pool back to one build. `rotate-keys.yml` rotates the keys of one pool.
+`npm run check:regions` (from `server/`) refuses a list that does not match the regions of the code.
+
+A job reads a repository secret when its environment has no secret of that name. With one pool the
+repository secrets therefore stay valid. Before a second pool goes into the list:
+
+1. Make an environment for each region, and let only the `master` branch use it.
+2. Set each secret of the inventory below in each environment, with its own value.
+3. Delete those secrets from the repository. `CI_JWT_SECRET` stays a repository secret. The deploy
+   refuses a list of several pools while another repository secret exists.
+
 #### Rollback over the move of the settings schema
 
 The release of 2026-11-25 moves the settings tables from `public` into the `settings` schema
@@ -1690,8 +1707,9 @@ builds needs no step.
 
 ### Production credentials and secrets
 
-**Model.** Each production secret is a **GitHub repository secret**, and that is the single source of
-truth.
+**Model.** Each production secret is a **GitHub secret** of the environment of its pool, and that is the
+single source of truth. While the deploy list has one pool, the repository secrets serve it (see
+[Deploy list of the pools](#deploy-list-of-the-pools)).
 
 On each `deploy.yml` and `rebuild.yml` run, after the `git pull`, `scripts/sync-prod-env.sh` writes
 the secrets into the VPS file `server/.env`. It also writes `DB_PASSWORD` into the root `.env` file.

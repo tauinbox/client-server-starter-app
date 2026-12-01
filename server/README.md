@@ -992,7 +992,7 @@ checkout, plan change and purchase flows work. The mock answers the same 500 whe
 each environment:
 
 1. Create a client-side token, and put it in `PADDLE_CLIENT_TOKEN` (the `PADDLE_CLIENT_TOKEN`
-   repository secret for production). A `test_` token is for sandbox, a `live_` token is for
+   secret of the pool in production). A `test_` token is for sandbox, a `live_` token is for
    production, and it must agree with `PADDLE_ENVIRONMENT`.
 2. Approve the domain of `CLIENT_URL` as a checkout domain. Paddle refuses a transaction whose
    `checkout.url` has a domain that is not approved. Sandbox approves a domain automatically.
@@ -2105,7 +2105,7 @@ change. Read the message at http://localhost:8025.
 > to `SMTP_USER`. If not, a message looks spoofed and a filter removes it. The free sending limit of
 > Gmail is approximately 500 recipients each day.
 
-> **On a VPS that CI deploys:** the SMTP credentials are GitHub repository secrets, as each other
+> **On a VPS that CI deploys:** the SMTP credentials are GitHub secrets of the pool, as each other
 > production secret. `scripts/sync-prod-env.sh` writes them into the VPS file `server/.env` at each
 > deploy. Thus the next deploy overwrites a manual edit of a secret-managed key. Refer to
 > ["Production credentials and secrets"](../README.md#production-credentials-and-secrets) in the root
