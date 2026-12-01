@@ -154,6 +154,94 @@ groups:
                     params:
                       - 60
 
+      # The settings side decides the plans and prices of every region, and no
+      # route changes them. Each pool records a change that it sees in its own
+      # regional database.
+      - uid: nexus-billing-catalog-changed
+        title: Billing catalog changed
+        condition: B
+        for: 0m
+        annotations:
+          summary: 'A plan or a product changed in the settings of this pool'
+          description: 'This pool saw a change of a plan, a price or a product in the last 15 minutes. The rows of audit_logs with the action BILLING_CATALOG_CHANGE in the regional database hold the values before and after. When no seed, SQL of an operator or restore explains it, treat the settings side as breached: the change applies in every region. The alert clears after 15 minutes with no other change.'
+        labels:
+          severity: critical
+        # No series means that no change was recorded, or a scrape gap.
+        noDataState: KeepLast
+        execErrState: Error
+        isPaused: false
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              # The age comes from the database of the pool, so every node
+              # reports the same one, also a node that started later.
+              expr: min(billing_catalog_change_age_seconds)
+              instant: true
+          - refId: B
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              datasource:
+                type: __expr__
+                uid: __expr__
+              conditions:
+                - evaluator:
+                    type: lt
+                    params:
+                      - 900
+
+      # A watch that fails records nothing, so the rule above stays silent.
+      - uid: nexus-billing-catalog-watch-stopped
+        title: Billing catalog watch stopped
+        condition: B
+        for: 2m
+        annotations:
+          summary: 'This pool has not checked its billing catalog for more than 60 s'
+          description: 'No run of the billing catalog watch has ended in this pool for more than 60 s, so a change of a plan or a price is not recorded. See the server log for "Billing catalog watch failed". A copy of the settings replica also stops the watch until it ends.'
+        labels:
+          severity: critical
+        # A restart has no series; nexus-server-down reports a dead server.
+        noDataState: KeepLast
+        execErrState: Error
+        isPaused: false
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: max(billing_catalog_watch_age_seconds)
+              instant: true
+          - refId: B
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              datasource:
+                type: __expr__
+                uid: __expr__
+              conditions:
+                - evaluator:
+                    type: gt
+                    params:
+                      - 60
+
       # Without this a dead server reports nothing: the dependency rule keeps
       # the state it last evaluated, which for a healthy stack is Normal.
       - uid: nexus-server-down

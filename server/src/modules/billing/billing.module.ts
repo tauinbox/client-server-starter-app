@@ -46,6 +46,7 @@ import {
 import { FixedRating } from './rating/fixed-rating.strategy';
 import { ProrationCalculator } from './rating/proration-calculator';
 import { PlanService } from './services/plan.service';
+import { CatalogWatchService } from './services/catalog-watch.service';
 import { CreditService } from './services/credit.service';
 import { LEGAL_DOCUMENTS } from '@app/shared/constants';
 import {
@@ -160,6 +161,7 @@ export class BillingModule {
         BillingEventReducer,
         RenewalService,
         RenewalNoticeService,
+        CatalogWatchService,
         ...(redisUrl
           ? [
               WebhookReconciliationService,

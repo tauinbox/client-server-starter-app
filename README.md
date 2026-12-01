@@ -1424,8 +1424,8 @@ failed SMTP verify. Thus neither the container healthcheck nor the deploy gate s
 The `dependency_up` gauge is the signal that does see it. Each readiness indicator writes its result
 onto the gauge: `1` is healthy, and `0` is degraded or down. There is one series for each dependency.
 
-Two Grafana-managed rules watch the gauge. They come from files, thus the UI shows them as read-only
-with `provenance: file`:
+The first two Grafana-managed rules below watch the gauge. All rules come from files, thus the UI
+shows them as read-only with `provenance: file`:
 
 | Rule | Expression | `for` | No-data behaviour |
 |---|---|---|---|
@@ -1433,6 +1433,14 @@ with `provenance: file`:
 | Server unreachable | `up{job="nestjs-server"} < 1` | 5m | `Alerting` |
 | Redis memory near its cap | `max(redis_memory_used_ratio) > 0.8` | 5m | `OK`. The series exists only when Redis has a `maxmemory` |
 | Settings out of date | `max(settings_heartbeat_age_seconds) > 60` | 2m | `KeepLast`. A copy of the settings replica and a restart have no series |
+| Billing catalog changed | `min(billing_catalog_change_age_seconds) < 900` | 0m | `KeepLast`. The series is absent until the first change |
+| Billing catalog watch stopped | `max(billing_catalog_watch_age_seconds) > 60` | 2m | `KeepLast`. A restart has no series |
+
+Each pool compares the plans and products of its settings with the last ones that it saw, every
+10 seconds, and records each change in `audit_logs` of its own database
+(`BILLING_CATALOG_CHANGE`, with the values before and after). The alert is expected after a seed that
+adds a plan or a product, after SQL that sets price ids, and after a restore of the settings. With
+none of them, treat the settings database as breached.
 
 The home pool writes a heartbeat into the settings every 10 seconds, and each pool reports its age.
 An old heartbeat in the home pool means that its nodes do not write it. In another pool it means that
@@ -2135,8 +2143,8 @@ activates the git hooks through the `prepare` script.
 
 | Type | Tool | Scope | Status |
 |------|------|-------|--------|
-| Server unit tests | Jest | A `*.spec.ts` file beside its source file | 3526 tests pass |
-| Server E2E tests | Jest | A separate configuration in `test/` | 1124 tests. The database settings and the mail settings come from the environment first, and from `.env` for the rest. The mail suite skips until `SMTP_HOST` points at a sink, the Redis suites skip without `REDIS_URL`, and the full-Redis suite skips without `REDIS_FULL_URL`. With Postgres and a mail sink and no Redis (the main CI run), 1055 pass and 69 skip. CI then runs the Redis suites and the mail suite with Redis: 89 pass and none skip. `production-boot.e2e-spec.ts` (main run), `two-node.e2e-spec.ts` and `region-topology.e2e-spec.ts` (Redis run) start processes of the built server, so `npm run build` comes first. `region-topology.e2e-spec.ts` creates its own databases and starts one pool of two nodes for each region. It skips without `E2E_SETTINGS_PORT`, the second Postgres of the settings primary |
+| Server unit tests | Jest | A `*.spec.ts` file beside its source file | 3542 tests pass |
+| Server E2E tests | Jest | A separate configuration in `test/` | 1129 tests. The database settings and the mail settings come from the environment first, and from `.env` for the rest. The mail suite skips until `SMTP_HOST` points at a sink, the Redis suites skip without `REDIS_URL`, and the full-Redis suite skips without `REDIS_FULL_URL`. With Postgres and a mail sink and no Redis (the main CI run), 1055 pass and 69 skip. CI then runs the Redis suites and the mail suite with Redis: 89 pass and none skip. `production-boot.e2e-spec.ts` (main run), `two-node.e2e-spec.ts` and `region-topology.e2e-spec.ts` (Redis run) start processes of the built server, so `npm run build` comes first. `region-topology.e2e-spec.ts` creates its own databases and starts one pool of two nodes for each region. It skips without `E2E_SETTINGS_PORT`, the second Postgres of the settings primary |
 | Client unit tests | Vitest | A `*.spec.ts` file beside its source file. The runner options are in `client/vitest-base.config.mjs` | 1927 tests pass |
 | Client E2E tests | Playwright | The `e2e/` directory. It uses the mock-server with 4 parallel workers | 380 tests |
 | Mock server | Express | The `mock-server/` directory. It gives a full API simulation with RBAC support. The parity specs in `src/__tests__/` assert that its answers agree with the server | 1549 tests pass |
@@ -2341,7 +2349,7 @@ a second request to the registry for a verdict that gates nothing.
   The app hydrates the CASL ability at bootstrap, before the route activation. It caches the
   permissions for each user for 5 minutes. The `isSuper` flag on a role bypasses each check. The
   `*appRequirePermissions="{ action, subject }"` directive controls the visibility in a template.
-- **Audit logging** records 47 security-sensitive actions in the `audit_logs` table. Each row holds
+- **Audit logging** records the security-sensitive actions of `AuditAction` in the `audit_logs` table. Each row holds
   the actor, the target, the IP address and the request id. The actions include a login, a
   registration, a password change, a password reset, the CRUD of a user, a role and a permission, an
   OAuth link and unlink, a logout, a failed token refresh, a feature-flag change, and each

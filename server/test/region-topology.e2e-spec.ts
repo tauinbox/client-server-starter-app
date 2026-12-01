@@ -29,6 +29,10 @@ import {
 } from '../src/settings-replication';
 import { AuditLog } from '../src/modules/audit/entities/audit-log.entity';
 import { RefreshToken } from '../src/modules/auth/entities/refresh-token.entity';
+import {
+  BILLING_CATALOG_CHANGE_METRIC_NAME,
+  BILLING_CATALOG_WATCH_METRIC_NAME
+} from '../src/modules/core/metrics/billing-catalog.gauges';
 import { SETTINGS_HEARTBEAT_METRIC_NAME } from '../src/modules/core/metrics/settings-heartbeat.gauge';
 import { SETTINGS_HEARTBEAT_INTERVAL_MS } from '../src/modules/core/settings-change-log/settings-heartbeat.service';
 import { SETTINGS_POLL_INTERVAL_MS } from '../src/modules/core/settings-change-log/settings-change-log.service';
@@ -70,10 +74,8 @@ const APPLY_WAIT = { timeoutMs: 30000, intervalMs: 500 };
 // Two missed heartbeats and a half: more than a healthy replica can show.
 const STALE_HEARTBEAT_S = (SETTINGS_HEARTBEAT_INTERVAL_MS * 2.5) / 1000;
 const HEARTBEAT_WAIT = { timeoutMs: 60000, intervalMs: 1000 };
-const HEARTBEAT_SERIES = new RegExp(
-  `^${SETTINGS_HEARTBEAT_METRIC_NAME} (\\S+)$`,
-  'm'
-);
+// A pool compares its catalog every 10 s, after the replica has the change.
+const CATALOG_WAIT = { timeoutMs: 60000, intervalMs: 500 };
 
 interface Account {
   id: string;
@@ -493,20 +495,30 @@ runWithRedis('the regions topology (e2e)', () => {
     });
   }
 
-  /** The age of the settings heartbeat that each node of a pool reports, or null with no series. */
-  function heartbeatAges(region: DataRegion): Promise<Array<number | null>> {
+  /** The value of the gauge `name` that each node of a pool reports, or null with no series. */
+  function gaugeValues(
+    region: DataRegion,
+    name: string
+  ): Promise<Array<number | null>> {
+    const series = new RegExp(`^${name} (\\S+)$`, 'm');
+
     return Promise.all(
       topology.pools[region].nodes.map(async ({ port }) => {
         const response = await fetch(`http://127.0.0.1:${port}/metrics`);
 
         expect(response.status).toBe(200);
 
-        const [, age] =
-          HEARTBEAT_SERIES.exec(await response.text()) ?? ([] as string[]);
+        const [, value] =
+          series.exec(await response.text()) ?? ([] as string[]);
 
-        return age === undefined ? null : Number(age);
+        return value === undefined ? null : Number(value);
       })
     );
+  }
+
+  /** The age of the settings heartbeat that each node of a pool reports. */
+  function heartbeatAges(region: DataRegion): Promise<Array<number | null>> {
+    return gaugeValues(region, SETTINGS_HEARTBEAT_METRIC_NAME);
   }
 
   async function waitUntilHeartbeat(
@@ -1356,6 +1368,66 @@ runWithRedis('the regions topology (e2e)', () => {
       auditRowsByRegion(AuditAction.PERMISSION_UNASSIGN, roleId)
     ).resolves.toEqual(onlyHome(1));
   }, 120000);
+
+  it('records a plan change that the settings side hid from the change log once in the database of every region', async () => {
+    const [{ id }] = await topology.settings.query<Array<{ id: string }>>(
+      `INSERT INTO "plans" ("key", "name", "billing_mode", "interval", "active", "prices")
+       VALUES ($1, 'Topology Probe', 'fixed', 'month', false, '{}') RETURNING "id"`,
+      [`topology-${randomUUID()}`]
+    );
+    const perRegion = (count: number): Record<string, number> =>
+      Object.fromEntries(DATA_REGIONS.map((region) => [region, count]));
+    const waitUntilRecorded = (count: number) =>
+      waitUntil(
+        `every pool records ${count} change(s) of the plan`,
+        async () =>
+          Object.values(
+            await auditRowsByRegion(AuditAction.BILLING_CATALOG_CHANGE, id)
+          ).every((rows) => rows >= count) || null,
+        CATALOG_WAIT
+      );
+
+    try {
+      await waitUntilRecorded(1);
+      await topology.settings.transaction(async (manager) => {
+        await manager.query(
+          `UPDATE "plans" SET "prices" = '{"paddle": {"currency": "USD", "amountMinor": 1}}' WHERE "id" = $1`,
+          [id]
+        );
+        await manager.query(
+          `DELETE FROM "settings_change_log" WHERE "table_name" = 'plans' AND "keys" @> $1::jsonb`,
+          [JSON.stringify([id])]
+        );
+      });
+      await waitUntilRecorded(2);
+
+      for (const region of DATA_REGIONS) {
+        const ages = await gaugeValues(
+          region,
+          BILLING_CATALOG_CHANGE_METRIC_NAME
+        );
+
+        // The limit of the alert rule.
+        expect(ages.every((age) => age !== null && age < 900)).toBe(true);
+
+        const watched = await gaugeValues(
+          region,
+          BILLING_CATALOG_WATCH_METRIC_NAME
+        );
+
+        expect(watched.every((age) => age !== null && age < 60)).toBe(true);
+      }
+    } finally {
+      await topology.settings.query('DELETE FROM "plans" WHERE "id" = $1', [
+        id
+      ]);
+    }
+
+    await waitUntilRecorded(3);
+    await expect(
+      auditRowsByRegion(AuditAction.BILLING_CATALOG_CHANGE, id)
+    ).resolves.toEqual(perRegion(3));
+  }, 240000);
 
   it('deletes the membership rows of a role that the home pool deleted in the database of every region', async () => {
     const adminToken = await signInAdministrator();
