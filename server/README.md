@@ -366,7 +366,8 @@ other source.
 The metrics are `http_requests_total`, `http_request_duration_seconds`, `auth_events_total`,
 `rbac_permission_denied_total{action,subject,level}`, `mail_queue_jobs{state}`,
 `mail_jobs_processed_total{outcome}`, `db_pool_connections{pool,state}`,
-`settings_heartbeat_age_seconds`, `cache_requests_total{cache,outcome}`,
+`settings_heartbeat_age_seconds`, `billing_catalog_change_age_seconds`,
+`cache_requests_total{cache,outcome}`,
 `password_breach_lookups_total{outcome}`, `audit_write_failures_total{action}` and
 `dependency_up{dependency}`. The module also supplies `HttpMetricsInterceptor`. Its `route` label is
 the route template that Express matched (`/api/v1/users/:id`), never the raw path, so no label holds
@@ -472,7 +473,7 @@ change. The other handlers of that event keep the default suppression.
 
 #### audit
 
-`audit.service.ts` holds `AuditService`. It records 47 security-sensitive actions in the `audit_logs`
+`audit.service.ts` holds `AuditService`. It records the security-sensitive actions of `AuditAction` in the `audit_logs`
 table. `log()` truncates `actorEmail`, `targetId`, `targetType`, `ipAddress` and `requestId` to
 `AUDIT_FIELD_MAX_LENGTH` (255) before the insert. The columns are unbounded `varchar`, and some of
 the values reach the row without a DTO: `POST /auth/login` takes no body DTO (`LocalStrategy`
@@ -766,6 +767,10 @@ and the usage record checks `create`. No check reads the record, so `Billing` de
 
 **Services.** `PlanService` supplies `findActive()`.
 
+`CatalogWatchService.watch()` runs every 10 seconds, once per pool. It compares `plans` and
+`billing_products` with `billing_catalog_snapshot` (a one-row regional table) and writes a
+`BILLING_CATALOG_CHANGE` audit row for each difference. The rows and the new snapshot commit together.
+
 `BillingUserService` does this work:
 
 - It gets or makes the customer. The geography comes from the declared country of residence (`billingGeo`); an account with no country falls back to its locale.
@@ -964,6 +969,8 @@ database:
   Free needs no price id: it is the absence of a subscription, so checkout and plan change refuse
   it (`errors.billing.freePlanNotPurchasable`), and a subscriber returns to it through a cancel;
 - each `sku` and `credits` product: `billing_products.prices -> paddle -> paddlePriceId`.
+
+Each pool records this write, and the alert "Billing catalog changed" fires for 15 minutes.
 
 No API edits these fields, and the seeders create rows but do not update them. Thus the operator
 writes them with SQL, for example
@@ -2505,6 +2512,7 @@ These are the counters and the histograms:
 | `dependency_up` | gauge | `dependency`, one of `smtp` or `redis` | The health of an external dependency, as `/health/ready` last observed it. `1` is healthy, and `0` is degraded or down. A series appears only after its indicator runs. Thus a deployment with no SMTP configuration never emits `dependency="smtp"`. This is the only machine-readable signal for a degradation that readiness intentionally reports as up. Refer to [Alerting](../README.md#alerting) |
 | `redis_memory_used_ratio` | gauge | `dependency`, always `redis` | `used_memory / maxmemory` of Redis, as `/health/ready` last read it from `INFO memory`. The series is absent until the first probe and while Redis has no `maxmemory`. At `1` Redis refuses writes (`noeviction`); Grafana alerts above `0.8` for 5 minutes |
 | `settings_heartbeat_age_seconds` | gauge | - | The age of the heartbeat of the settings primary in the settings database of this pool, read at each scrape. The home pool writes the heartbeat every 10 seconds. The series is absent while the settings cannot be read. Grafana alerts above `60` for 2 minutes |
+| `billing_catalog_change_age_seconds` | gauge | - | The age of the last `BILLING_CATALOG_CHANGE` audit row of this pool, read at each scrape. Every 10 seconds one node of the pool records the changes of the plans and products (`CatalogWatchService`). The series is absent until the first change. Grafana alerts below `900` |
 
 `prom-client` also supplies the default Node.js process metrics. Those cover the heap, the GC, the
 event-loop lag and the file descriptors.

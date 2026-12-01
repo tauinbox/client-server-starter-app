@@ -13,7 +13,8 @@ export const POOL_LOCK_KEYS = {
   settingsChangeApply: 'nexus:settings-change-apply',
   settingsChangeLogCleanup: 'nexus:settings-change-log-cleanup',
   settingsHeartbeat: 'nexus:settings-heartbeat',
-  settingsWriteSettle: 'nexus:settings-write-settle'
+  settingsWriteSettle: 'nexus:settings-write-settle',
+  billingCatalogWatch: 'nexus:billing-catalog-watch'
 } as const;
 
 export type PoolLockKey = (typeof POOL_LOCK_KEYS)[keyof typeof POOL_LOCK_KEYS];

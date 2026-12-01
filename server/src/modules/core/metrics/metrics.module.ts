@@ -11,6 +11,10 @@ import { Gauge, register } from 'prom-client';
 import { SETTINGS_DATA_SOURCE } from '../../../data-sources';
 import { MetricsService } from './metrics.service';
 import { MetricsController } from './metrics.controller';
+import {
+  BILLING_CATALOG_CHANGE_METRIC_NAME,
+  createBillingCatalogChangeGauge
+} from './billing-catalog-change.gauge';
 import { DB_POOL_METRIC_NAME, createDbPoolGauge } from './db-pool.gauge';
 import {
   DEPENDENCY_HEALTH_REF,
@@ -180,6 +184,12 @@ export const MAIL_QUEUE_REF = Symbol('MAIL_QUEUE_REF');
       useFactory: (settings: DataSource): Gauge<string> =>
         createSettingsHeartbeatGauge(settings),
       inject: [getDataSourceToken(SETTINGS_DATA_SOURCE)]
+    },
+    {
+      provide: getToken(BILLING_CATALOG_CHANGE_METRIC_NAME),
+      useFactory: (regional: DataSource): Gauge<string> =>
+        createBillingCatalogChangeGauge(regional),
+      inject: [getDataSourceToken()]
     },
     {
       provide: DEPENDENCY_HEALTH_REF,

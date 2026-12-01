@@ -1433,6 +1433,13 @@ with `provenance: file`:
 | Server unreachable | `up{job="nestjs-server"} < 1` | 5m | `Alerting` |
 | Redis memory near its cap | `max(redis_memory_used_ratio) > 0.8` | 5m | `OK`. The series exists only when Redis has a `maxmemory` |
 | Settings out of date | `max(settings_heartbeat_age_seconds) > 60` | 2m | `KeepLast`. A copy of the settings replica and a restart have no series |
+| Billing catalog changed | `min(billing_catalog_change_age_seconds) < 900` | 0m | `KeepLast`. The series is absent until the first change |
+
+Each pool compares the plans and products of its settings with the last ones that it saw, every
+10 seconds, and records each change in `audit_logs` of its own database
+(`BILLING_CATALOG_CHANGE`, with the values before and after). The alert is expected after a seed that
+adds a plan or a product, after SQL that sets price ids, and after a restore of the settings. With
+none of them, treat the settings database as breached.
 
 The home pool writes a heartbeat into the settings every 10 seconds, and each pool reports its age.
 An old heartbeat in the home pool means that its nodes do not write it. In another pool it means that
@@ -2341,7 +2348,7 @@ a second request to the registry for a verdict that gates nothing.
   The app hydrates the CASL ability at bootstrap, before the route activation. It caches the
   permissions for each user for 5 minutes. The `isSuper` flag on a role bypasses each check. The
   `*appRequirePermissions="{ action, subject }"` directive controls the visibility in a template.
-- **Audit logging** records 47 security-sensitive actions in the `audit_logs` table. Each row holds
+- **Audit logging** records the security-sensitive actions of `AuditAction` in the `audit_logs` table. Each row holds
   the actor, the target, the IP address and the request id. The actions include a login, a
   registration, a password change, a password reset, the CRUD of a user, a role and a permission, an
   OAuth link and unlink, a logout, a failed token refresh, a feature-flag change, and each
