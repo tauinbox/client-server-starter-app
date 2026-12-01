@@ -118,6 +118,8 @@ jobs:
       - run: bash ../scripts/sync-prod-env.sh --self-test
       # The guard that stops a cell env file from composing another cell.
       - run: bash ../scripts/cell.sh --self-test
+      # A person runs the check itself before a region opens.
+      - run: node ../scripts/check-region-host.mjs --self-test
 
   server-tests:
     name: Server – Tests & Build

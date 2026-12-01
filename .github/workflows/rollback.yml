@@ -178,10 +178,16 @@ jobs:
           # See deploy-pool.yml. An emergency rollback is exactly when nobody is
           # going to notice that the far side answered with the wrong key.
           fingerprint: ${{ steps.ssh-client.outputs.fingerprint }}
-          envs: VERSION,GH_FETCH_TOKEN
+          envs: VERSION,POOL_REGION,GH_FETCH_TOKEN
           script: |
             set -euo pipefail
             cd /home/deploy/nexus
+
+            # Same as in deploy-pool.yml.
+            if [ -d "cells/$POOL_REGION" ]; then
+              POOL_ENV=$(bash scripts/cell.sh env "$POOL_REGION")
+              eval "$POOL_ENV"
+            fi
 
             # The repository is public and this clone has no credential
             # helper, so the fetch used to go out anonymous. On 2026-08-31,
@@ -281,4 +287,5 @@ jobs:
             exit 1
         env:
           VERSION: ${{ needs.resolve.outputs.version }}
+          POOL_REGION: ${{ matrix.region }}
           GH_FETCH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

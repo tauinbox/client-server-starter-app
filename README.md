@@ -1354,8 +1354,10 @@ scripts/cell.sh backup ru --stop-writers     # stops the server first (a move)
 scripts/cell.sh restore ru <backup dir>      # only on a host without the cell
 ```
 
-The deploy workflows serve the pools of `.github/deploy-pools.json`, today intl, and run `docker compose`
-directly.
+The deploy workflows serve the pools of `.github/deploy-pools.json`, today intl. On a host that has
+`cells/<region>`, each SSH script first evaluates `scripts/cell.sh env <region>`. Then its plain
+`docker compose` uses the cell, and `scripts/sync-prod-env.sh` writes the two env files of the cell.
+`npm run check:regions` (from `server/`) refuses an SSH script that composes without it.
 
 **The proxy routes only by the aliases.** Compose also registers the bare service name (`server`) on
 the proxy network. Each cell has its own proxy network, and a proxy that joins two of them and
@@ -1363,16 +1365,79 @@ resolves `server` gets one of the two cells, and which one is not defined. Thus 
 serves two cells must use `nexus-intl-server:3000` and `nexus-ru-server:3000`, never `server:3000`.
 The intl cell keeps the bare names, so the current Caddyfile works with one cell.
 
-**Start a new cell.**
+**Start a new region.** Do the steps in this order, and put the output of each check into the pull
+request that adds the region to the deploy list. The region is closed to new accounts until the last
+step. The IDs are the invariants of `doc/architecture.md`, section 12.8.1.
 
-1. Copy `cells/.env.example` to `cells/<region>/.env` and `server/.env.example` to
-   `cells/<region>/server/.env`, and fill in both (`chmod 600`). Give the cell its own secrets: its
-   own JWT key pair, `MFA_ENCRYPTION_KEY` and database password. The region constants of the code
-   hold its API host; a super administrator opens it for new accounts with
-   `PUT /api/v1/admin/regions/<region>`.
-2. `docker network create nexus-<region>-proxy` and `docker volume create nexus-<region>_postgres_data_18`.
-3. `scripts/cell.sh compose <region> up -d --wait`.
-4. Connect the proxy to `nexus-<region>-proxy`, and route the domain of the cell to its aliases.
+*Before the host.*
+
+1. The region has an entry of `REGIONS` (`shared/src/constants/data-region.constants.ts`) with an
+   `apiSubdomain`, and `npm run check:regions` (from `server/`) passes.
+2. The SPA is on a static host that only CI deploys and that no pool controls (MR-32). This host does
+   not exist yet, and no second region opens before it does. When a CDN serves the SPA, the API of the
+   home region has a host of its own first (MR-02).
+3. The host, its disks and its backups are in the country of the region (MR-01). Write down the
+   provider, the data center and the address.
+4. The settings primary is on a Postgres server that holds no regional database, with
+   `max_slot_wal_keep_size` below its free disk (MR-04). The home pool has
+   `SETTINGS_REPLICATION_PASSWORD`, and its boot steps publish the settings.
+
+*Secrets (MR-14).*
+
+5. Make the GitHub environment of the region, and let only the `master` branch use it. Move the
+   repository secrets as [Deploy list of the pools](#deploy-list-of-the-pools) says.
+6. Generate each secret for this pool. Never copy one from another pool: the JWT key pair,
+   `MFA_ENCRYPTION_KEY`, the three database passwords, `ADMIN_PASSWORD`, the Grafana password, the SSH
+   key, the SMTP account, the payment account and the alert webhook.
+7. Register an OAuth app for this pool with the callback
+   `https://<API host>/api/v1/auth/oauth/<provider>/callback`. Use only the integrations that the entry
+   of `REGIONS` lists, or the server refuses the boot (MR-12).
+
+*Host.*
+
+8. Do steps 1 and 2 of the "Checklist to provision a VPS from nothing" below, with the network and the
+   volume of the cell: `docker network create nexus-<region>-proxy` and
+   `docker volume create nexus-<region>_postgres_data_18`.
+9. Copy `cells/.env.example` to `cells/<region>/.env` and `server/.env.example` to
+   `cells/<region>/server/.env` (`chmod 600`). Fill in the hand-maintained keys, and the keys of
+   `cells/<region>/.env` with the values of the environment secrets. Make no root `.env` and no
+   `server/.env`: a deploy of the home pool that reaches this host by mistake then refuses it.
+10. In `cells/<region>/server/.env`: `CLIENT_URL` is the SPA origin, `CORS_ORIGINS` is empty (the
+    server refuses it), `SETTINGS_PRIMARY_URL` has `sslmode=verify-full`, `SETTINGS_DB_*` names an
+    empty database, and `SMTP_HOST` is a provider in a region that `smtpProviderRegions` allows.
+    `SMTP_REGION` in `docker-compose.yml` names the region of that provider.
+11. Route only `/api/` of the API host to `nexus-<region>-server:3000`, and answer every other path
+    with 404 (MR-33). The server also answers `/metrics` with no sign-in, so a proxy that routes every
+    path opens it. TLS ends on this host (MR-02). Grafana stays on loopback.
+
+*First start.*
+
+12. Add the region to `.github/deploy-pools.json` and merge. The deploy does the home pool, then this
+    pool. Until the deploy runs it, run `node dist/server/src/run-expand-settings.js` of the new build
+    on this pool by hand before each release with a settings migration (see `server/README.md`).
+13. `scripts/cell.sh compose <region> ps` shows each service healthy, and
+    `scripts/cell.sh compose <region> exec server wget -qO- http://127.0.0.1:3000/api/health/ready`
+    reports every check `up`.
+14. From a network outside the host: `node scripts/check-region-host.mjs <region> <SPA origin>` prints
+    `OK`. It checks the DNS, the TLS, the region, `Cache-Control: no-store`, CORS, the `Origin` guard
+    and that no path outside `/api/` answers (MR-02, MR-16, MR-33).
+15. `whois` of each address that step 14 prints names the country of the region (MR-02).
+16. The alert "Settings out of date" does not fire, and a role change on the home pool shows in this
+    pool (MR-20).
+
+*Data (MR-01).* For each kind, write down where it is stored. Each place is in the country.
+
+17. The database volume; the backups (`BACKUP_ROOT` and each copy of it); Redis; the container logs
+    and each log store; the mail queue (it is in Redis) and the mail provider; the Prometheus volume;
+    the receiver of `ALERT_WEBHOOK_URL`. No error report or trace leaves the host.
+18. Run `scripts/cell.sh backup <region>`, and restore it on another host in the country.
+
+*Opening.*
+
+19. Rotate the keys once with `rotate-keys.yml` and the input `region`. A sign-in works after it.
+20. The legal texts and notices of the country are complete (owner).
+21. A super administrator opens the region with `PUT /api/v1/admin/regions/<region>`. Register one
+    account of a country of the region, sign in, and delete it.
 
 **Backup.** `scripts/cell.sh backup <region>` writes `$BACKUP_ROOT/<project>-<UTC time>/` (default
 `BACKUP_ROOT`: `$HOME/nexus-backups`): `db.dump` (`pg_dump -Fc`), `counts.txt` (the exact row count
@@ -1714,6 +1779,8 @@ single source of truth. While the deploy list has one pool, the repository secre
 
 On each `deploy.yml` and `rebuild.yml` run, after the `git pull`, `scripts/sync-prod-env.sh` writes
 the secrets into the VPS file `server/.env`. It also writes `DB_PASSWORD` into the root `.env` file.
+In this section, a pool other than the home pool has `cells/<region>/server/.env` in place of
+`server/.env` and `cells/<region>/.env` in place of the root `.env`.
 Thus the env files on disk are a **derived artifact**. A rebuild of the VPS from nothing restores the
 credentials, and it does not drop the email, authentication or DB access silently.
 
