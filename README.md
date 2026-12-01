@@ -1424,8 +1424,8 @@ failed SMTP verify. Thus neither the container healthcheck nor the deploy gate s
 The `dependency_up` gauge is the signal that does see it. Each readiness indicator writes its result
 onto the gauge: `1` is healthy, and `0` is degraded or down. There is one series for each dependency.
 
-Two Grafana-managed rules watch the gauge. They come from files, thus the UI shows them as read-only
-with `provenance: file`:
+The first two Grafana-managed rules below watch the gauge. All rules come from files, thus the UI
+shows them as read-only with `provenance: file`:
 
 | Rule | Expression | `for` | No-data behaviour |
 |---|---|---|---|
