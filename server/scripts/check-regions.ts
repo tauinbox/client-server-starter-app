@@ -11,6 +11,9 @@
  * 3. The CSP of `client/nginx.conf` allows in `connect-src` the API host of
  *    each region with an `apiSubdomain` (`https://<subdomain>.$host`), so the
  *    client can reach every host that the code routes to (pair I20).
+ * 4. The deploy list `.github/deploy-pools.json` names regions of the code,
+ *    each once, the home region first. A region of the code with no pool in
+ *    the list is allowed: its pool is not open yet.
  *
  * The program resolves only the files of the repository, never
  * `node_modules`: the CI job installs only `server/`, and the type comes from
@@ -26,7 +29,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import * as ts from 'typescript';
-import { DATA_REGIONS, REGIONS } from '@app/shared/constants';
+import { DATA_REGIONS, HOME_DATA_REGION, REGIONS } from '@app/shared/constants';
 
 const REPO = path.resolve(__dirname, '../..');
 const CONSTANTS_FILE = path.join(
@@ -34,6 +37,7 @@ const CONSTANTS_FILE = path.join(
   'shared/src/constants/data-region.constants.ts'
 );
 const NGINX_CONF = path.join(REPO, 'client/nginx.conf');
+const DEPLOY_LIST = path.join(REPO, '.github/deploy-pools.json');
 const ROOTS = ['server/src', 'mock-server/src', 'client/src', 'shared/src'];
 const SKIP_DIRS = new Set([
   'node_modules',
@@ -213,6 +217,32 @@ function missingApiHosts(
   });
 }
 
+function deployListErrors(
+  json: string,
+  { regions, home }: { regions: readonly string[]; home: string }
+): string[] {
+  let list: unknown;
+
+  try {
+    list = JSON.parse(json);
+  } catch {
+    return ['not JSON'];
+  }
+
+  if (!Array.isArray(list)) return ['not an array'];
+
+  const pools: unknown[] = list;
+  const errors = pools
+    .filter((pool) => !regions.some((region) => region === pool))
+    .map((pool) => `${JSON.stringify(pool)} is no region of DATA_REGIONS`);
+
+  if (new Set(pools).size !== pools.length) errors.push('a region twice');
+
+  if (pools[0] !== home) errors.push(`the first pool is not ${home}`);
+
+  return errors;
+}
+
 function selfTest(): void {
   const base = fs.mkdtempSync(path.join(os.tmpdir(), 'check-regions-'));
   const failures: string[] = [];
@@ -313,6 +343,33 @@ function selfTest(): void {
           `csp api hosts: expected "${expected}", got "${got}" for ${conf}`
         );
     }
+
+    const deployCases: { json: string; expected: string }[] = [
+      { json: '["intl"]', expected: '' },
+      { json: '["intl", "ru"]', expected: '' },
+      { json: '["ru", "intl"]', expected: 'the first pool is not intl' },
+      { json: '[]', expected: 'the first pool is not intl' },
+      { json: '["intl", "intl"]', expected: 'a region twice' },
+      {
+        json: '["intl", "eu", 1]',
+        expected:
+          '"eu" is no region of DATA_REGIONS,1 is no region of DATA_REGIONS'
+      },
+      { json: '{"intl": 1}', expected: 'not an array' },
+      { json: '[', expected: 'not JSON' }
+    ];
+
+    for (const { json, expected } of deployCases) {
+      const got = deployListErrors(json, {
+        regions: ['intl', 'ru'],
+        home: 'intl'
+      }).join(',');
+
+      if (got !== expected)
+        failures.push(
+          `deploy list: expected "${expected}", got "${got}" for ${json}`
+        );
+    }
   } finally {
     fs.rmSync(base, { recursive: true, force: true });
   }
@@ -340,6 +397,10 @@ function main(): void {
     fs.readFileSync(NGINX_CONF, 'utf8'),
     DATA_REGIONS.flatMap((region) => REGIONS[region].apiSubdomain ?? [])
   );
+  const deployList = deployListErrors(fs.readFileSync(DEPLOY_LIST, 'utf8'), {
+    regions: DATA_REGIONS,
+    home: HOME_DATA_REGION
+  });
   const errors: string[] = [];
 
   if (literals.length > 0)
@@ -360,13 +421,19 @@ function main(): void {
         cspGaps.map((v) => `  ${v}`).join('\n')
     );
 
+  if (deployList.length > 0)
+    errors.push(
+      '.github/deploy-pools.json does not match the regions of the code (the home region first, each region once):\n' +
+        deployList.map((v) => `  ${v}`).join('\n')
+    );
+
   if (errors.length > 0) {
     console.error(`ERROR: ${errors.join('\nERROR: ')}`);
     process.exit(1);
   }
 
   console.log(
-    `check-regions: ${files.length} files, no region literal outside the constants; each country has at most one region; the CSP allows the API host of each region.`
+    `check-regions: ${files.length} files, no region literal outside the constants; each country has at most one region; the CSP allows the API host of each region; the deploy list names regions of the code.`
   );
 }
 

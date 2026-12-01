@@ -1,0 +1,67 @@
+name: Deploy Pools
+
+# Reads the deploy list, one entry for each regional pool. The name of an entry
+# is the region of the pool and the name of its GitHub environment.
+# `npm run check:regions` refuses a list whose first entry is not the home
+# region, because the home pool runs the settings migrations.
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: 'Commit to read the list from. Empty: the commit of the caller.'
+        required: false
+        type: string
+        default: ''
+    outputs:
+      all:
+        description: JSON array of every pool, the home pool first.
+        value: ${{ jobs.read.outputs.all }}
+      home:
+        description: The home pool.
+        value: ${{ jobs.read.outputs.home }}
+      others:
+        description: JSON array of every pool after the home pool.
+        value: ${{ jobs.read.outputs.others }}
+
+jobs:
+  read:
+    name: Read the deploy list
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 5
+    outputs:
+      all: ${{ steps.list.outputs.all }}
+      home: ${{ steps.list.outputs.home }}
+      others: ${{ steps.list.outputs.others }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Read the list
+        id: list
+        run: |
+          LIST=.github/deploy-pools.json
+          jq -e 'type == "array" and length > 0 and all(.[]; type == "string" and test("^[a-z]+$"))' "$LIST" > /dev/null
+          {
+            echo "all=$(jq -c . "$LIST")"
+            echo "home=$(jq -r '.[0]' "$LIST")"
+            echo "others=$(jq -c '.[1:]' "$LIST")"
+            echo "count=$(jq length "$LIST")"
+          } >> "$GITHUB_OUTPUT"
+
+      # GitHub gives a job the repository secret when its environment lacks one
+      # of that name, so with two pools a forgotten secret would give both pools
+      # the same key. This job has no environment, thus it sees the repository
+      # secrets only. With one pool the expression passes no secret.
+      - name: Refuse repository secrets beside several pools
+        env:
+          REPOSITORY_SECRETS: ${{ steps.list.outputs.count > 1 && toJSON(secrets) || '{}' }}
+        run: |
+          SHARED=$(printf '%s' "$REPOSITORY_SECRETS" | jq -r 'keys - ["github_token", "CI_JWT_SECRET"] | join(" ")')
+          if [ -n "$SHARED" ]; then
+            echo "ERROR: the deploy list has several pools, but these secrets are repository secrets, which every pool can read: $SHARED. Set each one in the environment of its pool and delete it from the repository." >&2
+            exit 1
+          fi

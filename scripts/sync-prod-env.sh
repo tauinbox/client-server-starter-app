@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
 # Sync production credentials from CI-injected environment variables into the
-# VPS env files. The source of truth for these keys is GitHub repository
-# secrets; this script makes the on-disk server/.env (and root .env for
+# VPS env files. The source of truth for these keys is the GitHub
+# secrets of the pool; this script makes the on-disk server/.env (and root .env for
 # DB_PASSWORD) a DERIVED artifact, so a from-scratch VPS rebuild restores them
 # instead of silently losing email / auth / DB access.
 #

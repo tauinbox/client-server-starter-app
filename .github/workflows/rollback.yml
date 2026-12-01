@@ -22,9 +22,19 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  pools:
+    name: Pools
+    permissions:
+      contents: read
+    uses: ./.github/workflows/deploy-pools.yml
+    secrets: inherit
+
+  # An empty version resolves on the home pool, and every pool gets that build.
   resolve:
     name: Resolve Target Version
+    needs: pools
     runs-on: ubuntu-latest
+    environment: ${{ needs.pools.outputs.home }}
     # Reads one file over SSH. `ConnectTimeout=10` bounds the connect only, not
     # a session that stalls after it is established.
     timeout-minutes: 5
@@ -50,7 +60,7 @@ jobs:
             # fingerprint derived in the preseed action; this job does not check
             # the repository out, so it seeds known_hosts itself.
             if [ -z "${VPS_HOST_KEY:-}" ]; then
-              echo "ERROR: VPS_HOST_KEY is empty — refusing to connect without verifying the host. Set the repository secret to the output of 'ssh-keyscan -t ecdsa <host>', checked against /etc/ssh/ssh_host_ecdsa_key.pub on the host itself." >&2
+              echo "ERROR: VPS_HOST_KEY is empty — refusing to connect without verifying the host. Set the secret of the pool to the output of 'ssh-keyscan -t ecdsa <host>', checked against /etc/ssh/ssh_host_ecdsa_key.pub on the host itself." >&2
               exit 1
             fi
             mkdir -p ~/.ssh
@@ -130,13 +140,19 @@ jobs:
           docker push "ghcr.io/${OWNER}/nexus-client:latest"
 
   deploy:
-    name: Deploy Rolled-Back Version to VPS
-    needs: [resolve, retag]
+    name: Deploy Rolled-Back Version to VPS (${{ matrix.region }})
+    needs: [pools, resolve, retag]
+    strategy:
+      # Every pool rolls back, also when the rollback of another one fails.
+      fail-fast: false
+      matrix:
+        region: ${{ fromJSON(needs.pools.outputs.all) }}
     runs-on: ubuntu-latest
+    environment: ${{ matrix.region }}
     permissions:
       contents: read
     # Same bound as the deploy job it undoes, and for the same reason — see the
-    # comment in deploy.yml.
+    # comment in deploy-pool.yml.
     timeout-minutes: 15
     steps:
       # Checked out only to make the local composite action below available.
@@ -146,7 +162,7 @@ jobs:
       # The action downloads its worker binary from a GitHub release on every
       # run; a 503 there aborts the job before it connects. This is the site
       # where that matters most — an emergency rollback failing on the same
-      # outage as the deploy it undoes. See deploy.yml for the full rationale.
+      # outage as the deploy it undoes. See deploy-pool.yml for the full rationale.
       - name: Preseed the SSH client
         id: ssh-client
         uses: ./.github/actions/preseed-ssh-client
@@ -159,7 +175,7 @@ jobs:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
-          # See deploy.yml. An emergency rollback is exactly when nobody is
+          # See deploy-pool.yml. An emergency rollback is exactly when nobody is
           # going to notice that the far side answered with the wrong key.
           fingerprint: ${{ steps.ssh-client.outputs.fingerprint }}
           envs: VERSION,GH_FETCH_TOKEN

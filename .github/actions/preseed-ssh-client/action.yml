@@ -67,7 +67,7 @@ runs:
       run: |
         set -euo pipefail
         if [ -z "${HOST_KEY:-}" ]; then
-          echo "ERROR: host_key is empty — refusing to connect without verifying the host. Set the VPS_HOST_KEY repository secret to the output of 'ssh-keyscan -t ecdsa <host>', checked against /etc/ssh/ssh_host_ecdsa_key.pub on the host itself." >&2
+          echo "ERROR: host_key is empty — refusing to connect without verifying the host. Set the VPS_HOST_KEY secret of the pool to the output of 'ssh-keyscan -t ecdsa <host>', checked against /etc/ssh/ssh_host_ecdsa_key.pub on the host itself." >&2
           exit 1
         fi
 

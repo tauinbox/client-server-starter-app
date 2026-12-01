@@ -1110,6 +1110,15 @@ function scriptOutline(script) {
   return out.map(({ indent, line }) => `${' '.repeat(indent - base)}${line}`);
 }
 
+/** The steps of a job, or of the jobs of the local workflow that it calls. */
+function jobSteps(job) {
+  if (!job.uses) return listOf(job.steps);
+
+  const called = parseYaml(read(job.uses.replace(/^\.\//, '')));
+
+  return Object.values(called.jobs ?? {}).flatMap(({ steps }) => listOf(steps));
+}
+
 function delivery() {
   const doc = parseYaml(read(DEPLOY_WORKFLOW));
   const lines = ['flowchart LR'];
@@ -1126,12 +1135,14 @@ function delivery() {
     lines.push(`  ${nodeId('trig', trigger)}([${label(what)}])`);
   }
 
+  const outlined = new Set();
+
   for (const [jobId, job] of Object.entries(doc.jobs ?? {})) {
-    const steps = listOf(job.steps);
+    const steps = jobSteps(job);
     const needs = listOf(job.needs);
 
     lines.push(
-      `  subgraph ${nodeId('job', jobId)}[${label(`job ${job.name ?? jobId}`)}]`,
+      `  subgraph ${nodeId('job', jobId)}[${label(`job ${job.name ?? jobId}`, job.uses ?? '', job.strategy ? 'for each entry of the matrix' : '')}]`,
       '    direction TB'
     );
     steps.forEach((step, i) => {
@@ -1172,10 +1183,14 @@ function delivery() {
       }
 
       if (step.with?.script) {
-        outlines.push({
-          title: `${job.name ?? jobId}: ${stepLabel(step)}`,
-          lines: scriptOutline(step.with.script)
-        });
+        if (!outlined.has(step.with.script)) {
+          outlined.add(step.with.script);
+          outlines.push({
+            title: `${job.uses ?? job.name ?? jobId}: ${stepLabel(step)}`,
+            lines: scriptOutline(step.with.script)
+          });
+        }
+
         lines.push(
           `  hostcompose[${label('docker compose on the host', `${PROD_COMPOSE} at the deployed commit`)}]`,
           `  ${edge(nodeId(jobId, i), 'hostcompose', { note: 'SSH script' })}`
