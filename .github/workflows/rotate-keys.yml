@@ -54,7 +54,7 @@ jobs:
     needs: target
     runs-on: ubuntu-latest
     environment: ${{ needs.target.outputs.region }}
-    # Same bound as the other VPS jobs — see the comment in deploy-pool.yml. This
+    # Same bound as the other VPS jobs - see the comment in deploy-pool.yml. This
     # script is the lightest of the four (rewrite server/.env, recreate one
     # container, 60 s of health checks), so 15 min is pure headroom.
     timeout-minutes: 15
@@ -73,7 +73,7 @@ jobs:
       - uses: actions/checkout@v6
 
       # Keeps the third-party release download off the path that rewrites the
-      # JWT keys — see deploy-pool.yml for the full rationale.
+      # JWT keys - see deploy-pool.yml for the full rationale.
       - name: Preseed the SSH client
         id: ssh-client
         uses: ./.github/actions/preseed-ssh-client
@@ -86,7 +86,7 @@ jobs:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
-          # See deploy-pool.yml — this job hands the signing keys themselves over
+          # See deploy-pool.yml - this job hands the signing keys themselves over
           # the same connection.
           fingerprint: ${{ steps.ssh-client.outputs.fingerprint }}
           envs: POOL_REGION,JWT_PRIVATE_KEY,JWT_PUBLIC_KEY,JWT_MIN_IAT

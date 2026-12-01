@@ -46,7 +46,7 @@ jobs:
     # A healthy run of this job takes about a minute (24-63 s across the last
     # nine successful deploys). On 2026-08-13 the VPS ran out of memory during
     # the image pull and stopped scheduling userspace, and this job hung for
-    # 52 min until it was cancelled by hand — the action's own `timeout` (30 s
+    # 52 min until it was cancelled by hand - the action's own `timeout` (30 s
     # connect) and `command_timeout` (10 m) were both in force and neither
     # bounded it. Only a job-level limit is enforced by the runner rather than
     # by the SSH client, so that is what bounds it here. 15 min still clears
@@ -162,18 +162,18 @@ jobs:
             # Refuse to deploy with an empty Grafana admin password. The compose
             # file defaults to "admin" for local-dev convenience, so an empty
             # secret here would silently ship admin/admin on the public Grafana.
-            # Fail before touching any container — the running stack is untouched.
+            # Fail before touching any container - the running stack is untouched.
             if [ -z "${GRAFANA_ADMIN_PASSWORD:-}" ]; then
-              echo "ERROR: GRAFANA_ADMIN_PASSWORD is empty — refusing to deploy with the default 'admin' password. Set the GRAFANA_ADMIN_PASSWORD secret of the pool." >&2
+              echo "ERROR: GRAFANA_ADMIN_PASSWORD is empty - refusing to deploy with the default 'admin' password. Set the GRAFANA_ADMIN_PASSWORD secret of the pool." >&2
               exit 1
             fi
 
             # Refuse to deploy without an alert webhook. Grafana provisions its
             # contact point from this URL and exits during startup when it is
             # empty, so an unset secret would take the whole monitoring stack
-            # down — and a compose default would leave alerts silently undelivered.
+            # down - and a compose default would leave alerts silently undelivered.
             if [ -z "${ALERT_WEBHOOK_URL:-}" ]; then
-              echo "ERROR: ALERT_WEBHOOK_URL is empty — Grafana would fail to provision its alert contact point and exit. Set the ALERT_WEBHOOK_URL secret of the pool." >&2
+              echo "ERROR: ALERT_WEBHOOK_URL is empty - Grafana would fail to provision its alert contact point and exit. Set the ALERT_WEBHOOK_URL secret of the pool." >&2
               exit 1
             fi
 
@@ -209,7 +209,7 @@ jobs:
               docker compose restart grafana
             fi
 
-            # Health check with timeout — require ALL services with healthcheck to be healthy
+            # Health check with timeout - require ALL services with healthcheck to be healthy
             echo "Waiting for services to become healthy..."
             EXPECTED=$(docker compose config 2>/dev/null | grep -c 'healthcheck:' || true)
             if [ "$EXPECTED" -lt 1 ]; then EXPECTED=4; fi
@@ -232,7 +232,7 @@ jobs:
             done
 
             if [ "$HEALTHY" -ge "$EXPECTED" ]; then
-              echo "Deploy successful — sha-${DEPLOY_SHA}"
+              echo "Deploy successful - sha-${DEPLOY_SHA}"
               cp -f .deployed-sha .prev-deployed-sha 2>/dev/null || true
               echo "$DEPLOY_SHA" > .deployed-sha
               # A rollback pulls the app images by their sha- or pre-rebuild
@@ -248,11 +248,11 @@ jobs:
               exit 0
             fi
 
-            # Health check failed — attempt rollback
+            # Health check failed - attempt rollback
             echo "Health check failed after ${TIMEOUT}s"
 
             if [ -z "$PREV_SHA" ]; then
-              echo "No previous version on record — bringing services down"
+              echo "No previous version on record - bringing services down"
               docker compose down
               exit 1
             fi
@@ -297,7 +297,7 @@ jobs:
             if [ "$ROLLBACK_HEALTHY" -ge "$EXPECTED" ]; then
               echo "Rolled back to ${ROLLBACK_TAG} successfully"
             else
-              echo "Rollback health check also failed — manual intervention required"
+              echo "Rollback health check also failed - manual intervention required"
             fi
 
             exit 1
