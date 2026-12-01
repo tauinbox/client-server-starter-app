@@ -265,6 +265,17 @@ flowchart LR
   job_build_push -->|"needs"| job_deploy
   hostcompose["docker compose on the host<br/>docker-compose.yml at the deployed commit"]
   deploy_2 -->|"SSH script"| hostcompose
+  subgraph job_orphan_resources["job Orphan removed resources"]
+    direction TB
+    orphan_resources_0["actions/checkout@v6"]
+    orphan_resources_1["Preseed the SSH client<br/>./.github/actions/preseed-ssh-client"]
+    orphan_resources_0 --> orphan_resources_1
+    orphan_resources_2["Orphan resources via SSH<br/>appleboy/ssh-action@v1"]
+    orphan_resources_1 --> orphan_resources_2
+  end
+  job_deploy -->|"needs"| job_orphan_resources
+  hostcompose["docker compose on the host<br/>docker-compose.yml at the deployed commit"]
+  orphan_resources_2 -->|"SSH script"| hostcompose
 ```
 
 ### Deploy to VPS: Deploy via SSH
@@ -312,6 +323,14 @@ while [ $ELAPSED -lt $TIMEOUT ]; do
 if [ "$ROLLBACK_HEALTHY" -ge "$EXPECTED" ]; then
 else
 exit 1
+```
+
+### Orphan removed resources: Orphan resources via SSH
+
+The conditions and the commands that change state, in the order of the script:
+
+```text
+docker compose exec -T server node dist/server/src/run-orphan-resources.js
 ```
 
 ## Development and CI

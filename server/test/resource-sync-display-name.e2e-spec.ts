@@ -1,11 +1,11 @@
-import { Controller, INestApplication } from '@nestjs/common';
+import { Controller, INestApplication, SetMetadata } from '@nestjs/common';
 import { DiscoveryService } from '@nestjs/core';
 import { InstanceWrapper } from '@nestjs/core/injector/instance-wrapper';
 import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
 import { settingsDataSourceOf } from './settings-data-source';
 import { CoreModule } from '../src/modules/core/core.module';
-import { RegisterResource } from '../src/modules/auth/decorators/register-resource.decorator';
+import { RESOURCE_METADATA_KEY } from '../src/modules/auth/decorators/register-resource.decorator';
 import { Permission } from '../src/modules/auth/entities/permission.entity';
 import { Resource } from '../src/modules/auth/entities/resource.entity';
 import { ResourceSyncService } from '../src/modules/auth/services/resource-sync.service';
@@ -18,8 +18,10 @@ const runWithInfra = process.env['DB_HOST'] ? describe : describe.skip;
 runWithInfra('Startup sync of an edited resource (e2e)', () => {
   const stamp = Date.now();
   const name = `sync-display-name-${stamp}`;
+  const undeclared = `sync-undeclared-${stamp}`;
 
-  @RegisterResource({
+  // `RegisterResource` takes only the names of the real resources.
+  @SetMetadata(RESOURCE_METADATA_KEY, {
     name,
     subject: `SyncDisplayName${stamp}`,
     displayName: 'Declared name',
@@ -42,7 +44,6 @@ runWithInfra('Startup sync of an edited resource (e2e)', () => {
     await app.init();
     dataSource = settingsDataSourceOf(app);
 
-    // The real controllers stay in the list, so the sync orphans none of them.
     const discovery = app.get(DiscoveryService);
     const controllers = discovery.getControllers();
 
@@ -66,6 +67,8 @@ runWithInfra('Startup sync of an edited resource (e2e)', () => {
           .delete({ resourceId: resource.id });
         await dataSource.getRepository(Resource).delete({ id: resource.id });
       }
+
+      await dataSource.getRepository(Resource).delete({ name: undeclared });
     }
 
     await app?.close();
@@ -86,8 +89,6 @@ runWithInfra('Startup sync of an edited resource (e2e)', () => {
     );
     await sync.onApplicationBootstrap();
 
-    // No isOrphaned check: the app of a parallel suite syncs the same database
-    // without this controller, and a sync never clears the flag.
     const synced = await resources.findOneByOrFail({ name });
 
     expect(synced).toEqual(
@@ -97,5 +98,20 @@ runWithInfra('Startup sync of an edited resource (e2e)', () => {
         actionNames: ['read']
       })
     );
+  });
+
+  it('orphans no resource that the build does not declare', async () => {
+    const resources = dataSource.getRepository(Resource);
+    const { id } = await resources.save({
+      name: undeclared,
+      subject: `SyncUndeclared${stamp}`,
+      displayName: 'Undeclared'
+    });
+
+    await app.get(ResourceSyncService).onApplicationBootstrap();
+
+    await expect(resources.findOneByOrFail({ id })).resolves.toMatchObject({
+      isOrphaned: false
+    });
   });
 });

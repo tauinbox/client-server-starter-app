@@ -1585,6 +1585,103 @@ runWithRedis('the regions topology (e2e)', () => {
     ).resolves.toEqual(onlyHome(1));
   }, 120000);
 
+  it('keeps the grants on a resource that the new build lacks in every pool until the last step of the deploy', async () => {
+    const adminToken = await signInAdministrator();
+    const { roleId } = await createReaderRole(adminToken);
+    const probe = `topology-${randomUUID()}`;
+    const subject = `Topology${randomUUID().replaceAll('-', '')}`;
+
+    // The resource of a controller that only the previous build has.
+    await topology.settings.transaction(async (manager) => {
+      const [{ id }] = await manager.query<Array<{ id: string }>>(
+        `INSERT INTO "resources" ("name", "subject", "display_name", "action_names")
+         VALUES ($1, $2, 'Topology Probe', '{read}') RETURNING "id"`,
+        [probe, subject]
+      );
+
+      await manager.query(
+        `WITH "granted" AS (
+           INSERT INTO "permissions" ("resource_id", "action_id")
+           SELECT $1, "id" FROM "actions" WHERE "name" = 'read' RETURNING "id"
+         )
+         INSERT INTO "role_permissions" ("role_id", "permission_id")
+         SELECT $2, "id" FROM "granted"`,
+        [id, roleId]
+      );
+    });
+    await waitUntilApplied(await settingsVersion());
+
+    const holder = await seedAccount([roleId]);
+    const tokens = {} as Record<DataRegion, string>;
+    const holdsGrant = async (region: DataRegion): Promise<boolean> => {
+      const { status, body } = await api(region, '/auth/permissions', {
+        token: tokens[region]
+      });
+
+      expect(status).toBe(200);
+
+      return JSON.stringify(body).includes(subject);
+    };
+    const isOrphaned = async (): Promise<boolean> => {
+      const [row] = await topology.settings.query<Array<{ orphaned: boolean }>>(
+        'SELECT "is_orphaned" AS "orphaned" FROM "resources" WHERE "name" = $1',
+        [probe]
+      );
+
+      return row.orphaned;
+    };
+
+    try {
+      for (const region of DATA_REGIONS) {
+        tokens[region] = await signIn(region, holder);
+
+        await expect(holdsGrant(region)).resolves.toBe(true);
+      }
+
+      await stopServer(await topology.startNode(HOME_DATA_REGION));
+      await waitUntilApplied(await settingsVersion());
+
+      await expect(isOrphaned()).resolves.toBe(false);
+
+      for (const region of DATA_REGIONS) {
+        await expect(holdsGrant(region)).resolves.toBe(true);
+      }
+
+      for (const region of OTHER_REGIONS) {
+        await expect(topology.orphanResources(region)).rejects.toThrow(
+          'Settings are written only on the'
+        );
+      }
+
+      await topology.orphanResources(HOME_DATA_REGION);
+
+      for (const region of DATA_REGIONS) {
+        await waitUntil(
+          `the pool of ${region} drops the grant on the orphaned resource`,
+          async () => ((await holdsGrant(region)) ? null : true),
+          APPLY_WAIT
+        );
+      }
+
+      const orphaned = await topology.settings.query<Array<{ name: string }>>(
+        'SELECT "name" FROM "resources" WHERE "is_orphaned"'
+      );
+
+      // The resources that the build declares stay.
+      expect(orphaned).toEqual([{ name: probe }]);
+    } finally {
+      await topology.settings.query(
+        `DELETE FROM "permissions" p USING "resources" r
+         WHERE r."id" = p."resource_id" AND r."name" = $1`,
+        [probe]
+      );
+      await topology.settings.query(
+        'DELETE FROM "resources" WHERE "name" = $1',
+        [probe]
+      );
+    }
+  }, 180000);
+
   it('deletes the members of the user rules of a flag that the home pool deleted in the database of every region', async () => {
     const adminToken = await signInAdministrator();
     const member = await seedAccount();

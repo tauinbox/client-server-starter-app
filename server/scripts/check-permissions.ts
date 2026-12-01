@@ -7,6 +7,8 @@
  *  - two resources with one subject
  *  - two resources with one name: the startup sync keeps the first and skips
  *    the second, so no permission of the second can be granted
+ *  - a name of RESOURCE_NAMES that no @RegisterResource declares (the compiler
+ *    refuses the reverse)
  *  - an @Authorize, client or mock-server check on a reserved CASL action
  *    ('manage', 'all'): only a super role satisfies it, so every grant of the
  *    resource gives nothing
@@ -28,6 +30,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import * as ts from 'typescript';
+import { RESOURCE_NAMES } from '../src/modules/auth/constants/resource-names';
 
 // ─── config ──────────────────────────────────────────────────────────────────
 
@@ -333,6 +336,14 @@ function main(): void {
     }
 
     subjectToResource.set(r.subject, r);
+  }
+
+  for (const name of RESOURCE_NAMES) {
+    if (!nameToResource.has(name)) {
+      errors.push(
+        `  RESOURCE_NAMES: no @RegisterResource declares "${name}" — the deploy would never orphan that resource`
+      );
+    }
   }
 
   // subject -> actions it is checked with in @Authorize

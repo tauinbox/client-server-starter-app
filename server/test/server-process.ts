@@ -9,6 +9,7 @@ const MAIN = join(DIST, 'main.js');
 const BOOT_STEPS = join(DIST, 'run-boot-steps.js');
 const EXPAND_SETTINGS = join(DIST, 'run-expand-settings.js');
 const RESYNC_SETTINGS = join(DIST, 'run-resync-settings.js');
+const ORPHAN_RESOURCES = join(DIST, 'run-orphan-resources.js');
 
 export interface ServerProcess {
   port: number;
@@ -90,6 +91,16 @@ export function runResyncSettings(
   overrides: Record<string, string> = {}
 ): Promise<void> {
   return runStep('the resync step', RESYNC_SETTINGS, overrides);
+}
+
+/**
+ * Runs the last step of a deploy of the built server, which the home pool runs
+ * after every pool serves the new build, as `runBootSteps` does.
+ */
+export function runOrphanResources(
+  overrides: Record<string, string> = {}
+): Promise<void> {
+  return runStep('the orphan step', ORPHAN_RESOURCES, overrides);
 }
 
 function runStep(

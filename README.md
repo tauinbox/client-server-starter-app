@@ -1564,7 +1564,7 @@ Then open http://localhost:3001 on your machine. Do not add a reverse-proxy rout
 `.github/workflows/deploy.yml` starts manually (`workflow_dispatch`) or on a push to `master`. It
 builds the Docker images locally and scans them with Trivy for CRITICAL findings. It pushes
 to GHCR only after the two scans pass. Then it deploys to the VPS with health checks and an automatic
-rollback.
+rollback. Last, after a healthy deploy, it orphans the resources whose controller the build removed.
 
 Each `docker compose up -d` on the host has a bound of `timeout 300`. Compose waits without a limit
 for a `depends_on` target that stays in `health: starting`, and such a wait consumed the whole SSH
@@ -2006,7 +2006,8 @@ TypeORM migrations manage 24 tables. The core tables are below. The billing tabl
 - **roles** has a UUID primary key, a unique name, a description, an `isSystem` flag and an `isSuper`
   flag. Its holders are the `user_roles` rows.
 - **resources** has a UUID primary key, a unique name, a `displayName`, a description and an
-  `isSystem` flag. The `is_orphaned` boolean is true when a person removed the controller. The
+  `isSystem` flag. The `is_orphaned` boolean is true when a person removed the controller: the last
+  step of the deploy sets it, after the new build runs everywhere, and a boot never sets it. The
   permissions of an orphaned resource then give nothing, and a deny rule continues to apply until a
   person restores it. `action_names text[]` and `conditional_action_names text[]` hold the lists that
   `@RegisterResource` declares, and the startup sync rewrites them. `allowed_action_names text[]` is
@@ -2144,7 +2145,7 @@ activates the git hooks through the `prepare` script.
 | Type | Tool | Scope | Status |
 |------|------|-------|--------|
 | Server unit tests | Jest | A `*.spec.ts` file beside its source file | 3542 tests pass |
-| Server E2E tests | Jest | A separate configuration in `test/` | 1135 tests. The database settings and the mail settings come from the environment first, and from `.env` for the rest. The mail suite skips until `SMTP_HOST` points at a sink, the Redis suites skip without `REDIS_URL`, and the full-Redis suite skips without `REDIS_FULL_URL`. With Postgres and a mail sink and no Redis (the main CI run), 1059 pass and 76 skip. CI then runs the Redis suites and the mail suite with Redis: 96 pass and none skip. `production-boot.e2e-spec.ts` (main run), `two-node.e2e-spec.ts` and `region-topology.e2e-spec.ts` (Redis run) start processes of the built server, so `npm run build` comes first. `region-topology.e2e-spec.ts` creates its own databases and starts one pool of two nodes for each region. It skips without `E2E_SETTINGS_PORT`, the second Postgres of the settings primary, and without `SMTP_HOST` |
+| Server E2E tests | Jest | A separate configuration in `test/` | 1137 tests. The database settings and the mail settings come from the environment first, and from `.env` for the rest. The mail suite skips until `SMTP_HOST` points at a sink, the Redis suites skip without `REDIS_URL`, and the full-Redis suite skips without `REDIS_FULL_URL`. With Postgres and a mail sink and no Redis (the main CI run), 1060 pass and 77 skip. CI then runs the Redis suites and the mail suite with Redis: 97 pass and none skip. `production-boot.e2e-spec.ts` (main run), `two-node.e2e-spec.ts` and `region-topology.e2e-spec.ts` (Redis run) start processes of the built server, so `npm run build` comes first. `region-topology.e2e-spec.ts` creates its own databases and starts one pool of two nodes for each region. It skips without `E2E_SETTINGS_PORT`, the second Postgres of the settings primary, and without `SMTP_HOST` |
 | Client unit tests | Vitest | A `*.spec.ts` file beside its source file. The runner options are in `client/vitest-base.config.mjs` | 1927 tests pass |
 | Client E2E tests | Playwright | The `e2e/` directory. It uses the mock-server with 4 parallel workers | 380 tests |
 | Mock server | Express | The `mock-server/` directory. It gives a full API simulation with RBAC support. The parity specs in `src/__tests__/` assert that its answers agree with the server | 1549 tests pass |

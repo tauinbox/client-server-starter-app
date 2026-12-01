@@ -432,3 +432,36 @@ jobs:
           YOOKASSA_SHOP_ID: ${{ secrets.YOOKASSA_SHOP_ID }}
           YOOKASSA_SECRET_KEY: ${{ secrets.YOOKASSA_SECRET_KEY }}
           GH_FETCH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # The rollback of a failed deploy ends the job above with an error, so this
+  # step runs only when every pool serves the new build. Before that, it would
+  # take the permissions of a removed controller from a build that still has it.
+  orphan-resources:
+    name: Orphan removed resources
+    needs: deploy
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Preseed the SSH client
+        id: ssh-client
+        uses: ./.github/actions/preseed-ssh-client
+        with:
+          host_key: ${{ secrets.VPS_HOST_KEY }}
+
+      - name: Orphan resources via SSH
+        uses: appleboy/ssh-action@v1
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          fingerprint: ${{ steps.ssh-client.outputs.fingerprint }}
+          script: |
+            set -euo pipefail
+            cd /home/deploy/nexus
+            docker compose exec -T server node dist/server/src/run-orphan-resources.js

@@ -119,7 +119,9 @@ export class ResourceSyncService implements OnApplicationBootstrap {
   }
 
   private async syncResources(declared: DeclaredResource[]): Promise<void> {
-    const registeredNames = new Set(declared.map(({ meta }) => meta.name));
+    const registeredNames = new Set<string>(
+      declared.map(({ meta }) => meta.name)
+    );
     const actions = await this.ensureDeclaredActions(
       declared.flatMap(({ meta }) => meta.actions)
     );
@@ -189,21 +191,18 @@ export class ResourceSyncService implements OnApplicationBootstrap {
       this.logger.log(`Synced resource: ${meta.name} → ${meta.subject}`);
     }
 
-    // Mark unregistered resources as orphaned
+    // A node of the previous build, in this pool or another one, can still
+    // serve the resource, so the boot does not orphan it: the last step of
+    // the deploy does (`orphanUndeclaredResources`).
     const allResources = await this.resourceRepository.find();
 
     for (const resource of allResources) {
       if (registeredNames.has(resource.name)) continue;
 
-      if (!resource.isOrphaned) {
-        await this.resourceRepository.update(
-          { id: resource.id, isOrphaned: false },
-          { isOrphaned: true }
-        );
-      }
-
       this.logger.warn(
-        `Resource "${resource.name}" is orphaned — no controller registered it. Permissions for this resource are disabled.`
+        resource.isOrphaned
+          ? `Resource "${resource.name}" is orphaned - no controller registered it. Permissions for this resource are disabled.`
+          : `Resource "${resource.name}" has no controller in this build. The last step of the deploy orphans it.`
       );
     }
   }
