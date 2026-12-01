@@ -156,7 +156,7 @@ Copy `.env.example` to `.env`, and then configure it:
 | `REDIS_URL` | - | Redis connection URL. Necessary in production: `main.ts` refuses to start a production process without it (`assertProductionRedis`), because each node keeps its single-use ledgers, attempt counters, rate limits, cache versions and SSE registry in Redis. Optional in the other environments, where the server keeps that state in the memory of the process |
 | `E2E_REDIS_DB` | `15` | For a test only. `npm run test:e2e` uses this logical Redis database, and it clears the database before each run. The value must not be `0`. Refer to [E2E Tests](#e2e-tests-jest) |
 | `REDIS_FULL_URL` | - | For a test only. `test/redis-full.e2e-spec.ts` fills this Redis to its `maxmemory` and clears it with `FLUSHALL`, so it must be a Redis of its own (`redis-full` of `server/docker-compose.yml`, `redis://localhost:6380`). The suite skips without it |
-| `E2E_SETTINGS_PORT` | - | For a test only. The port of the Postgres server of the settings primary of `test/region-topology.e2e-spec.ts` on `DB_HOST` (`postgres-settings` of `server/docker-compose.yml`, `5433`). The server of the replicas connects to it by the container name `postgres-settings`. The suite skips without it |
+| `E2E_SETTINGS_PORT` | - | For a test only. The port of the Postgres server of the settings primary of `test/region-topology.e2e-spec.ts` on `DB_HOST` (`postgres-settings` of `server/docker-compose.yml`, `5433`). The server of the replicas connects to it by the container name `postgres-settings`. The suite skips without it, and without `SMTP_HOST` |
 | `AUDIT_LOG_RETENTION_DAYS` | `90` | Days to keep an audit log entry before the nightly deletion |
 | `CAPTCHA_PROVIDER` | - | The CAPTCHA vendor of this cell: `turnstile`, or empty for no CAPTCHA. The boot is refused when a key of the selected vendor is empty, and when a key of a vendor that is not selected is set. Turnstile receives the IP of the caller, thus it runs only in an `intl` cell. Refer to [Enabling CAPTCHA in production](#enabling-captcha-in-production) |
 | `TURNSTILE_SITE_KEY` | - | Cloudflare Turnstile site key, which is public. Necessary when `CAPTCHA_PROVIDER` is `turnstile` |
@@ -3028,10 +3028,12 @@ thus those suites run one at a time and each other suite stays parallel. A new s
 must take the lock too.
 
 **Mail settings.** The run resolves `SMTP_HOST`, `SMTP_PORT` and `MAILPIT_URL` in the same way.
-`test/email-delivery.e2e-spec.ts` runs only when `SMTP_HOST` has a value.
+`test/email-delivery.e2e-spec.ts` and `test/region-topology.e2e-spec.ts` run only when `SMTP_HOST` has
+a value. The two suites share one Mailpit (`test/mailpit.ts`): each one selects its mail by an address
+of its own, and deletes no message.
 
 To exercise the delivery path locally, point that variable at a local Mailpit instance, that is
-`SMTP_HOST=localhost` and `SMTP_PORT=1025`, in `.env`. To skip the test, leave the variable empty.
+`SMTP_HOST=localhost` and `SMTP_PORT=1025`, in `.env`. To skip these tests, leave the variable empty.
 
 **Rate-limit counters.** A suite that logs in more than a few times pins the throttler to an
 in-memory store for each application (`test/private-throttler.ts`).
