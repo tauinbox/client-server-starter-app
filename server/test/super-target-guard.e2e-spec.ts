@@ -188,13 +188,11 @@ runWithInfra('User writes on a super target (e2e)', () => {
     const target = await row(superEmail);
 
     expect(
-      (
-        await verifyPassword(
-          password,
-          target.password ?? '',
-          target.passwordHashVersion
-        )
-      ).valid
+      await verifyPassword(
+        password,
+        target.password ?? '',
+        target.passwordHashVersion
+      )
     ).toBe(true);
   }, 30000);
 

@@ -27,7 +27,7 @@ export class User {
   password: string | null;
 
   /** A `PasswordHashVersion`: how `password` was computed. */
-  @Column({ name: 'password_hash_version', type: 'smallint', default: 1 })
+  @Column({ name: 'password_hash_version', type: 'smallint', default: 2 })
   @Exclude()
   passwordHashVersion: number;
 

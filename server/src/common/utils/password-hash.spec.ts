@@ -35,8 +35,8 @@ describe('password-hash', () => {
       const { hash, version } = await hashPassword(CYRILLIC_64);
 
       expect(version).toBe(PasswordHashVersion.PREHASHED);
-      await expect(verifyPassword(CYRILLIC_64, hash, version)).resolves.toEqual(
-        { valid: true, upgrade: false }
+      await expect(verifyPassword(CYRILLIC_64, hash, version)).resolves.toBe(
+        true
       );
     });
 
@@ -45,38 +45,28 @@ describe('password-hash', () => {
 
       await expect(
         verifyPassword(CYRILLIC_64 + 'x', hash, version)
-      ).resolves.toEqual({ valid: false, upgrade: false });
+      ).resolves.toBe(false);
     });
 
     it('does not let a value open a hash that shares only its 72-byte prefix', async () => {
       const { hash, version } = await hashPassword(LONG_B);
 
-      expect((await verifyPassword(LONG_C, hash, version)).valid).toBe(false);
+      await expect(verifyPassword(LONG_C, hash, version)).resolves.toBe(false);
     });
 
-    it('verifies a legacy hash over the raw value and asks for an upgrade', async () => {
-      const legacy = await bcrypt.hash(PREFIX_72, 4);
+    it('does not verify a bcrypt hash over the raw value, whatever its version', async () => {
+      const raw = await bcrypt.hash(PREFIX_72, 4);
 
+      await expect(verifyPassword(PREFIX_72, raw, 1)).resolves.toBe(false);
       await expect(
-        verifyPassword(PREFIX_72, legacy, PasswordHashVersion.LEGACY)
-      ).resolves.toEqual({ valid: true, upgrade: true });
+        verifyPassword(PREFIX_72, raw, PasswordHashVersion.PREHASHED)
+      ).resolves.toBe(false);
     });
 
-    it('does not ask for an upgrade when a legacy hash does not match', async () => {
-      const legacy = await bcrypt.hash(PREFIX_72, 4);
+    it('does not verify a matching hash that names another version', async () => {
+      const { hash } = await hashPassword(CYRILLIC_64);
 
-      await expect(
-        verifyPassword('wrong-password', legacy, PasswordHashVersion.LEGACY)
-      ).resolves.toEqual({ valid: false, upgrade: false });
-    });
-
-    it('does not verify a legacy hash as a current one', async () => {
-      const legacy = await bcrypt.hash(PREFIX_72, 4);
-
-      expect(
-        (await verifyPassword(PREFIX_72, legacy, PasswordHashVersion.PREHASHED))
-          .valid
-      ).toBe(false);
+      await expect(verifyPassword(CYRILLIC_64, hash, 1)).resolves.toBe(false);
     });
   });
 });

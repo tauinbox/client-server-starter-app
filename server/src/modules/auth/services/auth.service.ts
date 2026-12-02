@@ -279,13 +279,13 @@ export class AuthService {
       );
     }
 
-    const verdict = await verifyPassword(
+    const valid = await verifyPassword(
       password,
       user.password,
       user.passwordHashVersion
     );
 
-    if (!verdict.valid) {
+    if (!valid) {
       if (failedLoginAttempts >= MAX_FAILED_ATTEMPTS && lockedUntil) {
         throw this.lockedLogin(
           { email, userId: user.id, lockedUntil },
@@ -302,10 +302,6 @@ export class AuthService {
     // Before the verification check: five correct passwords must not lock an
     // unverified account.
     await this.usersService.resetLoginAttempts(user.id);
-
-    if (verdict.upgrade) {
-      await this.usersService.upgradePasswordHash(user, password);
-    }
 
     // Check email verification
     if (!user.isEmailVerified) {
@@ -1533,30 +1529,19 @@ export class AuthService {
       return { factor: 'password', lockedMs: remainingMs };
     }
 
-    const verdict = await verifyPassword(
+    const valid = await verifyPassword(
       currentPassword,
       user.password,
       user.passwordHashVersion
     );
 
-    if (!verdict.valid) {
+    if (!valid) {
       return count >= MAX_FAILED_ATTEMPTS
         ? { factor: 'password', lockedMs: remainingMs }
         : { factor: 'password' };
     }
 
     await this.stepUpPasswordFailures.clear(user.id);
-
-    if (verdict.upgrade) {
-      // The caller keys its write on the hash that this check verified, so
-      // the copy must carry the hash that is now on the row.
-      const upgraded = await this.usersService.upgradePasswordHash(
-        user,
-        currentPassword
-      );
-
-      if (upgraded) Object.assign(user, upgraded);
-    }
 
     return { factor: null };
   }

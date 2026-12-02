@@ -2328,9 +2328,9 @@ a second request to the registry for a verdict that gates nothing.
 - bcrypt hashes each password, with a cost factor of 12. bcrypt reads at most 72 bytes of its
   input, thus the server first pre-hashes the password with HMAC-SHA-256 under a fixed key and
   gives bcrypt the 44-character base64 result (`server/src/common/utils/password-hash.ts`). Every
-  character of a password up to 128 counts, in any script. The column `password_hash_version` tells
-  a pre-hashed row (2) from a row written before this change (1). A version 1 row still verifies
-  over the raw value, and a correct sign-in or step-up rewrites it to version 2 in the same request.
+  character of a password up to 128 counts, in any script. The column `password_hash_version` records
+  the format (2, pre-hashed), and a hash of any other version never matches. The rows of the old
+  format (1, bcrypt over the raw value) lost their password in a migration and use "forgot password".
 - **Account lockout** starts after 5 failed logins. The cooldown is 15 minutes. An open lock answers
   the 423 countdown before the password is checked, so a locked account takes no more guesses. Each
   attempt takes its slot before the check, so a concurrent burst gets at most 5 checks. A password

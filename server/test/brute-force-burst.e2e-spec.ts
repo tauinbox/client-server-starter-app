@@ -15,6 +15,10 @@ import { AuditService } from '../src/modules/audit/audit.service';
 import { AuthService } from '../src/modules/auth/services/auth.service';
 import { MfaService } from '../src/modules/auth/services/mfa.service';
 import { User } from '../src/modules/users/entities/user.entity';
+import {
+  PasswordHashVersion,
+  prehashPassword
+} from '../src/common/utils/password-hash';
 
 // The services are driven directly because over HTTP the per-IP throttles
 // refuse most of a burst and hide the result.
@@ -82,7 +86,8 @@ runWithInfra('Brute-force brakes under a concurrent burst (e2e)', () => {
       repository.create({
         email,
         name: 'Burst Probe',
-        password: await bcrypt.hash(PASSWORD, 4),
+        password: await bcrypt.hash(prehashPassword(PASSWORD), 4),
+        passwordHashVersion: PasswordHashVersion.PREHASHED,
         isEmailVerified: true,
         totpSecret: app
           .get(SecretEncryptionService)

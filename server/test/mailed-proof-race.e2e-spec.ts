@@ -325,7 +325,7 @@ runWithInfra('Mailed proofs and own passwords under a race (e2e)', () => {
     const check = (candidate: string) =>
       verifyPassword(candidate, after.password!, after.passwordHashVersion);
 
-    expect((await check(resetPassword)).valid).toBe(true);
-    expect((await check(heldPassword)).valid).toBe(false);
+    expect(await check(resetPassword)).toBe(true);
+    expect(await check(heldPassword)).toBe(false);
   }, 30000);
 });

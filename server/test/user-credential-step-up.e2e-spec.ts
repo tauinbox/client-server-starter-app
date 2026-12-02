@@ -173,7 +173,7 @@ runWithInfra('PATCH /users/:id credential step-up (e2e)', () => {
 
     return (
       row.password !== null &&
-      (await verifyPassword(value, row.password, row.passwordHashVersion)).valid
+      (await verifyPassword(value, row.password, row.passwordHashVersion))
     );
   }
 
