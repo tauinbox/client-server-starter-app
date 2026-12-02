@@ -67,6 +67,8 @@ runWithInfra('Billing writes vs. concurrently committed columns (e2e)', () => {
     ds = await openAdminDataSource('regional');
     settingsDs = await openAdminDataSource('settings');
     releaseDbLock = await holdBillingDbLock(ds);
+    // A run that stopped before its afterAll left this row.
+    await settingsDs.getRepository(Plan).delete({ key: PLAN_KEY });
     await settingsDs.getRepository(Plan).save(
       settingsDs.getRepository(Plan).create({
         key: PLAN_KEY,
