@@ -2,10 +2,9 @@ import { BadRequestException, ValidationPipe } from '@nestjs/common';
 import { MfaRecoveryDto } from './mfa.dto';
 
 /**
- * New codes carry three groups. Codes issued before the entropy rise carry
- * two, and the owner keeps them until the set is replaced, so the route must
- * accept both. These cases drive the same ValidationPipe the application
- * installs.
+ * A code carries three groups. A two-group code holds 80 bits only, which is
+ * too few for a plain SHA-256 digest, so the route refuses it. These cases
+ * drive the same ValidationPipe the application installs.
  */
 describe('MfaRecoveryDto', () => {
   const pipe = new ValidationPipe({
@@ -24,9 +23,7 @@ describe('MfaRecoveryDto', () => {
   it.each([
     'ABCDEFGH-IJKLMNOP-QRSTUVWX',
     'abcdefghijklmnopqrstuvwx',
-    'ABCDEFGH-IJKLMNOPQRSTUVWX',
-    'ABCDEFGH-IJKLMNOP',
-    'ABCDEFGHIJKLMNOP'
+    'ABCDEFGH-IJKLMNOPQRSTUVWX'
   ])('accepts %s', async (recoveryCode) => {
     await expect(transform(recoveryCode)).resolves.toMatchObject({
       recoveryCode
@@ -35,6 +32,8 @@ describe('MfaRecoveryDto', () => {
 
   it.each([
     'ABCDEFGH',
+    'ABCDEFGH-IJKLMNOP',
+    'ABCDEFGHIJKLMNOP',
     'ABCDEFGH-IJKLMNOP-QRST',
     'ABCDEFGH-IJKLMNOP-QRSTUVWX-YZ234567',
     'ABCDEFGH-IJKLMNOP-QRSTUVW1'

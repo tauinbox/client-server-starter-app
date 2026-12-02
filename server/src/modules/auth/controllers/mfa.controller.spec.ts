@@ -87,11 +87,11 @@ describe('MfaController', () => {
       }),
       completeEnrolment: jest
         .fn()
-        .mockResolvedValue({ recoveryCodes: ['ABCDEFGH-IJKLMNOP'] }),
+        .mockResolvedValue({ recoveryCodes: ['ABCDEFGH-IJKLMNOP-QRSTUVWX'] }),
       disable: jest.fn().mockResolvedValue(undefined),
       regenerateRecoveryCodes: jest
         .fn()
-        .mockResolvedValue({ recoveryCodes: ['QRSTUVWX-YZ234567'] }),
+        .mockResolvedValue({ recoveryCodes: ['QRSTUVWX-YZ234567-ABCDEFGH'] }),
       verifyChallenge: jest.fn().mockResolvedValue({ user: mockUser }),
       consumeRecoveryCode: jest.fn().mockResolvedValue({ user: mockUser })
     };
@@ -179,7 +179,7 @@ describe('MfaController', () => {
     it('returns the recovery codes for a correct code', async () => {
       const result = await controller.enable(jwtRequest(), { code: '123456' });
 
-      expect(result).toEqual({ recoveryCodes: ['ABCDEFGH-IJKLMNOP'] });
+      expect(result).toEqual({ recoveryCodes: ['ABCDEFGH-IJKLMNOP-QRSTUVWX'] });
       expect(mfaService.completeEnrolment).toHaveBeenCalledWith(
         mockUser,
         '123456',
@@ -225,7 +225,7 @@ describe('MfaController', () => {
         operation: STEP_UP_OPERATION.MFA_RECOVERY_CODES,
         auditContext
       });
-      expect(result).toEqual({ recoveryCodes: ['QRSTUVWX-YZ234567'] });
+      expect(result).toEqual({ recoveryCodes: ['QRSTUVWX-YZ234567-ABCDEFGH'] });
     });
 
     it('accepts an authenticator code in place of the password', async () => {
@@ -413,13 +413,13 @@ describe('MfaController', () => {
     it('signs the account in with a recovery code', async () => {
       const result = await controller.recovery(
         publicRequest(),
-        { mfaToken: 'pending', recoveryCode: 'ABCDEFGH-IJKLMNOP' },
+        { mfaToken: 'pending', recoveryCode: 'ABCDEFGH-IJKLMNOP-QRSTUVWX' },
         res
       );
 
       expect(mfaService.consumeRecoveryCode).toHaveBeenCalledWith(
         'pending',
-        'ABCDEFGH-IJKLMNOP',
+        'ABCDEFGH-IJKLMNOP-QRSTUVWX',
         expect.objectContaining({ ip: '127.0.0.1' })
       );
       expect(result.user).toBe(mockUser);
@@ -434,7 +434,7 @@ describe('MfaController', () => {
 
       await controller.recovery(
         publicRequest(),
-        { mfaToken: 'pending', recoveryCode: 'ABCDEFGH-IJKLMNOP' },
+        { mfaToken: 'pending', recoveryCode: 'ABCDEFGH-IJKLMNOP-QRSTUVWX' },
         res
       );
 
@@ -449,7 +449,7 @@ describe('MfaController', () => {
     it('ends the session of the refresh cookie the browser presented', async () => {
       await controller.recovery(
         publicRequest({ '__Host-refresh_token': 'previous-refresh-token' }),
-        { mfaToken: 'pending', recoveryCode: 'ABCDEFGH-IJKLMNOP' },
+        { mfaToken: 'pending', recoveryCode: 'ABCDEFGH-IJKLMNOP-QRSTUVWX' },
         res
       );
 

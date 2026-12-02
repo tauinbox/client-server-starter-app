@@ -15,9 +15,12 @@ import { MfaService } from '../src/modules/auth/services/mfa.service';
 import { hashToken } from '../src/common/utils/hash-token';
 import { withPrivateThrottlerStorage } from './private-throttler';
 
-// New recovery codes carry three groups. Enrolments made before the entropy
-// rise hold two-group codes, and nothing forces those owners to replace them,
-// so the DTO and the stored digest path must accept both forms.
+// A recovery code carries three groups. A two-group code holds 80 bits only,
+// which is too few for a plain SHA-256 digest, so the route refuses it even
+// when the stored set still holds its digest.
+const PATTERN_MESSAGE =
+  'recoveryCode must match /^[A-Za-z2-7]{8}-?[A-Za-z2-7]{8}-?[A-Za-z2-7]{8}$/ regular expression';
+
 const runWithInfra = process.env['DB_HOST'] ? describe : describe.skip;
 
 runWithInfra('POST /auth/mfa/recovery code format (e2e)', () => {
@@ -27,7 +30,8 @@ runWithInfra('POST /auth/mfa/recovery code format (e2e)', () => {
   const email = `mfa-recovery-format-${Date.now()}@example.com`;
   const password = 'Granite-Harbour-83';
   const currentCode = 'ABCDEFGH-IJKLMNOP-QRSTUVWX';
-  const legacyCode = 'ABCDEFGH-IJKLMNOP';
+  const twoGroupCode = 'ABCDEFGH-IJKLMNOP';
+  const twoGroupDigest = hashToken(twoGroupCode.replaceAll('-', ''));
 
   beforeAll(async () => {
     const moduleRef: TestingModule = await withPrivateThrottlerStorage(
@@ -62,7 +66,7 @@ runWithInfra('POST /auth/mfa/recovery code format (e2e)', () => {
         totpEnabledAt: new Date(),
         totpRecoveryCodes: [
           hashToken(currentCode.replaceAll('-', '')),
-          hashToken(legacyCode.replaceAll('-', ''))
+          twoGroupDigest
         ]
       }
     );
@@ -99,24 +103,27 @@ runWithInfra('POST /auth/mfa/recovery code format (e2e)', () => {
     expect(res.status).toBe(200);
   }, 30000);
 
-  it('signs in with a legacy two-group code', async () => {
-    const res = await recover(legacyCode);
+  it.each([twoGroupCode, twoGroupCode.replaceAll('-', '')])(
+    'refuses the stored two-group code %s before it reaches the service',
+    async (code) => {
+      const res = await recover(code);
 
-    expect(res.status).toBe(200);
+      expect(res.status).toBe(422);
+      expect(JSON.stringify(res.body)).toContain(PATTERN_MESSAGE);
 
-    const stored = await dataSource
-      .getRepository(User)
-      .findOneOrFail({ where: { email } });
+      const stored = await dataSource
+        .getRepository(User)
+        .findOneOrFail({ where: { email } });
 
-    expect(stored.totpRecoveryCodes).toEqual([]);
-  }, 30000);
+      expect(stored.totpRecoveryCodes).toEqual([twoGroupDigest]);
+    },
+    30000
+  );
 
   it('rejects a third group of the wrong length before it reaches the service', async () => {
     const res = await recover('ABCDEFGH-IJKLMNOP-QRST');
 
     expect(res.status).toBe(422);
-    expect(JSON.stringify(res.body)).toContain(
-      'recoveryCode must match /^[A-Za-z2-7]{8}-?[A-Za-z2-7]{8}(?:-?[A-Za-z2-7]{8})?$/ regular expression'
-    );
+    expect(JSON.stringify(res.body)).toContain(PATTERN_MESSAGE);
   }, 30000);
 });

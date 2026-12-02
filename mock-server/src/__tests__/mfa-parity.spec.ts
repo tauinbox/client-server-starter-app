@@ -13,6 +13,8 @@ let server: Server;
 let baseUrl: string;
 
 const CREDENTIALS = { email: 'user@example.com', password: 'Password1' };
+const RECOVERY_PATTERN_MESSAGE =
+  'recoveryCode must match /^[A-Za-z2-7]{8}-?[A-Za-z2-7]{8}-?[A-Za-z2-7]{8}$/ regular expression';
 
 beforeAll(async () => {
   resetState();
@@ -490,24 +492,27 @@ describe('recovery codes', () => {
     expect(res.status).toBe(422);
   });
 
-  // Enrolments before the entropy rise got two-group codes, and the owner
-  // keeps them until the set is replaced.
-  it('accepts a legacy two-group code beside the three-group set', async () => {
-    await enrol();
-    const user = findUserByEmail(CREDENTIALS.email);
+  // A two-group code holds 80 bits only, so the route refuses it even when
+  // the stored set still holds it.
+  it.each(['VVVVVVVV-VVVVVVVV', 'vvvvvvvvvvvvvvvv'])(
+    'refuses the stored two-group code %s with the server message',
+    async (recoveryCode) => {
+      await enrol();
+      const user = findUserByEmail(CREDENTIALS.email);
 
-    if (!user) throw new Error('seed user missing');
+      if (!user) throw new Error('seed user missing');
 
-    user.totpRecoveryCodes = [...MOCK_RECOVERY_CODES, 'VVVVVVVV-VVVVVVVV'];
+      user.totpRecoveryCodes = [...MOCK_RECOVERY_CODES, 'VVVVVVVV-VVVVVVVV'];
 
-    const { mfaToken } = (await login()) as { mfaToken: string };
-    const res = await post('/auth/mfa/recovery', {
-      mfaToken,
-      recoveryCode: 'vvvvvvvvvvvvvvvv'
-    });
+      const { mfaToken } = (await login()) as { mfaToken: string };
+      const res = await post('/auth/mfa/recovery', { mfaToken, recoveryCode });
+      const body = (await res.json()) as { errors: string[] };
 
-    expect(res.status).toBe(200);
-  });
+      expect(res.status).toBe(422);
+      expect(body.errors).toEqual([RECOVERY_PATTERN_MESSAGE]);
+      expect(user.totpRecoveryCodes).toContain('VVVVVVVV-VVVVVVVV');
+    }
+  );
 
   it('rejects a third group of the wrong length with the server message', async () => {
     await enrol();
@@ -520,9 +525,7 @@ describe('recovery codes', () => {
     const body = (await res.json()) as { errors: string[] };
 
     expect(res.status).toBe(422);
-    expect(body.errors).toEqual([
-      'recoveryCode must match /^[A-Za-z2-7]{8}-?[A-Za-z2-7]{8}(?:-?[A-Za-z2-7]{8})?$/ regular expression'
-    ]);
+    expect(body.errors).toEqual([RECOVERY_PATTERN_MESSAGE]);
   });
 });
 

@@ -133,12 +133,12 @@ describe('MfaChallengeComponent', () => {
     clickLink(0);
     fixture.detectChanges();
 
-    await typeCode('AAAAAAAA-AAAAAAAA');
+    await typeCode('AAAAAAAA-AAAAAAAA-AAAAAAAA');
     await submit();
 
     expect(authServiceMock.verifyMfaRecoveryCode).toHaveBeenCalledWith(
       'pending-token',
-      'AAAAAAAA-AAAAAAAA'
+      'AAAAAAAA-AAAAAAAA-AAAAAAAA'
     );
     expect(authServiceMock.verifyMfa).not.toHaveBeenCalled();
   });

@@ -863,7 +863,7 @@ describe('MfaService', () => {
       verifyChallenge: (s: MfaService) =>
         s.verifyChallenge('token', '000000', context),
       consumeRecoveryCode: (s: MfaService) =>
-        s.consumeRecoveryCode('token', 'ABCDEFGH-IJKLMNOP', context)
+        s.consumeRecoveryCode('token', 'ABCDEFGH-IJKLMNOP-QRSTUVWX', context)
     };
 
     const accounts: Array<[string, User | null, string]> = [
@@ -1080,13 +1080,13 @@ describe('MfaService', () => {
   });
 
   describe('consumeRecoveryCode', () => {
-    const code = 'ABCDEFGH-IJKLMNOP';
+    const code = 'ABCDEFGH-IJKLMNOP-QRSTUVWX';
 
     function enabledWithCode(): User {
       return buildUser({
         totpSecret: 'v1.a.b.c',
         totpEnabledAt: new Date(),
-        totpRecoveryCodes: [hashToken('ABCDEFGHIJKLMNOP'), 'other-hash']
+        totpRecoveryCodes: [hashToken('ABCDEFGHIJKLMNOPQRSTUVWX'), 'other-hash']
       });
     }
 
@@ -1136,35 +1136,13 @@ describe('MfaService', () => {
     it('accepts the code however the user retypes it', async () => {
       repository.findOne.mockResolvedValue(enabledWithCode());
 
-      await service.consumeRecoveryCode('token', 'abcd-efgh ijkl-mnop');
+      await service.consumeRecoveryCode(
+        'token',
+        'abcd-efgh ijkl-mnop qrst-uvwx'
+      );
 
       expect(repository.update).toHaveBeenCalledWith('user-1', {
         totpRecoveryCodes: ['other-hash']
-      });
-    });
-
-    // The two-group form is what every enrolment before the entropy rise got,
-    // and nothing forces those owners to replace it.
-    it('accepts a three-group code and a legacy two-group code alike', async () => {
-      repository.findOne.mockResolvedValue(
-        buildUser({
-          totpSecret: 'v1.a.b.c',
-          totpEnabledAt: new Date(),
-          totpRecoveryCodes: [
-            hashToken('ABCDEFGHIJKLMNOPQRSTUVWX'),
-            hashToken('ABCDEFGHIJKLMNOP')
-          ]
-        })
-      );
-
-      await service.consumeRecoveryCode('token', 'abcdefgh-ijklmnop-qrstuvwx');
-      expect(repository.update).toHaveBeenLastCalledWith('user-1', {
-        totpRecoveryCodes: [hashToken('ABCDEFGHIJKLMNOP')]
-      });
-
-      await service.consumeRecoveryCode('token', code);
-      expect(repository.update).toHaveBeenLastCalledWith('user-1', {
-        totpRecoveryCodes: [hashToken('ABCDEFGHIJKLMNOPQRSTUVWX')]
       });
     });
 

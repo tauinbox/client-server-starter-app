@@ -199,7 +199,7 @@ runWithInfra('Self-service audit rows: fire-and-forget (e2e)', () => {
       const { mfaToken } = mfaService.issuePendingToken(await owner());
 
       await expect(
-        mfaService.consumeRecoveryCode(mfaToken, 'AAAAAAAA-BBBBBBBB')
+        mfaService.consumeRecoveryCode(mfaToken, 'AAAAAAAA-BBBBBBBB-CCCCCCCC')
       ).rejects.toMatchObject({ status: 401 });
       await settle();
 
