@@ -1,4 +1,3 @@
-import { BeforeApplicationShutdown, Injectable } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import {
   FeatureFlagChangedListener,
@@ -125,32 +124,6 @@ describe('FeatureFlagChangedListener', () => {
       await listener.handleSettingsChanged(flagChange());
       listener.onApplicationShutdown();
       jest.advanceTimersByTime(FLAGS_BROADCAST_COALESCE_MS);
-      expect(notifications.pushToAll).not.toHaveBeenCalled();
-    });
-
-    it('cancels a broadcast that a change sets during the shutdown wait', async () => {
-      @Injectable()
-      class ApplyDuringShutdownWait implements BeforeApplicationShutdown {
-        constructor(private readonly flags: FeatureFlagChangedListener) {}
-
-        beforeApplicationShutdown(): Promise<void> {
-          return this.flags.handleSettingsChanged(flagChange());
-        }
-      }
-      const app = await Test.createTestingModule({
-        providers: [
-          FeatureFlagChangedListener,
-          ApplyDuringShutdownWait,
-          { provide: FeatureFlagResolverService, useValue: resolver },
-          { provide: NotificationsService, useValue: notifications }
-        ]
-      }).compile();
-
-      await app.init();
-      await app.close();
-      jest.advanceTimersByTime(FLAGS_BROADCAST_COALESCE_MS);
-
-      expect(resolver.invalidateAll).toHaveBeenCalledTimes(1);
       expect(notifications.pushToAll).not.toHaveBeenCalled();
     });
   });

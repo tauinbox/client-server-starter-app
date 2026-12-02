@@ -1,13 +1,19 @@
 import { randomUUID } from 'crypto';
-import { INestApplication, Logger } from '@nestjs/common';
+import {
+  BeforeApplicationShutdown,
+  INestApplication,
+  Injectable,
+  Logger
+} from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import Redis from 'ioredis';
 import { DataSource, EntityManager } from 'typeorm';
 import { CoreModule } from '../src/modules/core/core.module';
 import { CatalogWatchService } from '../src/modules/billing/services/catalog-watch.service';
 import { SettingsChangeLogService } from '../src/modules/core/settings-change-log/settings-change-log.service';
+import { NotificationsBus } from '../src/modules/notifications/notifications-bus';
 import { RedisNotificationsBus } from '../src/modules/notifications/redis-notifications-bus';
-import { waitUntil } from './eventually';
+import { eventually } from './eventually';
 import { stopSettingsPoll } from './settings-poll';
 
 // A shutdown waits for a scheduled job that runs, so the job ends on open data
@@ -98,10 +104,9 @@ runWithInfra('Shutdown wait for scheduled jobs (e2e)', () => {
 const runWithRedis = process.env['REDIS_URL'] ? describe : describe.skip;
 
 runWithRedis('Redis notifications bus during the shutdown wait (e2e)', () => {
-  it('still publishes between its module destroy and the application shutdown', async () => {
+  it('delivers a push that a job sends in the shutdown wait', async () => {
     const url = process.env['REDIS_URL'] ?? '';
     const namespace = `shutdown-wait-${randomUUID()}`;
-    const bus = new RedisNotificationsBus(url, namespace);
     const listener = new Redis(url);
     const received: string[] = [];
 
@@ -109,17 +114,37 @@ runWithRedis('Redis notifications bus during the shutdown wait (e2e)', () => {
       received.push(raw);
     });
 
+    // Stands for a scheduled job that ends in the wait and pushes.
+    @Injectable()
+    class PushInShutdownWait implements BeforeApplicationShutdown {
+      constructor(private readonly bus: NotificationsBus) {}
+
+      async beforeApplicationShutdown(): Promise<void> {
+        this.bus.publish({ event: { type: 'notification_created' } });
+        await eventually(
+          () => Promise.resolve(received.length > 0 || null),
+          3000
+        );
+      }
+    }
+
     try {
       await listener.subscribe(`${namespace}:push:${listener.options.db ?? 0}`);
-      bus.onModuleInit();
-      await bus.onModuleDestroy();
-      bus.publish({ event: { type: 'notification_created' } });
+      const moduleRef = await Test.createTestingModule({
+        providers: [
+          {
+            provide: NotificationsBus,
+            useFactory: () => new RedisNotificationsBus(url, namespace)
+          },
+          PushInShutdownWait
+        ]
+      }).compile();
 
-      await waitUntil('the push of the shutdown wait reaches Redis', () =>
-        Promise.resolve(received.length > 0 || null)
-      );
+      await moduleRef.init();
+      await moduleRef.close();
+
+      expect(received).toHaveLength(1);
     } finally {
-      bus.onApplicationShutdown();
       await listener.quit();
     }
   });
