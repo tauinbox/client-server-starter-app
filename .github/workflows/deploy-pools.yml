@@ -35,6 +35,7 @@ jobs:
       all: ${{ steps.list.outputs.all }}
       home: ${{ steps.list.outputs.home }}
       others: ${{ steps.list.outputs.others }}
+      count: ${{ steps.list.outputs.count }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -52,16 +53,87 @@ jobs:
             echo "count=$(jq length "$LIST")"
           } >> "$GITHUB_OUTPUT"
 
+      - uses: actions/setup-node@v6
+        if: steps.list.outputs.count > 1
+        with:
+          node-version-file: .nvmrc
+
       # GitHub gives a job the repository secret when its environment lacks one
       # of that name, so with two pools a forgotten secret would give both pools
       # the same key. This job has no environment, thus it sees the repository
-      # secrets only. With one pool the expression passes no secret.
+      # secrets only. With one pool nothing is shared.
       - name: Refuse repository secrets beside several pools
+        if: steps.list.outputs.count > 1
         env:
-          REPOSITORY_SECRETS: ${{ steps.list.outputs.count > 1 && toJSON(secrets) || '{}' }}
+          REPOSITORY_SECRETS: ${{ toJSON(secrets) }}
+        run: node scripts/check-pool-secrets.mjs repository
+
+  # No job can read the secrets of two environments, so each pool job writes an
+  # HMAC of each of its values, and the next job compares them. The secret
+  # values themselves never leave the job of their pool.
+  digest:
+    name: Digest the secrets of a pool
+    needs: read
+    if: needs.read.outputs.count > 1
+    strategy:
+      matrix:
+        region: ${{ fromJSON(needs.read.outputs.all) }}
+    runs-on: ubuntu-latest
+    environment: ${{ matrix.region }}
+    permissions:
+      contents: read
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.ref }}
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+
+      - name: Digest the secrets
+        env:
+          POOL_SECRETS: ${{ toJSON(secrets) }}
+          SECRET_DIGEST_KEY: ${{ secrets.CI_SECRET_DIGEST_KEY }}
+          REGION: ${{ matrix.region }}
         run: |
-          SHARED=$(printf '%s' "$REPOSITORY_SECRETS" | jq -r 'keys - ["github_token", "CI_JWT_SECRET"] | join(" ")')
-          if [ -n "$SHARED" ]; then
-            echo "ERROR: the deploy list has several pools, but these secrets are repository secrets, which every pool can read: $SHARED. Set each one in the environment of its pool and delete it from the repository." >&2
-            exit 1
-          fi
+          mkdir -p digests
+          node scripts/check-pool-secrets.mjs digest "$REGION" "digests/$REGION.json"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: secret-digests-${{ matrix.region }}
+          path: digests/
+          retention-days: 1
+          if-no-files-found: error
+          # A re-run of a failed job sends the artifact again under the same name.
+          overwrite: true
+
+  compare:
+    name: Refuse a secret value of two pools
+    needs: [read, digest]
+    if: needs.read.outputs.count > 1
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.ref }}
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: secret-digests-*
+          path: digests/
+          merge-multiple: true
+
+      - name: Compare the digests
+        env:
+          REGIONS: ${{ needs.read.outputs.all }}
+        run: node scripts/check-pool-secrets.mjs compare digests "$REGIONS"

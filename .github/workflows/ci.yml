@@ -120,6 +120,8 @@ jobs:
       - run: bash ../scripts/cell.sh --self-test
       # A person runs the check itself before a region opens.
       - run: node ../scripts/check-region-host.mjs --self-test
+      # The deploy refuses a secret value of two pools with this script.
+      - run: node ../scripts/check-pool-secrets.mjs --self-test
 
   server-tests:
     name: Server – Tests & Build
