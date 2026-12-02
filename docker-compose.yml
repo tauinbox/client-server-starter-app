@@ -88,9 +88,17 @@ services:
       # the home region is public in the settings registry, so a registration
       # for another region is refused.
       DATA_REGION: ${CELL:-intl}
-      # The region of the SMTP provider in the SMTP_* secrets, which is in
-      # Russia. Change it together with SMTP_HOST: a ru cell accepts only ru.
-      SMTP_REGION: ru
+      # The server sends through the `mail` relay of this cell, so the mail
+      # leaves from the host of the cell and the provider region is the region
+      # of the cell. These values win over the env file, where an older SMTP
+      # login can stay: with a user and a password set, the server would force
+      # STARTTLS and log in, and the relay offers neither on the internal hop.
+      SMTP_HOST: mail
+      SMTP_PORT: "587"
+      SMTP_SECURE: "false"
+      SMTP_USER: ""
+      SMTP_PASS: ""
+      SMTP_REGION: ${CELL:-intl}
       # The captcha vendor of this cell; its keys come from the TURNSTILE_*
       # secrets. The boot is refused when a key is missing, and when a key of
       # a vendor that is not selected is set. Export it empty to disable the
@@ -135,6 +143,10 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+      mail:
+        # A send to a relay that is not up fails, and the mail queue retries
+        # it, so the server needs only the start order.
+        condition: service_started
     networks:
       default:
       # `proxy` lets the host Caddy reverse-proxy reach this service by name
@@ -153,6 +165,43 @@ services:
     # drop, so it needs no Linux capabilities.
     cap_drop:
       - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+
+  # The outbound mail relay of this cell. It delivers straight to the MX of
+  # each recipient over port 25 of the host. The server signs each message
+  # with DKIM (SMTP_DKIM_* secrets), so the relay holds no key and does not
+  # sign. It accepts only the sender domain MAIL_DOMAIN, which
+  # scripts/sync-prod-env.sh takes from SMTP_FROM; without it the relay refuses
+  # every sender. No `ports:` and no proxy network: only the containers of this
+  # cell reach it, and the default POSTFIX_mynetworks admits private ranges
+  # only.
+  mail:
+    image: boky/postfix:5.2.1-alpine
+    environment:
+      ALLOWED_SENDER_DOMAINS: ${MAIL_DOMAIN:-mail.invalid}
+      POSTFIX_myhostname: ${MAIL_DOMAIN:-mail.invalid}
+      # With no key mounted, OpenDKIM does not sign. The default rspamd
+      # backend used 418 MiB on a probe; this setup uses about 31 MiB.
+      DKIM_BACKEND: opendkim
+    volumes:
+      # Mail that an MX defers waits here, so a restart keeps the queue.
+      - mail_spool:/var/spool/postfix
+    # The image has its own healthcheck (/scripts/healthcheck.sh).
+    mem_limit: 64m
+    cap_drop:
+      - ALL
+    cap_add:
+      # Postfix and supervisord start as root, set the owner of the spool and
+      # drop to the postfix user; the master binds port 587. A probe with only
+      # these capabilities started, restarted with the spool volume and sent.
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+      - NET_BIND_SERVICE
     security_opt:
       - no-new-privileges:true
     restart: unless-stopped
@@ -297,5 +346,6 @@ volumes:
     external: true
     name: nexus${CELL:+-${CELL}}_postgres_data_18
   uploads:
+  mail_spool:
   prometheus_data:
   grafana_data:

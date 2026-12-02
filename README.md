@@ -1173,10 +1173,11 @@ Then edit `.env`. Put your database credentials and your settings there.
 | `VK_CLIENT_SECRET` | - | VK OAuth client secret |
 | `CLIENT_URL` | `http://localhost:4200` | Client URL for the OAuth redirects; on a pool whose region has an API host of its own, also the one `Origin` accepted on a request that can change state |
 | `SMTP_HOST` | - | SMTP server host. A value enables the email delivery |
-| `SMTP_REGION` | - | The data region of the SMTP provider: `intl` or `ru`. Necessary when `SMTP_HOST` is set. A `ru` deployment accepts only `ru`; an `intl` deployment accepts both |
+| `SMTP_REGION` | - | The data region of the SMTP provider: `intl` or `ru`. Necessary when `SMTP_HOST` is set. Each deployment accepts only a provider of its own region |
 | `SMTP_PORT` | `587` | SMTP server port |
 | `SMTP_USER` | - | SMTP username |
 | `SMTP_PASS` | - | SMTP password |
+| `SMTP_DKIM_SELECTOR`, `SMTP_DKIM_PRIVATE_KEY` | - | The DKIM selector and the base64 of the PEM private key. Set both or neither. With both, the server signs each message for the domain of `SMTP_FROM`. A key that does not parse aborts the boot |
 | `REDIS_URL` | - | Redis connection URL. Necessary in production: `main.ts` refuses to start a production process without it, because each node keeps its single-use ledgers, attempt counters, rate limits, cache versions and SSE registry in Redis. Optional in the other environments, where the server keeps that state in the memory of the process |
 | `TRUSTED_PROXIES` | - (local), `loopback,uniquelocal` (docker-compose) | The Express `trust proxy` setting. It is necessary behind nginx, Caddy, a K8s ingress or Cloudflare, thus `req.ip` gives the true client IP. The throttlers and the audit-log IP record use that value. It accepts `loopback`, `linklocal`, `uniquelocal`, an IP-CIDR list, a hop count, or `true`. The application has no built-in default. `docker-compose.yml` gives `loopback,uniquelocal` for a production deployment. Refer to "Deployment behind a reverse proxy" in `server/README.md` |
 | `SWAGGER_ENABLED` | - | Set it to `true` to enable the Swagger UI in staging or in production. It is always on in `local` and `development` |
@@ -1410,8 +1411,10 @@ step. The IDs are the invariants of `doc/architecture.md`, section 12.8.1.
    `server/.env`: a deploy of the home pool that reaches this host by mistake then refuses it.
 10. In `cells/<region>/server/.env`: `CLIENT_URL` is the SPA origin, `CORS_ORIGINS` is empty (the
     server refuses it), `SETTINGS_PRIMARY_URL` has `sslmode=verify-full`, `SETTINGS_DB_*` names an
-    empty database, and `SMTP_HOST` is a provider in a region that `smtpProviderRegions` allows.
-    `SMTP_REGION` in `docker-compose.yml` names the region of that provider.
+    empty database, and `SMTP_FROM` is an address of the sender domain of this cell.
+    `docker-compose.yml` points the server at the `mail` relay of the cell and sets `SMTP_REGION`
+    to the region of the cell. Give the host of the cell the DNS records of that domain (SPF with
+    the IP of the host, an A record and a matching PTR, DKIM, DMARC).
 11. Route only `/api/` of the API host to `nexus-<region>-server:3000`, and answer every other path
     with 404 (MR-33). The server also answers `/metrics` with no sign-in, so a proxy that routes every
     path opens it. TLS ends on this host (MR-02). Grafana stays on loopback.
@@ -1759,8 +1762,8 @@ With several pools, each deploy, rebuild, rollback and key rotation first runs
 `scripts/check-pool-secrets.mjs`. A job in the environment of each pool writes an HMAC of each secret
 value with that key, and a job with no environment refuses a value that two pools hold, also under
 two names (`DB_PASSWORD` of one pool and `ADMIN_PASSWORD` of another). The output names the pools and
-the secrets, never a value. The settings in `SHAREABLE_SETTING_NAMES` of the script (`SMTP_PORT`,
-`SMTP_HOST`, `SMTP_FROM`, `VPS_USER`, `MFA_REQUIRED_FOR_ADMINS`) are not compared. A new secret that
+the secrets, never a value. The settings in `SHAREABLE_SETTING_NAMES` of the script
+(`SMTP_DKIM_SELECTOR`, `SMTP_FROM`, `VPS_USER`, `MFA_REQUIRED_FOR_ADMINS`) are not compared. A new secret that
 two pools may share on purpose goes into that list only when its value is not a credential.
 
 #### Rollback over the move of the settings schema
@@ -1844,7 +1847,7 @@ the script is the authoritative reference for the key list.
 | `ADMIN_PASSWORD` | deploy, rebuild | `server/.env` | The password of the initial administrator |
 | `MFA_ENCRYPTION_KEY` | deploy, rebuild | `server/.env` | The AES-256-GCM key of the two-factor secret column. It is not stored with the data it protects. While the secret is empty, two-factor enrolment answers HTTP 501 and nothing else changes |
 | `MFA_REQUIRED_FOR_ADMINS` | deploy, rebuild | `server/.env` | Not a credential, but carried the same way because this is the only channel that survives a from-scratch rebuild of the host. Set it to `true` to make two-factor authentication mandatory for every account with a super role. It has no effect while `MFA_ENCRYPTION_KEY` is empty |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | deploy, rebuild | `server/.env` | Outgoing email |
+| `SMTP_FROM`, `SMTP_DKIM_SELECTOR`, `SMTP_DKIM_PRIVATE_KEY` | deploy, rebuild | `server/.env`; `MAIL_DOMAIN` in `.env` | Outgoing email through the `mail` relay of `docker-compose.yml`, which sets the other `SMTP_*` values. The sender address, and the DKIM key with which the server signs. The script writes the domain of `SMTP_FROM` as `MAIL_DOMAIN`, the one sender domain that the relay accepts, and removes an older `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER` and `SMTP_PASS` from `server/.env` |
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | deploy, rebuild | `server/.env` | The Cloudflare Turnstile CAPTCHA on `/register`, `/forgot-password` and `/resend-verification`. The site key is public, but the workflow injects it in the same way for safety during a rebuild. `docker-compose.yml` selects `CAPTCHA_PROVIDER=turnstile`, thus the boot is refused while one of the two is empty. Refer to [Enabling CAPTCHA in production](server/README.md#enabling-captcha-in-production) |
 | `PADDLE_API_KEY`, `PADDLE_WEBHOOK_SECRET`, `YOOKASSA_SHOP_ID`, `YOOKASSA_SECRET_KEY` | deploy, rebuild | `server/.env` | The credentials of the billing providers. Billing stays hidden until the full pair of a provider has a value. YooKassa also needs `REDIS_URL`. Keep them empty until a person connects a provider |
 | `PADDLE_CLIENT_TOKEN` | deploy, rebuild | `server/.env` | The public client-side token of Paddle.js. It is not a credential, but the workflow injects it in the same way, as it does for `TURNSTILE_SITE_KEY`. Without it no Paddle payment can complete |

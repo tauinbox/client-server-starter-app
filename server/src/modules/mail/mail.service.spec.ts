@@ -2,8 +2,10 @@ import { Logger } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
 import { getQueueToken } from '@nestjs/bullmq';
+import { generateKeyPairSync } from 'node:crypto';
 import * as nodemailer from 'nodemailer';
-import { MailService } from './mail.service';
+import type SMTPTransport from 'nodemailer/lib/smtp-transport';
+import { MailService, senderDomain } from './mail.service';
 import {
   MAIL_JOB_FORMAT,
   MAIL_QUEUE,
@@ -224,6 +226,80 @@ describe('MailService', () => {
       await buildWith({});
 
       expect(createTransportSpy).toHaveBeenCalledWith({ jsonTransport: true });
+    });
+
+    describe('DKIM signing', () => {
+      const { privateKey } = generateKeyPairSync('rsa', {
+        modulusLength: 1024,
+        privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+        publicKeyEncoding: { type: 'spki', format: 'pem' }
+      });
+      const relay = {
+        SMTP_HOST: 'mail',
+        SMTP_PORT: '587',
+        SMTP_FROM: 'Nexus <noreply@notify.example.test>'
+      };
+
+      it('signs for the domain of SMTP_FROM when the selector and the key are set', async () => {
+        await buildWith({
+          ...relay,
+          SMTP_DKIM_SELECTOR: 'nexus1',
+          SMTP_DKIM_PRIVATE_KEY: Buffer.from(privateKey).toString('base64')
+        });
+
+        const [[{ dkim }]] = createTransportSpy.mock.calls as [
+          SMTPTransport.Options
+        ][];
+
+        expect(dkim).toEqual({
+          domainName: 'notify.example.test',
+          keySelector: 'nexus1',
+          privateKey
+        });
+
+        createTransportSpy.mockRestore();
+        const signed = await nodemailer
+          .createTransport({ streamTransport: true, buffer: true, dkim })
+          .sendMail({
+            from: relay.SMTP_FROM,
+            to: 'reader@example.com',
+            subject: 'probe',
+            html: '<p>x</p>'
+          });
+
+        const { message } = signed;
+
+        expect(
+          Buffer.isBuffer(message) ? message.toString('utf8') : ''
+        ).toMatch(/^DKIM-Signature: .*d=notify\.example\.test; .*s=nexus1;/ms);
+      });
+
+      it('does not sign when the DKIM variables are unset', async () => {
+        await buildWith(relay);
+
+        const [[options]] = createTransportSpy.mock.calls as [
+          SMTPTransport.Options
+        ][];
+
+        expect(options).not.toHaveProperty('dkim');
+      });
+    });
+  });
+
+  describe('senderDomain', () => {
+    it('reads the domain of a bare address and of a named address', () => {
+      expect(senderDomain('noreply@notify.example.test')).toBe(
+        'notify.example.test'
+      );
+      expect(senderDomain('Nexus <noreply@notify.example.test>')).toBe(
+        'notify.example.test'
+      );
+    });
+
+    it('refuses an address with no domain', () => {
+      expect(() => senderDomain('noreply')).toThrow(
+        'SMTP_FROM has no domain: noreply'
+      );
     });
   });
 

@@ -6,6 +6,7 @@ import {
   JWT_ISSUER,
   type DataRegion
 } from '@app/shared/constants';
+import { pemFromBase64 } from '../../common/utils/pem-setting';
 
 /** What a verifier needs to accept a token this service signed. */
 export interface JwtVerification {
@@ -101,7 +102,5 @@ export function issuedBeforeMinIat(
 }
 
 function decodeKey(configService: ConfigService, key: string): string {
-  return Buffer.from(configService.getOrThrow<string>(key), 'base64').toString(
-    'utf-8'
-  );
+  return pemFromBase64(configService.getOrThrow<string>(key));
 }

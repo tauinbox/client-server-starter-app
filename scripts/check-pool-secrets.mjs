@@ -46,9 +46,8 @@ export const REPOSITORY_SECRET_NAMES = [
 // a credential.
 export const SHAREABLE_SETTING_NAMES = [
   'MFA_REQUIRED_FOR_ADMINS',
+  'SMTP_DKIM_SELECTOR',
   'SMTP_FROM',
-  'SMTP_HOST',
-  'SMTP_PORT',
   'VPS_USER'
 ];
 
@@ -270,7 +269,10 @@ function selfTest() {
   expect(
     'a shareable setting and the repository secrets pass',
     sharedValues(
-      [pool('intl', { SMTP_PORT: '465' }), pool('ru', { SMTP_PORT: '465' })],
+      [
+        pool('intl', { SMTP_DKIM_SELECTOR: 'nexus1' }),
+        pool('ru', { SMTP_DKIM_SELECTOR: 'nexus1' })
+      ],
       ['intl', 'ru']
     ),
     []
@@ -293,7 +295,7 @@ function selfTest() {
   );
   expect(
     'an empty value is not compared',
-    digestPool({ SMTP_PASS: ' ' }, key),
+    digestPool({ SMTP_DKIM_PRIVATE_KEY: ' ' }, key),
     []
   );
   expect(

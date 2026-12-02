@@ -46,8 +46,8 @@ describe('region constants', () => {
     ).toEqual({ intl: null, ru: 'ru-api' });
   });
 
-  it('keeps the mail of the ru region in Russia', () => {
+  it('keeps the mail of each region in that region', () => {
     expect(REGIONS.ru.smtpProviderRegions).toEqual(['ru']);
-    expect(REGIONS.intl.smtpProviderRegions).toEqual(['intl', 'ru']);
+    expect(REGIONS.intl.smtpProviderRegions).toEqual(['intl']);
   });
 });
