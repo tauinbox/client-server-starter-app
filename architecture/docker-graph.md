@@ -259,8 +259,26 @@ flowchart LR
     pools_0["actions/checkout@v6"]
     pools_1["Read the list"]
     pools_0 --> pools_1
-    pools_2["Refuse repository secrets beside several pools"]
+    pools_2["actions/setup-node@v6"]
     pools_1 --> pools_2
+    pools_3["Refuse repository secrets beside several pools"]
+    pools_2 --> pools_3
+    pools_4["actions/checkout@v6"]
+    pools_3 --> pools_4
+    pools_5["actions/setup-node@v6"]
+    pools_4 --> pools_5
+    pools_6["Digest the secrets"]
+    pools_5 --> pools_6
+    pools_7["actions/upload-artifact@v7"]
+    pools_6 --> pools_7
+    pools_8["actions/checkout@v6"]
+    pools_7 --> pools_8
+    pools_9["actions/setup-node@v6"]
+    pools_8 --> pools_9
+    pools_10["actions/download-artifact@v8"]
+    pools_9 --> pools_10
+    pools_11["Compare the digests"]
+    pools_10 --> pools_11
   end
   job_build_push -->|"needs"| job_pools
   subgraph job_deploy_home["job Deploy the home pool<br/>./.github/workflows/deploy-pool.yml"]

@@ -1388,7 +1388,13 @@ step. The IDs are the invariants of `doc/architecture.md`, section 12.8.1.
    repository secrets as [Deploy list of the pools](#deploy-list-of-the-pools) says.
 6. Generate each secret for this pool. Never copy one from another pool: the JWT key pair,
    `MFA_ENCRYPTION_KEY`, the three database passwords, `ADMIN_PASSWORD`, the Grafana password, the SSH
-   key, the SMTP account, the payment account and the alert webhook.
+   key, the SMTP account, the payment account and the alert webhook. The first deploy with this pool
+   in the list refuses a value that another pool holds (`scripts/check-pool-secrets.mjs`); put the
+   line `the pools ... share no secret value` of its `Refuse a secret value of two pools` job into the
+   pull request. The check sees GitHub secrets only. Generate the hand-maintained secrets of
+   `cells/<region>/server/.env` (`JWT_SECRET`, `SETTINGS_DB_PASSWORD`) new as well, and compare them
+   by hand. The password in `SETTINGS_PRIMARY_URL` is the one exception: it is the password of the
+   replication role of the home pool (MR-04), which the replica must give.
 7. Register an OAuth app for this pool with the callback
    `https://<API host>/api/v1/auth/oauth/<provider>/callback`. Use only the integrations that the entry
    of `REGIONS` lists, or the server refuses the boot (MR-12).
@@ -1746,6 +1752,16 @@ repository secrets therefore stay valid. Before a second pool goes into the list
 2. Set each secret of the inventory below in each environment, with its own value.
 3. Delete those secrets from the repository. `CI_JWT_SECRET` stays a repository secret. The deploy
    refuses a list of several pools while another repository secret exists.
+4. Set the repository secret `CI_SECRET_DIGEST_KEY` once:
+   `openssl rand -hex 32 | gh secret set CI_SECRET_DIGEST_KEY`. No person needs its value.
+
+With several pools, each deploy, rebuild, rollback and key rotation first runs
+`scripts/check-pool-secrets.mjs`. A job in the environment of each pool writes an HMAC of each secret
+value with that key, and a job with no environment refuses a value that two pools hold, also under
+two names (`DB_PASSWORD` of one pool and `ADMIN_PASSWORD` of another). The output names the pools and
+the secrets, never a value. The settings in `SHAREABLE_SETTING_NAMES` of the script (`SMTP_PORT`,
+`SMTP_HOST`, `SMTP_FROM`, `VPS_USER`, `MFA_REQUIRED_FOR_ADMINS`) are not compared. A new secret that
+two pools may share on purpose goes into that list only when its value is not a credential.
 
 #### Rollback over the move of the settings schema
 
@@ -1833,6 +1849,7 @@ the script is the authoritative reference for the key list.
 | `PADDLE_API_KEY`, `PADDLE_WEBHOOK_SECRET`, `YOOKASSA_SHOP_ID`, `YOOKASSA_SECRET_KEY` | deploy, rebuild | `server/.env` | The credentials of the billing providers. Billing stays hidden until the full pair of a provider has a value. YooKassa also needs `REDIS_URL`. Keep them empty until a person connects a provider |
 | `PADDLE_CLIENT_TOKEN` | deploy, rebuild | `server/.env` | The public client-side token of Paddle.js. It is not a credential, but the workflow injects it in the same way, as it does for `TURNSTILE_SITE_KEY`. Without it no Paddle payment can complete |
 | `CI_JWT_SECRET` | ci.yml | - (CI tests only) | Production does not use it. The `Server E2E` job runs on HS256, thus the value must hold a minimum of 32 characters |
+| `CI_SECRET_DIGEST_KEY` | deploy-pools.yml | - (the secret check of the pools) | A repository secret, not a secret of a pool. The HMAC key of `scripts/check-pool-secrets.mjs`, which refuses a secret value of two pools. Needed only when the deploy list has several pools; the check refuses a value shorter than 32 characters. Refer to [Deploy list of the pools](#deploy-list-of-the-pools) |
 
 > **Caution about `DB_PASSWORD`.** Postgres writes the password into its data volume at the first
 > initialization. A change of the `DB_PASSWORD` secret does **not** change the key of an existing
