@@ -107,6 +107,8 @@ jobs:
           path: digests/
           retention-days: 1
           if-no-files-found: error
+          # A re-run of a failed job sends the artifact again under the same name.
+          overwrite: true
 
   compare:
     name: Refuse a secret value of two pools
