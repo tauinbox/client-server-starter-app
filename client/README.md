@@ -10,7 +10,7 @@ npm install
 npm start             # Dev server at http://localhost:4200 (proxies /api to backend)
 ```
 
-The dev proxy (`proxy.conf.mjs`) sends `/api` and `/ws` requests to `BACKEND_URL`. The default value
+The dev proxy (`proxy.conf.mjs`) sends `/api` requests to `BACKEND_URL`. The default value
 of `BACKEND_URL` is `http://localhost:3000`.
 
 ## Commands
