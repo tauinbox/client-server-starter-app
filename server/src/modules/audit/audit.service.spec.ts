@@ -1,8 +1,9 @@
+import { Logger } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { repositoryToken } from '../../common/testing/repository-token';
 import { AuditAction } from '@app/shared/enums/audit-action.enum';
 import { AUDIT_FIELD_MAX_LENGTH } from '@app/shared/utils/audit-field';
-import { AuditService } from './audit.service';
+import { AuditService, SHUTDOWN_WRITE_TIMEOUT_MS } from './audit.service';
 import { MetricsService } from '../core/metrics/metrics.service';
 import { AuditLog } from './entities/audit-log.entity';
 
@@ -186,6 +187,62 @@ describe('AuditService', () => {
       await new Promise((resolve) => setTimeout(resolve, 10));
 
       expect(mockMetrics.recordAuditWriteFailure).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('beforeApplicationShutdown', () => {
+    afterEach(() => {
+      jest.useRealTimers();
+      jest.restoreAllMocks();
+    });
+
+    it('waits for an open fire-and-forget write', async () => {
+      const { promise: write, resolve: finishWrite } =
+        Promise.withResolvers<void>();
+
+      mockRepository.save.mockReturnValue(write);
+      let shutdownDone = false;
+
+      service.logFireAndForget({ action: AuditAction.USER_LOGIN_FAILURE });
+      const shutdown = service.beforeApplicationShutdown().then(() => {
+        shutdownDone = true;
+      });
+
+      await new Promise((resolve) => setTimeout(resolve, 10));
+
+      expect(shutdownDone).toBe(false);
+
+      finishWrite();
+      await shutdown;
+
+      expect(shutdownDone).toBe(true);
+    });
+
+    it('ends after the limit when a write never settles, and logs the count', async () => {
+      jest.useFakeTimers();
+      mockRepository.save.mockReturnValue(new Promise<void>(() => undefined));
+      const errorSpy = jest
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation(() => undefined);
+
+      service.logFireAndForget({ action: AuditAction.USER_LOGIN_FAILURE });
+      service.logFireAndForget({ action: AuditAction.USER_REGISTER });
+      const shutdown = service.beforeApplicationShutdown();
+
+      await jest.advanceTimersByTimeAsync(SHUTDOWN_WRITE_TIMEOUT_MS);
+      await shutdown;
+
+      expect(errorSpy).toHaveBeenCalledWith(
+        '2 audit rows were not written before the shutdown'
+      );
+    });
+
+    it('ends at once with no open write', async () => {
+      jest.useFakeTimers();
+
+      await service.beforeApplicationShutdown();
+
+      expect(jest.getTimerCount()).toBe(0);
     });
   });
 });

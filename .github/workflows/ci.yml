@@ -10,6 +10,12 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# With no shell set, GitHub runs "bash -e" with no pipefail, and
+# "cmd | tee log" then hides a failed cmd.
+defaults:
+  run:
+    shell: bash
+
 jobs:
   # Every job carries an explicit timeout-minutes. Without one a job inherits
   # the 6-hour default, so a hang — the browser-install stall guarded below was
@@ -240,8 +246,15 @@ jobs:
       - name: Run migrations
         run: npm run migrations:run
 
+      # Jest exits 0 when a suite writes a log after its tests: a database
+      # write that the app close cut off. Such a line fails the step.
       - name: E2E – bootstrap & DI
-        run: npm run test:e2e
+        run: |
+          npm run test:e2e 2>&1 | tee "$RUNNER_TEMP/e2e.log"
+          if grep -q "Cannot log after tests are done" "$RUNNER_TEMP/e2e.log"; then
+            echo "::error::a suite wrote a log after its tests ended, see the lines above"
+            exit 1
+          fi
 
       # Production sets REDIS_URL, and the server then uses the Redis
       # implementations. The suites that use runWithRedis test those paths and
@@ -261,7 +274,11 @@ jobs:
             exit 1
           fi
           suites="$suites|test/email-delivery.e2e-spec.ts"
-          npm run test:e2e -- --testPathPatterns="$suites" --json --outputFile="$RUNNER_TEMP/redis-e2e.json"
+          npm run test:e2e -- --testPathPatterns="$suites" --json --outputFile="$RUNNER_TEMP/redis-e2e.json" 2>&1 | tee "$RUNNER_TEMP/redis-e2e.log"
+          if grep -q "Cannot log after tests are done" "$RUNNER_TEMP/redis-e2e.log"; then
+            echo "::error::a suite wrote a log after its tests ended, see the lines above"
+            exit 1
+          fi
           # A skip here means that the suites did not see Redis.
           node -e '
             const r = require(process.argv[1]);

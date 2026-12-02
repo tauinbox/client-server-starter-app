@@ -383,7 +383,9 @@ succeeding and no error rate moves. That counter is the only place the gap shows
 `audit_write_failures_total{action}` counts the audit rows that a fire-and-forget write lost (a
 self-service action, a refusal, a billing administrator route). The action took effect without
 its row. Each `AuditAction` value starts at 0, and the Grafana rule "Audit rows lost" alerts on any
-increase in 15 minutes.
+increase in 15 minutes. A shutdown waits for the open fire-and-forget writes, for at most 5 s
+(`beforeApplicationShutdown` of `AuditService`), and logs at error the count of rows that did not
+finish, because the counter stops with the process.
 
 `schedule/` uses `@nestjs/schedule` for the cron jobs. Each node of a pool fires each cron job, and
 `runOncePerPool` (`common/utils/pool-lock.util.ts`) lets one node run it: the node that gets the
