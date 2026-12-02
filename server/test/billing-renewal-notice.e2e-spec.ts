@@ -5,7 +5,7 @@
 import { Test } from '@nestjs/testing';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { getDataSourceToken } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
+import { DataSource, In } from 'typeorm';
 import { openAdminDataSource } from './admin-data-source';
 import { User } from '../src/modules/users/entities/user.entity';
 import { Customer } from '../src/modules/billing/entities/customer.entity';
@@ -43,6 +43,8 @@ runWithInfra('Renewal notice scan (e2e)', () => {
     releaseDbLock = await holdBillingDbLock(ds);
     const plans = settingsDs.getRepository(Plan);
 
+    // A run that stopped before its afterAll left these rows.
+    await plans.delete({ key: In([PAID_KEY, FREE_KEY]) });
     await plans.save(
       [
         { key: PAID_KEY, name: 'Notice Pro', amountMinor: PAID_PRICE },
@@ -91,8 +93,9 @@ runWithInfra('Renewal notice scan (e2e)', () => {
   });
 
   afterAll(async () => {
-    await settingsDs?.getRepository(Plan).delete({ key: PAID_KEY });
-    await settingsDs?.getRepository(Plan).delete({ key: FREE_KEY });
+    await settingsDs
+      ?.getRepository(Plan)
+      .delete({ key: In([PAID_KEY, FREE_KEY]) });
     await releaseDbLock?.();
     await settingsDs?.destroy();
     await ds?.destroy();

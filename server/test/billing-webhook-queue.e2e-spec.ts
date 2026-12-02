@@ -73,6 +73,9 @@ runWithRedis('billing webhook queue (real Redis)', () => {
     settingsDs = await openAdminDataSource('settings');
     const plans = settingsDs.getRepository(Plan);
 
+    // A run that stopped before its cleanup left these rows.
+    await plans.delete({ key: PLAN_KEY });
+    await purgeEvents();
     await plans.save(
       plans.create({
         key: PLAN_KEY,
@@ -185,9 +188,7 @@ runWithRedis('billing webhook queue (real Redis)', () => {
 
   afterEach(async () => {
     jest.restoreAllMocks();
-    await ds
-      .getRepository(WebhookEvent)
-      .delete({ providerEventId: Like(`${EVENT_PREFIX}%`) });
+    await purgeEvents();
 
     // The customer and its subscription cascade from the user.
     if (userId) {
@@ -203,6 +204,12 @@ runWithRedis('billing webhook queue (real Redis)', () => {
     await settingsDs?.destroy();
     await ds?.destroy();
   });
+
+  function purgeEvents(): Promise<unknown> {
+    return ds
+      .getRepository(WebhookEvent)
+      .delete({ providerEventId: Like(`${EVENT_PREFIX}%`) });
+  }
 
   async function deliverActivation(): Promise<string> {
     const providerEventId = `${EVENT_PREFIX}${customerId}`;

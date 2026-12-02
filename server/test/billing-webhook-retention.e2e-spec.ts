@@ -27,6 +27,8 @@ runWithInfra('billing webhook ledger retention (e2e)', () => {
     ds = new DataSource({ ...postgresConfig(), logging: false });
     await ds.initialize();
     events = ds.getRepository(WebhookEvent);
+    // A run that stopped before its cleanup left these rows.
+    await purge();
     service = new WebhookRetentionService(
       events,
       isolatedConfig({
