@@ -6,7 +6,8 @@
  *
  * Enforces, for `client/nginx.conf`: every `server` and `location` block
  * (and any nested block) resolves to the full REQUIRED set, each with
- * `always`, and HSTS has a max-age of at least one year. The resolution
+ * `always`, HSTS has a max-age of at least one year, and no CSP allows every
+ * host in `connect-src` (a bare scheme such as `wss:`, or `*`). The resolution
  * follows `add_header_inherit` as nginx applies it, measured on the pinned
  * image:
  *   on (default)  inherit the parent set only when the block sets none
@@ -60,7 +61,24 @@ function resolveHeaders(node, parentHeaders, parentMode) {
   if (mode === 'off') headers = own;
   else if (mode === 'merge') headers = [...own, ...parentHeaders];
   else headers = own.length ? own : parentHeaders;
-  return { headers, mode };
+  return { own, headers, mode };
+}
+
+/**
+ * The `connect-src` sources of a policy that allow every host: a bare scheme
+ * (`wss:` allows a WebSocket to any host) or `*`. The policy must name each
+ * host that it allows.
+ */
+function openConnectSources(policy) {
+  const sources =
+    policy
+      .split(';')
+      .map((directive) => directive.trim().split(/\s+/))
+      .find(([name]) => name.toLowerCase() === 'connect-src')
+      ?.slice(1) ?? [];
+  return sources.filter(
+    (source) => source === '*' || /^[a-z][a-z0-9+.-]*:$/i.test(source)
+  );
 }
 
 function analyse(text) {
@@ -68,7 +86,18 @@ function analyse(text) {
   let servers = 0;
 
   function visit(node, parentHeaders, parentMode, label) {
-    const { headers, mode } = resolveHeaders(node, parentHeaders, parentMode);
+    const { own, headers, mode } = resolveHeaders(
+      node,
+      parentHeaders,
+      parentMode
+    );
+    for (const h of own.filter((h) => h.name === 'content-security-policy')) {
+      for (const source of openConnectSources(h.value)) {
+        violations.push(
+          `${label} allows every host in \`connect-src\` with \`${source}\``
+        );
+      }
+    }
     for (const name of REQUIRED) {
       const found = headers.filter((h) => h.name === name);
       if (!found.length) {
@@ -118,7 +147,7 @@ function selfTest() {
     'add_header Referrer-Policy "strict-origin-when-cross-origin" always;',
     'add_header Permissions-Policy "camera=()" always;',
     'add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;',
-    `add_header Content-Security-Policy "default-src 'self'" always;`
+    `add_header Content-Security-Policy "default-src 'self'; connect-src 'self' https://ru-api.$host" always;`
   ].join('\n  ');
   const CACHE = 'add_header Cache-Control "no-cache" always;';
   const GOOD = `server {\n  add_header_inherit merge;\n  ${HEADERS}\n  location / { ${CACHE} }\n  location /api/ { proxy_pass http://b; }\n}\n`;
@@ -168,7 +197,26 @@ function selfTest() {
       'an HSTS max-age below a year',
       GOOD.replace('max-age=31536000', 'max-age=300')
     ],
-    ['a second server block with no headers', `${GOOD}server { listen 81; }\n`]
+    ['a second server block with no headers', `${GOOD}server { listen 81; }\n`],
+    [
+      'a bare wss: scheme in connect-src',
+      GOOD.replace("connect-src 'self'", "connect-src 'self' wss:")
+    ],
+    [
+      'a bare https: scheme in connect-src',
+      GOOD.replace("connect-src 'self'", "connect-src 'self' https:")
+    ],
+    [
+      'a wildcard in connect-src',
+      GOOD.replace("connect-src 'self'", "connect-src 'self' *")
+    ],
+    [
+      'a bare ws: scheme in the CSP of a location',
+      GOOD.replace(
+        `location / { ${CACHE} }`,
+        `location / { ${CACHE} add_header Content-Security-Policy "connect-src ws:" always; }`
+      )
+    ]
   ];
 
   const failures = [];
@@ -189,7 +237,7 @@ function selfTest() {
     process.exit(1);
   }
   console.log(
-    `check-nginx-headers: self-test OK, ${cases.length} configs without the full header set rejected.`
+    `check-nginx-headers: self-test OK, ${cases.length} configs without the full header set or with an open connect-src rejected.`
   );
 }
 
@@ -199,7 +247,7 @@ if (process.argv.includes('--self-test')) {
   const violations = analyse(readFileSync(CONF, 'utf-8'));
   if (violations.length) {
     console.error(
-      'ERROR: client/nginx.conf serves a response without a security header:\n'
+      'ERROR: client/nginx.conf serves a response without a correct security header:\n'
     );
     for (const v of violations) console.error(`  ${v}`);
     process.exit(1);

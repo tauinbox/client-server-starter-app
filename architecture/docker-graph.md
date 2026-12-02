@@ -31,7 +31,6 @@ flowchart LR
   svc_server -->|"DB_HOST=db"| svc_db
   svc_server -->|"REDIS_URL=redis://redis:6379"| svc_redis
   svc_client -->|"nginx upstream backend: /api/"| svc_server
-  svc_client -->|"nginx upstream backend: /ws/"| svc_server
   svc_prometheus -->|"scrape nestjs-server: server:3000/metrics"| svc_server
   svc_grafana -->|"datasource Prometheus: http://prometheus:9090"| svc_prometheus
   recv_ops_webhook["Alert receiver ops-webhook (webhook)<br/>$ALERT_WEBHOOK_URL"]
@@ -388,7 +387,7 @@ Sources: `server/docker-compose.yml`, `server/.env.example`, `client/proxy.conf.
 ```mermaid
 flowchart LR
   subgraph devhost["Developer machine: processes on the host"]
-    dev_client["client: npm start (ng serve)<br/>proxy.conf.mjs sends /api, /ws to BACKEND_URL, default http://localhost:3000"]
+    dev_client["client: npm start (ng serve)<br/>proxy.conf.mjs sends /api to BACKEND_URL, default http://localhost:3000"]
     dev_server["server: npm run start:dev<br/>reads server/.env"]
     dev_mock["mock-server: npm run start:dev<br/>in-memory, no container needed"]
   end
