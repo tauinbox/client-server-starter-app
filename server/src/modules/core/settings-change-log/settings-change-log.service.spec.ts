@@ -10,6 +10,7 @@ import {
   writeSettings,
   type SettingsWrite
 } from './settings-change-log.service';
+import { ShutdownWaitService } from '../shutdown-wait.service';
 import type { SettingsChangedEvent } from './settings-changed.event';
 
 type Row = {
@@ -210,7 +211,8 @@ describe('SettingsChangeLogService with the memory cache (process scope)', () =>
       settings,
       cache,
       emitter,
-      { writesSettings: true }
+      { writesSettings: true },
+      new ShutdownWaitService()
     );
   }
 
@@ -308,7 +310,8 @@ describe('SettingsChangeLogService.removeOldEntries', () => {
       settings,
       { stores: [] },
       emitter,
-      { writesSettings }
+      { writesSettings },
+      new ShutdownWaitService()
     );
 
     return { log, regional, settings };

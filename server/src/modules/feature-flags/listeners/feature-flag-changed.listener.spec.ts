@@ -35,7 +35,7 @@ describe('FeatureFlagChangedListener', () => {
   });
 
   describe('which changes it applies', () => {
-    afterEach(() => listener.onModuleDestroy());
+    afterEach(() => listener.onApplicationShutdown());
 
     it.each([
       ['a flag row', { tables: ['feature_flags' as const] }],
@@ -85,7 +85,7 @@ describe('FeatureFlagChangedListener', () => {
     });
 
     afterEach(() => {
-      listener.onModuleDestroy();
+      listener.onApplicationShutdown();
       jest.useRealTimers();
     });
 
@@ -120,9 +120,9 @@ describe('FeatureFlagChangedListener', () => {
       expect(notifications.pushToAll).toHaveBeenCalledTimes(2);
     });
 
-    it('cancels a pending broadcast on module destroy', async () => {
+    it('cancels a pending broadcast on the application shutdown', async () => {
       await listener.handleSettingsChanged(flagChange());
-      listener.onModuleDestroy();
+      listener.onApplicationShutdown();
       jest.advanceTimersByTime(FLAGS_BROADCAST_COALESCE_MS);
       expect(notifications.pushToAll).not.toHaveBeenCalled();
     });

@@ -4,6 +4,7 @@ import { ConfigService } from '@nestjs/config';
 import { Logger } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { poolLockDataSource } from '../../common/testing/pool-lock.mock';
+import { ShutdownWaitService } from '../core/shutdown-wait.service';
 import { AuditCleanupService } from './audit-cleanup.service';
 import { AuditLog } from './entities/audit-log.entity';
 
@@ -31,7 +32,8 @@ describe('AuditCleanupService', () => {
           provide: ConfigService,
           useValue: mockConfigService
         },
-        { provide: DataSource, useValue: poolLockDataSource() }
+        { provide: DataSource, useValue: poolLockDataSource() },
+        ShutdownWaitService
       ]
     }).compile();
 

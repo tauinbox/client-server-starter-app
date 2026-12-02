@@ -1,4 +1,5 @@
 import { Logger } from '@nestjs/common';
+import { ShutdownWaitService } from '../shutdown-wait.service';
 import { SettingsHeartbeatService } from './settings-heartbeat.service';
 
 function setup({
@@ -21,7 +22,8 @@ function setup({
       // @ts-expect-error partial mocks: `transaction` of the regional source, `query` of the settings source
       { transaction },
       { query },
-      { writesSettings }
+      { writesSettings },
+      new ShutdownWaitService()
     )
   };
 }

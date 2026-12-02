@@ -14,6 +14,7 @@ import { openAdminDataSource } from './admin-data-source';
 import { User } from '../src/modules/users/entities/user.entity';
 import { AuditLog } from '../src/modules/audit/entities/audit-log.entity';
 import { AuditService } from '../src/modules/audit/audit.service';
+import { ShutdownWaitService } from '../src/modules/core/shutdown-wait.service';
 import { MetricsService } from '../src/modules/core/metrics/metrics.service';
 import { BillingConsent } from '../src/modules/billing/entities/billing-consent.entity';
 import { Customer } from '../src/modules/billing/entities/customer.entity';
@@ -171,6 +172,7 @@ runWithInfra('Consent to the terms at checkout and purchase (e2e)', () => {
         BillingUserService,
         BillingConsentService,
         AuditService,
+        ShutdownWaitService,
         { provide: LEGAL_DOCUMENT_VERSIONS, useValue: documents },
         { provide: getDataSourceToken(), useValue: ds },
         { provide: DataSource, useValue: ds },
