@@ -193,6 +193,7 @@ describe('AuditService', () => {
   describe('beforeApplicationShutdown', () => {
     afterEach(() => {
       jest.useRealTimers();
+      jest.restoreAllMocks();
     });
 
     it('waits for an open fire-and-forget write', async () => {
@@ -234,7 +235,6 @@ describe('AuditService', () => {
       expect(errorSpy).toHaveBeenCalledWith(
         '2 audit rows were not written before the shutdown'
       );
-      errorSpy.mockRestore();
     });
 
     it('ends at once with no open write', async () => {
