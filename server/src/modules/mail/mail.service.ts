@@ -4,6 +4,7 @@ import { InjectQueue } from '@nestjs/bullmq';
 import { Queue } from 'bullmq';
 import * as nodemailer from 'nodemailer';
 import { Transporter } from 'nodemailer';
+import type SMTPTransport from 'nodemailer/lib/smtp-transport';
 import * as Handlebars from 'handlebars';
 import {
   MAIL_JOB_FORMAT,
@@ -18,6 +19,7 @@ import { mailedLink, type MailedLinkPath } from '@app/shared/utils/mailed-link';
 import { RegionService } from '../core/region/region.service';
 import { billingNoticeMessage } from './billing-notice-content';
 import { maskEmail } from '../../common/utils/mask-email';
+import { pemFromBase64 } from '../../common/utils/pem-setting';
 import { EMAIL_TEMPLATE_SOURCE } from './email.template';
 import {
   CredentialChangeDetails,
@@ -38,6 +40,15 @@ function credentialChangeDetails(ip?: string): CredentialChangeDetails {
   const when = `${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`;
 
   return ip ? { when, ip } : { when };
+}
+
+/** The domain of an address, also in the `Name <user@domain>` form. */
+export function senderDomain(from: string): string {
+  const domain = /@([^@\s>]+)>?$/.exec(from.trim())?.[1];
+
+  if (!domain) throw new Error(`SMTP_FROM has no domain: ${from}`);
+
+  return domain;
 }
 
 /** Where and in which language a credential change notice is sent. */
@@ -101,13 +112,34 @@ export class MailService {
         auth: { user, pass },
         connectionTimeout: 3000,
         greetingTimeout: 3000,
-        socketTimeout: 10000
+        socketTimeout: 10000,
+        ...this.#dkimOptions()
       });
     } else {
       this.transporter = nodemailer.createTransport({
         jsonTransport: true
       });
     }
+  }
+
+  /**
+   * The server signs, not the relay: the key stays a secret of the pool, and
+   * the relay holds no key file. The signing domain is the domain of
+   * SMTP_FROM, so the signature aligns with the From header (DMARC).
+   */
+  #dkimOptions(): Pick<SMTPTransport.Options, 'dkim'> {
+    const keySelector = this.configService.get<string>('SMTP_DKIM_SELECTOR');
+    const key = this.configService.get<string>('SMTP_DKIM_PRIVATE_KEY');
+
+    if (!keySelector || !key) return {};
+
+    return {
+      dkim: {
+        domainName: senderDomain(this.from),
+        keySelector,
+        privateKey: pemFromBase64(key)
+      }
+    };
   }
 
   isSmtpConfigured(): boolean {

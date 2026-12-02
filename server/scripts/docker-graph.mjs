@@ -563,7 +563,7 @@ function egressNodes() {
   nodes.push({
     id: nodeId('ext', 'smtp'),
     lines: [
-      'SMTP provider (SMTP_HOST)',
+      'Recipient MX, port 25 (from the mail relay of each cell)',
       ...Object.entries(REGIONS).map(
         ([cell, { smtpProviderRegions }]) =>
           `${cell} cell accepts: ${smtpProviderRegions.join(', ')}`

@@ -148,12 +148,13 @@ Copy `.env.example` to `.env`, and then configure it:
 | `ADMIN_PASSWORD` | - | Password of the initial administrator |
 | `ADMIN_NAME` | `Admin` | Full name of the initial administrator |
 | `SMTP_HOST` | - | SMTP server host. When it is empty, the server writes each email to the console |
-| `SMTP_REGION` | - | The data region of the SMTP provider: `intl` or `ru`. Necessary when `SMTP_HOST` is set, because the host name does not tell it. A `ru` cell accepts only `ru`, an `intl` cell accepts both (`SMTP_PROVIDER_REGIONS`); another value aborts the boot |
+| `SMTP_REGION` | - | The data region of the SMTP provider: `intl` or `ru`. Necessary when `SMTP_HOST` is set, because the host name does not tell it. Each cell accepts only a provider of its own region (`smtpProviderRegions` of `REGIONS`); another value aborts the boot |
 | `SMTP_PORT` | `587` | SMTP server port |
 | `SMTP_SECURE` | - | The value `true` forces implicit TLS. When it is empty, the server uses STARTTLS on port 587 and implicit TLS on port 465. TLS is always necessary |
 | `SMTP_USER` | - | SMTP username |
 | `SMTP_PASS` | - | SMTP password |
 | `SMTP_FROM` | `noreply@example.com` | Sender email address |
+| `SMTP_DKIM_SELECTOR`, `SMTP_DKIM_PRIVATE_KEY` | - | The DKIM selector and the base64 of the PEM private key. Set both or neither. With both, the server signs each message for the domain of `SMTP_FROM`. A key that does not parse aborts the boot |
 | `REDIS_URL` | - | Redis connection URL. Necessary in production: `main.ts` refuses to start a production process without it (`assertProductionRedis`), because each node keeps its single-use ledgers, attempt counters, rate limits, cache versions and SSE registry in Redis. Optional in the other environments, where the server keeps that state in the memory of the process |
 | `E2E_REDIS_DB` | `15` | For a test only. `npm run test:e2e` uses this logical Redis database, and it clears the database before each run. The value must not be `0`. Refer to [E2E Tests](#e2e-tests-jest) |
 | `REDIS_FULL_URL` | - | For a test only. `test/redis-full.e2e-spec.ts` fills this Redis to its `maxmemory` and clears it with `FLUSHALL`, so it must be a Redis of its own (`redis-full` of `server/docker-compose.yml`, `redis://localhost:6380`). The suite skips without it |
@@ -2074,7 +2075,8 @@ local development and for CI. They are **public and give no protection in produc
 |------|------|--------|
 | Console | `SMTP_HOST` is empty | None. The server logs the links to its console |
 | Local Mailpit | To test a true send locally | `SMTP_HOST=localhost`, `SMTP_PORT=1025`, with no user and no password |
-| Gmail SMTP | Production. It is free, with a limit of approximately 500 messages each day | `smtp.gmail.com:587` with an App Password |
+| Own relay | Production (`docker-compose.yml`) | The `mail` service. Compose sets `SMTP_HOST=mail` and `SMTP_PORT=587`; the secrets give `SMTP_FROM` and the DKIM pair |
+| Gmail SMTP | A deployment without the compose relay. It is free, with a limit of approximately 500 messages each day | `smtp.gmail.com:587` with an App Password |
 
 **Local testing with Mailpit.** Capture the outgoing email in a local inbox, and send nothing
 outside:
@@ -2088,7 +2090,28 @@ Set `SMTP_HOST=localhost` and `SMTP_PORT=1025` in `server/.env`. Leave `SMTP_USE
 empty. Restart the dev server. Then start a flow, that is a register, a forgot-password or an email
 change. Read the message at http://localhost:8025.
 
-**Production with Gmail SMTP.** This needs no paid provider:
+**Production with the own relay.** `docker-compose.yml` runs a `mail` service (Postfix,
+`boky/postfix`) in each cell. It delivers straight to the MX of each recipient over port 25 of the
+host, it accepts only the sender domain `MAIL_DOMAIN`, and it holds no key: the server signs each
+message with DKIM. Compose sets `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`
+and `SMTP_REGION` of the server, and these values win over `server/.env`. To set it up:
+
+1. Choose a sender subdomain, for example `notify.<your domain>`, and set the `SMTP_FROM` secret of
+   the pool to an address of it. `scripts/sync-prod-env.sh` writes its domain as `MAIL_DOMAIN` into
+   the root `.env`, which compose reads.
+2. Make a key pair (`openssl genrsa -out dkim.pem 2048`). Set the `SMTP_DKIM_SELECTOR` secret to a
+   selector and the `SMTP_DKIM_PRIVATE_KEY` secret to `base64 -w0 dkim.pem`. Publish the public key
+   as TXT `<selector>._domainkey.<subdomain>` = `v=DKIM1; k=rsa; p=<base64 of the public key>`.
+3. Add for the subdomain: TXT `v=spf1 ip4:<IP of the host> -all`, an A record with the IP of the
+   host, the PTR of that IP set to the subdomain, and TXT `_dmarc.<subdomain>` = `v=DMARC1; p=none`.
+4. Deploy, register a test account, and check that the message reaches the inbox. A bounce is in
+   the log of the relay (`docker compose logs mail`, `status=bounced`).
+
+To rotate the key, publish a new selector, change both secrets and deploy; remove the old record
+after the deploy.
+
+**Production with Gmail SMTP.** For a deployment without the compose relay. This needs no paid
+provider:
 
 1. Enable 2-Step Verification on the Google account.
 2. Make an **App Password**. Open the Google Account, then Security, then App passwords. The result
@@ -2107,8 +2130,8 @@ change. Read the message at http://localhost:8025.
 > to `SMTP_USER`. If not, a message looks spoofed and a filter removes it. The free sending limit of
 > Gmail is approximately 500 recipients each day.
 
-> **On a VPS that CI deploys:** the SMTP credentials are GitHub secrets of the pool, as each other
-> production secret. `scripts/sync-prod-env.sh` writes them into the VPS file `server/.env` at each
+> **On a VPS that CI deploys:** `SMTP_FROM` and the DKIM pair are GitHub secrets of the pool, as
+> each other production secret. `scripts/sync-prod-env.sh` writes them into the VPS file `server/.env` at each
 > deploy. Thus the next deploy overwrites a manual edit of a secret-managed key. Refer to
 > ["Production credentials and secrets"](../README.md#production-credentials-and-secrets) in the root
 > README. That section has the full inventory, the caution about `DB_PASSWORD`, and the checklist to

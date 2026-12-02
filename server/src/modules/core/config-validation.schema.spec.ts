@@ -1,3 +1,4 @@
+import { generateKeyPairSync } from 'node:crypto';
 import {
   DEFAULT_SESSION_ABSOLUTE_MAX_MS,
   MIN_JWT_EXPIRATION_SECONDS
@@ -19,6 +20,10 @@ const validEnv = {
   JWT_EXPIRATION: '3600',
   JWT_REFRESH_EXPIRATION: '604800'
 };
+
+function messageOf(env: Record<string, string>): string | undefined {
+  return configValidationSchema.validate(env, options).error?.message;
+}
 
 describe('configValidationSchema', () => {
   it('accepts a minimal valid env and applies coerced defaults', () => {
@@ -256,15 +261,59 @@ describe('configValidationSchema', () => {
     });
   });
 
+  describe('DKIM signing key', () => {
+    const { privateKey } = generateKeyPairSync('rsa', {
+      modulusLength: 1024,
+      privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
+      publicKeyEncoding: { type: 'spki', format: 'pem' }
+    });
+    const dkimEnv = {
+      ...validEnv,
+      SMTP_DKIM_SELECTOR: 'nexus1',
+      SMTP_DKIM_PRIVATE_KEY: Buffer.from(privateKey).toString('base64')
+    };
+
+    it('accepts the pair and accepts neither variable', () => {
+      expect(messageOf(dkimEnv)).toBeUndefined();
+      expect(
+        messageOf({
+          ...validEnv,
+          SMTP_DKIM_SELECTOR: '',
+          SMTP_DKIM_PRIVATE_KEY: ''
+        })
+      ).toBeUndefined();
+    });
+
+    it('refuses one variable without the other', () => {
+      expect(messageOf({ ...dkimEnv, SMTP_DKIM_PRIVATE_KEY: '' })).toBe(
+        'SMTP_DKIM_SELECTOR and SMTP_DKIM_PRIVATE_KEY are set together (SMTP_DKIM_PRIVATE_KEY is missing)'
+      );
+      expect(messageOf({ ...dkimEnv, SMTP_DKIM_SELECTOR: '' })).toBe(
+        'SMTP_DKIM_SELECTOR and SMTP_DKIM_PRIVATE_KEY are set together (SMTP_DKIM_SELECTOR is missing)'
+      );
+    });
+
+    it('refuses a key that is not a PEM private key', () => {
+      expect(
+        messageOf({
+          ...dkimEnv,
+          SMTP_DKIM_PRIVATE_KEY: Buffer.from('not a key').toString('base64')
+        })
+      ).toBe('SMTP_DKIM_PRIVATE_KEY is not a base64-encoded PEM private key');
+    });
+
+    it('refuses a selector that is not a DNS label', () => {
+      expect(messageOf({ ...dkimEnv, SMTP_DKIM_SELECTOR: 'a b' })).toContain(
+        'SMTP_DKIM_SELECTOR'
+      );
+    });
+  });
+
   describe('captcha provider', () => {
     const turnstileKeys = {
       TURNSTILE_SITE_KEY: 'site',
       TURNSTILE_SECRET_KEY: 'secret'
     };
-
-    function messageOf(env: Record<string, string>): string | undefined {
-      return configValidationSchema.validate(env, options).error?.message;
-    }
 
     it('accepts no provider and no keys, and an empty provider', () => {
       expect(messageOf(validEnv)).toBeUndefined();
@@ -312,10 +361,6 @@ describe('configValidationSchema', () => {
 
   describe('integrations outside the region of the cell', () => {
     const ruEnv = { ...validEnv, DATA_REGION: 'ru' };
-
-    function messageOf(env: Record<string, string>): string | undefined {
-      return configValidationSchema.validate(env, options).error?.message;
-    }
 
     it.each([
       ['intl', 'YOOKASSA_SHOP_ID', 'yookassa'],
@@ -423,16 +468,21 @@ describe('configValidationSchema', () => {
       ).toBeUndefined();
     });
 
-    it('accepts an SMTP provider of either region for an intl cell', () => {
-      for (const smtpRegion of ['intl', 'ru']) {
-        expect(
-          messageOf({
-            ...validEnv,
-            SMTP_HOST: 'smtp.example.com',
-            SMTP_REGION: smtpRegion
-          })
-        ).toBeUndefined();
-      }
+    it('refuses an SMTP provider in Russia for an intl cell', () => {
+      expect(
+        messageOf({
+          ...validEnv,
+          SMTP_HOST: 'smtp.example.com',
+          SMTP_REGION: 'ru'
+        })
+      ).toBe('an SMTP provider in ru may not serve DATA_REGION intl');
+      expect(
+        messageOf({
+          ...validEnv,
+          SMTP_HOST: 'smtp.example.com',
+          SMTP_REGION: 'intl'
+        })
+      ).toBeUndefined();
     });
 
     it('refuses an unknown SMTP_REGION', () => {

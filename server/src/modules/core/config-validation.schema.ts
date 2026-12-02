@@ -1,3 +1,4 @@
+import { createPrivateKey } from 'node:crypto';
 import * as Joi from 'joi';
 import {
   APP_ENVIRONMENTS,
@@ -19,6 +20,7 @@ import {
   DEFAULT_WEBHOOK_PAYLOAD_RETENTION_DAYS,
   DEFAULT_WEBHOOK_RETENTION_DAYS
 } from '../billing/webhooks/billing-webhook-queue.constants';
+import { pemFromBase64 } from '../../common/utils/pem-setting';
 
 const CAPTCHA_PROVIDER_ENV_KEYS: Record<CaptchaProvider, readonly string[]> = {
   turnstile: ['TURNSTILE_SITE_KEY', 'TURNSTILE_SECRET_KEY']
@@ -106,6 +108,37 @@ function captchaRefusals(env: Record<string, unknown>): string[] {
       ? [`${stray.join(', ')} set, but CAPTCHA_PROVIDER is not ${provider}`]
       : [];
   });
+}
+
+const DKIM_ENV_KEYS = ['SMTP_DKIM_SELECTOR', 'SMTP_DKIM_PRIVATE_KEY'] as const;
+
+// Half a DKIM pair would send every message unsigned, and a receiver that
+// checks DMARC files unsigned mail as spam or refuses it.
+function refuseHalfDkimPair(
+  env: Record<string, unknown>,
+  helpers: Joi.CustomHelpers
+): unknown {
+  const missing = DKIM_ENV_KEYS.filter((key) => !isSet(env[key]));
+
+  return missing.length === 1
+    ? helpers.message({
+        custom: `${DKIM_ENV_KEYS.join(' and ')} are set together (${missing[0]} is missing)`
+      })
+    : env;
+}
+
+// A key that does not parse fails each send in the queue, where nobody sees
+// it, so it aborts the boot instead.
+function requirePrivateKey(value: string, helpers: Joi.CustomHelpers): unknown {
+  try {
+    createPrivateKey(pemFromBase64(value));
+  } catch {
+    return helpers.message({
+      custom: 'SMTP_DKIM_PRIVATE_KEY is not a base64-encoded PEM private key'
+    });
+  }
+
+  return value;
 }
 
 // The captcha is on only by an explicit choice: half a key pair does not
@@ -238,6 +271,16 @@ export const configValidationSchema = Joi.object({
     .valid(...DATA_REGIONS)
     .empty('')
     .optional(),
+  // The DNS label of the public key: `<selector>._domainkey.<SMTP_FROM domain>`.
+  SMTP_DKIM_SELECTOR: Joi.string()
+    .pattern(/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/i)
+    .empty('')
+    .optional(),
+  SMTP_DKIM_PRIVATE_KEY: Joi.string()
+    .base64()
+    .custom(requirePrivateKey)
+    .empty('')
+    .optional(),
   // Billing provider credentials — optional/empty by default so an
   // unconfigured provider simply makes billing unavailable. A provider
   // counts as configured only when both of its vars are set.
@@ -278,4 +321,5 @@ export const configValidationSchema = Joi.object({
     .default(DEFAULT_WEBHOOK_PAYLOAD_RETENTION_DAYS)
 })
   .custom(refuseIncompleteCaptcha)
+  .custom(refuseHalfDkimPair)
   .custom(refuseEgressOutsideRegion);

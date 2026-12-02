@@ -36,7 +36,8 @@ type RegionDefinition = {
   /**
    * The regions of an SMTP provider (the SMTP_REGION variable) that this
    * region accepts. The mail of the ru region must not leave Russia (152-FZ
-   * Art. 18 p. 5).
+   * Art. 18 p. 5), and the mail of intl must not depend on the reachability
+   * of Russia.
    */
   readonly smtpProviderRegions: readonly DataRegion[];
   /**
@@ -62,7 +63,7 @@ export const REGIONS: Readonly<Record<DataRegion, RegionDefinition>> = {
       'facebookOAuth',
       'vkOAuth'
     ],
-    smtpProviderRegions: ['intl', 'ru'],
+    smtpProviderRegions: ['intl'],
     apiSubdomain: null
   },
   ru: {

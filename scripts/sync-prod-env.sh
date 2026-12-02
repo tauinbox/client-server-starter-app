@@ -41,15 +41,38 @@ upsert() {
   mv "$tmp" "$file"
 }
 
+# drop KEY FILE — remove every `KEY=` line; no-op when the file or key is absent.
+drop() {
+  local key="$1" file="$2"
+  [ -f "$file" ] || return 0
+  local tmp="${file}.tmp.$$"
+  grep -v "^${key}=" "$file" > "$tmp" 2>/dev/null || true
+  mv "$tmp" "$file"
+}
+
+# domain_of ADDRESS — the domain of `user@domain` or `Name <user@domain>`.
+domain_of() {
+  local domain="${1##*@}"
+  printf '%s' "${domain%>}"
+}
+
 if [ "${1:-}" = "--self-test" ]; then
   dir="$(mktemp -d)"
   trap 'rm -rf "$dir"' EXIT
   upsert KEY 'old' "$dir/env"
   upsert KEY 'a$b$$c' "$dir/env"
   upsert EMPTY '' "$dir/env"
+  upsert GONE 'x' "$dir/env"
+  drop GONE "$dir/env"
+  drop GONE "$dir/missing"
   expected='KEY=a$$b$$$$c'
   if [ "$(cat "$dir/env")" != "$expected" ]; then
     echo "sync-prod-env: self-test FAILED, got: $(cat "$dir/env")" >&2
+    exit 1
+  fi
+  if [ "$(domain_of 'Nexus <noreply@notify.example.test>')" != notify.example.test ] \
+    || [ "$(domain_of noreply@notify.example.test)" != notify.example.test ]; then
+    echo "sync-prod-env: self-test FAILED, domain_of" >&2
     exit 1
   fi
   echo "sync-prod-env: self-test OK"
@@ -72,11 +95,14 @@ upsert MFA_ENCRYPTION_KEY     "${MFA_ENCRYPTION_KEY:-}"     "$SERVER_ENV"
 # Not a credential, but managed here because this script is the only
 # channel that survives a from-scratch rebuild of the host.
 upsert MFA_REQUIRED_FOR_ADMINS "${MFA_REQUIRED_FOR_ADMINS:-}"  "$SERVER_ENV"
-upsert SMTP_HOST              "${SMTP_HOST:-}"              "$SERVER_ENV"
-upsert SMTP_PORT              "${SMTP_PORT:-}"              "$SERVER_ENV"
-upsert SMTP_USER              "${SMTP_USER:-}"              "$SERVER_ENV"
-upsert SMTP_PASS              "${SMTP_PASS:-}"              "$SERVER_ENV"
 upsert SMTP_FROM              "${SMTP_FROM:-}"              "$SERVER_ENV"
+upsert SMTP_DKIM_SELECTOR     "${SMTP_DKIM_SELECTOR:-}"     "$SERVER_ENV"
+upsert SMTP_DKIM_PRIVATE_KEY  "${SMTP_DKIM_PRIVATE_KEY:-}"  "$SERVER_ENV"
+# docker-compose.yml points the server at the `mail` relay of the cell, so a
+# login of an older external provider is dead data on the host: remove it.
+for key in SMTP_HOST SMTP_PORT SMTP_USER SMTP_PASS; do
+  drop "$key" "$SERVER_ENV"
+done
 upsert TURNSTILE_SITE_KEY     "${TURNSTILE_SITE_KEY:-}"     "$SERVER_ENV"
 upsert TURNSTILE_SECRET_KEY   "${TURNSTILE_SECRET_KEY:-}"   "$SERVER_ENV"
 upsert PADDLE_API_KEY         "${PADDLE_API_KEY:-}"         "$SERVER_ENV"
@@ -93,6 +119,13 @@ upsert DB_PASSWORD            "${DB_PASSWORD:-}"            "$ROOT_ENV"
 # the workflow's exported variable) means a manual `docker compose up` on the
 # host keeps the real contact point instead of the unroutable compose default.
 upsert ALERT_WEBHOOK_URL      "${ALERT_WEBHOOK_URL:-}"      "$ROOT_ENV"
+
+# The `mail` relay accepts only this sender domain, and compose reads it from
+# root .env. It follows SMTP_FROM, from the secret or from server/.env.
+mail_from="${SMTP_FROM:-$(grep '^SMTP_FROM=' "$SERVER_ENV" 2>/dev/null | tail -n 1 | cut -d= -f2- || true)}"
+if [ -n "$mail_from" ]; then
+  upsert MAIL_DOMAIN "$(domain_of "$mail_from")" "$ROOT_ENV"
+fi
 
 [ -f "$SERVER_ENV" ] && chmod 600 "$SERVER_ENV"
 [ -f "$ROOT_ENV" ]   && chmod 600 "$ROOT_ENV"

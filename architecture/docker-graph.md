@@ -17,11 +17,14 @@ flowchart LR
     svc_redis["redis<br/>redis:7.4-alpine"]
     svc_db["db<br/>postgres:18-alpine"]
     svc_server["server<br/>${SERVER_IMAGE:-nexus-server:latest}<br/>listens 3000"]
+    svc_mail["mail<br/>boky/postfix:5.2.1-alpine"]
     svc_client["client<br/>${CLIENT_IMAGE:-nexus-client:latest}<br/>listens 8080"]
     svc_prometheus["prometheus<br/>prom/prometheus:v3.12.0<br/>listens 9090"]
     svc_grafana["grafana<br/>grafana/grafana:13.0.1<br/>listens 3000"]
   end
+  net_mail <-->|"network mail, no alias"| svc_server
   net_proxy <-->|"network proxy, alias nexus-intl-server"| svc_server
+  net_mail <-->|"network mail, no alias"| svc_mail
   net_proxy <-->|"network proxy, alias nexus-intl-client"| svc_client
   host_127_0_0_1["Host 127.0.0.1"]
   host_127_0_0_1 -->|"${CLIENT_HOST_PORT:-4200} to 8080"| svc_client
@@ -30,6 +33,7 @@ flowchart LR
   host_127_0_0_1 -->|"${GRAFANA_HOST_PORT:-3001} to 3000"| svc_grafana
   svc_server -->|"DB_HOST=db"| svc_db
   svc_server -->|"REDIS_URL=redis://redis:6379"| svc_redis
+  svc_server -->|"SMTP_HOST=mail"| svc_mail
   svc_client -->|"nginx upstream backend: /api/"| svc_server
   svc_prometheus -->|"scrape nestjs-server: server:3000/metrics"| svc_server
   svc_grafana -->|"datasource Prometheus: http://prometheus:9090"| svc_prometheus
@@ -42,7 +46,7 @@ flowchart LR
     ext_googleOAuth["googleOAuth<br/>regions: intl"]
     ext_facebookOAuth["facebookOAuth<br/>regions: intl"]
     ext_vkOAuth["vkOAuth<br/>regions: intl, ru"]
-    ext_smtp["SMTP provider (SMTP_HOST)<br/>intl cell accepts: intl, ru<br/>ru cell accepts: ru"]
+    ext_smtp["Recipient MX, port 25 (from the mail relay of each cell)<br/>intl cell accepts: intl<br/>ru cell accepts: ru"]
     ext_DEFAULT_PWNED_RANGE_URL["api.pwnedpasswords.com<br/>DEFAULT_PWNED_RANGE_URL"]
   end
   svc_server -->|"HTTPS, SMTP"| egress
@@ -68,6 +72,7 @@ flowchart TB
   svc_redis["redis"]
   svc_db["db"]
   svc_server["server"]
+  svc_mail["mail"]
   svc_client["client"]
   svc_prometheus["prometheus"]
   svc_grafana["grafana"]
@@ -75,8 +80,11 @@ flowchart TB
   svc_db -->|"/var/lib/postgresql/data"| vol_postgres_data_18
   svc_server -.->|"starts after: healthy"| svc_db
   svc_server -.->|"starts after: healthy"| svc_redis
+  svc_server -.->|"starts after: started"| svc_mail
   vol_uploads[("volume uploads<br/>created by compose")]
   svc_server -->|"/app/server/dist/server/public/uploads"| vol_uploads
+  vol_mail_spool[("volume mail_spool<br/>created by compose")]
+  svc_mail -->|"/var/spool/postfix"| vol_mail_spool
   svc_client -.->|"starts after: started"| svc_server
   svc_prometheus -.->|"starts after: started"| svc_server
   bind___monitoring_prometheus_yml[/"repo file monitoring/prometheus.yml"/]
@@ -96,7 +104,8 @@ flowchart TB
 |---|---|---|---|---|---|---|---|---|
 | `redis` | `redis:7.4-alpine` |  |  | default | redis-cli ping | 96m | drop ALL; add SETUID SETGID; no-new-privileges:true | unless-stopped |
 | `db` | `postgres:18-alpine` |  |  | default | pg_isready -U ${DB_USER} -d ${DB_NAME} | 256m, reserve 96m | drop ALL; add CHOWN DAC_OVERRIDE FOWNER SETGID SETUID; no-new-privileges:true | unless-stopped |
-| `server` | `${SERVER_IMAGE:-nexus-server:latest}` | `server/Dockerfile` |  | default, proxy | GET /api/health/ready | 384m, reserve 128m | drop ALL; no-new-privileges:true | unless-stopped |
+| `server` | `${SERVER_IMAGE:-nexus-server:latest}` | `server/Dockerfile` |  | default, mail, proxy | GET /api/health/ready | 384m, reserve 128m | drop ALL; no-new-privileges:true | unless-stopped |
+| `mail` | `boky/postfix:5.2.1-alpine` |  |  | mail |  | 64m | drop ALL; add CHOWN DAC_OVERRIDE FOWNER SETGID SETUID NET_BIND_SERVICE; no-new-privileges:true | unless-stopped |
 | `client` | `${CLIENT_IMAGE:-nexus-client:latest}` | `client/Dockerfile` | 127.0.0.1:${CLIENT_HOST_PORT:-4200} to 8080 | default, proxy | GET / | 64m | drop ALL; no-new-privileges:true | unless-stopped |
 | `prometheus` | `prom/prometheus:v3.12.0` |  |  | default | GET /-/healthy | 192m | drop ALL; no-new-privileges:true | unless-stopped |
 | `grafana` | `grafana/grafana:13.0.1` |  | 127.0.0.1:${GRAFANA_HOST_PORT:-3001} to 3000 | default, proxy | GET /api/health | 384m, reserve 192m | drop ALL; no-new-privileges:true | unless-stopped |
@@ -113,6 +122,7 @@ The names that `CELL` changes. `scripts/cell.sh` runs a cell other than `intl` w
 | Alias of `server` on `proxy` | `nexus-intl-server` | `nexus-ru-server` |
 | Env file of `server` | `server/.env` | `cells/ru/server/.env` |
 | `DATA_REGION` of `server` | `intl` | `ru` |
+| `SMTP_REGION` of `server` | `intl` | `ru` |
 | Alias of `client` on `proxy` | `nexus-intl-client` | `nexus-ru-client` |
 
 ## Image build
