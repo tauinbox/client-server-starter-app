@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { BeforeApplicationShutdown, Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { AuditAction } from '@app/shared/enums/audit-action.enum';
@@ -35,9 +35,13 @@ function auditFields(params: AuditLogParams) {
   };
 }
 
+/** Below the stop grace of Docker (10 s), so the shutdown ends before the kill. */
+export const SHUTDOWN_WRITE_TIMEOUT_MS = 5000;
+
 @Injectable()
-export class AuditService {
+export class AuditService implements BeforeApplicationShutdown {
   private readonly logger = new Logger(AuditService.name);
+  private readonly openWrites = new Set<Promise<void>>();
 
   constructor(
     @InjectRepository(AuditLog)
@@ -118,11 +122,47 @@ export class AuditService {
     }
   }
 
-  /** The row is lost on a fault, and the loss is counted. */
+  /**
+   * The row is lost on a fault, and the loss is counted. A shutdown waits for
+   * the write (`beforeApplicationShutdown`).
+   */
   logFireAndForget(params: AuditLogParams): void {
-    this.log(params).catch((err) => {
+    const write = this.log(params).catch((err: unknown) => {
       this.metricsService.recordAuditWriteFailure(params.action);
       this.logger.error('Failed to write audit log', err);
     });
+
+    this.openWrites.add(write);
+    void write.finally(() => this.openWrites.delete(write));
+  }
+
+  /**
+   * Nest runs this hook before `onApplicationShutdown`, where TypeORM destroys
+   * the data source, so the open writes can still finish. The wait has a
+   * limit: with a database that is down, each write waits for a pool
+   * connection.
+   */
+  async beforeApplicationShutdown(): Promise<void> {
+    let timer: NodeJS.Timeout | undefined;
+    const expired = new Promise<true>((resolve) => {
+      timer = setTimeout(() => resolve(true), SHUTDOWN_WRITE_TIMEOUT_MS);
+    });
+    const finished = (async (): Promise<false> => {
+      while (this.openWrites.size > 0) {
+        await Promise.allSettled(this.openWrites);
+      }
+
+      return false;
+    })();
+
+    const timedOut = await Promise.race([finished, expired]);
+
+    clearTimeout(timer);
+
+    if (timedOut) {
+      this.logger.error(
+        `${this.openWrites.size} audit rows were not written before the shutdown`
+      );
+    }
   }
 }
