@@ -14,6 +14,7 @@ import { openAdminDataSource } from './admin-data-source';
 import { User } from '../src/modules/users/entities/user.entity';
 import { AuditLog } from '../src/modules/audit/entities/audit-log.entity';
 import { AuditService } from '../src/modules/audit/audit.service';
+import { ShutdownWaitService } from '../src/modules/core/shutdown-wait.service';
 import { Customer } from '../src/modules/billing/entities/customer.entity';
 import { Invoice } from '../src/modules/billing/entities/invoice.entity';
 import { PaymentMethod } from '../src/modules/billing/entities/payment-method.entity';
@@ -88,6 +89,7 @@ runWithInfra('Removal of the saved card (e2e)', () => {
         BillingEventReducer,
         YooKassaProvider,
         AuditService,
+        ShutdownWaitService,
         { provide: getDataSourceToken(), useValue: ds },
         { provide: DataSource, useValue: ds },
         ...repositoryProviders({ regional: ds, settings: settingsDs }, [

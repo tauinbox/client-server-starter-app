@@ -1,6 +1,10 @@
 import { randomUUID } from 'crypto';
 import { Logger } from '@nestjs/common';
-import type { OnModuleDestroy, OnModuleInit } from '@nestjs/common';
+import type {
+  OnApplicationShutdown,
+  OnModuleDestroy,
+  OnModuleInit
+} from '@nestjs/common';
 import Redis from 'ioredis';
 import { ThrottledFailureLog } from '../../common/utils/redis-client';
 import { NotificationsBus } from './notifications-bus';
@@ -27,7 +31,7 @@ interface BusMessage extends BusPush {
  */
 export class RedisNotificationsBus
   extends NotificationsBus
-  implements OnModuleInit, OnModuleDestroy
+  implements OnModuleInit, OnModuleDestroy, OnApplicationShutdown
 {
   readonly #instanceId = randomUUID();
   readonly #logger = new Logger(RedisNotificationsBus.name);
@@ -89,6 +93,10 @@ export class RedisNotificationsBus
     }
 
     this.#subscriber.disconnect();
+  }
+
+  /** After the shutdown wait: a scheduled job that ends in it still publishes. */
+  onApplicationShutdown(): void {
     this.#publisher.disconnect();
   }
 

@@ -14,6 +14,7 @@ describe('RedisNotificationsBus without a reachable Redis', () => {
 
   afterEach(async () => {
     await bus.onModuleDestroy();
+    bus.onApplicationShutdown();
     jest.restoreAllMocks();
   });
 

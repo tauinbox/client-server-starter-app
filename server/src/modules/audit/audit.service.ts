@@ -1,9 +1,10 @@
-import { BeforeApplicationShutdown, Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, Repository } from 'typeorm';
 import { AuditAction } from '@app/shared/enums/audit-action.enum';
 import { capAuditField } from '@app/shared/utils/audit-field';
 import { MetricsService } from '../core/metrics/metrics.service';
+import { ShutdownWaitService } from '../core/shutdown-wait.service';
 import { AuditLog } from './entities/audit-log.entity';
 import type { SettingsWriteOutcome } from './entities/audit-log.entity';
 
@@ -35,18 +36,15 @@ function auditFields(params: AuditLogParams) {
   };
 }
 
-/** Below the stop grace of Docker (10 s), so the shutdown ends before the kill. */
-export const SHUTDOWN_WRITE_TIMEOUT_MS = 5000;
-
 @Injectable()
-export class AuditService implements BeforeApplicationShutdown {
+export class AuditService {
   private readonly logger = new Logger(AuditService.name);
-  private readonly openWrites = new Set<Promise<void>>();
 
   constructor(
     @InjectRepository(AuditLog)
     private readonly auditLogRepository: Repository<AuditLog>,
-    private readonly metricsService: MetricsService
+    private readonly metricsService: MetricsService,
+    private readonly shutdownWait: ShutdownWaitService
   ) {}
 
   /** With a manager, the row is written in the transaction of that manager. */
@@ -124,7 +122,7 @@ export class AuditService implements BeforeApplicationShutdown {
 
   /**
    * The row is lost on a fault, and the loss is counted. A shutdown waits for
-   * the write (`beforeApplicationShutdown`).
+   * the write (`ShutdownWaitService`).
    */
   logFireAndForget(params: AuditLogParams): void {
     const write = this.log(params).catch((err: unknown) => {
@@ -132,37 +130,6 @@ export class AuditService implements BeforeApplicationShutdown {
       this.logger.error('Failed to write audit log', err);
     });
 
-    this.openWrites.add(write);
-    void write.finally(() => this.openWrites.delete(write));
-  }
-
-  /**
-   * Nest runs this hook before `onApplicationShutdown`, where TypeORM destroys
-   * the data source, so the open writes can still finish. The wait has a
-   * limit: with a database that is down, each write waits for a pool
-   * connection.
-   */
-  async beforeApplicationShutdown(): Promise<void> {
-    let timer: NodeJS.Timeout | undefined;
-    const expired = new Promise<true>((resolve) => {
-      timer = setTimeout(() => resolve(true), SHUTDOWN_WRITE_TIMEOUT_MS);
-    });
-    const finished = (async (): Promise<false> => {
-      while (this.openWrites.size > 0) {
-        await Promise.allSettled(this.openWrites);
-      }
-
-      return false;
-    })();
-
-    const timedOut = await Promise.race([finished, expired]);
-
-    clearTimeout(timer);
-
-    if (timedOut) {
-      this.logger.error(
-        `${this.openWrites.size} audit rows were not written before the shutdown`
-      );
-    }
+    this.shutdownWait.track(write);
   }
 }

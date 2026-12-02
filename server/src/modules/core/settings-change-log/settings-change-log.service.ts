@@ -27,6 +27,7 @@ import {
 } from './settings-change.types';
 import { SettingsChangedEvent } from './settings-changed.event';
 import { RegionService } from '../region/region.service';
+import { ShutdownWaitService } from '../shutdown-wait.service';
 
 /** The bound of the time a revoke on another pool waits (MR-20). */
 export const SETTINGS_POLL_INTERVAL_MS = 5_000;
@@ -247,7 +248,8 @@ export class SettingsChangeLogService {
     private readonly settingsDataSource: DataSource,
     @Inject(CACHE_MANAGER) private readonly cache: Cache,
     private readonly eventEmitter: EventEmitter2,
-    private readonly region: RegionService
+    private readonly region: RegionService,
+    private readonly shutdownWait: ShutdownWaitService
   ) {}
 
   /**
@@ -273,41 +275,45 @@ export class SettingsChangeLogService {
 
   /** Picks up the entries of seeders, direct SQL and other pools. */
   @Interval(SETTINGS_POLL_INTERVAL_NAME, SETTINGS_POLL_INTERVAL_MS)
-  async poll(): Promise<void> {
-    try {
-      if (isSharedCache(this.cache)) {
-        await runOncePerPool(
-          this.dataSource,
-          POOL_LOCK_KEYS.settingsChangeApply,
-          (manager) => this.#applyForPool(manager)
-        );
-      } else {
-        await this.#applyForProcess();
+  poll(): Promise<void> {
+    return this.shutdownWait.run(async () => {
+      try {
+        if (isSharedCache(this.cache)) {
+          await runOncePerPool(
+            this.dataSource,
+            POOL_LOCK_KEYS.settingsChangeApply,
+            (manager) => this.#applyForPool(manager)
+          );
+        } else {
+          await this.#applyForProcess();
+        }
+      } catch (error) {
+        this.#logger.error('Settings change log apply failed', error);
       }
-    } catch (error) {
-      this.#logger.error('Settings change log apply failed', error);
-    }
+    });
   }
 
   /** The log is a settings table: only the pool of the primary deletes from it. */
   @Cron(CronExpression.EVERY_DAY_AT_1AM, { timeZone: 'UTC' })
-  async removeOldEntries(): Promise<void> {
-    if (!this.region.writesSettings) return;
+  removeOldEntries(): Promise<void> {
+    return this.shutdownWait.run(async () => {
+      if (!this.region.writesSettings) return;
 
-    try {
-      await runOncePerPool(
-        this.dataSource,
-        POOL_LOCK_KEYS.settingsChangeLogCleanup,
-        async () => {
-          await this.settingsDataSource.query(
-            `DELETE FROM "settings"."settings_change_log" WHERE "created_at" < now() - make_interval(days => $1)`,
-            [RETENTION_DAYS]
-          );
-        }
-      );
-    } catch (error) {
-      this.#logger.error('Settings change log cleanup failed', error);
-    }
+      try {
+        await runOncePerPool(
+          this.dataSource,
+          POOL_LOCK_KEYS.settingsChangeLogCleanup,
+          async () => {
+            await this.settingsDataSource.query(
+              `DELETE FROM "settings"."settings_change_log" WHERE "created_at" < now() - make_interval(days => $1)`,
+              [RETENTION_DAYS]
+            );
+          }
+        );
+      } catch (error) {
+        this.#logger.error('Settings change log cleanup failed', error);
+      }
+    });
   }
 
   async #applyForPool(regional: EntityManager): Promise<void> {

@@ -7,6 +7,7 @@ import {
   POOL_LOCK_KEYS,
   runOncePerPool
 } from '../../common/utils/pool-lock.util';
+import { ShutdownWaitService } from '../core/shutdown-wait.service';
 
 /**
  * A settings write that waits longer than this is not expected; a row of a
@@ -30,20 +31,23 @@ export class SettingsWriteSettleService {
   constructor(
     private readonly dataSource: DataSource,
     @InjectDataSource(SETTINGS_DATA_SOURCE)
-    private readonly settingsDataSource: DataSource
+    private readonly settingsDataSource: DataSource,
+    private readonly shutdownWait: ShutdownWaitService
   ) {}
 
   @Cron(CronExpression.EVERY_MINUTE, { name: SETTINGS_WRITE_SETTLE_CRON_NAME })
-  async handleSettle(): Promise<void> {
-    try {
-      await runOncePerPool(
-        this.dataSource,
-        POOL_LOCK_KEYS.settingsWriteSettle,
-        () => this.settle()
-      );
-    } catch (error) {
-      this.logger.error('Error while settling settings audit rows', error);
-    }
+  handleSettle(): Promise<void> {
+    return this.shutdownWait.run(async () => {
+      try {
+        await runOncePerPool(
+          this.dataSource,
+          POOL_LOCK_KEYS.settingsWriteSettle,
+          () => this.settle()
+        );
+      } catch (error) {
+        this.logger.error('Error while settling settings audit rows', error);
+      }
+    });
   }
 
   async settle(): Promise<void> {

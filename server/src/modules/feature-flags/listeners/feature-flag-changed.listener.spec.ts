@@ -1,3 +1,4 @@
+import { BeforeApplicationShutdown, Injectable } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import {
   FeatureFlagChangedListener,
@@ -35,7 +36,7 @@ describe('FeatureFlagChangedListener', () => {
   });
 
   describe('which changes it applies', () => {
-    afterEach(() => listener.onModuleDestroy());
+    afterEach(() => listener.onApplicationShutdown());
 
     it.each([
       ['a flag row', { tables: ['feature_flags' as const] }],
@@ -85,7 +86,7 @@ describe('FeatureFlagChangedListener', () => {
     });
 
     afterEach(() => {
-      listener.onModuleDestroy();
+      listener.onApplicationShutdown();
       jest.useRealTimers();
     });
 
@@ -120,10 +121,36 @@ describe('FeatureFlagChangedListener', () => {
       expect(notifications.pushToAll).toHaveBeenCalledTimes(2);
     });
 
-    it('cancels a pending broadcast on module destroy', async () => {
+    it('cancels a pending broadcast on the application shutdown', async () => {
       await listener.handleSettingsChanged(flagChange());
-      listener.onModuleDestroy();
+      listener.onApplicationShutdown();
       jest.advanceTimersByTime(FLAGS_BROADCAST_COALESCE_MS);
+      expect(notifications.pushToAll).not.toHaveBeenCalled();
+    });
+
+    it('cancels a broadcast that a change sets during the shutdown wait', async () => {
+      @Injectable()
+      class ApplyDuringShutdownWait implements BeforeApplicationShutdown {
+        constructor(private readonly flags: FeatureFlagChangedListener) {}
+
+        beforeApplicationShutdown(): Promise<void> {
+          return this.flags.handleSettingsChanged(flagChange());
+        }
+      }
+      const app = await Test.createTestingModule({
+        providers: [
+          FeatureFlagChangedListener,
+          ApplyDuringShutdownWait,
+          { provide: FeatureFlagResolverService, useValue: resolver },
+          { provide: NotificationsService, useValue: notifications }
+        ]
+      }).compile();
+
+      await app.init();
+      await app.close();
+      jest.advanceTimersByTime(FLAGS_BROADCAST_COALESCE_MS);
+
+      expect(resolver.invalidateAll).toHaveBeenCalledTimes(1);
       expect(notifications.pushToAll).not.toHaveBeenCalled();
     });
   });

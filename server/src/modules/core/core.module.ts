@@ -43,6 +43,7 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
 import { MetricsModule } from './metrics/metrics.module';
 import { HttpMetricsInterceptor } from './interceptors/http-metrics.interceptor';
 import { RESPONSE_SERIALIZER } from './interceptors/response-serializer.provider';
+import { ShutdownWaitService } from './shutdown-wait.service';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { FeatureFlagsModule } from '../feature-flags/feature-flags.module';
 import { BillingModule } from '../billing/billing.module';
@@ -158,8 +159,10 @@ export class CoreModule implements NestModule {
           provide: APP_INTERCEPTOR,
           useClass: HttpMetricsInterceptor
         },
-        RESPONSE_SERIALIZER
-      ]
+        RESPONSE_SERIALIZER,
+        ShutdownWaitService
+      ],
+      exports: [ShutdownWaitService]
     };
   }
 }

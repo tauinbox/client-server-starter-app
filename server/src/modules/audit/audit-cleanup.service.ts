@@ -7,6 +7,7 @@ import {
   POOL_LOCK_KEYS,
   runOncePerPool
 } from '../../common/utils/pool-lock.util';
+import { ShutdownWaitService } from '../core/shutdown-wait.service';
 import { AuditLog } from './entities/audit-log.entity';
 
 const DEFAULT_RETENTION_DAYS = 90;
@@ -19,20 +20,23 @@ export class AuditCleanupService {
     @InjectRepository(AuditLog)
     private readonly auditLogRepository: Repository<AuditLog>,
     private readonly configService: ConfigService,
-    private readonly dataSource: DataSource
+    private readonly dataSource: DataSource,
+    private readonly shutdownWait: ShutdownWaitService
   ) {}
 
   @Cron(CronExpression.EVERY_DAY_AT_MIDNIGHT, { timeZone: 'UTC' })
-  async handleDailyAuditLogCleanup(): Promise<void> {
-    try {
-      await runOncePerPool(
-        this.dataSource,
-        POOL_LOCK_KEYS.auditLogCleanup,
-        () => this.deleteExpiredEntries()
-      );
-    } catch (error) {
-      this.logger.error('Error during audit log cleanup', error);
-    }
+  handleDailyAuditLogCleanup(): Promise<void> {
+    return this.shutdownWait.run(async () => {
+      try {
+        await runOncePerPool(
+          this.dataSource,
+          POOL_LOCK_KEYS.auditLogCleanup,
+          () => this.deleteExpiredEntries()
+        );
+      } catch (error) {
+        this.logger.error('Error during audit log cleanup', error);
+      }
+    });
   }
 
   private async deleteExpiredEntries(): Promise<void> {

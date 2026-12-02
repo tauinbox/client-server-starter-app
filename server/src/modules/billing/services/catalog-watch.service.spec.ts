@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { AuditAction } from '@app/shared/enums/audit-action.enum';
+import { ShutdownWaitService } from '../../core/shutdown-wait.service';
 import type { CatalogEntry } from '../utils/catalog-diff';
 import { CatalogWatchService } from './catalog-watch.service';
 
@@ -55,7 +56,8 @@ function setup({
       // @ts-expect-error partial mocks: `transaction` of both sources
       { transaction },
       { transaction: settingsTransaction },
-      { log }
+      { log },
+      new ShutdownWaitService()
     )
   };
 }

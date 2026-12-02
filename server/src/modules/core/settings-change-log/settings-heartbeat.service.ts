@@ -8,6 +8,7 @@ import {
   runOncePerPool
 } from '../../../common/utils/pool-lock.util';
 import { RegionService } from '../region/region.service';
+import { ShutdownWaitService } from '../shutdown-wait.service';
 
 export const SETTINGS_HEARTBEAT_INTERVAL_MS = 10_000;
 /** The name of the heartbeat in the `SchedulerRegistry`. */
@@ -26,25 +27,28 @@ export class SettingsHeartbeatService {
     private readonly dataSource: DataSource,
     @InjectDataSource(SETTINGS_DATA_SOURCE)
     private readonly settingsDataSource: DataSource,
-    private readonly region: RegionService
+    private readonly region: RegionService,
+    private readonly shutdownWait: ShutdownWaitService
   ) {}
 
   @Interval(SETTINGS_HEARTBEAT_INTERVAL_NAME, SETTINGS_HEARTBEAT_INTERVAL_MS)
-  async beat(): Promise<void> {
-    if (!this.region.writesSettings) return;
+  beat(): Promise<void> {
+    return this.shutdownWait.run(async () => {
+      if (!this.region.writesSettings) return;
 
-    try {
-      await runOncePerPool(
-        this.dataSource,
-        POOL_LOCK_KEYS.settingsHeartbeat,
-        async () => {
-          await this.settingsDataSource.query(
-            'UPDATE "settings"."settings_change_epoch" SET "heartbeat_at" = now() WHERE "id" = 1'
-          );
-        }
-      );
-    } catch (error) {
-      this.#logger.error('Settings heartbeat failed', error);
-    }
+      try {
+        await runOncePerPool(
+          this.dataSource,
+          POOL_LOCK_KEYS.settingsHeartbeat,
+          async () => {
+            await this.settingsDataSource.query(
+              'UPDATE "settings"."settings_change_epoch" SET "heartbeat_at" = now() WHERE "id" = 1'
+            );
+          }
+        );
+      } catch (error) {
+        this.#logger.error('Settings heartbeat failed', error);
+      }
+    });
   }
 }

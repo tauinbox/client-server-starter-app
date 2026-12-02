@@ -1,4 +1,4 @@
-import { Injectable, OnModuleDestroy } from '@nestjs/common';
+import { Injectable, OnApplicationShutdown } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
 import { SettingsChangedEvent } from '../../core/settings-change-log/settings-changed.event';
 import { touches } from '../../core/settings-change-log/settings-change.types';
@@ -10,7 +10,7 @@ export const FLAGS_BROADCAST_COALESCE_MS = 500;
 
 /** Applies a change of the flags or their rules from the settings change log. */
 @Injectable()
-export class FeatureFlagChangedListener implements OnModuleDestroy {
+export class FeatureFlagChangedListener implements OnApplicationShutdown {
   #broadcastTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(
@@ -41,7 +41,8 @@ export class FeatureFlagChangedListener implements OnModuleDestroy {
     }, FLAGS_BROADCAST_COALESCE_MS);
   }
 
-  onModuleDestroy(): void {
+  /** After the shutdown wait, where an apply of the change log can set the timer. */
+  onApplicationShutdown(): void {
     if (this.#broadcastTimer) {
       clearTimeout(this.#broadcastTimer);
       this.#broadcastTimer = null;

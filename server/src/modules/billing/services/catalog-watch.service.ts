@@ -10,6 +10,7 @@ import {
   runOncePerPool
 } from '../../../common/utils/pool-lock.util';
 import { AuditService } from '../../audit/audit.service';
+import { ShutdownWaitService } from '../../core/shutdown-wait.service';
 import { diffCatalog, type CatalogEntry } from '../utils/catalog-diff';
 
 export const CATALOG_WATCH_INTERVAL_MS = 10_000;
@@ -43,20 +44,23 @@ export class CatalogWatchService {
     private readonly dataSource: DataSource,
     @InjectDataSource(SETTINGS_DATA_SOURCE)
     private readonly settingsDataSource: DataSource,
-    private readonly auditService: AuditService
+    private readonly auditService: AuditService,
+    private readonly shutdownWait: ShutdownWaitService
   ) {}
 
   @Interval(CATALOG_WATCH_INTERVAL_NAME, CATALOG_WATCH_INTERVAL_MS)
-  async watch(): Promise<void> {
-    try {
-      await runOncePerPool(
-        this.dataSource,
-        POOL_LOCK_KEYS.billingCatalogWatch,
-        (regional) => this.#recordChanges(regional)
-      );
-    } catch (error) {
-      this.#logger.error('Billing catalog watch failed', error);
-    }
+  watch(): Promise<void> {
+    return this.shutdownWait.run(async () => {
+      try {
+        await runOncePerPool(
+          this.dataSource,
+          POOL_LOCK_KEYS.billingCatalogWatch,
+          (regional) => this.#recordChanges(regional)
+        );
+      } catch (error) {
+        this.#logger.error('Billing catalog watch failed', error);
+      }
+    });
   }
 
   /** The rows and the snapshot commit together, so no change is lost or repeated. */
