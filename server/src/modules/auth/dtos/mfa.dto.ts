@@ -23,12 +23,10 @@ const CODE_EXAMPLE = '123456';
 
 /**
  * A recovery code as the user reads it: 24 base32 characters in three groups.
- * The separator is optional because people retype it either way. The third
- * group is optional too: codes issued before the entropy rise carry two
- * groups, and they stay valid until the owner replaces the set.
+ * The separator is optional because people retype it either way.
  */
 const RECOVERY_CODE_PATTERN =
-  /^[A-Za-z2-7]{8}-?[A-Za-z2-7]{8}(?:-?[A-Za-z2-7]{8})?$/;
+  /^[A-Za-z2-7]{8}-?[A-Za-z2-7]{8}-?[A-Za-z2-7]{8}$/;
 
 export class MfaSetupDto {
   @ApiPropertyOptional({

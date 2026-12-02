@@ -65,11 +65,11 @@ describe('TwoFactorComponent', () => {
       ),
       enableMfa: vi
         .fn()
-        .mockReturnValue(of({ recoveryCodes: ['AAAAAAAA-AAAAAAAA'] })),
+        .mockReturnValue(of({ recoveryCodes: ['AAAAAAAA-AAAAAAAA-AAAAAAAA'] })),
       disableMfa: vi.fn().mockReturnValue(of({ message: 'off' })),
       regenerateRecoveryCodes: vi
         .fn()
-        .mockReturnValue(of({ recoveryCodes: ['KKKKKKKK-KKKKKKKK'] }))
+        .mockReturnValue(of({ recoveryCodes: ['KKKKKKKK-KKKKKKKK-KKKKKKKK'] }))
     };
     notifyMock = { success: vi.fn(), error: vi.fn() };
 
@@ -212,7 +212,9 @@ describe('TwoFactorComponent', () => {
     fixture.detectChanges();
 
     expect(authServiceMock.enableMfa).toHaveBeenCalledWith('123456');
-    expect(fixture.nativeElement.textContent).toContain('AAAAAAAA-AAAAAAAA');
+    expect(fixture.nativeElement.textContent).toContain(
+      'AAAAAAAA-AAAAAAAA-AAAAAAAA'
+    );
     expect(notifyMock.success).toHaveBeenCalledWith('auth.twoFactor.enabled');
   });
 
@@ -229,7 +231,7 @@ describe('TwoFactorComponent', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).not.toContain(
-      'AAAAAAAA-AAAAAAAA'
+      'AAAAAAAA-AAAAAAAA-AAAAAAAA'
     );
   });
 
@@ -255,7 +257,7 @@ describe('TwoFactorComponent', () => {
 
     expect(notifyMock.error).toHaveBeenCalled();
     expect(fixture.nativeElement.textContent).not.toContain(
-      'AAAAAAAA-AAAAAAAA'
+      'AAAAAAAA-AAAAAAAA-AAAAAAAA'
     );
   });
 
@@ -276,7 +278,7 @@ describe('TwoFactorComponent', () => {
     });
     const text = fixture.nativeElement.textContent as string;
 
-    expect(text).toContain('KKKKKKKK-KKKKKKKK');
+    expect(text).toContain('KKKKKKKK-KKKKKKKK-KKKKKKKK');
     expect(text).toContain('replace the earlier set');
   });
 
@@ -338,7 +340,7 @@ describe('TwoFactorComponent', () => {
 
     expect(notifyMock.error).toHaveBeenCalled();
     expect(fixture.nativeElement.textContent).not.toContain(
-      'KKKKKKKK-KKKKKKKK'
+      'KKKKKKKK-KKKKKKKK-KKKKKKKK'
     );
   });
 

@@ -33,7 +33,7 @@ import { completeOAuthSignup } from './oauth-signup';
 const runWithInfra = process.env['DB_HOST'] ? describe : describe.skip;
 
 const TOTP_SECRET = 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP';
-const RECOVERY_CODE = 'ABCDEFGH-IJKLMNOP';
+const RECOVERY_CODE = 'ABCDEFGH-IJKLMNOP-QRSTUVWX';
 
 runWithInfra('A provider sign-in writes audit rows (e2e)', () => {
   const previousKey = process.env['MFA_ENCRYPTION_KEY'];

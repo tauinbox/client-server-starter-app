@@ -91,7 +91,10 @@ runWithInfra('Login CSRF through a form body (e2e)', () => {
     // its 401: only an unparsed body fails validation with 422.
     const bodies = {
       verify: { mfaToken: 'not-a-token', code: '123456' },
-      recovery: { mfaToken: 'not-a-token', recoveryCode: 'ABCDEFGH-IJKLMNOP' }
+      recovery: {
+        mfaToken: 'not-a-token',
+        recoveryCode: 'ABCDEFGH-IJKLMNOP-QRSTUVWX'
+      }
     };
 
     for (const [route, body] of Object.entries(bodies)) {

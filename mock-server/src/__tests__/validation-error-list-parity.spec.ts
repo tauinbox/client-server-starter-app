@@ -109,7 +109,7 @@ const PASSWORD_NOT_STRING = [
 ];
 const LOCALE_INVALID = 'locale must be one of the following values: en, ru';
 const RECOVERY_CODE_MISMATCH =
-  'recoveryCode must match /^[A-Za-z2-7]{8}-?[A-Za-z2-7]{8}(?:-?[A-Za-z2-7]{8})?$/ regular expression';
+  'recoveryCode must match /^[A-Za-z2-7]{8}-?[A-Za-z2-7]{8}-?[A-Za-z2-7]{8}$/ regular expression';
 
 const OPERATION_INVALID = `operation must be one of the following values: ${STEP_UP_OPERATIONS.join(', ')}`;
 

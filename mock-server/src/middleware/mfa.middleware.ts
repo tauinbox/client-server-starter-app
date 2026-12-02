@@ -450,9 +450,9 @@ router.post('/verify', (req, res) => {
   issueSession(req, res, pending);
 });
 
-/** Mirrors `RECOVERY_CODE_PATTERN` in the server DTO, legacy two-group form included. */
+/** Mirrors `RECOVERY_CODE_PATTERN` in the server DTO. */
 const RECOVERY_CODE_PATTERN =
-  /^[A-Za-z2-7]{8}-?[A-Za-z2-7]{8}(?:-?[A-Za-z2-7]{8})?$/;
+  /^[A-Za-z2-7]{8}-?[A-Za-z2-7]{8}-?[A-Za-z2-7]{8}$/;
 
 // POST /api/v1/auth/mfa/recovery
 router.post('/recovery', (req, res) => {

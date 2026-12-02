@@ -233,14 +233,17 @@ describe('AuthService', () => {
     it('starts the session from a recovery code too', async () => {
       const mockAuth = createMockAuthResponse();
       const recoveryPromise = firstValueFrom(
-        service.verifyMfaRecoveryCode('pending-token', 'AAAAAAAA-AAAAAAAA')
+        service.verifyMfaRecoveryCode(
+          'pending-token',
+          'AAAAAAAA-AAAAAAAA-AAAAAAAA'
+        )
       );
 
       const req = httpMock.expectOne(AuthApiEnum.MfaRecovery);
 
       expect(req.request.body).toEqual({
         mfaToken: 'pending-token',
-        recoveryCode: 'AAAAAAAA-AAAAAAAA'
+        recoveryCode: 'AAAAAAAA-AAAAAAAA-AAAAAAAA'
       });
       req.flush(mockAuth);
       httpMock.expectOne(AuthApiEnum.Permissions).flush({ rules: [] });
@@ -313,10 +316,10 @@ describe('AuthService', () => {
       const req = httpMock.expectOne(AuthApiEnum.MfaEnable);
 
       expect(req.request.body).toEqual({ code: '123456' });
-      req.flush({ recoveryCodes: ['AAAAAAAA-AAAAAAAA'] });
+      req.flush({ recoveryCodes: ['AAAAAAAA-AAAAAAAA-AAAAAAAA'] });
 
       await expect(enablePromise).resolves.toEqual({
-        recoveryCodes: ['AAAAAAAA-AAAAAAAA']
+        recoveryCodes: ['AAAAAAAA-AAAAAAAA-AAAAAAAA']
       });
     });
 
@@ -341,10 +344,10 @@ describe('AuthService', () => {
       const req = httpMock.expectOne(AuthApiEnum.MfaRecoveryCodes);
 
       expect(req.request.body).toEqual({ code: '123456' });
-      req.flush({ recoveryCodes: ['KKKKKKKK-KKKKKKKK'] });
+      req.flush({ recoveryCodes: ['KKKKKKKK-KKKKKKKK-KKKKKKKK'] });
 
       await expect(regeneratePromise).resolves.toEqual({
-        recoveryCodes: ['KKKKKKKK-KKKKKKKK']
+        recoveryCodes: ['KKKKKKKK-KKKKKKKK-KKKKKKKK']
       });
     });
   });

@@ -147,14 +147,14 @@ describe('POST /api/v1/auth/oauth/exchange parity with server', () => {
 
   it.each([
     { route: 'verify', body: { code: MOCK_TOTP_CODE } },
-    { route: 'recovery', body: { recoveryCode: 'ABCDEFGH-IJKLMNOP' } }
+    { route: 'recovery', body: { recoveryCode: 'ABCDEFGH-IJKLMNOP-QRSTUVWX' } }
   ])(
     'records the provider in the sign-in row that POST /auth/mfa/$route writes',
     async ({ route, body }) => {
       const admin = findUserByEmail('admin@example.com');
 
       admin!.totpEnabledAt = new Date().toISOString();
-      admin!.totpRecoveryCodes = ['ABCDEFGH-IJKLMNOP'];
+      admin!.totpRecoveryCodes = ['ABCDEFGH-IJKLMNOP-QRSTUVWX'];
 
       const token = await issueOAuthData(admin!.id, { provider: 'github' });
       const { mfaToken } = (await (await exchange(token)).json()) as {
