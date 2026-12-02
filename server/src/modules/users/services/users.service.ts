@@ -579,27 +579,6 @@ export class UsersService {
     };
   }
 
-  /**
-   * Moves a legacy row to the current hash format. Keyed on the old hash, so a
-   * password change that lands in between keeps its own value.
-   */
-  async upgradePasswordHash(
-    user: Pick<User, 'id' | 'password'>,
-    password: string
-  ): Promise<Pick<User, 'password' | 'passwordHashVersion'> | null> {
-    if (user.password === null) return null;
-
-    const { hash, version } = await hashPassword(password);
-    const { affected } = await this.userRepository.update(
-      { id: user.id, password: user.password },
-      { password: hash, passwordHashVersion: version }
-    );
-
-    return affected === 0
-      ? null
-      : { password: hash, passwordHashVersion: version };
-  }
-
   async resetLoginAttempts(userId: string): Promise<void> {
     await this.userRepository.update(userId, {
       failedLoginAttempts: 0,

@@ -2250,7 +2250,7 @@ activates the git hooks through the `prepare` script.
 
 | Type | Tool | Scope | Status |
 |------|------|-------|--------|
-| Server unit tests | Jest | A `*.spec.ts` file beside its source file | 3553 tests pass |
+| Server unit tests | Jest | A `*.spec.ts` file beside its source file | 3546 tests pass |
 | Server E2E tests | Jest | A separate configuration in `test/` | 1138 tests. The database settings and the mail settings come from the environment first, and from `.env` for the rest. The mail suite skips until `SMTP_HOST` points at a sink, the Redis suites skip without `REDIS_URL`, and the full-Redis suite skips without `REDIS_FULL_URL`. With Postgres and a mail sink and no Redis (the main CI run), 1061 pass and 77 skip. CI then runs the Redis suites and the mail suite with Redis: 97 pass and none skip. `production-boot.e2e-spec.ts` (main run), `two-node.e2e-spec.ts` and `region-topology.e2e-spec.ts` (Redis run) start processes of the built server, so `npm run build` comes first. `region-topology.e2e-spec.ts` creates its own databases and starts one pool of two nodes for each region. It skips without `E2E_SETTINGS_PORT`, the second Postgres of the settings primary, and without `SMTP_HOST` |
 | Client unit tests | Vitest | A `*.spec.ts` file beside its source file. The runner options are in `client/vitest-base.config.mjs` | 1927 tests pass |
 | Client E2E tests | Playwright | The `e2e/` directory. It uses the mock-server with 4 parallel workers | 380 tests |
@@ -2328,9 +2328,9 @@ a second request to the registry for a verdict that gates nothing.
 - bcrypt hashes each password, with a cost factor of 12. bcrypt reads at most 72 bytes of its
   input, thus the server first pre-hashes the password with HMAC-SHA-256 under a fixed key and
   gives bcrypt the 44-character base64 result (`server/src/common/utils/password-hash.ts`). Every
-  character of a password up to 128 counts, in any script. The column `password_hash_version` tells
-  a pre-hashed row (2) from a row written before this change (1). A version 1 row still verifies
-  over the raw value, and a correct sign-in or step-up rewrites it to version 2 in the same request.
+  character of a password up to 128 counts, in any script. The column `password_hash_version` records
+  the format (2, pre-hashed), and a hash of any other version never matches. The rows of the old
+  format (1, bcrypt over the raw value) lost their password in a migration and use "forgot password".
 - **Account lockout** starts after 5 failed logins. The cooldown is 15 minutes. An open lock answers
   the 423 countdown before the password is checked, so a locked account takes no more guesses. Each
   attempt takes its slot before the check, so a concurrent burst gets at most 5 checks. A password

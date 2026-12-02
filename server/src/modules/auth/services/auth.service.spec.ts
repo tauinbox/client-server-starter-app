@@ -7,10 +7,7 @@ import { HttpException, HttpStatus, Logger } from '@nestjs/common';
 import { DataSource, IsNull } from 'typeorm';
 import { instanceToPlain } from 'class-transformer';
 import bcrypt from 'bcrypt';
-import {
-  PasswordHashVersion,
-  prehashPassword
-} from '../../../common/utils/password-hash';
+import { prehashPassword } from '../../../common/utils/password-hash';
 import { AuthService } from './auth.service';
 import { User } from '../../users/entities/user.entity';
 import { UsersService } from '../../users/services/users.service';
@@ -89,7 +86,6 @@ describe('AuthService', () => {
     create: jest.Mock;
     incrementFailedAttemptsAndLockIfNeeded: jest.Mock;
     resetLoginAttempts: jest.Mock;
-    upgradePasswordHash: jest.Mock;
     setEmailVerificationToken: jest.Mock;
     findByEmailVerificationToken: jest.Mock;
     markEmailVerified: jest.Mock;
@@ -236,7 +232,6 @@ describe('AuthService', () => {
         lockedUntil: null
       }),
       resetLoginAttempts: jest.fn().mockResolvedValue(undefined),
-      upgradePasswordHash: jest.fn().mockResolvedValue(null),
       setEmailVerificationToken: jest.fn().mockResolvedValue(true),
       findByEmailVerificationToken: jest.fn(),
       markEmailVerified: jest.fn().mockResolvedValue(true),
@@ -438,7 +433,7 @@ describe('AuthService', () => {
   });
 
   describe('validateUser', () => {
-    it('compares the pre-hash for a current row and leaves it as it is', async () => {
+    it('compares the pre-hash of the password', async () => {
       mockUsersService.findByEmail.mockResolvedValue(mockUser);
       const compare = jest
         .spyOn(bcrypt, 'compare')
@@ -450,40 +445,21 @@ describe('AuthService', () => {
         prehashPassword('Password1'),
         mockUser.password
       );
-      expect(mockUsersService.upgradePasswordHash).not.toHaveBeenCalled();
     });
 
-    it('upgrades a legacy row after a correct password', async () => {
-      const legacyUser = {
-        ...mockUser,
-        passwordHashVersion: PasswordHashVersion.LEGACY
-      };
-
-      mockUsersService.findByEmail.mockResolvedValue(legacyUser);
-      const compare = jest
-        .spyOn(bcrypt, 'compare')
-        .mockResolvedValue(true as never);
-
-      await service.validateUser('test@example.com', 'Password1');
-
-      expect(compare).toHaveBeenCalledWith('Password1', mockUser.password);
-      expect(mockUsersService.upgradePasswordHash).toHaveBeenCalledWith(
-        legacyUser,
-        'Password1'
-      );
-    });
-
-    it('does not upgrade a legacy row after a wrong password', async () => {
+    it('refuses a row of another hash version although bcrypt matches', async () => {
       mockUsersService.findByEmail.mockResolvedValue({
         ...mockUser,
-        passwordHashVersion: PasswordHashVersion.LEGACY
+        passwordHashVersion: 1
       });
-      jest.spyOn(bcrypt, 'compare').mockResolvedValue(false as never);
+      jest.spyOn(bcrypt, 'compare').mockResolvedValue(true as never);
 
       await expect(
-        service.validateUser('test@example.com', 'wrong')
-      ).rejects.toThrow(HttpException);
-      expect(mockUsersService.upgradePasswordHash).not.toHaveBeenCalled();
+        service.validateUser('test@example.com', 'Password1')
+      ).rejects.toMatchObject({
+        response: { errorKey: ErrorKeys.AUTH.INVALID_CREDENTIALS }
+      });
+      expect(mockUsersService.resetLoginAttempts).not.toHaveBeenCalled();
     });
 
     it('should return the User entity when credentials are valid', async () => {
@@ -2643,62 +2619,21 @@ describe('AuthService', () => {
   });
 
   describe('assertStepUpForUser', () => {
-    it('returns the hash that the upgrade wrote, so a write keyed on it matches', async () => {
+    it('refuses a current password whose row names another hash version', async () => {
       mockUsersService.findOne.mockResolvedValue({
         ...mockUser,
-        passwordHashVersion: PasswordHashVersion.LEGACY
+        passwordHashVersion: 1
       });
       jest.spyOn(bcrypt, 'compare').mockResolvedValue(true as never);
-      mockUsersService.upgradePasswordHash.mockResolvedValueOnce({
-        password: 'upgraded-hash',
-        passwordHashVersion: PasswordHashVersion.PREHASHED
-      });
 
       await expect(
         service.assertStepUpForUser(mockUser.id, {
           currentPassword: 'CurrentPass1',
           operation: STEP_UP_OPERATION.PASSWORD_SET
         })
-      ).resolves.toMatchObject({
-        password: 'upgraded-hash',
-        passwordHashVersion: PasswordHashVersion.PREHASHED
+      ).rejects.toMatchObject({
+        response: { errorKey: ErrorKeys.AUTH.INVALID_CURRENT_PASSWORD }
       });
-    });
-
-    it('keeps the verified hash when the upgrade lost to a password change', async () => {
-      mockUsersService.findOne.mockResolvedValue({
-        ...mockUser,
-        passwordHashVersion: PasswordHashVersion.LEGACY
-      });
-      jest.spyOn(bcrypt, 'compare').mockResolvedValue(true as never);
-      mockUsersService.upgradePasswordHash.mockResolvedValueOnce(null);
-
-      await expect(
-        service.assertStepUpForUser(mockUser.id, {
-          currentPassword: 'CurrentPass1',
-          operation: STEP_UP_OPERATION.PASSWORD_SET
-        })
-      ).resolves.toMatchObject({ password: mockUser.password });
-    });
-
-    it('upgrades a legacy row after a correct current password', async () => {
-      const legacyUser = {
-        ...mockUser,
-        passwordHashVersion: PasswordHashVersion.LEGACY
-      };
-
-      mockUsersService.findOne.mockResolvedValue(legacyUser);
-      jest.spyOn(bcrypt, 'compare').mockResolvedValue(true as never);
-
-      await service.assertStepUpForUser(mockUser.id, {
-        currentPassword: 'CurrentPass1',
-        operation: STEP_UP_OPERATION.PASSWORD_SET
-      });
-
-      expect(mockUsersService.upgradePasswordHash).toHaveBeenCalledWith(
-        legacyUser,
-        'CurrentPass1'
-      );
     });
 
     it('should resolve when bcrypt.compare succeeds', async () => {
@@ -2989,7 +2924,8 @@ describe('AuthService', () => {
       const user = {
         id: 'user-1',
         email: 'user@example.com',
-        password: '$2b$12$hash'
+        password: '$2b$12$hash',
+        passwordHashVersion: 2
       } as User;
 
       mockMfaService.isValidStepUpCode.mockResolvedValue({
@@ -3025,7 +2961,11 @@ describe('AuthService', () => {
 
     it('names the code when a wrong code is the only factor of an account with a password', async () => {
       const compare = jest.spyOn(bcrypt, 'compare').mockClear();
-      const user = { id: 'user-1', password: '$2b$12$hash' } as User;
+      const user = {
+        id: 'user-1',
+        password: '$2b$12$hash',
+        passwordHashVersion: 2
+      } as User;
 
       mockMfaService.isValidStepUpCode.mockResolvedValue({ kind: 'refused' });
 
@@ -3069,7 +3009,8 @@ describe('AuthService', () => {
       const user = {
         id: 'user-1',
         email: 'user@example.com',
-        password: '$2b$12$hash'
+        password: '$2b$12$hash',
+        passwordHashVersion: 2
       } as User;
 
       mockMfaService.isValidStepUpCode.mockClear();
@@ -3097,7 +3038,11 @@ describe('AuthService', () => {
 
     it('accepts a valid authenticator code in place of the password', async () => {
       const compare = jest.spyOn(bcrypt, 'compare').mockClear();
-      const user = { id: 'user-1', password: '$2b$12$hash' } as User;
+      const user = {
+        id: 'user-1',
+        password: '$2b$12$hash',
+        passwordHashVersion: 2
+      } as User;
 
       mockMfaService.isValidStepUpCode.mockResolvedValue({ kind: 'accepted' });
 
@@ -3114,7 +3059,8 @@ describe('AuthService', () => {
       const user = {
         id: 'user-1',
         email: 'user@example.com',
-        password: '$2b$12$hash'
+        password: '$2b$12$hash',
+        passwordHashVersion: 2
       } as User;
 
       // The code was wrong too, but the password that was offered and checked
@@ -3181,7 +3127,11 @@ describe('AuthService', () => {
     });
 
     it('writes no row when the caller proves itself', async () => {
-      const user = { id: 'user-1', password: '$2b$12$hash' } as User;
+      const user = {
+        id: 'user-1',
+        password: '$2b$12$hash',
+        passwordHashVersion: 2
+      } as User;
 
       mockMfaService.isValidStepUpCode.mockResolvedValue({
         kind: 'not_offered'
@@ -3202,7 +3152,8 @@ describe('AuthService', () => {
       const passwordUser = {
         id: 'user-1',
         email: 'user@example.com',
-        password: '$2b$12$hash'
+        password: '$2b$12$hash',
+        passwordHashVersion: 2
       } as User;
 
       async function guessWrong(times: number): Promise<void> {

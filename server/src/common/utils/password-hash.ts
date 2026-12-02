@@ -5,13 +5,13 @@ import { BCRYPT_SALT_ROUNDS } from '@app/shared/constants';
 /**
  * The storage format of `users.password`.
  *
- * - `LEGACY`: bcrypt over the raw password. bcrypt reads at most 72 bytes, so
- *   the tail of a longer password is not part of the credential.
  * - `PREHASHED`: bcrypt over `prehashPassword(raw)`, a 44-character value, so
  *   every character of the password counts.
+ *
+ * Value 1 was bcrypt over the raw password, which ignores the bytes after the
+ * first 72. No row holds it, and the value must not come back.
  */
 export const PasswordHashVersion = {
-  LEGACY: 1,
   PREHASHED: 2
 } as const;
 
@@ -44,19 +44,15 @@ export async function hashPassword(
 }
 
 /**
- * `upgrade` is true when a legacy hash matched. The caller then holds the
- * plaintext, which is the only moment the row can move to the current format.
+ * A hash of any other version never matches. The comparison still runs, so the
+ * answer takes the same time.
  */
 export async function verifyPassword(
   password: string,
   hash: string,
   version: number
-): Promise<{ valid: boolean; upgrade: boolean }> {
-  const legacy = version === PasswordHashVersion.LEGACY;
-  const valid = await bcrypt.compare(
-    legacy ? password : prehashPassword(password),
-    hash
-  );
+): Promise<boolean> {
+  const valid = await bcrypt.compare(prehashPassword(password), hash);
 
-  return { valid, upgrade: valid && legacy };
+  return valid && version === PasswordHashVersion.PREHASHED;
 }

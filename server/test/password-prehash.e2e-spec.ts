@@ -8,14 +8,13 @@ import { BreachedPasswordService } from '../src/modules/auth/breached-password/b
 import { User } from '../src/modules/users/entities/user.entity';
 import { UsersService } from '../src/modules/users/services/users.service';
 import { SYSTEM_ABILITY } from '../src/modules/auth/casl/app-ability';
-import {
-  PasswordHashVersion,
-  verifyPassword
-} from '../src/common/utils/password-hash';
+import { PasswordHashVersion } from '../src/common/utils/password-hash';
+import { DropLegacyPasswordHashes1796215374026 } from '../src/migrations/regional/1796215374026-drop-legacy-password-hashes';
 import { BCRYPT_SALT_ROUNDS } from '@app/shared/constants';
+import { withAdminDataSource } from './admin-data-source';
 
-// The stored format and the lazy upgrade are row state, so only a real
-// Postgres proves them.
+// The stored format and its migration are row state, so only a real Postgres
+// proves them.
 // Runs only when DB_HOST is set: CI provides Postgres, a bare local run skips.
 const runWithInfra = process.env['DB_HOST'] ? describe : describe.skip;
 
@@ -128,66 +127,57 @@ runWithInfra('Password pre-hash (e2e)', () => {
     ).resolves.toMatchObject({ id: user.id });
   }, 60000);
 
-  it('signs in against a legacy row and moves it to the current format', async () => {
+  it('removes a version 1 password, so the raw bcrypt hash no longer signs in', async () => {
     const password = 'Quartz-Meadow-77';
-    const repository = dataSource.getRepository(User);
-    // Written the way every row was written before the pre-hash: the column
-    // default marks it as a legacy row.
-    const legacy = await repository.save(
-      repository.create({
-        email: nextEmail('legacy'),
-        name: 'Prehash Legacy',
-        password: await bcrypt.hash(password, BCRYPT_SALT_ROUNDS),
-        isEmailVerified: true
-      })
+    const email = nextEmail('raw-bcrypt');
+    // The form of a row from before the pre-hash: bcrypt over the raw value.
+    const [{ id }] = await dataSource.query<Array<{ id: string }>>(
+      `INSERT INTO users (email, "name", password, password_hash_version, is_email_verified)
+       VALUES ($1, 'Prehash Raw', $2, 1, true) RETURNING id`,
+      [email, await bcrypt.hash(password, BCRYPT_SALT_ROUNDS)]
+    );
+    const current = await createVerifiedUser('kept', CYRILLIC_64);
+    const kept = await rowOf(current.id);
+
+    // The migrations run as the administrator, who owns the table.
+    await withAdminDataSource(
+      async (admin) => {
+        const runner = admin.createQueryRunner();
+
+        try {
+          await new DropLegacyPasswordHashes1796215374026().up(runner);
+        } finally {
+          await runner.release();
+        }
+      },
+      { source: 'regional' }
     );
 
-    expect((await rowOf(legacy.id)).passwordHashVersion).toBe(
-      PasswordHashVersion.LEGACY
+    const removed = await rowOf(id);
+
+    expect({
+      password: removed.password,
+      passwordHashVersion: removed.passwordHashVersion
+    }).toEqual({
+      password: null,
+      passwordHashVersion: PasswordHashVersion.PREHASHED
+    });
+    expect(await statusOf(authService.validateUser(email, password))).toBe(
+      HttpStatus.UNAUTHORIZED
     );
-
+    expect((await rowOf(current.id)).password).toBe(kept.password);
     await expect(
-      authService.validateUser(legacy.email, password)
-    ).resolves.toMatchObject({ id: legacy.id });
-
-    const upgraded = await rowOf(legacy.id);
-
-    expect(upgraded.passwordHashVersion).toBe(PasswordHashVersion.PREHASHED);
-    expect(upgraded.password).not.toBe(legacy.password);
-    expect(
-      (
-        await verifyPassword(
-          password,
-          upgraded.password ?? '',
-          upgraded.passwordHashVersion
-        )
-      ).valid
-    ).toBe(true);
-
-    // The upgraded row still signs in.
-    await expect(
-      authService.validateUser(legacy.email, password)
-    ).resolves.toMatchObject({ id: legacy.id });
+      authService.validateUser(current.email, CYRILLIC_64)
+    ).resolves.toMatchObject({ id: current.id });
   }, 60000);
 
-  it('leaves a legacy row as it is after a wrong password', async () => {
-    const repository = dataSource.getRepository(User);
-    const legacy = await repository.save(
-      repository.create({
-        email: nextEmail('legacy-wrong'),
-        name: 'Prehash Legacy',
-        password: await bcrypt.hash('Quartz-Meadow-77', BCRYPT_SALT_ROUNDS),
-        isEmailVerified: true
-      })
+  it('gives a row written with no version the current one', async () => {
+    const [{ version }] = await dataSource.query<Array<{ version: number }>>(
+      `INSERT INTO users (email, "name") VALUES ($1, 'Prehash Default')
+       RETURNING password_hash_version AS "version"`,
+      [nextEmail('default')]
     );
 
-    expect(
-      await statusOf(authService.validateUser(legacy.email, 'wrong-password'))
-    ).toBe(HttpStatus.UNAUTHORIZED);
-
-    const row = await rowOf(legacy.id);
-
-    expect(row.passwordHashVersion).toBe(PasswordHashVersion.LEGACY);
-    expect(row.password).toBe(legacy.password);
-  }, 60000);
+    expect(version).toBe(PasswordHashVersion.PREHASHED);
+  });
 });

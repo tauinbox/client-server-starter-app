@@ -1,6 +1,5 @@
 import { HttpException, HttpStatus, INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import * as bcrypt from 'bcrypt';
 import * as crypto from 'crypto';
 import { DataSource } from 'typeorm';
 import { CoreModule } from '../src/modules/core/core.module';
@@ -8,7 +7,8 @@ import { AuthService } from '../src/modules/auth/services/auth.service';
 import { User } from '../src/modules/users/entities/user.entity';
 import { UsersService } from '../src/modules/users/services/users.service';
 import { hashToken } from '../src/common/utils/hash-token';
-import { BCRYPT_SALT_ROUNDS, MAX_FAILED_ATTEMPTS } from '@app/shared/constants';
+import { hashPassword } from '../src/common/utils/password-hash';
+import { MAX_FAILED_ATTEMPTS } from '@app/shared/constants';
 
 // Both recovery paths are database state transitions - only a real Postgres
 // proves the row ends up as claimed.
@@ -45,11 +45,13 @@ runWithInfra('Lockout recovery (e2e)', () => {
     emails.push(email);
 
     const repository = dataSource.getRepository(User);
+    const { hash, version } = await hashPassword(password);
     const user = await repository.save(
       repository.create({
         email,
         name: 'Lockout Recovery',
-        password: await bcrypt.hash(password, BCRYPT_SALT_ROUNDS),
+        password: hash,
+        passwordHashVersion: version,
         isEmailVerified: true
       })
     );

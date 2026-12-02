@@ -1641,55 +1641,6 @@ describe('UsersService', () => {
     });
   });
 
-  describe('upgradePasswordHash', () => {
-    it('reports null when a password change landed first', async () => {
-      jest.spyOn(bcrypt, 'hash').mockResolvedValue('new-hashed' as never);
-      mockRepository.update.mockResolvedValueOnce({ affected: 0 });
-
-      await expect(
-        service.upgradePasswordHash(
-          { id: 'user-1', password: 'legacy-hash' },
-          'Password1'
-        )
-      ).resolves.toBeNull();
-    });
-
-    it('rewrites the row keyed on the old hash', async () => {
-      jest.spyOn(bcrypt, 'hash').mockResolvedValue('new-hashed' as never);
-      mockRepository.update.mockResolvedValueOnce({ affected: 1 });
-
-      const upgraded = await service.upgradePasswordHash(
-        { id: 'user-1', password: 'legacy-hash' },
-        'Password1'
-      );
-
-      expect(bcrypt.hash).toHaveBeenCalledWith(
-        prehashPassword('Password1'),
-        BCRYPT_SALT_ROUNDS
-      );
-      expect(mockRepository.update).toHaveBeenCalledWith(
-        { id: 'user-1', password: 'legacy-hash' },
-        {
-          password: 'new-hashed',
-          passwordHashVersion: PasswordHashVersion.PREHASHED
-        }
-      );
-      expect(upgraded).toEqual({
-        password: 'new-hashed',
-        passwordHashVersion: PasswordHashVersion.PREHASHED
-      });
-    });
-
-    it('does nothing for an account without a password', async () => {
-      await service.upgradePasswordHash(
-        { id: 'user-1', password: null },
-        'Password1'
-      );
-
-      expect(mockRepository.update).not.toHaveBeenCalled();
-    });
-  });
-
   describe('setEmailVerificationToken', () => {
     it('keys the write on the address it mails to', async () => {
       const expiresAt = new Date('2025-06-01');

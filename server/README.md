@@ -3132,9 +3132,8 @@ The import covers:
   list for the same value. Every password field, one that sets a password and one that
   verifies it, caps at `MAX_PASSWORD_LENGTH`, which is 128 characters. The byte count does not
   matter: `src/common/utils/password-hash.ts` pre-hashes the value with HMAC-SHA-256 before bcrypt,
-  so bcrypt always reads a 44-character input. `users.password_hash_version` records the format; a
-  version 1 row (bcrypt over the raw value) moves to version 2 on its next correct sign-in or
-  step-up.
+  so bcrypt always reads a 44-character input. `users.password_hash_version` records the format; only
+  version 2 matches, and a migration removed each version 1 password (bcrypt over the raw value).
 
   Note that `PERMISSIONS` and `Permission` are gone. The code uses a typed `[Actions, Subjects]`
   tuple instead.

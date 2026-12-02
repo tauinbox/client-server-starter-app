@@ -210,13 +210,11 @@ runWithInfra('A reset link dies with an ownership change (e2e)', () => {
       .getOneOrFail();
 
     expect(
-      (
-        await verifyPassword(
-          ownerPassword,
-          after.password ?? '',
-          after.passwordHashVersion
-        )
-      ).valid
+      await verifyPassword(
+        ownerPassword,
+        after.password ?? '',
+        after.passwordHashVersion
+      )
     ).toBe(true);
   }, 60000);
 });
