@@ -10,6 +10,12 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+# With no shell set, GitHub runs "bash -e" with no pipefail, and
+# "cmd | tee log" then hides a failed cmd.
+defaults:
+  run:
+    shell: bash
+
 jobs:
   # Every job carries an explicit timeout-minutes. Without one a job inherits
   # the 6-hour default, so a hang — the browser-install stall guarded below was
