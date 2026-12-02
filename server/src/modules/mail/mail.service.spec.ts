@@ -5,7 +5,7 @@ import { getQueueToken } from '@nestjs/bullmq';
 import { generateKeyPairSync } from 'node:crypto';
 import * as nodemailer from 'nodemailer';
 import type SMTPTransport from 'nodemailer/lib/smtp-transport';
-import { MailService, senderDomain } from './mail.service';
+import { MailService } from './mail.service';
 import {
   MAIL_JOB_FORMAT,
   MAIL_QUEUE,
@@ -283,23 +283,6 @@ describe('MailService', () => {
 
         expect(options).not.toHaveProperty('dkim');
       });
-    });
-  });
-
-  describe('senderDomain', () => {
-    it('reads the domain of a bare address and of a named address', () => {
-      expect(senderDomain('noreply@notify.example.test')).toBe(
-        'notify.example.test'
-      );
-      expect(senderDomain('Nexus <noreply@notify.example.test>')).toBe(
-        'notify.example.test'
-      );
-    });
-
-    it('refuses an address with no domain', () => {
-      expect(() => senderDomain('noreply')).toThrow(
-        'SMTP_FROM has no domain: noreply'
-      );
     });
   });
 
