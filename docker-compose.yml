@@ -149,6 +149,7 @@ services:
         condition: service_started
     networks:
       default:
+      mail:
       # `proxy` lets the host Caddy reverse-proxy reach this service by name
       # (Caddyfile: `/api/* -> server:3000`). Without it a recreate drops the
       # container from the proxy network and Caddy returns 502. Compose also
@@ -174,9 +175,9 @@ services:
   # with DKIM (SMTP_DKIM_* secrets), so the relay holds no key and does not
   # sign. It accepts only the sender domain MAIL_DOMAIN, which
   # scripts/sync-prod-env.sh takes from SMTP_FROM; without it the relay refuses
-  # every sender. No `ports:` and no proxy network: only the containers of this
-  # cell reach it, and the default POSTFIX_mynetworks admits private ranges
-  # only.
+  # every sender. No `ports:`, and only the `mail` network, which only the
+  # server joins: another container of the cell (nginx, Grafana) cannot send
+  # through it, so no unsigned mail leaves with the SPF of the host.
   mail:
     image: boky/postfix:5.2.1-alpine
     environment:
@@ -188,6 +189,8 @@ services:
     volumes:
       # Mail that an MX defers waits here, so a restart keeps the queue.
       - mail_spool:/var/spool/postfix
+    networks:
+      - mail
     # The image has its own healthcheck (/scripts/healthcheck.sh).
     mem_limit: 64m
     cap_drop:
@@ -333,6 +336,10 @@ services:
     restart: unless-stopped
 
 networks:
+  # The server and the mail relay only. Not internal: the relay needs egress
+  # to port 25 of each MX. Compose prefixes the name with the project, so each
+  # cell has its own.
+  mail:
   # The intl cell keeps `shared-network`; another cell gets `nexus-<region>-proxy`,
   # so the containers of two cells never share a network. The proxy joins both.
   proxy:
