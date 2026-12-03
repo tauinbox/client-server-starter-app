@@ -56,7 +56,6 @@ import { API_REGION_HTTP_CONTEXT_TOKEN } from '@core/context-tokens/api-region';
 import { OAuthIntentService } from './oauth-intent.service';
 import { TokenService } from './token.service';
 import { IdleTimeoutService } from './idle-timeout.service';
-import { LocalStorageService } from '@core/services/local-storage.service';
 import { NotificationsService } from '@core/services/notifications.service';
 import { NotifyService } from '@core/services/notify.service';
 import { FeatureFlagsStore } from '@features/feature-flags/store/feature-flags.store';
@@ -65,8 +64,6 @@ import { EntitlementsStore } from '@features/billing/store/entitlements.store';
 // A flag change, a role permission change and a deploy reach many connected
 // clients at once; a random wait up to this bound spreads their reloads.
 const STREAM_RELOAD_JITTER_MS = 5000;
-
-const LEGACY_RBAC_METADATA_KEY = 'rbac_metadata';
 
 // A request that the pool of another region than the session serves: a
 // mailed link, a registration.
@@ -83,7 +80,6 @@ export class AuthService {
   readonly #authStore = inject(AuthStore);
   readonly #tokenService = inject(TokenService);
   readonly #idleTimeout = inject(IdleTimeoutService);
-  readonly #storage = inject(LocalStorageService);
   readonly #notificationsService = inject(NotificationsService);
   readonly #notify = inject(NotifyService);
   readonly #featureFlagsStore = inject(FeatureFlagsStore);
@@ -453,8 +449,6 @@ export class AuthService {
     this.#idleTimeout.stop();
     this.#notificationsService.disconnect();
     this.#authStore.clearSession();
-    // A browser that ran an older release still holds this cache.
-    this.#storage.removeItem(LEGACY_RBAC_METADATA_KEY);
     this.#featureFlagsStore.clear();
     this.#entitlementsStore.clear();
   }

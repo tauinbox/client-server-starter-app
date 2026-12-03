@@ -29,8 +29,6 @@ import { LoginComponent } from '../components/login/login.component';
 import { REGION_CONFIG_API_V1 } from '@core/services/region-config.service';
 import { TranslocoTestingModuleWithLangs } from '../../../../test-utils/transloco-testing';
 
-// An older release cached the resource catalog under this key.
-const LEGACY_RBAC_CACHE_KEY = 'rbac_metadata';
 const FEATURE_FLAGS_URL = '/api/v1/feature-flags';
 const ENTITLEMENTS_URL = '/api/v1/billing/entitlements';
 
@@ -48,10 +46,6 @@ const cachedUser: UserResponse = {
   createdAt: '2024-01-01T00:00:00.000Z',
   updatedAt: '2024-01-01T00:00:00.000Z',
   deletedAt: null
-};
-
-const legacyCatalog = {
-  resources: [{ id: 'res-1', name: 'users', subject: 'User' }]
 };
 
 function createExpiredAuthResponse(): AuthResponse {
@@ -100,7 +94,6 @@ describe('session teardown', () => {
   };
 
   beforeEach(() => {
-    localStorage.setItem(LEGACY_RBAC_CACHE_KEY, JSON.stringify(legacyCatalog));
     localStorage.setItem(AUTH_USER_KEY, JSON.stringify(cachedUser));
 
     notificationsServiceMock = {
@@ -128,7 +121,6 @@ describe('session teardown', () => {
   });
 
   afterEach(() => {
-    localStorage.removeItem(LEGACY_RBAC_CACHE_KEY);
     localStorage.removeItem(AUTH_USER_KEY);
     httpMock.verify();
     TestBed.resetTestingModule();
@@ -151,7 +143,7 @@ describe('session teardown', () => {
     return { featureFlagsStore, entitlementsStore };
   }
 
-  it('forceLogout clears the legacy RBAC catalog, the flags and the entitlements', async () => {
+  it('forceLogout clears the persisted user, the flags and the entitlements', async () => {
     // The app initializer constructs AuthService on every boot, which is what
     // subscribes the teardown to TokenService.
     TestBed.inject(AuthService);
@@ -163,7 +155,6 @@ describe('session teardown', () => {
 
     tokenService.forceLogout();
 
-    expect(localStorage.getItem(LEGACY_RBAC_CACHE_KEY)).toBeNull();
     expect(localStorage.getItem(AUTH_USER_KEY)).toBeNull();
     expect(featureFlagsStore.isEnabled('beta')()).toBe(false);
     expect(entitlementsStore.planKey()).toBeNull();
@@ -183,7 +174,6 @@ describe('session teardown', () => {
 
     httpMock.expectNone(AuthApiEnum.Logout);
     expect(localStorage.getItem(AUTH_USER_KEY)).toBeNull();
-    expect(localStorage.getItem(LEGACY_RBAC_CACHE_KEY)).toBeNull();
     expect(featureFlagsStore.isEnabled('beta')()).toBe(false);
     expect(entitlementsStore.planKey()).toBeNull();
   });
@@ -216,7 +206,7 @@ describe('session teardown', () => {
     ).toHaveLength(1);
   });
 
-  it('the expired session a guarded navigation finds clears the legacy RBAC catalog', async () => {
+  it('the expired session a guarded navigation finds clears the session state', async () => {
     const authService = TestBed.inject(AuthService);
     const authStore = TestBed.inject(AuthStore);
     const router = TestBed.inject(Router);
@@ -235,7 +225,6 @@ describe('session teardown', () => {
 
     expect(String(await settled)).toBe('/login?returnUrl=%2Fusers');
     expect(localStorage.getItem(AUTH_USER_KEY)).toBeNull();
-    expect(localStorage.getItem(LEGACY_RBAC_CACHE_KEY)).toBeNull();
     expect(featureFlagsStore.isEnabled('beta')()).toBe(false);
     expect(entitlementsStore.planKey()).toBeNull();
     expect(notificationsServiceMock.disconnect).toHaveBeenCalled();
@@ -265,7 +254,6 @@ describe('session teardown', () => {
 
     expect(await settled).toBe(true);
     expect(localStorage.getItem(AUTH_USER_KEY)).toBeNull();
-    expect(localStorage.getItem(LEGACY_RBAC_CACHE_KEY)).toBeNull();
     expect(featureFlagsStore.isEnabled('beta')()).toBe(false);
     expect(entitlementsStore.planKey()).toBeNull();
     expect(notificationsServiceMock.disconnect).toHaveBeenCalled();
@@ -293,7 +281,6 @@ describe('session teardown', () => {
       localStorage.removeItem(AUTH_USER_KEY);
       dispatchStorageEvent({ key: AUTH_USER_KEY, newValue: null });
 
-      expect(localStorage.getItem(LEGACY_RBAC_CACHE_KEY)).toBeNull();
       expect(featureFlagsStore.isEnabled('beta')()).toBe(false);
       expect(entitlementsStore.planKey()).toBeNull();
       expect(notificationsServiceMock.disconnect).toHaveBeenCalled();
@@ -330,7 +317,7 @@ describe('session teardown', () => {
       const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
       const { featureFlagsStore } = await loadCaches();
 
-      dispatchStorageEvent({ key: LEGACY_RBAC_CACHE_KEY, newValue: null });
+      dispatchStorageEvent({ key: 'unrelated_key', newValue: null });
 
       expect(featureFlagsStore.isEnabled('beta')()).toBe(true);
       expect(navigate).not.toHaveBeenCalled();
