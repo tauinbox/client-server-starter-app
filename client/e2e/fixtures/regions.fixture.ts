@@ -233,10 +233,10 @@ export async function signInOnRegionHost(
 }
 
 /**
- * Opens or closes the region in the registry of one instance. Each pool reads
- * the one registry through its settings replica, but each mock instance keeps
- * a store of its own: a test whose client reads the registry of a region host
- * opens the region there too.
+ * Opens or closes the region on the home instance, through the admin route.
+ * Only the home pool writes settings; another instance refuses the route, so
+ * a test whose client reads the registry of a region host copies the status
+ * there with `replicateRegionStatus`.
  */
 export async function setPublic(
   homeUrl: string,
@@ -260,6 +260,24 @@ export async function setPublic(
       Authorization: `Bearer ${token}`
     },
     body: JSON.stringify({ public: isPublic })
+  });
+
+  expect(res.status).toBe(200);
+}
+
+/**
+ * Puts the public status of a region into the registry of the instance of
+ * another region. Each pool reads the one registry through its settings
+ * replica, but each mock instance keeps a store of its own.
+ */
+export async function replicateRegionStatus(
+  instanceUrl: string,
+  { region, isPublic }: { region: DataRegion; isPublic: boolean }
+): Promise<void> {
+  const res = await fetch(`${instanceUrl}/__control/region-registry`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ region, public: isPublic })
   });
 
   expect(res.status).toBe(200);
