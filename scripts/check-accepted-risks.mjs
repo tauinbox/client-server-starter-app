@@ -269,6 +269,10 @@ function selfTest() {
     'an unknown field': sampleRisk({ note: 'x' }),
     'a non-GHSA id': sampleRisk({ id: 'CVE-2026-112366' }),
     'a bad alias': sampleRisk({ aliases: ['nope'] }),
+    'a package that is not a package name': sampleRisk({
+      package: 'a & b',
+      affected: ['a & b']
+    }),
     'a range as the version': sampleRisk({ version: '^4.0.7' }),
     'an unknown workspace': sampleRisk({ workspaces: ['docs'] }),
     'a duplicated workspace': sampleRisk({ workspaces: ['server', 'server'] }),

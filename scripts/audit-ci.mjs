@@ -3,7 +3,6 @@
 // retries POST, so one 5xx from the registry fails the gate and fetch-retries
 // cannot help. Retry that case only - a real finding must fail immediately.
 // Accepted risks pass only as accepted-risks.mjs decides.
-import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -12,6 +11,7 @@ import {
   judgeAudit,
   readAuditReport,
   readRegistry,
+  spawnNpm,
   todayUtc
 } from './accepted-risks.mjs';
 
@@ -24,20 +24,9 @@ const ENDPOINT_ERROR = 'audit endpoint returned an error';
 const MAX_ATTEMPTS = 3;
 const RETRY_DELAY_MS = 15_000;
 
-// Node refuses to spawn npm.cmd without a shell, so Windows needs shell: true.
-const isWindows = process.platform === 'win32';
-
-function npm(args) {
-  return spawnSync('npm', args, {
-    encoding: 'utf8',
-    shell: isWindows,
-    maxBuffer: 64 * 1024 * 1024
-  });
-}
-
 async function runAudit() {
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-    const result = npm(AUDIT_ARGS);
+    const result = spawnNpm(AUDIT_ARGS);
 
     if (result.error) {
       console.error(`Failed to run npm audit: ${result.error.message}`);
@@ -73,7 +62,7 @@ function latestVersions(packages) {
   const latest = {};
 
   for (const name of packages) {
-    const result = npm(['view', name, 'dist-tags.latest']);
+    const result = spawnNpm(['view', name, 'dist-tags.latest']);
 
     if (result.status !== 0) {
       process.stderr.write(result.stderr);
