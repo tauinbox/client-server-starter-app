@@ -546,6 +546,26 @@ runWithInfra('Request scenarios (e2e)', () => {
     resourceName?: string;
   }
 
+  /** The `oauth_signup` cookie of a callback for an identity that no account holds. */
+  async function signupCookie(
+    ctx: Context,
+    { emailVerified }: { emailVerified: boolean }
+  ): Promise<void> {
+    oauthProfile = {
+      provider: 'google',
+      providerId: `google-${randomBytes(6).toString('hex')}`,
+      email: ctx.values.$newEmail!,
+      name: 'Scenario Owner',
+      emailVerified
+    };
+    const res = await request(http())
+      .get('/api/v1/auth/oauth/google/callback')
+      .expect(302);
+
+    oauthProfile = undefined;
+    ctx.cookies.push(cookieOf(res, oauthSignupCookieName));
+  }
+
   const actorState = (state: AccountState) => async (ctx: Context) => {
     await ACCOUNT_STATE_SETUP[state](app, ctx.actor!.user.id);
   };
@@ -624,21 +644,9 @@ runWithInfra('Request scenarios (e2e)', () => {
       oauthProfile = undefined;
       ctx.cookies.push(cookieOf(res, oauthDataCookieName));
     },
-    'oauth-signup': async (ctx) => {
-      oauthProfile = {
-        provider: 'google',
-        providerId: `google-${randomBytes(6).toString('hex')}`,
-        email: ctx.values.$newEmail!,
-        name: 'Scenario Owner',
-        emailVerified: true
-      };
-      const res = await request(http())
-        .get('/api/v1/auth/oauth/google/callback')
-        .expect(302);
-
-      oauthProfile = undefined;
-      ctx.cookies.push(cookieOf(res, oauthSignupCookieName));
-    },
+    'oauth-signup': (ctx) => signupCookie(ctx, { emailVerified: true }),
+    'oauth-signup-unverified': (ctx) =>
+      signupCookie(ctx, { emailVerified: false }),
     'step-up-code-failures': async (ctx) => {
       const user = await dataSource
         .getRepository(User)

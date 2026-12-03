@@ -182,7 +182,9 @@ describe('OAuthResidenceComponent', () => {
   it.each([
     [ErrorKeys.AUTH.MISSING_OAUTH_DATA, 401, OAUTH_ERROR.AUTH_FAILED],
     [ErrorKeys.AUTH.INVALID_OAUTH_DATA, 401, OAUTH_ERROR.AUTH_FAILED],
-    [ErrorKeys.USERS.EMAIL_EXISTS, 409, OAUTH_ERROR.EMAIL_ALREADY_REGISTERED]
+    [ErrorKeys.USERS.EMAIL_EXISTS, 409, OAUTH_ERROR.EMAIL_ALREADY_REGISTERED],
+    // The account exists; the sign-in waits for the link of the mail.
+    [ErrorKeys.AUTH.EMAIL_NOT_VERIFIED, 403, OAUTH_ERROR.EMAIL_NOT_VERIFIED]
   ])('restarts at /login on %s', async (errorKey, status, reason) => {
     authServiceMock.completeOAuthSignup.mockReturnValue(
       throwError(() => refusal(errorKey, status))

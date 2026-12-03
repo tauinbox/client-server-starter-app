@@ -319,4 +319,28 @@ runWithInfra('Sign-in state matrix of the provider callback (e2e)', () => {
     async (_flow, _state, matrixCase) => run(matrixCase),
     30000
   );
+
+  // The gate of the password sign-in: a provider that does not assert the
+  // address leaves the account unverified, so the callback refuses it.
+  it('refuses the sign-in of an unverified account when the provider asserts nothing', async () => {
+    const user = await createAccount('sign-in');
+
+    await ACCOUNT_STATE_SETUP['unverified-actor'](app, user.id);
+    profile = { ...profile, emailVerified: false };
+
+    const { location, rows } = await callback(undefined, user);
+
+    expect(location).toMatch(/\/login\?oauth_error=email_not_verified$/);
+    expect(rows).toEqual([
+      {
+        action: AuditAction.USER_LOGIN_FAILURE,
+        reason: 'email_not_verified',
+        target: 'actor'
+      }
+    ]);
+    expect(
+      (await dataSource.getRepository(User).findOneByOrFail({ id: user.id }))
+        .isEmailVerified
+    ).toBe(false);
+  }, 30000);
 });

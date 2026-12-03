@@ -387,6 +387,26 @@ router.post('/signup', (req, res) => {
   });
   pushUserCrudEvent('created', user.id);
 
+  if (!user.isEmailVerified) {
+    logAudit('USER_LOGIN_FAILURE', {
+      targetId: user.id,
+      targetType: 'User',
+      details: {
+        method: 'oauth',
+        provider: profile.provider,
+        reason: OAUTH_ERROR.EMAIL_NOT_VERIFIED
+      },
+      ip: req.ip
+    });
+    sendError(
+      res,
+      ErrorKeys.AUTH.EMAIL_NOT_VERIFIED,
+      'Please verify your email address before logging in'
+    );
+
+    return;
+  }
+
   res.status(201);
   completeSignIn({ req, res }, user, {
     method: 'oauth',

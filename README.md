@@ -53,9 +53,12 @@ management and theming.
   is complete.
 
   An OAuth user becomes verified only when the provider asserts `email_verified=true` for that same
-  address. Google and Facebook do this. The rule applies at the creation of the account and at each
-  later login. If the provider does not assert it, the server sends a verification email. The flag
-  then stays false until the user opens the link.
+  address. Google does this; Facebook and VK never do. The rule applies at the creation of the
+  account and at each later login. If the provider does not assert it, the server sends a
+  verification email. The flag then stays false until the user opens the link, and until then the
+  provider sign-in is refused as the password sign-in is: the callback redirects to
+  `/login?oauth_error=email_not_verified`, and `POST /auth/oauth/signup` creates the account but
+  answers 403 `errors.auth.emailNotVerified` with no session.
 
   An administrator email change through `PATCH /api/v1/users/:id` sets `isEmailVerified` to false. It
   makes a new hashed verification token and sends a new verification email. The server enforces the
@@ -2254,11 +2257,11 @@ activates the git hooks through the `prepare` script.
 
 | Type | Tool | Scope | Status |
 |------|------|-------|--------|
-| Server unit tests | Jest | A `*.spec.ts` file beside its source file | 3549 tests pass |
-| Server E2E tests | Jest | A separate configuration in `test/` | 1143 tests. The database settings and the mail settings come from the environment first, and from `.env` for the rest. The mail suite skips until `SMTP_HOST` points at a sink, the Redis suites skip without `REDIS_URL`, and the full-Redis suite skips without `REDIS_FULL_URL`. With Postgres and a mail sink and no Redis (the main CI run), 1064 pass and 79 skip. CI then runs the Redis suites and the mail suite with Redis: 101 pass and none skip. `production-boot.e2e-spec.ts` (main run), `two-node.e2e-spec.ts` and `region-topology.e2e-spec.ts` (Redis run) start processes of the built server, so `npm run build` comes first. `region-topology.e2e-spec.ts` creates its own databases and starts one pool of two nodes for each region. It skips without `E2E_SETTINGS_PORT`, the second Postgres of the settings primary, and without `SMTP_HOST` |
-| Client unit tests | Vitest | A `*.spec.ts` file beside its source file. The runner options are in `client/vitest-base.config.mjs` | 1927 tests pass |
+| Server unit tests | Jest | A `*.spec.ts` file beside its source file | 3553 tests pass |
+| Server E2E tests | Jest | A separate configuration in `test/` | 1145 tests. The database settings and the mail settings come from the environment first, and from `.env` for the rest. The mail suite skips until `SMTP_HOST` points at a sink, the Redis suites skip without `REDIS_URL`, and the full-Redis suite skips without `REDIS_FULL_URL`. With Postgres and a mail sink and no Redis (the main CI run), 1064 pass and 79 skip. CI then runs the Redis suites and the mail suite with Redis: 101 pass and none skip. `production-boot.e2e-spec.ts` (main run), `two-node.e2e-spec.ts` and `region-topology.e2e-spec.ts` (Redis run) start processes of the built server, so `npm run build` comes first. `region-topology.e2e-spec.ts` creates its own databases and starts one pool of two nodes for each region. It skips without `E2E_SETTINGS_PORT`, the second Postgres of the settings primary, and without `SMTP_HOST` |
+| Client unit tests | Vitest | A `*.spec.ts` file beside its source file. The runner options are in `client/vitest-base.config.mjs` | 1929 tests pass |
 | Client E2E tests | Playwright | The `e2e/` directory. It uses the mock-server with 4 parallel workers | 380 tests |
-| Mock server | Express | The `mock-server/` directory. It gives a full API simulation with RBAC support. The parity specs in `src/__tests__/` assert that its answers agree with the server | 1552 tests pass |
+| Mock server | Express | The `mock-server/` directory. It gives a full API simulation with RBAC support. The parity specs in `src/__tests__/` assert that its answers agree with the server | 1553 tests pass |
 
 ## CI/CD
 

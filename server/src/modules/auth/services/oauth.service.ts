@@ -84,6 +84,15 @@ export class OAuthService {
       return { signupProfile: await this.signupProfile(profile) };
     }
 
+    // The gate of the password sign-in. After the upgrade above, so a provider
+    // that asserts this address clears it.
+    if (!user.isEmailVerified) {
+      throw new OAuthAuthenticationFailedException(
+        OAUTH_ERROR.EMAIL_NOT_VERIFIED,
+        { accountId: user.id }
+      );
+    }
+
     if (user.totpEnabledAt) {
       return {
         mfaRequired: true,

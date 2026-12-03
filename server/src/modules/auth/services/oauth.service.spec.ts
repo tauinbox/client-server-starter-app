@@ -333,7 +333,9 @@ describe('OAuthService', () => {
       });
       mockUsersService.markEmailVerified.mockResolvedValueOnce(false);
 
-      await loginExpectingUser(oauthProfile);
+      await expect(service.loginWithOAuth(oauthProfile)).rejects.toThrow(
+        OAuthAuthenticationFailedException
+      );
 
       expect(mockAuditService.logFireAndForget).not.toHaveBeenCalledWith(
         expect.objectContaining({ action: AuditAction.EMAIL_VERIFIED })
@@ -342,7 +344,7 @@ describe('OAuthService', () => {
 
     // Regression: the write was keyed on the id only, so an administrator
     // email change that landed after the read got the provider's verification
-    it('leaves a returning OAuth user unverified when the address changed after the read', async () => {
+    it('refuses a returning OAuth user whose address changed after the read', async () => {
       mockOAuthAccountService.findByProviderAndProviderId.mockResolvedValue({
         id: '1',
         provider: 'google',
@@ -355,9 +357,67 @@ describe('OAuthService', () => {
       });
       mockUsersService.markEmailVerified.mockResolvedValueOnce(false);
 
-      const result = await loginExpectingUser(oauthProfile);
+      await expect(service.loginWithOAuth(oauthProfile)).rejects.toMatchObject({
+        constructor: OAuthAuthenticationFailedException,
+        oauthError: OAUTH_ERROR.EMAIL_NOT_VERIFIED,
+        accountId: 'oauth-user-1'
+      });
+    });
 
-      expect(result.isEmailVerified).toBe(false);
+    // The gate of the password sign-in: a provider that asserts nothing (VK,
+    // Facebook) does not sign in an account whose address nobody proved.
+    it('refuses a linked Facebook account whose address is not verified', async () => {
+      mockOAuthAccountService.findByProviderAndProviderId.mockResolvedValue({
+        id: '1',
+        provider: 'facebook',
+        providerId: 'fb-123',
+        userId: 'oauth-user-1'
+      });
+      mockUsersService.findById.mockResolvedValue({
+        ...oauthUser,
+        isEmailVerified: false
+      });
+
+      await expect(
+        service.loginWithOAuth({
+          ...oauthProfile,
+          provider: 'facebook',
+          providerId: 'fb-123',
+          emailVerified: false
+        })
+      ).rejects.toMatchObject({
+        constructor: OAuthAuthenticationFailedException,
+        oauthError: OAUTH_ERROR.EMAIL_NOT_VERIFIED,
+        accountId: 'oauth-user-1'
+      });
+    });
+
+    // Before the challenge: a second factor does not replace the proof of
+    // the address.
+    it('refuses an unverified account that carries a second factor before the challenge', async () => {
+      mockOAuthAccountService.findByProviderAndProviderId.mockResolvedValue({
+        id: '1',
+        provider: 'facebook',
+        providerId: 'fb-123',
+        userId: 'oauth-user-1'
+      });
+      mockUsersService.findById.mockResolvedValue({
+        ...oauthUser,
+        isEmailVerified: false,
+        totpEnabledAt: new Date()
+      });
+
+      await expect(
+        service.loginWithOAuth({
+          ...oauthProfile,
+          provider: 'facebook',
+          providerId: 'fb-123',
+          emailVerified: false
+        })
+      ).rejects.toMatchObject({
+        oauthError: OAUTH_ERROR.EMAIL_NOT_VERIFIED
+      });
+      expect(mockMfaService.issuePendingToken).not.toHaveBeenCalled();
     });
 
     it('should not verify a returning OAuth user when the provider asserts nothing', async () => {
@@ -374,15 +434,18 @@ describe('OAuthService', () => {
       });
       mockUsersService.findById.mockResolvedValue(unverifiedOauthUser);
 
-      const result = await loginExpectingUser({
-        ...oauthProfile,
-        provider: 'vkontakte',
-        providerId: 'vk-123',
-        emailVerified: false
+      await expect(
+        service.loginWithOAuth({
+          ...oauthProfile,
+          provider: 'vkontakte',
+          providerId: 'vk-123',
+          emailVerified: false
+        })
+      ).rejects.toMatchObject({
+        oauthError: OAUTH_ERROR.EMAIL_NOT_VERIFIED
       });
 
       expect(mockUsersService.markEmailVerified).not.toHaveBeenCalled();
-      expect(result.isEmailVerified).toBe(false);
     });
 
     it('should not verify a returning OAuth user when the provider vouches for a different address', async () => {
@@ -399,13 +462,16 @@ describe('OAuthService', () => {
       });
       mockUsersService.findById.mockResolvedValue(unverifiedOauthUser);
 
-      const result = await loginExpectingUser({
-        ...oauthProfile,
-        email: 'someone-else@example.com'
+      await expect(
+        service.loginWithOAuth({
+          ...oauthProfile,
+          email: 'someone-else@example.com'
+        })
+      ).rejects.toMatchObject({
+        oauthError: OAUTH_ERROR.EMAIL_NOT_VERIFIED
       });
 
       expect(mockUsersService.markEmailVerified).not.toHaveBeenCalled();
-      expect(result.isEmailVerified).toBe(false);
     });
 
     it('should verify a returning OAuth user whose asserted address differs only in case', async () => {
