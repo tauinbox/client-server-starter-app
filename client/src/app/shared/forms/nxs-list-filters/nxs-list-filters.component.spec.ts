@@ -73,11 +73,15 @@ describe('NxsListFiltersComponent', () => {
     await fixture.whenStable();
   }
 
-  /** Types a term and lets the debounce window pass. */
+  /**
+   * Types a term and lets the debounce window pass. The zoneless scheduler
+   * runs change detection from a timer, so the fake clock runs it too.
+   */
   async function search(term: string): Promise<void> {
     host.filters().searchModel.set({ q: term });
     fixture.detectChanges();
-    vi.advanceTimersByTime(LIST_SEARCH_DEBOUNCE_MS);
+    await vi.advanceTimersByTimeAsync(LIST_SEARCH_DEBOUNCE_MS);
+    await vi.runAllTimersAsync();
     await fixture.whenStable();
   }
 
@@ -143,7 +147,7 @@ describe('NxsListFiltersComponent', () => {
 
       host.value.set({ q: 'alpha' });
       fixture.detectChanges();
-      vi.advanceTimersByTime(LIST_SEARCH_DEBOUNCE_MS);
+      await vi.runAllTimersAsync();
       await fixture.whenStable();
 
       expect(host.filters().searchModel()).toEqual({ q: 'alpha' });

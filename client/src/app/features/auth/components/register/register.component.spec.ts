@@ -21,6 +21,7 @@ import { AuthService } from '../../services/auth.service';
 import { presetResidenceCountry } from '../../utils/residence-country';
 import { REGION_CONFIG_API_V1 } from '@core/services/region-config.service';
 import { SIGN_IN_REGION_KEY } from '../../services/sign-in-region.service';
+import { AuthApiEnum } from '../../constants/auth-api.const';
 
 const mockRegisterResponse = {
   message:
@@ -542,6 +543,11 @@ describe('RegisterComponent', () => {
 
       component.registerModel.set({ ...validForm, residenceCountry: 'RU' });
       await fixture.whenStable();
+      // The render shows the widget of the refused attempt, which reads the
+      // captcha config.
+      httpTesting
+        .expectOne(AuthApiEnum.CaptchaConfig)
+        .flush({ enabled: false, provider: null, siteKey: null });
       component.onSubmit();
       httpTesting
         .expectOne(REGION_CONFIG_API_V1)

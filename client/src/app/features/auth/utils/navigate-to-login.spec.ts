@@ -1,9 +1,9 @@
 import type { Mock } from 'vitest';
-import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Location } from '@angular/common';
 import { provideLocationMocks } from '@angular/common/testing';
 import { provideRouter, Router } from '@angular/router';
+import { provideAnyUrlRouter } from '../../../../test-utils/any-url-router';
 import {
   currentReturnUrl,
   loginUrlTree,
@@ -51,19 +51,13 @@ describe('loginUrlTree', () => {
   });
 });
 
-@Component({ template: '' })
-class BlankComponent {}
-
 describe('currentReturnUrl', () => {
   let router: Router;
   let location: Location;
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [
-        provideRouter([{ path: '**', component: BlankComponent }]),
-        provideLocationMocks()
-      ]
+      providers: [provideAnyUrlRouter(), provideLocationMocks()]
     });
     router = TestBed.inject(Router);
     location = TestBed.inject(Location);

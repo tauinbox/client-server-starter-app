@@ -695,6 +695,9 @@ describe('LoginComponent', () => {
       // Faked only from here: whenStable() above needs the real scheduler.
       vi.useFakeTimers();
       component.onSubmit();
+      // The zoneless scheduler renders from a zero-delay timer; let it run so
+      // that only a countdown timer stays in the count.
+      await vi.advanceTimersByTimeAsync(0);
     }
 
     afterEach(() => {
