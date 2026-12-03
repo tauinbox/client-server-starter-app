@@ -625,12 +625,8 @@ describe('AuthService', () => {
 
   describe('sessionCleared$ teardown', () => {
     it('clears every cached store when TokenService tears the session down', () => {
-      localStorage.setItem('rbac_metadata', '{"resources":[]}');
-
       tokenServiceMock.sessionCleared$.next();
 
-      // The cache of an older release must not outlive the session.
-      expect(localStorage.getItem('rbac_metadata')).toBeNull();
       expect(featureFlagsStoreMock.clear).toHaveBeenCalled();
       expect(entitlementsStoreMock.clear).toHaveBeenCalled();
       expect(authStoreMock.clearSession).toHaveBeenCalled();

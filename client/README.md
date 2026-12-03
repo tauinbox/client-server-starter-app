@@ -658,9 +658,7 @@ bound by `JWT_REFRESH_EXPIRATION` only. `idle-timeout.spec.ts` drives the three 
 The session teardown is one routine. `logout()` runs it on both branches.
 `TokenService.forceLogout()` reaches it through the `sessionCleared$` subject, because `TokenService`
 cannot import `AuthService`. Such an import closes a dependency cycle. Thus each exit path
-disconnects the SSE stream. It also clears the session, the feature flags and the entitlements. It
-also removes the `rbac_metadata` key, the resource catalog that an older release kept in
-`localStorage`, so that a device that ran that release does not keep it.
+disconnects the SSE stream. It also clears the session, the feature flags and the entitlements.
 
 Four exit paths never reach `logout()`: `ensureAuthenticated` and `guestGuard` after a failed
 refresh, the `catch` block in `restoreSession` (the bootstrap initializer), and `ProfileComponent` after a successful
