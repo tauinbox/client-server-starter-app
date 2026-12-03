@@ -81,8 +81,6 @@ flowchart TB
   svc_server -.->|"starts after: healthy"| svc_db
   svc_server -.->|"starts after: healthy"| svc_redis
   svc_server -.->|"starts after: started"| svc_mail
-  vol_uploads[("volume uploads<br/>created by compose")]
-  svc_server -->|"/app/server/dist/server/public/uploads"| vol_uploads
   vol_mail_spool[("volume mail_spool<br/>created by compose")]
   svc_mail -->|"/var/spool/postfix"| vol_mail_spool
   svc_client -.->|"starts after: started"| svc_server
@@ -189,7 +187,6 @@ flowchart LR
 | `server/Dockerfile` | runner | COPY | `--from=builder /app/server/dist ./server/dist` |
 | `server/Dockerfile` | runner | COPY | `--from=geoip /geoip ./server/geoip` |
 | `server/Dockerfile` | runner | ENV | `GEOIP_DB_PATH=/app/server/geoip/dbip-city-lite.mmdb` |
-| `server/Dockerfile` | runner | RUN | `mkdir -p server/dist/server/public/uploads` |
 | `server/Dockerfile` | runner | COPY | `server/docker-entrypoint.sh ./server/docker-entrypoint.sh` |
 | `server/Dockerfile` | runner | RUN | `chmod +x server/docker-entrypoint.sh` |
 | `server/Dockerfile` | runner | RUN | `chown -R node:node /app/server` |

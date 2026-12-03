@@ -44,7 +44,6 @@ COPY --from=deps /app/server/node_modules ./server/node_modules
 COPY --from=builder /app/server/dist ./server/dist
 COPY --from=geoip /geoip ./server/geoip
 ENV GEOIP_DB_PATH=/app/server/geoip/dbip-city-lite.mmdb
-RUN mkdir -p server/dist/server/public/uploads
 COPY server/docker-entrypoint.sh ./server/docker-entrypoint.sh
 RUN chmod +x server/docker-entrypoint.sh
 RUN chown -R node:node /app/server

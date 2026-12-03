@@ -198,9 +198,8 @@ src/
 │   │                       #   cache-version-counter, failed-attempt-counter,
 │   │                       #   single-use-token-ledger, redis-client,
 │   │                       #   money-column.transformer
-│   ├── validators/         # is-safe-mongo-query, permission-condition-shape,
-│   │                       #   property-is-defined
-│   └── upload/             # createDiskStorageOptions()
+│   └── validators/         # is-safe-mongo-query, permission-condition-shape,
+│                           #   property-is-defined
 └── modules/
     ├── core/               # Dynamic root module: config, cache, database, filters,
     │                       #   health, metrics, schedule
@@ -265,10 +264,6 @@ stays unspent. A proof that carries no `jti` cannot be recorded, thus it is refu
 examples of such a consumer are a NOT NULL column, a bounds check and a provider call. Thus an
 explicit `null` is a 422 and the server does not pass it on. A DTO that `PartialType` builds passes
 `{ skipNullProperties: false }` for the same reason.
-
-`common/upload/` holds `createDiskStorageOptions()`. That is a reusable factory for a multer disk
-storage. It takes the destination, the permitted extensions and the maximum file size. It validates
-the file extension and the MIME type, thus a rename attack fails.
 
 #### core
 

@@ -1042,8 +1042,7 @@ fullstack-starter-app/
 │   │   └── roles/          # RBAC: Role/Permission/RolePermission entities, RolesController, PermissionsGuard
 │   ├── src/common/
 │   │   ├── dtos/           # CursorPaginationQueryDto, CursorPaginatedResponseDto<T>, EntityCursorQueryDto
-│   │   ├── utils/          # escapeLikePattern, hashToken, withTransaction, extractAuditContext, cursor encode/decode, applyKeysetPagination
-│   │   └── upload/         # createDiskStorageOptions() - reusable multer disk storage factory; validates extension + MIME type
+│   │   └── utils/          # escapeLikePattern, hashToken, withTransaction, extractAuditContext, cursor encode/decode, applyKeysetPagination
 │   ├── src/migrations/     # TypeORM migrations
 │   └── src/seeders/        # Database seeders
 └── mock-server/            # In-memory Express server for dev/testing
@@ -1334,7 +1333,7 @@ the region:
 | Compose project | `nexus` | `nexus-ru` |
 | Env files | `.env`, `server/.env` | `cells/ru/.env`, `cells/ru/server/.env` |
 | Database volume (external) | `nexus_postgres_data_18` | `nexus-ru_postgres_data_18` |
-| Other volumes | `nexus_uploads`, ... | `nexus-ru_uploads`, ... |
+| Other volumes | `nexus_mail_spool`, ... | `nexus-ru_mail_spool`, ... |
 | Proxy network (external) | `shared-network` | `nexus-ru-proxy` |
 | Proxy aliases | `nexus-intl-server`, `-client` | `nexus-ru-server`, `-client` |
 | Client loopback port | 4200 | `CLIENT_HOST_PORT` |
@@ -1450,14 +1449,15 @@ step. The IDs are the invariants of `doc/architecture.md`, section 12.8.1.
 
 **Backup.** `scripts/cell.sh backup <region>` writes `$BACKUP_ROOT/<project>-<UTC time>/` (default
 `BACKUP_ROOT`: `$HOME/nexus-backups`): `db.dump` (`pg_dump -Fc`), `counts.txt` (the exact row count
-of each table), `uploads.tar.gz`, `manifest` and `SHA256SUMS`. A failed backup stays under a
+of each table), `manifest` and `SHA256SUMS`. A failed backup stays under a
 `.partial` name. The backup does not keep Redis (no volume), Prometheus (the metrics history starts
 again) or Grafana (the repository provisions the dashboards and the alerts). The backup holds personal
 data: keep it on a host in the jurisdiction of the cell.
 
 **Restore.** `scripts/cell.sh restore <region> <backup dir>` checks the checksums and the region of
 the backup, and refuses when the database volume or a container of the cell exists. It creates the
-containers, restores the uploads, starts the db only, restores the dump and compares the row counts.
+containers, starts the db only, restores the dump and compares the row counts. A backup from before
+2026-12-03 also holds `uploads.tar.gz`; the restore checks its checksum and ignores it.
 Then it ends every session of the dump: it deletes each `refresh_tokens` row, clears the pending
 password-reset and email-change links, and writes `JWT_MIN_IAT=<restore time>` into the server env
 file of the cell. A session that was revoked after the backup is a deleted row, so the dump would
@@ -2500,7 +2500,5 @@ a second request to the registry for a verdict that gates nothing.
   The option of `PartialType` does not cover a property that the parent class already marks with
   `@IsOptional()`. Convert such a property in the parent class.
 - The server escapes the pattern of a LIKE query. Thus a wildcard cannot do an SQL injection.
-- File upload security: the route needs authentication. The limit is 5 MB. The server uses a type
-  allowlist and sanitizes the file name.
 - CORS is configurable, and it is permissive only in the `local` environment.
 - Angular escapes a template value. Thus XSS fails.

@@ -21,14 +21,14 @@
 #
 # backup writes <BACKUP_ROOT>/<project>-<UTC time>/ (default BACKUP_ROOT:
 # $HOME/nexus-backups) with db.dump (pg_dump custom format), counts.txt (exact
-# row count of each table), uploads.tar.gz, manifest and SHA256SUMS. Redis has
+# row count of each table), manifest and SHA256SUMS. Redis has
 # no volume and holds no state to keep. Prometheus and Grafana data are not
 # kept: the repository provisions the dashboards and alerts, and the metrics
 # history starts again.
 #
 # restore works only on a host where the cell does not exist yet: it refuses
-# when the database volume or a container of the cell is present. It restores
-# the uploads, starts only the db, restores the dump and compares the row
+# when the database volume or a container of the cell is present. It starts
+# only the db, restores the dump and compares the row
 # counts. Then it ends every session and every pending reset or email-change
 # link of the dump, and sets JWT_MIN_IAT in the server env file of the cell to
 # the restore time: a session revoked after the backup is a deleted row, and
@@ -185,10 +185,6 @@ cmd_backup() {
   cell_compose "$region" exec -T db \
     pg_dump -U "$user" -d "$db" -Fc --no-owner --no-privileges > "$dir/db.dump"
 
-  log "Uploads -> $dir/uploads.tar.gz"
-  docker run --rm -v "${project}_uploads:/data:ro" --entrypoint tar "$(db_image "$region")" \
-    -C /data -czf - . > "$dir/uploads.tar.gz"
-
   {
     echo "region=$region"
     echo "project=$project"
@@ -196,7 +192,7 @@ cmd_backup() {
     echo "stopped_writers=$([ -n "$stop_writers" ] && echo yes || echo no)"
     echo "postgres=$(cell_compose "$region" exec -T db postgres --version)"
   } > "$dir/manifest"
-  (cd "$dir" && sha256sum db.dump counts.txt uploads.tar.gz manifest > SHA256SUMS)
+  (cd "$dir" && sha256sum db.dump counts.txt manifest > SHA256SUMS)
   mv "$dir" "$final"
 
   log "Backup complete: $final ($(du -sh "$final" | cut -f1))"
@@ -230,10 +226,6 @@ cmd_restore() {
 
   log "Creating the containers of cell $region (none starts)"
   cell_compose "$region" create
-
-  log "Restoring the uploads"
-  docker run --rm -i -v "${project}_uploads:/data" --entrypoint tar "$(db_image "$region")" \
-    -C /data -xzf - < "$dir/uploads.tar.gz"
 
   log "Starting the db only"
   cell_compose "$region" up -d --wait db

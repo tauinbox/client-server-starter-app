@@ -8,7 +8,6 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import compression from 'compression';
 import helmet from 'helmet';
 import { NestExpressApplication } from '@nestjs/platform-express';
-import { join } from 'path';
 import cookieParser from 'cookie-parser';
 import { ConfigService } from '@nestjs/config';
 import { corsOptions } from './cors-options';
@@ -84,7 +83,6 @@ async function bootstrap() {
     })
   );
   app.enableCors(corsOptions(app.get(RegionService).requiredOrigin));
-  app.useStaticAssets(join(__dirname, '..', 'public'));
   app.setGlobalPrefix('api', {
     exclude: [{ path: 'metrics', method: RequestMethod.GET }]
   });
