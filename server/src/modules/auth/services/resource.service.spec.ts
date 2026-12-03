@@ -84,7 +84,10 @@ describe('ResourceService', () => {
     recordCacheAccess: jest.Mock;
     recordPermissionDenied: jest.Mock;
   };
-  let settingsChangeLog: { applyPending: jest.Mock };
+  let settingsChangeLog: {
+    applyPending: jest.Mock;
+    assertWritesSettings: jest.Mock;
+  };
 
   const resource1: Resource = {
     id: 'res-1',
@@ -211,7 +214,8 @@ describe('ResourceService', () => {
     };
 
     settingsChangeLog = {
-      applyPending: jest.fn().mockResolvedValue(undefined)
+      applyPending: jest.fn().mockResolvedValue(undefined),
+      assertWritesSettings: jest.fn()
     };
 
     const module: TestingModule = await Test.createTestingModule({

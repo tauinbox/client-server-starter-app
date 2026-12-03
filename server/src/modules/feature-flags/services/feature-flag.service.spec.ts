@@ -64,7 +64,10 @@ describe('FeatureFlagService', () => {
   // write; the counts of `dataSource.transaction` stay the counts of writes.
   let dataSource: { transaction: jest.Mock; manager: { find: jest.Mock } };
   let settingsSource: { createQueryRunner: jest.Mock };
-  let settingsChangeLog: { applyPending: jest.Mock };
+  let settingsChangeLog: {
+    applyPending: jest.Mock;
+    assertWritesSettings: jest.Mock;
+  };
   let attributeRegistry: AttributeRegistryService;
   let configService: { getOrThrow: jest.Mock };
   let auditService: {
@@ -142,7 +145,8 @@ describe('FeatureFlagService', () => {
     };
     settingsSource = { createQueryRunner: jest.fn() };
     settingsChangeLog = {
-      applyPending: jest.fn().mockResolvedValue(undefined)
+      applyPending: jest.fn().mockResolvedValue(undefined),
+      assertWritesSettings: jest.fn()
     };
     attributeRegistry = new AttributeRegistryService();
     configService = {

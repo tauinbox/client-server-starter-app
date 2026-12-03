@@ -57,6 +57,7 @@ import {
   sendValidationError
 } from '../helpers/validation-error.helpers';
 import { sendError, sendUserNotFound } from '../helpers/error-envelope.helpers';
+import { refuseSettingsWrite } from '../helpers/region.helpers';
 import {
   isUuidV4,
   nestedErrors,
@@ -555,6 +556,8 @@ router.post('/', permissionGuard('create', 'Role'), (req, res) => {
     }
   }
 
+  if (refuseSettingsWrite(res)) return;
+
   const now = new Date().toISOString();
   const role = {
     id: randomUUID(),
@@ -648,37 +651,41 @@ router.patch(
       return;
     }
 
+    const renamed =
+      normalized?.ok && normalized.name !== role.name ? normalized.name : null;
+
+    if (
+      renamed !== null &&
+      state.roles.values().some((existing) => existing.name === renamed)
+    ) {
+      sendError(
+        res,
+        ErrorKeys.ROLES.NAME_EXISTS,
+        'Role with this name already exists'
+      );
+
+      return;
+    }
+
+    if (refuseSettingsWrite(res)) return;
+
     const changed = changedFields(role, {
       name: normalized?.ok ? normalized.name : undefined,
       description
     });
 
-    if (normalized?.ok) {
-      if (normalized.name !== role.name) {
-        for (const existing of state.roles.values()) {
-          if (existing.name === normalized.name) {
-            sendError(
-              res,
-              ErrorKeys.ROLES.NAME_EXISTS,
-              'Role with this name already exists'
-            );
+    if (renamed !== null) {
+      // Users hold role names here, where the server joins by role id, so
+      // the holders follow the rename to keep the role.
+      const oldName = role.name;
 
-            return;
-          }
-        }
+      role.name = renamed;
 
-        // Users hold role names here, where the server joins by role id, so
-        // the holders follow the rename to keep the role.
-        const oldName = role.name;
-
-        role.name = normalized.name;
-
-        for (const user of state.users.values()) {
-          user.roles = user.roles.map((r) => (r === oldName ? role.name : r));
-        }
-
-        rewriteRoleNameInRules(oldName, role.name);
+      for (const user of state.users.values()) {
+        user.roles = user.roles.map((r) => (r === oldName ? role.name : r));
       }
+
+      rewriteRoleNameInRules(oldName, role.name);
     }
 
     if (description !== undefined) {
@@ -747,6 +754,8 @@ router.delete(
 
       return;
     }
+
+    if (refuseSettingsWrite(res)) return;
 
     if (
       !assertGrantScope(req, res, {
@@ -887,6 +896,8 @@ router.put(
     ) {
       return;
     }
+
+    if (refuseSettingsWrite(res)) return;
 
     // A deny row survives a replace only when it is sent back unchanged.
     const liftedRows = denyRowsOf(id).filter(
@@ -1029,6 +1040,8 @@ router.post(
       return;
     }
 
+    if (refuseSettingsWrite(res)) return;
+
     const duplicateId = (permissionIds as string[]).find((permissionId) =>
       state.rolePermissions.some(
         (rp) => rp.roleId === id && rp.permissionId === permissionId
@@ -1105,6 +1118,8 @@ router.delete(
 
       return;
     }
+
+    if (refuseSettingsWrite(res)) return;
 
     const removedRows = denyRowsOf(id).filter(
       (row) => row.permissionId === permissionId

@@ -57,6 +57,7 @@ import {
   sendValidationError
 } from '../helpers/validation-error.helpers';
 import { sendError } from '../helpers/error-envelope.helpers';
+import { refuseSettingsWrite } from '../helpers/region.helpers';
 import {
   booleanErrors,
   nestedErrors,
@@ -749,6 +750,8 @@ adminRouter.post('/', permissionGuard('create', 'FeatureFlag'), (req, res) => {
     return;
   }
 
+  if (refuseSettingsWrite(res)) return;
+
   if (rules && refuseUnknownRuleUser(res, rules.rules)) return;
 
   const now = nowIso();
@@ -867,6 +870,8 @@ adminRouter.patch(
       return;
     }
 
+    if (refuseSettingsWrite(res)) return;
+
     if (rules && refuseUnknownRuleUser(res, rules.rules)) return;
 
     const changed = changedFields(flag, {
@@ -938,6 +943,8 @@ adminRouter.delete(
     ) {
       return;
     }
+
+    if (refuseSettingsWrite(res)) return;
 
     const state = getState();
 

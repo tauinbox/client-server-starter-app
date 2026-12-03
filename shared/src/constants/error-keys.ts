@@ -112,7 +112,8 @@ export const ErrorKeys = {
   },
   REGIONS: {
     NOT_FOUND: 'errors.regions.notFound',
-    CANNOT_CLOSE_HOME: 'errors.regions.cannotCloseHome'
+    CANNOT_CLOSE_HOME: 'errors.regions.cannotCloseHome',
+    SETTINGS_READ_ONLY: 'errors.regions.settingsReadOnly'
   },
   BILLING: {
     REGION_UNAVAILABLE: 'errors.billing.regionUnavailable',

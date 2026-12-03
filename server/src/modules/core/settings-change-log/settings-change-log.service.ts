@@ -5,7 +5,9 @@ import { Cron, CronExpression, Interval } from '@nestjs/schedule';
 import type { Cache } from 'cache-manager';
 import { InjectDataSource } from '@nestjs/typeorm';
 import { DataSource, EntityManager } from 'typeorm';
+import { ErrorKeys } from '@app/shared/constants';
 import type { AuditLogParams, AuditService } from '../../audit/audit.service';
+import { ApiError } from '../../../common/errors/api-error';
 import { isSharedCache } from '../../../common/utils/redis-client';
 import {
   SETTINGS_DATA_SOURCE,
@@ -141,7 +143,8 @@ export const SETTINGS_AUDIT_ID_SETTING = 'nexus.audit_id';
  * settings. A failed write applies nothing. With `audit`, its row is committed
  * before the transactions, because the row is in the regional database and the
  * write in the settings database, and a stop between the two must not leave a
- * change with no row.
+ * change with no row. A pool that does not write settings refuses before the
+ * audit row, so the refusal leaves no row.
  */
 export async function writeSettings<T>(
   sources: { regional: DataSource; settings: DataSource },
@@ -149,11 +152,16 @@ export async function writeSettings<T>(
     log,
     audit
   }: {
-    log: Pick<SettingsChangeLogService, 'applyPending'>;
+    log: Pick<
+      SettingsChangeLogService,
+      'applyPending' | 'assertWritesSettings'
+    >;
     audit?: SettingsWriteAudit;
   },
   write: SettingsWrite<T>
 ): Promise<T> {
+  log.assertWritesSettings();
+
   const auditId = audit
     ? await audit.trail.openSettingsWrite(audit.draft)
     : null;
@@ -251,6 +259,16 @@ export class SettingsChangeLogService {
     private readonly region: RegionService,
     private readonly shutdownWait: ShutdownWaitService
   ) {}
+
+  /** Settings are written only on the pool of the home region (MR-22). */
+  assertWritesSettings(): void {
+    if (!this.region.writesSettings) {
+      throw new ApiError(
+        ErrorKeys.REGIONS.SETTINGS_READ_ONLY,
+        'Settings are changed only in the home region'
+      );
+    }
+  }
 
   /**
    * Called after the commit of a settings write. Waits for the apply lock, so
