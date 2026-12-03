@@ -114,6 +114,11 @@ jobs:
       # install is enough.
       - run: node ../scripts/check-workspace-versions.mjs --self-test
       - run: npm run check:versions
+      # Each production dependency of each workspace has a use: an import, a
+      # JSON config, an npm script or a required peer. It reads package files
+      # and tracked files only, so the server install is enough.
+      - run: node ../scripts/check-unused-deps.mjs --self-test
+      - run: npm run check:unused-deps
       # The pre-commit hook passes each file that a lint or format gate reads
       # to the same tool, and ESLint gives it the same rules from the root as
       # from its gate. Each job checks the ESLint config of its own install.
