@@ -130,6 +130,19 @@ function oauthFailureReason(error: unknown): SignInRefusalReason {
   return 'unexpected_error';
 }
 
+/** The account that a refused provider callback names in its audit row. */
+function oauthFailureTarget(error: unknown): { id: string } | null {
+  if (error instanceof AccountRefusedException) {
+    return { id: error.userId };
+  }
+
+  if (error instanceof OAuthAuthenticationFailedException && error.accountId) {
+    return { id: error.accountId };
+  }
+
+  return null;
+}
+
 /**
  * The level rule of the global exception filter, applied here because the
  * callback answers with a redirect and no exception reaches that filter: a
@@ -549,7 +562,8 @@ export class OAuthController {
 
   /**
    * Creates the account of the provider identity that the callback held in
-   * the `oauth_signup` cookie, then signs it in.
+   * the `oauth_signup` cookie, then signs it in when the provider asserted
+   * the address. Otherwise the answer is `errors.auth.emailNotVerified`.
    */
   @Public()
   @Throttle({ default: { ttl: 60000, limit: 10 } })
@@ -631,6 +645,24 @@ export class OAuthController {
       }
 
       throw error;
+    }
+
+    // The account exists and the verification mail is sent, as at
+    // registration; the session waits for the owner of the mailbox.
+    if (!user.isEmailVerified) {
+      this.failureAudit.loginFailure(
+        {
+          provider: profile.provider,
+          reason: OAUTH_ERROR.EMAIL_NOT_VERIFIED,
+          context
+        },
+        { id: user.id }
+      );
+
+      throw new ApiError(
+        ErrorKeys.AUTH.EMAIL_NOT_VERIFIED,
+        'Please verify your email address before logging in'
+      );
     }
 
     return await this.signIn.complete(
@@ -721,7 +753,7 @@ export class OAuthController {
           reason: oauthFailureReason(error),
           context: extractAuditContext(req)
         },
-        error instanceof AccountRefusedException ? { id: error.userId } : null
+        oauthFailureTarget(error)
       );
 
       logCallbackFailure(this.logger, {

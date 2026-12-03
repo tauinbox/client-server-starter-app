@@ -53,9 +53,12 @@ management and theming.
   is complete.
 
   An OAuth user becomes verified only when the provider asserts `email_verified=true` for that same
-  address. Google and Facebook do this. The rule applies at the creation of the account and at each
-  later login. If the provider does not assert it, the server sends a verification email. The flag
-  then stays false until the user opens the link.
+  address. Google does this; Facebook and VK never do. The rule applies at the creation of the
+  account and at each later login. If the provider does not assert it, the server sends a
+  verification email. The flag then stays false until the user opens the link, and until then the
+  provider sign-in is refused as the password sign-in is: the callback redirects to
+  `/login?oauth_error=email_not_verified`, and `POST /auth/oauth/signup` creates the account but
+  answers 403 `errors.auth.emailNotVerified` with no session.
 
   An administrator email change through `PATCH /api/v1/users/:id` sets `isEmailVerified` to false. It
   makes a new hashed verification token and sends a new verification email. The server enforces the

@@ -72,6 +72,7 @@ export const OAUTH_ERROR = {
   REAUTH_FAILED: 'reauth_failed',
   NO_EMAIL: 'no_email',
   EMAIL_ALREADY_REGISTERED: 'email_already_registered',
+  EMAIL_NOT_VERIFIED: 'email_not_verified',
   LINK_FAILED: 'link_failed'
 } as const;
 
@@ -94,7 +95,6 @@ export const SIGN_IN_REFUSAL_REASONS = [
   'invalid_credentials',
   'account_locked',
   'account_locked_after_max_attempts',
-  'email_not_verified',
   ...SIGNED_TOKEN_REFUSALS,
   'mfa_not_enabled',
   'intent_invalid',

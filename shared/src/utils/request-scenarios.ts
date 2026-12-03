@@ -66,6 +66,8 @@ export const STATE_FIXTURES = [
    * identity that no account holds, with the address `$newEmail`.
    */
   'oauth-signup',
+  /** As `oauth-signup`, but the provider does not assert the address. */
+  'oauth-signup-unverified',
   /** A linked `vk` account. */
   'vk-linked',
   /** The actor has declared `DE` as its country of residence. */

@@ -16,6 +16,8 @@ export interface OAuthFailureOptions {
   provider?: OAuthProvider;
   /** Set by the provider guard when the provider or the configuration failed. */
   fault?: boolean;
+  /** The account that a linked identity selected, so the audit row names it. */
+  accountId?: string;
 }
 
 /**
@@ -30,6 +32,7 @@ export class OAuthAuthenticationFailedException extends Error {
   readonly provider?: OAuthProvider;
   /** True when the provider or the strategy failed, not the user or the request. */
   readonly fault: boolean;
+  readonly accountId?: string;
 
   constructor(
     readonly oauthError: OAuthError,
@@ -37,7 +40,8 @@ export class OAuthAuthenticationFailedException extends Error {
       reason,
       redirectPath = '/login',
       provider,
-      fault = false
+      fault = false,
+      accountId
     }: OAuthFailureOptions = {}
   ) {
     super(`OAuth authentication failed (${oauthError})`);
@@ -46,5 +50,6 @@ export class OAuthAuthenticationFailedException extends Error {
     this.redirectPath = redirectPath;
     this.provider = provider;
     this.fault = fault;
+    this.accountId = accountId;
   }
 }

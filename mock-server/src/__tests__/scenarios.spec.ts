@@ -235,6 +235,24 @@ function addFixedPlan(key: string, entitlements: string[] = []): Promise<void> {
   return Promise.resolve();
 }
 
+/** The `oauth_signup` cookie of a callback for an identity that no account holds. */
+async function signupCookie(
+  ctx: Context,
+  { emailVerified }: { emailVerified: boolean }
+): Promise<void> {
+  const { signupToken } = await json<{ signupToken: string }>(
+    await call('POST', '/__control/oauth-signup', {
+      body: {
+        email: ctx.values.$newEmail,
+        name: 'Scenario Owner',
+        emailVerified
+      }
+    })
+  );
+
+  ctx.cookies.push(`oauth_signup=${signupToken}`);
+}
+
 const STATES: Record<StateFixture, (ctx: Context) => Promise<void>> = {
   'refresh-cookie': async (ctx) => {
     const session = await signIn(ctx.actor!);
@@ -318,15 +336,9 @@ const STATES: Record<StateFixture, (ctx: Context) => Promise<void>> = {
 
     ctx.cookies.push(`oauth_data=${token}`);
   },
-  'oauth-signup': async (ctx) => {
-    const { signupToken } = await json<{ signupToken: string }>(
-      await call('POST', '/__control/oauth-signup', {
-        body: { email: ctx.values.$newEmail, name: 'Scenario Owner' }
-      })
-    );
-
-    ctx.cookies.push(`oauth_signup=${signupToken}`);
-  },
+  'oauth-signup': (ctx) => signupCookie(ctx, { emailVerified: true }),
+  'oauth-signup-unverified': (ctx) =>
+    signupCookie(ctx, { emailVerified: false }),
   'step-up-code-failures': (ctx) => {
     for (let i = 1; i < MAX_FAILED_ATTEMPTS; i++) {
       recordFailure(getState().mfaStepUpFailures, ctx.actor!.id);

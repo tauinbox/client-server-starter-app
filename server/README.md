@@ -1851,7 +1851,10 @@ account in.
 
 A new user that OAuth makes takes the `email_verified` flag of the provider. Google gives
 `profile.emails[0].verified`. Facebook and VK always give `false`: the account-level `verified` flag of
-Facebook does not show that the person owns the mailbox.
+Facebook does not show that the person owns the mailbox. An account whose flag is false gets no
+session from a provider: `OAuthService.loginWithOAuth` refuses it with `email_not_verified`, and
+`POST /auth/oauth/signup` answers `errors.auth.emailNotVerified` after it creates the account and
+sends the mail.
 
 **An OAuth callback failure redirects, and does not answer 401.** Passport rejects a callback inside
 the guard. Three examples are a denied consent screen, a missing or expired state cookie, and a

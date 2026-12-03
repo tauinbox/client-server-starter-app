@@ -70,7 +70,8 @@ const OAUTH_ERROR_KEYS: Record<string, string> = {
   [OAUTH_ERROR.CANCELLED]: 'auth.login.errorOauthCancelled',
   [OAUTH_ERROR.NO_EMAIL]: 'auth.login.errorNoEmail',
   [OAUTH_ERROR.EMAIL_ALREADY_REGISTERED]:
-    'auth.login.errorEmailAlreadyRegistered'
+    'auth.login.errorEmailAlreadyRegistered',
+  [OAUTH_ERROR.EMAIL_NOT_VERIFIED]: 'auth.login.errorEmailNotVerified'
 };
 
 @Component({

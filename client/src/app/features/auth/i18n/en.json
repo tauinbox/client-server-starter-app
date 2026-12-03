@@ -29,6 +29,7 @@
     "errorOauthCancelled": "Sign-in was cancelled. You can try again or log in with your email and password.",
     "errorNoEmail": "No email was provided by the OAuth provider. Please use a different sign-in method.",
     "errorEmailAlreadyRegistered": "This email is already registered. Log in with your password first, then link the provider from your profile.",
+    "errorEmailNotVerified": "Your email address is not verified yet. Open the link in the verification email that we sent to you, then sign in again.",
     "errorAuthFailed": "Authentication failed. Please try again.",
     "errorCredentialsInvalid": "Login failed. Please check your credentials.",
     "mfaHint": "Enter the 6-digit code from your authenticator app.",

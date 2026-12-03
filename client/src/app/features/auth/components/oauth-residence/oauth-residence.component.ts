@@ -34,7 +34,9 @@ import { ResidenceCountryFieldComponent } from '../residence-country-field/resid
 const RESTART_ERRORS: Partial<Record<string, OAuthError>> = {
   [ErrorKeys.AUTH.MISSING_OAUTH_DATA]: OAUTH_ERROR.AUTH_FAILED,
   [ErrorKeys.AUTH.INVALID_OAUTH_DATA]: OAUTH_ERROR.AUTH_FAILED,
-  [ErrorKeys.USERS.EMAIL_EXISTS]: OAUTH_ERROR.EMAIL_ALREADY_REGISTERED
+  [ErrorKeys.USERS.EMAIL_EXISTS]: OAUTH_ERROR.EMAIL_ALREADY_REGISTERED,
+  // The account exists; the sign-in waits for the link of the mail.
+  [ErrorKeys.AUTH.EMAIL_NOT_VERIFIED]: OAUTH_ERROR.EMAIL_NOT_VERIFIED
 };
 
 /** A sign-up whose account belongs to the pool of another region. */

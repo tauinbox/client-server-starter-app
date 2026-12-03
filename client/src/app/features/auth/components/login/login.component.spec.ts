@@ -377,6 +377,22 @@ describe('LoginComponent', () => {
       );
     });
 
+    // No resend button: the page knows no address, and asking for one would
+    // tell whether it is registered.
+    it('tells an unverified provider account to open the mailed link, with no resend button', () => {
+      queryParams['oauth_error'] = 'email_not_verified';
+      const errorFixture = TestBed.createComponent(LoginComponent);
+
+      errorFixture.detectChanges();
+
+      expect(errorFixture.componentInstance['error']()).toBe(
+        'Your email address is not verified yet. Open the link in the verification email that we sent to you, then sign in again.'
+      );
+      expect(
+        (errorFixture.nativeElement as HTMLElement).textContent
+      ).not.toContain('Resend verification email');
+    });
+
     it('falls back to the generic message for an unknown key', () => {
       expect(renderWithOAuthError('made_up')).toBe(
         'Authentication failed. Please try again.'

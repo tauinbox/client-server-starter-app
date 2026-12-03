@@ -83,7 +83,12 @@ const FLOW_STATE = 'a'.repeat(64);
 
 // What loginWithOAuth resolves for an account with no second factor, and what
 // the callback signs for it.
-const OAUTH_USER = { id: '1', email: 'test@example.com', isActive: true };
+const OAUTH_USER = {
+  id: '1',
+  email: 'test@example.com',
+  isActive: true,
+  isEmailVerified: true
+};
 const SIGN_IN_DATA = { userId: '1', provider: OAuthProvider.GOOGLE };
 
 function mockExpressRequest(
@@ -802,6 +807,41 @@ describe('OAuthController', () => {
       );
       // Must NOT set the oauth_data cookie when login was rejected.
       expect(res.cookie).not.toHaveBeenCalled();
+    });
+
+    it('redirects with email_not_verified and names the linked account in the row', async () => {
+      oauthServiceMock.loginWithOAuth.mockRejectedValue(
+        new OAuthAuthenticationFailedException(OAUTH_ERROR.EMAIL_NOT_VERIFIED, {
+          accountId: 'user-1'
+        })
+      );
+      const res = mockResponse();
+      const profile: OAuthUserProfile = {
+        provider: OAuthProvider.FACEBOOK,
+        providerId: 'fb-1',
+        email: 'unverified@example.com',
+        name: 'Test User',
+        emailVerified: false
+      };
+
+      await controller.facebookCallback(mockExpressRequest(profile), res);
+
+      expect(res.redirect).toHaveBeenCalledWith(
+        'http://localhost:4200/login?oauth_error=email_not_verified'
+      );
+      expect(res.cookie).not.toHaveBeenCalled();
+      expect(auditServiceMock.logFireAndForget).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: AuditAction.USER_LOGIN_FAILURE,
+          targetId: 'user-1',
+          targetType: 'User',
+          details: {
+            method: 'oauth',
+            provider: OAuthProvider.FACEBOOK,
+            reason: OAUTH_ERROR.EMAIL_NOT_VERIFIED
+          }
+        })
+      );
     });
 
     it('should redirect to login with error on exception', async () => {
@@ -1568,6 +1608,39 @@ describe('OAuthController', () => {
         context: { ip: '127.0.0.1', requestId: undefined }
       });
       expect(authServiceMock.login).not.toHaveBeenCalled();
+    });
+
+    // The gate of the password sign-in: the account exists and the mail is
+    // sent, but no session until the owner of the mailbox opens the link.
+    it('refuses the session of a new account whose address the provider did not assert', async () => {
+      oauthServiceMock.createOAuthUser.mockResolvedValueOnce({
+        ...OAUTH_USER,
+        isEmailVerified: false
+      });
+      const res = mockResponse();
+
+      await expect(
+        controller.signUpWithOAuth(
+          signupRequest(),
+          { residenceCountry: 'DE' },
+          res
+        )
+      ).rejects.toMatchObject({
+        errorKey: ErrorKeys.AUTH.EMAIL_NOT_VERIFIED
+      });
+      expect(auditServiceMock.logFireAndForget).toHaveBeenCalledWith({
+        action: AuditAction.USER_LOGIN_FAILURE,
+        targetId: '1',
+        targetType: 'User',
+        details: {
+          method: 'oauth',
+          provider: OAuthProvider.GOOGLE,
+          reason: OAUTH_ERROR.EMAIL_NOT_VERIFIED
+        },
+        context: { ip: '127.0.0.1', requestId: undefined }
+      });
+      expect(authServiceMock.login).not.toHaveBeenCalled();
+      expect(res.cookie).not.toHaveBeenCalled();
     });
   });
 
