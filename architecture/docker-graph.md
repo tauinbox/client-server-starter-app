@@ -387,7 +387,7 @@ docker compose exec -T server node dist/server/src/run-orphan-resources.js
 
 ## Development and CI
 
-Sources: `server/docker-compose.yml`, `server/.env.example`, `client/proxy.conf.mjs` and the `docker` steps of `.github/workflows/ci.yml`. An arrow from the server names the setting that points it at the container.
+Sources: `server/docker-compose.yml`, `server/.env.example`, `client/proxy.conf.mjs` and the `docker` steps of `.github/workflows/ci.yml` and of the local actions that it uses. An arrow from the server names the setting that points it at the container.
 
 ```mermaid
 flowchart LR
@@ -415,6 +415,13 @@ flowchart LR
     ci_server_tests_mailpit["docker run mailpit<br/>axllent/mailpit:v1.30.0<br/>-p 1025:1025 -p 8025:8025"]
     ci_server_tests_redis["docker run redis<br/>redis:7.4-alpine<br/>-p 6379:6379"]
     ci_server_tests_redis_full["docker run redis-full<br/>redis:7.4-alpine<br/>-p 6380:6379"]
+  end
+  subgraph ci_server_topology["CI job Server – Region topology (.github/workflows/ci.yml)"]
+    ci_server_topology_postgres["docker run postgres<br/>postgres:18-alpine<br/>-p 5432:5432"]
+    ci_server_topology_postgres_settings["docker run postgres-settings<br/>postgres:18-alpine<br/>-p 5433:5432"]
+    ci_server_topology_mailpit["docker run mailpit<br/>axllent/mailpit:v1.30.0<br/>-p 1025:1025 -p 8025:8025"]
+    ci_server_topology_redis["docker run redis<br/>redis:7.4-alpine<br/>-p 6379:6379"]
+    ci_server_topology_redis_full["docker run redis-full<br/>redis:7.4-alpine<br/>-p 6380:6379"]
   end
   subgraph ci_docker_images["CI job Docker Images (.github/workflows/ci.yml)"]
     ci_docker_images_server_Dockerfile["build server/Dockerfile<br/>no push"]

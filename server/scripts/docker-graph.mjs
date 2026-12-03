@@ -1366,6 +1366,17 @@ function devPortKeys(dev) {
   return keys;
 }
 
+/** The `run` scripts of a step: its own, or those of its local composite action. */
+function stepScripts(step) {
+  const uses = String(step.uses ?? '');
+
+  if (!uses.startsWith('./')) return [String(step.run ?? '')];
+
+  const action = parseYaml(read(`${uses.slice(2)}/action.yml`));
+
+  return listOf(action.runs?.steps).map((s) => String(s.run ?? ''));
+}
+
 function ciContainers() {
   const doc = parseYaml(read(CI_WORKFLOW));
   const jobs = [];
@@ -1375,7 +1386,9 @@ function ciContainers() {
     const builds = [];
 
     for (const step of listOf(job.steps)) {
-      const run = String(step.run ?? '').replaceAll(/\\\n\s*/g, ' ');
+      const run = stepScripts(step)
+        .join('\n')
+        .replaceAll(/\\\n\s*/g, ' ');
 
       for (const [command] of run.matchAll(/docker run [^\n]+/g)) {
         const name = /--name\s+(\S+)/.exec(command)?.[1];
@@ -1646,7 +1659,7 @@ export function dockerGraphMarkdown(root) {
     '',
     '## Development and CI',
     '',
-    `Sources: \`${DEV_COMPOSE}\`, \`${DEV_ENV_EXAMPLE}\`, \`client/proxy.conf.mjs\` and the \`docker\` steps of \`${CI_WORKFLOW}\`. An arrow from the server names the setting that points it at the container.`,
+    `Sources: \`${DEV_COMPOSE}\`, \`${DEV_ENV_EXAMPLE}\`, \`client/proxy.conf.mjs\` and the \`docker\` steps of \`${CI_WORKFLOW}\` and of the local actions that it uses. An arrow from the server names the setting that points it at the container.`,
     '',
     ...devAndCi()
   );
