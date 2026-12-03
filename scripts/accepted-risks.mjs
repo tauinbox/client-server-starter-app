@@ -17,6 +17,7 @@
  *   - the advisory no longer blocks (the entry is then unused).
  */
 
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -44,8 +45,21 @@ const GHSA_ID = /^GHSA(-[23456789cfghjmpqrvwx]{4}){3}$/;
 const CVE_ID = /^CVE-\d{4}-\d{4,}$/;
 const VERSION = /^\d+\.\d+\.\d+(-[\w.]+)?$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const PACKAGE_NAME = /^(@[a-z0-9][\w.-]*\/)?[a-z0-9][\w.-]*$/;
 const DAY_MS = 86_400_000;
 const MIN_REACHABILITY_LENGTH = 40;
+
+// Node refuses to spawn npm.cmd with no shell, and a shell with an argument
+// array prints DEP0190 and splits an argument at its spaces. So on Windows the
+// arguments go to the shell as one string: each one must be a constant or a
+// package name that validateRegistry accepted.
+export function spawnNpm(args, { cwd } = {}) {
+  const options = { cwd, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 };
+
+  return process.platform === 'win32'
+    ? spawnSync(['npm', ...args].join(' '), { ...options, shell: true })
+    : spawnSync('npm', args, options);
+}
 
 export function todayUtc() {
   return new Date().toISOString().slice(0, 10);
@@ -125,6 +139,8 @@ export function validateRegistry(registry, { today, readGuard }) {
 
     if (typeof risk.package !== 'string' || risk.package.length === 0) {
       fail('"package" is missing');
+    } else if (!PACKAGE_NAME.test(risk.package)) {
+      fail('"package" is not an npm package name');
     }
 
     if (!VERSION.test(risk.version ?? ''))
