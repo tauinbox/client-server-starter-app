@@ -11,6 +11,7 @@ import {
   SETTINGS_MIGRATIONS_TABLE
 } from '../src/database-roles';
 import { type MigrationSources, runMigrationSets } from '../src/migration-sets';
+import { RESOURCE_NAMES } from '../src/modules/auth/constants/resource-names';
 import { settingsMigrations } from '../src/postgres.config';
 import {
   expandSettingsReplica,
@@ -27,7 +28,6 @@ import {
 import {
   runBootSteps,
   runExpandSettings,
-  runOrphanResources,
   runResyncSettings,
   type ServerProcess,
   startListeningServer,
@@ -52,8 +52,12 @@ export interface RegionTopology {
   expand: (region: DataRegion) => Promise<void>;
   /** Copies the replica of a region again, as after a restore of the settings. */
   resync: (region: DataRegion) => Promise<void>;
-  /** Runs the last step of a deploy on the pool of a region. */
-  orphanResources: (region: DataRegion) => Promise<void>;
+  /**
+   * Runs the SQL of the last step of a deploy on the settings primary, with
+   * the names that this build declares, as `scripts/cell.sh orphan-resources`
+   * does on the home pool.
+   */
+  orphanResources: () => Promise<void>;
   /** Starts one more node of the pool of a region; the caller stops it. */
   startNode: (region: DataRegion) => Promise<ServerProcess>;
   stop: () => Promise<void>;
@@ -344,6 +348,11 @@ const RENEW_EPOCH_SQL = readFileSync(
   'utf8'
 );
 
+const ORPHAN_RESOURCES_SQL = readFileSync(
+  join(__dirname, '..', '..', 'scripts', 'orphan-resources.sql'),
+  'utf8'
+);
+
 /**
  * Restores the settings primary from the dump into a new database, as the
  * restore of a cell does: it has no slot of a replica and a new epoch.
@@ -621,7 +630,9 @@ export async function startRegionTopology(): Promise<RegionTopology> {
     boot: (region) => runBootSteps(bootEnv(region)),
     expand: (region) => runExpandSettings(bootEnv(region)),
     resync: (region) => runResyncSettings(bootEnv(region)),
-    orphanResources: (region) => runOrphanResources(bootEnv(region)),
+    orphanResources: async () => {
+      await settings.query(ORPHAN_RESOURCES_SQL, [RESOURCE_NAMES.join(',')]);
+    },
     startNode: (region) =>
       startListeningServer(`one more node of ${region}`, poolEnv(region)),
     stop
