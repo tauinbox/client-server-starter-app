@@ -76,8 +76,11 @@ test.describe('Inline user search (User management page)', () => {
     const response = listResponse(page, SEARCH_PATH, { q: 'admin@' });
 
     await searchBox.pressSequentially('admin@', { delay: 30 });
-    // LIST_SEARCH_DEBOUNCE_MS; its module imports Angular, which the e2e runner does not load.
-    await page.clock.runFor(350);
+    // Well past LIST_SEARCH_DEBOUNCE_MS (350; its module imports Angular, which
+    // the e2e runner does not load). The work before and after the debounce
+    // also runs on the paused clock, so a run that stops at exactly 350 can
+    // leave the search unsent under load.
+    await page.clock.runFor(1000);
     await response;
 
     expect(searches).toEqual(['admin@']);
