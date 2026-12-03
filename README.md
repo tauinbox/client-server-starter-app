@@ -2056,6 +2056,9 @@ npm run release            # Bump versions, generate CHANGELOG.md, create git ta
 
 - **Standalone components.** No component uses an NgModule, and each component uses `OnPush` change
   detection.
+- **No zone.js.** The client uses the zoneless change detection of Angular (the default since
+  Angular 21). A change shows on screen only after a signal write, a template event or
+  `markForCheck`, so code in a timer or a callback writes a signal.
 - **Loading on demand.** Each route uses `loadComponent`.
 - **NgRx Signal Store** manages the state. `AuthStore` is global, and `UsersStore` is at route level.
 - **HTTP interceptors.** The JWT interceptor attaches the token and handles a 401 refresh. The error

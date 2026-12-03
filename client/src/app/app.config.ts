@@ -1,10 +1,5 @@
 import type { ApplicationConfig } from '@angular/core';
-import {
-  inject,
-  isDevMode,
-  provideAppInitializer,
-  provideZoneChangeDetection
-} from '@angular/core';
+import { inject, isDevMode, provideAppInitializer } from '@angular/core';
 import {
   provideRouter,
   withComponentInputBinding,
@@ -32,7 +27,6 @@ import { DisplayPreferencesService } from '@core/services/display-preferences.se
 
 export const appConfig: ApplicationConfig = {
   providers: [
-    provideZoneChangeDetection({ eventCoalescing: true }),
     provideRouter(
       routes,
       withComponentInputBinding(),

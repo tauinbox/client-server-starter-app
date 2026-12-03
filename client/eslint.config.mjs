@@ -97,6 +97,19 @@ const restrictedSyntax = [
     message:
       'Do not pass a server errorKey as a NotifyService message key. Pass the HttpErrorResponse itself and a client-owned fallback key.'
   },
+  {
+    // The client is zoneless. NgZone is a no-op there, and
+    // provideZoneChangeDetection needs zone.js, which the build does not load.
+    selector:
+      "ImportDeclaration[source.value='@angular/core'] > ImportSpecifier[imported.name=/^(NgZone|provideZoneChangeDetection)$/]",
+    message:
+      'The client is zoneless. Do not use NgZone or provideZoneChangeDetection: write a signal, or call markForCheck, to show a change.'
+  },
+  {
+    selector: 'ImportDeclaration[source.value=/^zone\\.js/]',
+    message:
+      'The client is zoneless. Do not import zone.js: write a signal, or call markForCheck, to show a change.'
+  },
   ...periodEndSyntax,
   {
     // Playwright discourages networkidle: an open request can hang the
