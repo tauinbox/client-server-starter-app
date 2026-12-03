@@ -220,9 +220,12 @@ describe('CheckoutReturnComponent', () => {
         replaceUrl: true
       });
       expect(storeMock.refreshSubscription).toHaveBeenCalled();
-      const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
-
-      expect(text).toContain('Pro');
+      // The checkout promise chain is not a task that whenStable() waits for.
+      await vi.waitFor(() =>
+        expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+          'Pro'
+        )
+      );
     });
 
     it('goes to the cancel page when the buyer closes the checkout', async () => {

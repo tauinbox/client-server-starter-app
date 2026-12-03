@@ -1,7 +1,8 @@
 import { signal, type WritableSignal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Location } from '@angular/common';
-import { provideRouter, Router } from '@angular/router';
+import { Router } from '@angular/router';
+import { provideAnyUrlRouter } from '../../../../test-utils/any-url-router';
 import { provideHttpClient } from '@angular/common/http';
 import {
   HttpTestingController,
@@ -154,7 +155,7 @@ describe('AuthService', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        provideRouter([]),
+        provideAnyUrlRouter(),
         provideHttpClient(),
         provideHttpClientTesting(),
         { provide: AuthStore, useValue: authStoreMock },

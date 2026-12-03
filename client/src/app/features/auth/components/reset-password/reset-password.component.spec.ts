@@ -1,6 +1,7 @@
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
+import { Router } from '@angular/router';
+import { provideAnyUrlRouter } from '../../../../../test-utils/any-url-router';
 import {
   DATA_REGIONS,
   ErrorKeys,
@@ -27,7 +28,7 @@ describe('ResetPasswordComponent', () => {
     TestBed.configureTestingModule({
       imports: [ResetPasswordComponent, TranslocoTestingModuleWithLangs],
       providers: [
-        provideRouter([]),
+        provideAnyUrlRouter(),
         provideHttpClient(),
         provideHttpClientTesting(),
         provideNoopMaterialAnimations(),

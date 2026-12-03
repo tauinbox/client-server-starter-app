@@ -37,7 +37,9 @@ of `BACKEND_URL` is `http://localhost:3000`.
 ### Component Structure
 
 All components are standalone components. No component uses an NgModule. All components use `OnPush`
-change detection, and the router loads the routes on demand.
+change detection, and the router loads the routes on demand. The client has no zone.js: change
+detection is zoneless (the Angular default), so a change shows on screen only after a signal write,
+a template event or `markForCheck`. The unit tests run zoneless too.
 
 ```
 src/app/

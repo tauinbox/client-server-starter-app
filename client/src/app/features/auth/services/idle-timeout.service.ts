@@ -1,4 +1,4 @@
-import { DestroyRef, inject, Injectable, NgZone } from '@angular/core';
+import { DestroyRef, inject, Injectable } from '@angular/core';
 import { DOCUMENT } from '@angular/common';
 import { Subject } from 'rxjs';
 import { SESSION_IDLE_TIMEOUT_MS } from '@app/shared/constants';
@@ -24,7 +24,6 @@ const ACTIVITY_EVENTS = [
 @Injectable({ providedIn: 'root' })
 export class IdleTimeoutService {
   readonly #document = inject(DOCUMENT);
-  readonly #zone = inject(NgZone);
   readonly #timedOut = new Subject<void>();
 
   // AuthService owns the logout and injects this service, so the timeout is
@@ -57,28 +56,24 @@ export class IdleTimeoutService {
     };
     const listenerOptions = { capture: true, passive: true };
 
-    // Every keystroke lands here: inside the zone each one would start a
-    // change detection pass for a write that renders nothing.
-    this.#zone.runOutsideAngular(() => {
+    for (const type of ACTIVITY_EVENTS) {
+      doc.addEventListener(type, onActivity, listenerOptions);
+    }
+
+    doc.addEventListener('visibilitychange', onVisibilityChange);
+    const intervalId = win.setInterval(
+      () => this.#check(),
+      IDLE_CHECK_INTERVAL_MS
+    );
+
+    this.#teardown = () => {
       for (const type of ACTIVITY_EVENTS) {
-        doc.addEventListener(type, onActivity, listenerOptions);
+        doc.removeEventListener(type, onActivity, listenerOptions);
       }
 
-      doc.addEventListener('visibilitychange', onVisibilityChange);
-      const intervalId = win.setInterval(
-        () => this.#check(),
-        IDLE_CHECK_INTERVAL_MS
-      );
-
-      this.#teardown = () => {
-        for (const type of ACTIVITY_EVENTS) {
-          doc.removeEventListener(type, onActivity, listenerOptions);
-        }
-
-        doc.removeEventListener('visibilitychange', onVisibilityChange);
-        win.clearInterval(intervalId);
-      };
-    });
+      doc.removeEventListener('visibilitychange', onVisibilityChange);
+      win.clearInterval(intervalId);
+    };
   }
 
   stop(): void {
@@ -110,7 +105,7 @@ export class IdleTimeoutService {
     if (Date.now() - lastActivity < SESSION_IDLE_TIMEOUT_MS) return;
 
     this.stop();
-    this.#zone.run(() => this.#timedOut.next());
+    this.#timedOut.next();
   }
 
   // Storage can throw on access (blocked site data) and on a write (quota).

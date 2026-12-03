@@ -1,6 +1,7 @@
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter, Router } from '@angular/router';
+import { Router } from '@angular/router';
+import { provideAnyUrlRouter } from '../../../../../test-utils/any-url-router';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { of, throwError } from 'rxjs';
@@ -131,7 +132,7 @@ describe('UserEditComponent', () => {
     await TestBed.configureTestingModule({
       imports: [UserEditComponent, TranslocoTestingModuleWithLangs],
       providers: [
-        provideRouter([]),
+        provideAnyUrlRouter(),
         provideHttpClient(),
         provideHttpClientTesting(),
         provideNoopMaterialAnimations(),
