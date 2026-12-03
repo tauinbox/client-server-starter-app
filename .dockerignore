@@ -1,18 +1,59 @@
+# Docker reads only this file: each image builds with the repository root as
+# the context. A pattern is relative to the root, so a name that can be in any
+# folder starts with `**/`. `npm run graph:check` (from server/) fails when a
+# path that a .gitignore file ignores can enter an image through a COPY.
+
 .git
 .gitignore
 .github
 doc/
 mock-server/
-.env
-server/.env
-server/.env.local
-client/.env
-server/node_modules
-client/node_modules
+.editorconfig
+
+# Dependencies, build output, caches and reports
+**/node_modules
 server/dist
 client/dist
+shared/dist
 server/coverage
-client/playwright-report
+client/coverage
+server/.nyc_output
+client/.angular
+client/out-tsc
+client/tmp
+client/bazel-out
+client/typings
+client/connect.lock
 client/test-results
-*.log
-.editorconfig
+client/playwright-report
+client/src/environments/version.ts
+client/.husky/_
+**/.sass-cache
+**/.playwright-report
+
+# Logs
+**/*.log*
+**/logs
+
+# Env files and keys
+**/.env
+**/.env.local
+**/.env.development
+**/*.pem
+**/*.key
+**/*.p12
+
+# Editor and OS files
+**/.idea
+**/.vscode
+**/.history
+**/.run
+**/.project
+**/.classpath
+**/.c9
+**/*.launch
+**/.settings
+**/*.sublime-workspace
+**/.DS_Store
+**/Thumbs.db
+**/*.png
