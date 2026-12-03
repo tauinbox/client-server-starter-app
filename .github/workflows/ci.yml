@@ -144,7 +144,8 @@ jobs:
       run:
         working-directory: server
 
-    env:
+    # server-topology reuses this block through the anchor.
+    env: &server-e2e-env
       DB_HOST: localhost
       DB_PORT: 5432
       DB_USER: postgres
@@ -174,63 +175,9 @@ jobs:
       SMTP_REGION: intl
 
     steps:
-      # Anonymous Docker Hub pulls from shared runner IPs hit the 429 rate
-      # limit. A daemon mirror falls back to Docker Hub on a cache miss. A
-      # `services:` container starts before the first step and cannot use it,
-      # so postgres, mailpit and redis start here.
-      - name: Configure Docker Hub pull mirror
-        working-directory: .
-        run: |
-          [ -f /etc/docker/daemon.json ] || echo '{}' | sudo tee /etc/docker/daemon.json >/dev/null
-          sudo jq '. + {"registry-mirrors": ["https://mirror.gcr.io"]}' /etc/docker/daemon.json > "$RUNNER_TEMP/daemon.json"
-          sudo cp "$RUNNER_TEMP/daemon.json" /etc/docker/daemon.json
-          sudo kill -HUP "$(pidof dockerd)"
-          for _ in $(seq 1 20); do
-            if docker info --format '{{json .RegistryConfig.Mirrors}}' | grep -q mirror.gcr.io; then exit 0; fi
-            sleep 0.5
-          done
-          echo "::error::dockerd did not load the mirror.gcr.io registry mirror"
-          exit 1
-
-      - name: Start postgres, mailpit and redis
-        working-directory: .
-        run: |
-          docker network create e2e
-          docker run -d --name postgres --network e2e -p 5432:5432 \
-            -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=postgres -e POSTGRES_DB=testdb \
-            --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 30 \
-            postgres:18-alpine
-          # The settings primary of test/region-topology.ts, which the replica
-          # in the server above subscribes to by the name of this container.
-          docker run -d --name postgres-settings --network e2e -p 5433:5432 \
-            -e POSTGRES_USER=postgres -e POSTGRES_PASSWORD=postgres \
-            --health-cmd pg_isready --health-interval 2s --health-timeout 5s --health-retries 30 \
-            postgres:18-alpine postgres -c wal_level=logical -c max_slot_wal_keep_size=256MB
-          docker run -d --name mailpit -p 1025:1025 -p 8025:8025 axllent/mailpit:v1.30.0
-          # The same image as production.
-          docker run -d --name redis -p 6379:6379 \
-            --health-cmd "redis-cli ping" --health-interval 2s --health-timeout 5s --health-retries 30 \
-            redis:7.4-alpine
-          # A small Redis that test/redis-full.e2e-spec.ts fills to its
-          # maxmemory, with the eviction policy of production.
-          docker run -d --name redis-full -p 6380:6379 \
-            --health-cmd "redis-cli ping" --health-interval 2s --health-timeout 5s --health-retries 30 \
-            redis:7.4-alpine redis-server --maxmemory 8mb --maxmemory-policy noeviction
-          for name in postgres postgres-settings redis redis-full; do
-            for _ in $(seq 1 60); do
-              status="$(docker inspect -f '{{.State.Status}} {{.State.Health.Status}}' "$name")"
-              case "$status" in
-                "running healthy") continue 2 ;;
-                exited*|dead*) break ;;
-              esac
-              sleep 1
-            done
-            echo "::error::$name is not healthy: $status"
-            docker logs "$name"
-            exit 1
-          done
-
       - uses: actions/checkout@v6
+
+      - uses: ./.github/actions/start-server-e2e-services
 
       - uses: actions/setup-node@v6
         with:
@@ -266,14 +213,13 @@ jobs:
       # skip in the run above. email-delivery runs again because with Redis
       # the mail goes through the BullMQ queue. The full suite stays on the
       # in-memory storage: with Redis the parallel workers share one login
-      # throttler and get 429.
+      # throttler and get 429. The region topology runs in its own job.
       - name: E2E – Redis-backed paths
         env:
           REDIS_URL: redis://localhost:6379
           REDIS_FULL_URL: redis://localhost:6380
-          E2E_SETTINGS_PORT: 5433
         run: |
-          suites="$(grep -l runWithRedis test/*.e2e-spec.ts | paste -sd '|')"
+          suites="$(grep -l runWithRedis test/*.e2e-spec.ts | grep -v region-topology | paste -sd '|')"
           if [ -z "$suites" ]; then
             echo "::error::no e2e suite uses runWithRedis"
             exit 1
@@ -306,6 +252,62 @@ jobs:
           name: server-coverage
           path: server/coverage/
           retention-days: 7
+
+  # The region topology starts the pools of every region as processes of the
+  # built server. It is the longest server suite (about 4 min on 2026-12-03),
+  # so it runs in a job of its own, beside server-tests. It cannot share one
+  # settings primary with a second topology: the slot of a replica is named
+  # by its region (settingsSubscription), and a slot is unique on a server.
+  server-topology:
+    name: Server – Region topology
+    needs: [repo-checks]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: server
+
+    env: *server-e2e-env
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: ./.github/actions/start-server-e2e-services
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            server/package-lock.json
+            client/package-lock.json
+            mock-server/package-lock.json
+
+      - run: npm ci --no-audit --fund=false
+      - run: npm run build
+
+      - name: Create the settings database
+        run: npm run db:create-settings
+
+      - name: Run migrations
+        run: npm run migrations:run
+
+      - name: E2E – region topology
+        env:
+          REDIS_URL: redis://localhost:6379
+          E2E_SETTINGS_PORT: 5433
+        run: |
+          npm run test:e2e -- --testPathPatterns=region-topology --json --outputFile="$RUNNER_TEMP/topology-e2e.json" 2>&1 | tee "$RUNNER_TEMP/topology-e2e.log"
+          if grep -q "Cannot log after tests are done" "$RUNNER_TEMP/topology-e2e.log"; then
+            echo "::error::a suite wrote a log after its tests ended, see the lines above"
+            exit 1
+          fi
+          # A skip here means that the suite did not see its services.
+          node -e '
+            const r = require(process.argv[1]);
+            console.log(`Region topology e2e: ${r.numPassedTests} passed, ${r.numPendingTests} skipped`);
+            if (r.numTotalTests === 0 || r.numPendingTests > 0) process.exit(1);
+          ' "$RUNNER_TEMP/topology-e2e.json"
 
   mock-server:
     name: Mock Server

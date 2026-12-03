@@ -3095,14 +3095,19 @@ queues.
 To exercise the in-memory throttler instead, run with `REDIS_URL=` empty. The main CI e2e run does
 this. A second CI step, `E2E – Redis-backed paths`, starts `redis:7.4-alpine`, the image of
 production, and runs with `REDIS_URL` set. It runs each suite that uses `runWithRedis`, and
-`email-delivery`, whose mail then goes through the BullMQ queue. The step fails when one of its tests
+`email-delivery`, whose mail then goes through the BullMQ queue. It does not run
+`region-topology`, which runs in a CI job of its own (see below). The step fails when one of its tests
 skips, because a skip there means that the suites did not see Redis. The step also sets
 `REDIS_FULL_URL` to a second Redis with an 8 MB `maxmemory` and `noeviction`, which
 `redis-full.e2e-spec.ts` fills to show how the server answers when Redis refuses writes. Locally,
 start `redis-full` of `server/docker-compose.yml` and set `REDIS_FULL_URL=redis://localhost:6380`.
-The step also sets `E2E_SETTINGS_PORT` to a second Postgres with `wal_level=logical`, the settings
-primary of `region-topology.e2e-spec.ts`. Locally, start `postgres-settings` and set
-`E2E_SETTINGS_PORT=5433`.
+The CI job `Server – Region topology` runs `region-topology.e2e-spec.ts` beside `Server – Tests &
+Build`, because it is the longest server suite (about 4 minutes). It sets `REDIS_URL` and
+`E2E_SETTINGS_PORT`, a second Postgres with `wal_level=logical` that is the settings primary of the
+suite, and fails when a test skips. Both jobs start their containers with the local action
+`.github/actions/start-server-e2e-services`. Two topologies cannot share one settings primary,
+because the replication slot of a replica has the name of its region. Locally, start
+`postgres-settings` and set `E2E_SETTINGS_PORT=5433`.
 
 ## Shared Module
 
