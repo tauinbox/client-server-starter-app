@@ -28,7 +28,7 @@ const WORKSPACES = ['client', 'server', 'mock-server'];
 const SOURCE_EXTENSIONS = /\.(?:[cm]?[jt]s|scss|css|html)$/;
 const SKIPPED_JSON = /(?:^|\/)package(?:-lock)?\.json$/;
 
-/** Dependencies with no use that the checks above can see, and the reason. */
+/** Dependencies with a use that the checks above cannot see, and the reason. */
 const KEPT = {};
 
 const SPECIFIER =
