@@ -5,6 +5,7 @@ import { chooseOption, markOAuthRoundTripStarted } from '../fixtures/helpers';
 import type { MockUser } from '../fixtures/mock-data';
 import {
   expect,
+  replicateRegionStatus,
   setPublic,
   test,
   type RegionMock
@@ -136,7 +137,7 @@ test.describe('An OAuth sign-in that a region host with its own API started', ()
       const { region, apiOrigin, url } = mock;
 
       // A region that is not public takes no new account.
-      await setPublic(url, { region, isPublic: true });
+      await replicateRegionStatus(url, { region, isPublic: true });
       const [country] = REGIONS[region].countries;
       const email = `oauth-new-${region}@example.com`;
       const { token, signupToken } = await control<{
@@ -204,9 +205,8 @@ test.describe('An OAuth sign-up with a country of another region than the round 
 
       signups.length = 0;
 
-      for (const instanceUrl of [_mockServer.url, url]) {
-        await setPublic(instanceUrl, { region, isPublic: true });
-      }
+      await setPublic(_mockServer.url, { region, isPublic: true });
+      await replicateRegionStatus(url, { region, isPublic: true });
 
       // The round trip of /login starts on the home host.
       const home = await control<{ token: string; signupToken: string }>(

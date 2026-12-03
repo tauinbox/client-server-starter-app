@@ -79,7 +79,10 @@ describe('RoleService', () => {
     getMany: jest.Mock;
   };
   let mockPermissionService: { invalidateUserCache: jest.Mock };
-  let mockSettingsChangeLog: { applyPending: jest.Mock };
+  let mockSettingsChangeLog: {
+    applyPending: jest.Mock;
+    assertWritesSettings: jest.Mock;
+  };
   let mockSettingsLogQuery: jest.Mock<Promise<unknown[]>, [string, unknown[]?]>;
   /** A refused settings write deletes the row that it committed first. */
   const expectDiscardedAuditRow = () => {
@@ -143,7 +146,8 @@ describe('RoleService', () => {
       .fn<Promise<unknown[]>, [string, unknown[]?]>()
       .mockResolvedValue([]);
     mockSettingsChangeLog = {
-      applyPending: jest.fn().mockResolvedValue(undefined)
+      applyPending: jest.fn().mockResolvedValue(undefined),
+      assertWritesSettings: jest.fn()
     };
     mockRoleRepoQB = {
       innerJoin: jest.fn().mockReturnThis(),

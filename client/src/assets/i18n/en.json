@@ -211,7 +211,8 @@
     },
     "regions": {
       "notFound": "Region not found",
-      "cannotCloseHome": "The home region always takes new accounts and cannot be closed"
+      "cannotCloseHome": "The home region always takes new accounts and cannot be closed",
+      "settingsReadOnly": "Settings can be changed only in the home region"
     },
     "notifications": {
       "notFound": "Notification not found"

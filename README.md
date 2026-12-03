@@ -1949,7 +1949,7 @@ The base URL of the API is `/api/v1`.
 | GET | `/rbac/resources` | `permissions:read` | List each resource, ordered by name. The user permissions page reads the display names from it |
 | PATCH | `/rbac/resources/:id` | `permissions:update` | Update the display data and the offered actions of a resource. Answers 422 for an action that the code does not check |
 | POST | `/rbac/resources/:id/restore` | `permissions:update` | Restore an orphaned resource. Answers 409 when no controller registers it |
-| PUT | `/admin/regions/:region` | `regions:update` | Open or close a region for new accounts (`{ public }`). No role has the grant by default, so only a super administrator can call it. The home region answers 403 `errors.regions.cannotCloseHome`; a repeat of the current status writes nothing |
+| PUT | `/admin/regions/:region` | `regions:update` | Open or close a region for new accounts (`{ public }`). No role has the grant by default, so only a super administrator can call it. The home region answers 403 `errors.regions.cannotCloseHome`; a pool of another region answers 409 `errors.regions.settingsReadOnly`, as every settings write there; a repeat of the current status writes nothing |
 | GET | `/feature-flags` | None (optional) | Evaluate the flag set for the caller. An authenticated caller gets the flags that resolve true plus the `public` flags. An anonymous caller gets the `public: true` flags only |
 | GET | `/admin/feature-flags/cursor` | `feature-flags:search` | List the feature flags, cursor paginated. Filters: `q` (key or description), `enabled`, `public`, `environment` (a flag with no environments applies in every one) |
 | GET | `/admin/feature-flags/:id` | `feature-flags:read` | Get a feature flag by ID |
@@ -2250,11 +2250,11 @@ activates the git hooks through the `prepare` script.
 
 | Type | Tool | Scope | Status |
 |------|------|-------|--------|
-| Server unit tests | Jest | A `*.spec.ts` file beside its source file | 3549 tests pass |
-| Server E2E tests | Jest | A separate configuration in `test/` | 1142 tests. The database settings and the mail settings come from the environment first, and from `.env` for the rest. The mail suite skips until `SMTP_HOST` points at a sink, the Redis suites skip without `REDIS_URL`, and the full-Redis suite skips without `REDIS_FULL_URL`. With Postgres and a mail sink and no Redis (the main CI run), 1064 pass and 78 skip. CI then runs the Redis suites and the mail suite with Redis: 100 pass and none skip. `production-boot.e2e-spec.ts` (main run), `two-node.e2e-spec.ts` and `region-topology.e2e-spec.ts` (Redis run) start processes of the built server, so `npm run build` comes first. `region-topology.e2e-spec.ts` creates its own databases and starts one pool of two nodes for each region. It skips without `E2E_SETTINGS_PORT`, the second Postgres of the settings primary, and without `SMTP_HOST` |
+| Server unit tests | Jest | A `*.spec.ts` file beside its source file | 3552 tests pass |
+| Server E2E tests | Jest | A separate configuration in `test/` | 1143 tests. The database settings and the mail settings come from the environment first, and from `.env` for the rest. The mail suite skips until `SMTP_HOST` points at a sink, the Redis suites skip without `REDIS_URL`, and the full-Redis suite skips without `REDIS_FULL_URL`. With Postgres and a mail sink and no Redis (the main CI run), 1064 pass and 79 skip. CI then runs the Redis suites and the mail suite with Redis: 101 pass and none skip. `production-boot.e2e-spec.ts` (main run), `two-node.e2e-spec.ts` and `region-topology.e2e-spec.ts` (Redis run) start processes of the built server, so `npm run build` comes first. `region-topology.e2e-spec.ts` creates its own databases and starts one pool of two nodes for each region. It skips without `E2E_SETTINGS_PORT`, the second Postgres of the settings primary, and without `SMTP_HOST` |
 | Client unit tests | Vitest | A `*.spec.ts` file beside its source file. The runner options are in `client/vitest-base.config.mjs` | 1927 tests pass |
 | Client E2E tests | Playwright | The `e2e/` directory. It uses the mock-server with 4 parallel workers | 380 tests |
-| Mock server | Express | The `mock-server/` directory. It gives a full API simulation with RBAC support. The parity specs in `src/__tests__/` assert that its answers agree with the server | 1550 tests pass |
+| Mock server | Express | The `mock-server/` directory. It gives a full API simulation with RBAC support. The parity specs in `src/__tests__/` assert that its answers agree with the server | 1552 tests pass |
 
 ## CI/CD
 

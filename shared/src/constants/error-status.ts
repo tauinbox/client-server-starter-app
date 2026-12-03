@@ -143,6 +143,7 @@ export const ERROR_STATUS: Readonly<Record<ErrorKey, ErrorStatus>> = {
 
   [ErrorKeys.REGIONS.NOT_FOUND]: 404,
   [ErrorKeys.REGIONS.CANNOT_CLOSE_HOME]: 403,
+  [ErrorKeys.REGIONS.SETTINGS_READ_ONLY]: 409,
 
   [ErrorKeys.BILLING.REGION_UNAVAILABLE]: 403,
   [ErrorKeys.BILLING.REGION_CHANGE_BLOCKED]: 409,

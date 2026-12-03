@@ -74,7 +74,8 @@ function settingsChangeLogOfFlags() {
     provide: SettingsChangeLogService,
     inject: [FeatureFlagChangedListener],
     useFactory: (listener: FeatureFlagChangedListener) => ({
-      applyPending: () => listener.handleSettingsChanged(flagsChanged())
+      applyPending: () => listener.handleSettingsChanged(flagsChanged()),
+      assertWritesSettings: () => undefined
     })
   };
 }
@@ -1011,7 +1012,10 @@ describe('GET /feature-flags anonymous rollout id', () => {
         FeatureFlagGuard,
         {
           provide: SettingsChangeLogService,
-          useValue: { applyPending: jest.fn().mockResolvedValue(undefined) }
+          useValue: {
+            applyPending: jest.fn().mockResolvedValue(undefined),
+            assertWritesSettings: jest.fn()
+          }
         },
         { provide: repositoryToken(FeatureFlag), useValue: flagRepo },
         {

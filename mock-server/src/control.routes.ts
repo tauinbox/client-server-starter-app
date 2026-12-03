@@ -1,5 +1,6 @@
 import { randomUUID } from 'crypto';
 import { Router } from 'express';
+import { isDataRegion } from '@app/shared/constants';
 import {
   addOAuthAccounts,
   findUserById,
@@ -373,6 +374,27 @@ router.post('/breached-passwords', (req, res) => {
   }
 
   res.json({ count: state.breachedPasswords.size });
+});
+
+// POST /__control/region-registry — set the public status of a region in the
+// registry of this instance, as the settings replica of a pool brings the row
+// that the home pool wrote; a pool of another region refuses the write itself.
+router.post('/region-registry', (req, res) => {
+  const { region, public: isPublic } = (req.body ?? {}) as {
+    region?: unknown;
+    public?: unknown;
+  };
+
+  if (!isDataRegion(region) || typeof isPublic !== 'boolean') {
+    res.status(400).json({
+      message: 'Body must be { region: DataRegion, public: boolean }'
+    });
+
+    return;
+  }
+
+  getState().regionRegistry[region] = isPublic;
+  res.json({ region, public: isPublic });
 });
 
 // POST /__control/roles — add or override roles

@@ -10,6 +10,7 @@ import {
   permissionGuard
 } from '../helpers/auth.helpers';
 import { sendError } from '../helpers/error-envelope.helpers';
+import { refuseSettingsWrite } from '../helpers/region.helpers';
 import { sendValidationError } from '../helpers/validation-error.helpers';
 import { getState, logAudit } from '../state';
 import { booleanErrors, unknownPropertyErrors } from '../utils/validation';
@@ -48,6 +49,8 @@ router.put('/:region', permissionGuard('update', 'Region'), (req, res) => {
 
     return;
   }
+
+  if (refuseSettingsWrite(res)) return;
 
   const registry = getState().regionRegistry;
 

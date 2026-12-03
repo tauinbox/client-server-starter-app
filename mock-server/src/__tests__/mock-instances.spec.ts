@@ -1,6 +1,7 @@
 import type { Server } from 'http';
 import {
   DATA_REGIONS,
+  ErrorKeys,
   HOME_DATA_REGION,
   REGIONS,
   type DataRegion
@@ -133,6 +134,113 @@ describe('mock instances of two regions in one process', () => {
       runInInstance(home.instance, () => countSseConnections(userId))
     ).toBe(0);
     controller.abort();
+  });
+});
+
+describe('settings writes on the instance of another region', () => {
+  const ADMIN_EMAIL = 'admin@example.com';
+  const SETTINGS_ACTIONS = [
+    'ROLE_CREATE',
+    'RESOURCE_UPDATE',
+    'FEATURE_FLAG_CREATE',
+    'REGION_STATUS_UPDATE'
+  ];
+
+  async function signInAdmin(baseUrl: string): Promise<string> {
+    const res = await fetch(`${baseUrl}/api/v1/auth/login`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: ADMIN_EMAIL, password: SEED_PASSWORD })
+    });
+    const { tokens } = (await res.json()) as {
+      tokens: { access_token: string };
+    };
+
+    return tokens.access_token;
+  }
+
+  function writes(
+    { instance }: Running,
+    region: DataRegion
+  ): Array<{ method: string; path: string; body: object }> {
+    const [resourceId] = runInInstance(instance, () => [
+      ...getState().resources.keys()
+    ]);
+
+    return [
+      {
+        method: 'POST',
+        path: '/roles',
+        body: { name: `instance-${Date.now()}` }
+      },
+      {
+        method: 'PATCH',
+        path: `/rbac/resources/${resourceId}`,
+        body: { description: 'Instance probe' }
+      },
+      {
+        method: 'POST',
+        path: '/admin/feature-flags',
+        body: { key: `instance-${Date.now()}`, enabled: false }
+      },
+      {
+        method: 'PUT',
+        path: `/admin/regions/${region}`,
+        body: { public: true }
+      }
+    ];
+  }
+
+  function send(
+    baseUrl: string,
+    {
+      token,
+      method,
+      path,
+      body
+    }: { token: string; method: string; path: string; body: object }
+  ): Promise<Response> {
+    return fetch(`${baseUrl}/api/v1${path}`, {
+      method,
+      headers: {
+        'content-type': 'application/json',
+        authorization: `Bearer ${token}`
+      },
+      body: JSON.stringify(body)
+    });
+  }
+
+  const settingsAuditRows = ({ instance }: Running) =>
+    runInInstance(
+      instance,
+      () =>
+        getState().auditLogs.filter(({ action }) =>
+          SETTINGS_ACTIONS.includes(action)
+        ).length
+    );
+
+  it('refuses each settings write with the read-only key and writes no audit row', async () => {
+    const token = await signInAdmin(other.baseUrl);
+
+    for (const write of writes(other, otherRegion)) {
+      const res = await send(other.baseUrl, { token, ...write });
+
+      expect(res.status).toBe(409);
+      expect(await res.json()).toMatchObject({
+        errorKey: ErrorKeys.REGIONS.SETTINGS_READ_ONLY
+      });
+    }
+
+    expect(settingsAuditRows(other)).toBe(0);
+  });
+
+  it('takes a settings write on the home instance', async () => {
+    const token = await signInAdmin(home.baseUrl);
+    const [create] = writes(home, otherRegion);
+    const res = await send(home.baseUrl, { token, ...create });
+
+    expect(res.status).toBe(201);
+    expect(settingsAuditRows(home)).toBe(1);
   });
 });
 

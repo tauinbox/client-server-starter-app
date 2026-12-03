@@ -1,6 +1,8 @@
 import type { Cache } from 'cache-manager';
 import type { EventEmitter2 } from '@nestjs/event-emitter';
+import { ErrorKeys } from '@app/shared/constants';
 import { AuditAction } from '@app/shared/enums/audit-action.enum';
+import { ApiError } from '../../../common/errors/api-error';
 import { dataSourceDouble } from '../../../common/testing/data-source.double';
 import { poolLockDataSource } from '../../../common/testing/pool-lock.mock';
 import type { AuditLogParams } from '../../audit/audit.service';
@@ -55,11 +57,15 @@ describe('writeSettings', () => {
       closeSettingsWrite: jest.fn().mockResolvedValue(undefined),
       discardSettingsWrite: jest.fn().mockResolvedValue(undefined)
     };
-    const log = { applyPending: jest.fn().mockResolvedValue(undefined) };
+    const log = {
+      applyPending: jest.fn().mockResolvedValue(undefined),
+      assertWritesSettings: jest.fn()
+    };
 
     return {
       trail,
       log,
+      regional,
       run: () =>
         writeSettings(
           // @ts-expect-error - partial DataSource doubles: transaction and query runners only
@@ -106,6 +112,49 @@ describe('writeSettings', () => {
     await expect(run()).resolves.toBe('unchanged');
     expect(trail.discardSettingsWrite).toHaveBeenCalledWith('audit-1');
     expect(trail.closeSettingsWrite).not.toHaveBeenCalled();
+  });
+
+  it('refuses on a pool that does not write settings, before the audit row and the transaction', async () => {
+    const write = jest.fn<ReturnType<SettingsWrite<string>>, []>();
+    const { trail, log, regional, run } = setup(() => Promise.resolve(), write);
+    const { log: otherPool } = changeLogService(false);
+
+    log.assertWritesSettings.mockImplementation(() =>
+      otherPool.assertWritesSettings()
+    );
+
+    await expect(run()).rejects.toMatchObject({
+      errorKey: ErrorKeys.REGIONS.SETTINGS_READ_ONLY
+    });
+    expect(trail.openSettingsWrite).not.toHaveBeenCalled();
+    expect(regional.transaction).not.toHaveBeenCalled();
+    expect(write).not.toHaveBeenCalled();
+    expect(log.applyPending).not.toHaveBeenCalled();
+  });
+});
+
+describe('SettingsChangeLogService.assertWritesSettings', () => {
+  it('accepts a settings write on the home pool', () => {
+    expect(() =>
+      changeLogService(true).log.assertWritesSettings()
+    ).not.toThrow();
+  });
+
+  it('refuses a settings write on another pool with the read-only key and its status', () => {
+    const { log } = changeLogService(false);
+    let refusal: unknown;
+
+    try {
+      log.assertWritesSettings();
+    } catch (error) {
+      refusal = error;
+    }
+
+    expect(refusal).toBeInstanceOf(ApiError);
+    expect(refusal).toMatchObject({
+      errorKey: ErrorKeys.REGIONS.SETTINGS_READ_ONLY
+    });
+    expect((refusal as ApiError).getStatus()).toBe(409);
   });
 });
 
@@ -299,26 +348,26 @@ describe('SettingsChangeLogService with the memory cache (process scope)', () =>
   });
 });
 
+function changeLogService(writesSettings: boolean) {
+  const regional = poolLockDataSource();
+  const settings = { query: jest.fn().mockResolvedValue([]) };
+  const emitter: Pick<EventEmitter2, 'emitAsync'> = { emitAsync: jest.fn() };
+  const log = new SettingsChangeLogService(
+    // @ts-expect-error partial mocks: the lock source, the settings `query` and the region
+    regional,
+    settings,
+    { stores: [] },
+    emitter,
+    { writesSettings },
+    new ShutdownWaitService()
+  );
+
+  return { log, regional, settings };
+}
+
 describe('SettingsChangeLogService.removeOldEntries', () => {
-  function service(writesSettings: boolean) {
-    const regional = poolLockDataSource();
-    const settings = { query: jest.fn().mockResolvedValue([]) };
-    const emitter: Pick<EventEmitter2, 'emitAsync'> = { emitAsync: jest.fn() };
-    const log = new SettingsChangeLogService(
-      // @ts-expect-error partial mocks: the lock source, the settings `query` and the region
-      regional,
-      settings,
-      { stores: [] },
-      emitter,
-      { writesSettings },
-      new ShutdownWaitService()
-    );
-
-    return { log, regional, settings };
-  }
-
   it('deletes the old entries on the home pool, once per pool', async () => {
-    const { log, regional, settings } = service(true);
+    const { log, regional, settings } = changeLogService(true);
 
     await log.removeOldEntries();
 
@@ -330,7 +379,7 @@ describe('SettingsChangeLogService.removeOldEntries', () => {
   });
 
   it('deletes nothing and takes no lock on another pool', async () => {
-    const { log, regional, settings } = service(false);
+    const { log, regional, settings } = changeLogService(false);
 
     await log.removeOldEntries();
 

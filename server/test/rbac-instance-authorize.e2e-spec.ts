@@ -222,7 +222,10 @@ describe('Instance-level @Authorize re-check', () => {
         AccessRefusalService,
         {
           provide: SettingsChangeLogService,
-          useValue: { applyPending: jest.fn().mockResolvedValue(undefined) }
+          useValue: {
+            applyPending: jest.fn().mockResolvedValue(undefined),
+            assertWritesSettings: jest.fn()
+          }
         },
         {
           provide: CACHE_MANAGER,

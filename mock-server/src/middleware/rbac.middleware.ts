@@ -24,6 +24,7 @@ import {
   sendValidationError
 } from '../helpers/validation-error.helpers';
 import { sendError } from '../helpers/error-envelope.helpers';
+import { refuseSettingsWrite } from '../helpers/region.helpers';
 import {
   stringArrayErrors,
   stringErrors,
@@ -122,6 +123,8 @@ router.post(
     if (!assertCanWiden(req, res, { resource, reEnabled: woken })) {
       return;
     }
+
+    if (refuseSettingsWrite(res)) return;
 
     resource.isOrphaned = false;
     // As the settings change log of the server: a change of a resource row is
@@ -248,6 +251,8 @@ router.patch(
     ) {
       return;
     }
+
+    if (refuseSettingsWrite(res)) return;
 
     const changed = changedFields(resource, {
       displayName,

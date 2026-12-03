@@ -158,6 +158,8 @@ const UNPATTERNED: Readonly<Record<string, string>> = {
     'a required precondition header is missing (428)',
   'FEATURE_FLAGS.IF_MATCH_INVALID': 'a header has bad syntax (400)',
   'FEATURE_FLAGS.INVALID_RULE': 'a rule in the body fails a check (422)',
+  'REGIONS.SETTINGS_READ_ONLY':
+    'the region of this deployment refuses a settings write (409)',
   'BILLING.REGION_UNAVAILABLE': 'refused in that region (403)',
   'BILLING.REGION_CHANGE_BLOCKED':
     'the subscription state refuses the change (409)',

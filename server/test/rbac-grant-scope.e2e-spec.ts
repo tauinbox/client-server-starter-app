@@ -220,7 +220,10 @@ describe('Grant scope over the HTTP path', () => {
         { provide: EventEmitter2, useValue: { emit: jest.fn() } },
         {
           provide: SettingsChangeLogService,
-          useValue: { applyPending: jest.fn().mockResolvedValue(undefined) }
+          useValue: {
+            applyPending: jest.fn().mockResolvedValue(undefined),
+            assertWritesSettings: jest.fn()
+          }
         },
         {
           provide: CACHE_MANAGER,

@@ -1,7 +1,7 @@
 import { randomUUID } from 'crypto';
 import { setTimeout as pause } from 'timers/promises';
 import { inspect } from 'util';
-import { DataSource } from 'typeorm';
+import { DataSource, In } from 'typeorm';
 import {
   DATA_REGIONS,
   ErrorKeys,
@@ -1492,6 +1492,74 @@ runWithRedis('the regions topology (e2e)', () => {
     await expect(
       auditRowsByRegion(AuditAction.PERMISSION_UNASSIGN, roleId)
     ).resolves.toEqual(onlyHome(1));
+  }, 120000);
+
+  it('refuses each settings write on the pool of another region with no audit row, and takes it on the home pool', async () => {
+    const [superRole] = await topology.settings.query<Array<{ id: string }>>(
+      'SELECT "id" FROM "roles" WHERE "is_super" LIMIT 1'
+    );
+    const [resource] = await topology.settings.query<Array<{ id: string }>>(
+      'SELECT "id" FROM "resources" ORDER BY "name" LIMIT 1'
+    );
+    const settingsActions = [
+      AuditAction.ROLE_CREATE,
+      AuditAction.RESOURCE_UPDATE,
+      AuditAction.FEATURE_FLAG_CREATE,
+      AuditAction.REGION_STATUS_UPDATE
+    ];
+    const writes = (region: DataRegion): Array<[string, ApiRequest]> => [
+      [
+        '/roles',
+        { method: 'POST', body: { name: `topology-${randomUUID()}` } }
+      ],
+      [
+        `/rbac/resources/${resource.id}`,
+        { method: 'PATCH', body: { description: 'Topology probe' } }
+      ],
+      [
+        '/admin/feature-flags',
+        {
+          method: 'POST',
+          body: { key: `topology-${randomUUID()}`, enabled: false }
+        }
+      ],
+      [`/admin/regions/${region}`, { method: 'PUT', body: { public: true } }]
+    ];
+    const settingsAuditRows = (region: DataRegion, actorId: string) =>
+      topology.pools[region].admin
+        .getRepository(AuditLog)
+        .countBy({ actorId, action: In(settingsActions) });
+
+    for (const region of OTHER_REGIONS) {
+      const administrator = await seedAccount([superRole.id]);
+      const token = await signIn(region, administrator);
+
+      for (const [path, request] of writes(region)) {
+        await expect(
+          api(region, path, { ...request, token })
+        ).resolves.toMatchObject({
+          status: 409,
+          body: { errorKey: ErrorKeys.REGIONS.SETTINGS_READ_ONLY }
+        });
+      }
+
+      await expect(settingsAuditRows(region, administrator.id)).resolves.toBe(
+        0
+      );
+    }
+
+    const administrator = await seedAccount([superRole.id]);
+    const [[path, request]] = writes(HOME_DATA_REGION);
+
+    await expect(
+      api(HOME_DATA_REGION, path, {
+        ...request,
+        token: await signIn(HOME_DATA_REGION, administrator)
+      })
+    ).resolves.toMatchObject({ status: 201 });
+    await expect(
+      settingsAuditRows(HOME_DATA_REGION, administrator.id)
+    ).resolves.toBe(1);
   }, 120000);
 
   it('records a plan change that the settings side hid from the change log once in the database of every region', async () => {
