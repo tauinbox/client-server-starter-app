@@ -386,11 +386,9 @@ router.post('/region-registry', (req, res) => {
   };
 
   if (!isDataRegion(region) || typeof isPublic !== 'boolean') {
-    res
-      .status(400)
-      .json({
-        message: 'Body must be { region: DataRegion, public: boolean }'
-      });
+    res.status(400).json({
+      message: 'Body must be { region: DataRegion, public: boolean }'
+    });
 
     return;
   }
