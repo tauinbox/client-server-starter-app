@@ -34,6 +34,7 @@ import {
 } from './data-source-boundary.mjs';
 import {
   DOCKER_GRAPH_FILE,
+  dockerContextFailures,
   dockerGraphMarkdown,
   dockerGraphSelfTest
 } from './docker-graph.mjs';
@@ -295,6 +296,15 @@ const boundaryFailures = dataSourceBoundarySelfTest();
 if (boundaryFailures.length > 0) {
   console.error(
     `graph: the data source boundary check fails its self-test: ${JSON.stringify(boundaryFailures)}`
+  );
+  process.exit(1);
+}
+
+const contextFailures = dockerContextFailures(ROOT);
+
+if (contextFailures.length > 0) {
+  console.error(
+    `graph: the Docker build context lets local files in:\n  ${contextFailures.join('\n  ')}`
   );
   process.exit(1);
 }

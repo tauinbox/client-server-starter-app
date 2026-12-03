@@ -210,11 +210,9 @@ flowchart LR
 
 ### Build context filters
 
-| File | Read by a build | Patterns |
-|---|---|---|
-| `.dockerignore` | yes | `.git` `.gitignore` `.github` `doc/` `mock-server/` `.env` `server/.env` `server/.env.local` `client/.env` `server/node_modules` `client/node_modules` `server/dist` `client/dist` `server/coverage` `client/playwright-report` `client/test-results` `*.log` `.editorconfig` |
-| `client/.dockerignore` | no: no build has this context or this Dockerfile | `node_modules` `dist` `.cache` |
-| `server/.dockerignore` | no: no build has this context or this Dockerfile | `node_modules` `dist` `.env` `.env.local` `coverage` |
+| File | Patterns |
+|---|---|
+| `.dockerignore` | `.git` `.gitignore` `.github` `doc/` `mock-server/` `.editorconfig` `**/node_modules` `server/dist` `client/dist` `shared/dist` `server/coverage` `client/coverage` `server/.nyc_output` `client/.angular` `client/out-tsc` `client/tmp` `client/bazel-out` `client/typings` `client/connect.lock` `client/test-results` `client/playwright-report` `client/src/environments/version.ts` `client/.husky/_` `**/.sass-cache` `**/.playwright-report` `**/*.log*` `**/logs` `**/.env` `**/.env.local` `**/.env.development` `**/*.pem` `**/*.key` `**/*.p12` `**/.idea` `**/.vscode` `**/.history` `**/.run` `**/.project` `**/.classpath` `**/.c9` `**/*.launch` `**/.settings` `**/*.sublime-workspace` `**/.DS_Store` `**/Thumbs.db` `**/*.png` |
 
 ## Delivery
 

@@ -915,25 +915,163 @@ function cellsTable() {
 
 // --- section: image build ---------------------------------------------------
 
+function patternLines(file) {
+  return read(file)
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line && !line.startsWith('#'));
+}
+
+function globSource(glob) {
+  let source = '';
+
+  for (let i = 0; i < glob.length; i++) {
+    if (glob.startsWith('**/', i)) {
+      source += '(?:.*/)?';
+      i += 2;
+    } else if (glob.startsWith('**', i)) {
+      source += '.*';
+      i += 1;
+    } else if (glob[i] === '*') {
+      source += '[^/]*';
+    } else if (glob[i] === '?') {
+      source += '[^/]';
+    } else {
+      source += glob[i].replaceAll(/[.+^${}()|[\]\\]/g, String.raw`\$&`);
+    }
+  }
+
+  return source;
+}
+
+/**
+ * The Docker rule: a pattern is relative to the root of the context, `**`
+ * matches any number of folders, a match on a folder excludes its content,
+ * and the last matching pattern wins (`!` includes again).
+ */
+function dockerIgnores(patterns, path) {
+  let ignored = false;
+
+  for (const pattern of patterns) {
+    const negated = pattern.startsWith('!');
+    const glob = (negated ? pattern.slice(1) : pattern)
+      .replace(/^\/+/, '')
+      .replace(/\/+$/, '');
+
+    if (new RegExp(`^${globSource(glob)}(?:/.*)?$`).test(path)) {
+      ignored = !negated;
+    }
+  }
+
+  return ignored;
+}
+
+/**
+ * Example paths that a `.gitignore` pattern of folder `dir` ignores, inside
+ * the copied folder `copied`. A slash at the start or in the middle anchors a
+ * gitignore pattern to its folder; with no slash it matches at any depth.
+ */
+function gitignoreSamples(pattern, { dir, copied }) {
+  if (pattern.startsWith('!')) return [];
+
+  const trimmed = pattern.replace(/\/$/, '');
+  const anchored = trimmed.includes('/');
+  const body = trimmed
+    .replace(/^\//, '')
+    .replace(/\/\*$/, '')
+    .replaceAll(/[*?]/g, 'x');
+
+  if (anchored) {
+    const path = dir ? `${dir}/${body}` : body;
+
+    return path === copied || path.startsWith(`${copied}/`) ? [path] : [];
+  }
+
+  const base = dir && dir.startsWith(`${copied}/`) ? dir : copied;
+
+  return [`${base}/${body}`, `${base}/x/${body}`];
+}
+
+function copiedFolders(dockerfile) {
+  return parseDockerfile(dockerfile)
+    .flatMap(({ steps }) => steps)
+    .filter(({ op }) => op === 'COPY')
+    .map(({ rest }) => copyArgs(rest))
+    .filter(({ from }) => !from)
+    .flatMap(({ sources }) => sources)
+    .filter((source) => source.endsWith('/'))
+    .map((source) => source.replace(/\/+$/, ''));
+}
+
+// Docker reads `<Dockerfile>.dockerignore`, or else `<context>/.dockerignore`;
+// an ignore file in a subfolder of the context does nothing.
+function ignoreFileOf({ context, dockerfile }) {
+  const own = `${dockerfile}.dockerignore`;
+
+  return existsSync(join(ROOT, own))
+    ? own
+    : posix.join(context, '.dockerignore');
+}
+
+/**
+ * A path that git ignores is a local artifact (a build cache, a report, an
+ * env file), so it must not reach an image through a COPY of its folder.
+ */
+export function dockerContextFailures(root) {
+  ROOT = root;
+
+  const builds = loadCompose(PROD_COMPOSE, HOME_CELL)
+    .services.filter(({ build }) => build)
+    .map(({ build }) => build);
+  const used = new Set();
+  const failures = [];
+
+  for (const { context, dockerfile } of builds) {
+    const ignoreFile = ignoreFileOf({ context, dockerfile });
+    const ignores = existsSync(join(ROOT, ignoreFile))
+      ? patternLines(ignoreFile)
+      : [];
+
+    used.add(ignoreFile);
+
+    for (const copied of copiedFolders(dockerfile)) {
+      for (const gitignore of trackedFiles('*.gitignore')) {
+        const dir = posix.dirname(gitignore).replace(/^\.$/, '');
+
+        if (dir && dir !== copied && !dir.startsWith(`${copied}/`)) continue;
+
+        for (const pattern of patternLines(gitignore)) {
+          for (const path of gitignoreSamples(pattern, { dir, copied })) {
+            if (!dockerIgnores(ignores, path)) {
+              failures.push(
+                `${path} (\`${pattern}\` of ${gitignore}) enters the image of ${dockerfile} through \`COPY ${copied}/\`: add a pattern to ${ignoreFile}`
+              );
+            }
+          }
+        }
+      }
+    }
+  }
+
+  for (const file of trackedFiles('*.dockerignore')) {
+    if (!used.has(file)) {
+      failures.push(
+        `${file} is read by no build (no build has this context or this Dockerfile): move its patterns to the file that the build reads and delete it`
+      );
+    }
+  }
+
+  return [...new Set(failures)];
+}
+
 function dockerignoreTable(builds) {
-  const used = new Set(
-    builds.flatMap(({ context, dockerfile }) => [
-      posix.join(context, '.dockerignore'),
-      `${dockerfile}.dockerignore`
-    ])
-  );
+  const files = new Set(builds.map((build) => ignoreFileOf(build)));
 
   return table(
-    ['File', 'Read by a build', 'Patterns'],
-    trackedFiles('*.dockerignore').map((file) => [
+    ['File', 'Patterns'],
+    [...files].map((file) => [
       code(file),
-      used.has(file)
-        ? 'yes'
-        : 'no: no build has this context or this Dockerfile',
-      read(file)
-        .split('\n')
-        .map((line) => line.trim())
-        .filter((line) => line && !line.startsWith('#'))
+      patternLines(file)
         .map((line) => `\`${line}\``)
         .join(' ')
     ])
@@ -1377,6 +1515,56 @@ export function dockerGraphSelfTest() {
       expected: '3 parts',
       actual: port.join('|')
     });
+  }
+
+  const ignoreCases = [
+    [['**/.env'], '.env', true],
+    [['**/.env'], 'server/x/.env', true],
+    [['.env'], 'server/.env', false],
+    [['*.log'], 'server/a.log', false],
+    [['**/*.log'], 'server/x/a.log', true],
+    [['client/.angular'], 'client/.angular/cache/a', true],
+    [['client/.angular'], 'client/.angularx', false],
+    [['**/.env*', '!**/.env.example'], 'server/.env.example', false],
+    [['**/.env*', '!**/.env.example'], 'server/.env.test', true]
+  ];
+
+  for (const [patterns, path, expected] of ignoreCases) {
+    const actual = dockerIgnores(patterns, path);
+
+    if (actual !== expected) {
+      failures.push({
+        input: `${patterns.join(' ')} on ${path}`,
+        expected,
+        actual
+      });
+    }
+  }
+
+  const sampleCases = [
+    [
+      '/.angular/cache',
+      { dir: 'client', copied: 'client' },
+      'client/.angular/cache'
+    ],
+    ['.env', { dir: 'server', copied: 'server' }, 'server/.env server/x/.env'],
+    ['.vscode/*', { dir: 'client', copied: 'client' }, 'client/.vscode'],
+    [
+      '.idea/',
+      { dir: 'client', copied: 'client' },
+      'client/.idea client/x/.idea'
+    ],
+    ['*.pem', { dir: '', copied: 'shared' }, 'shared/x.pem shared/x/x.pem'],
+    ['/architecture/html/', { dir: '', copied: 'server' }, ''],
+    ['!.vscode/settings.json', { dir: 'client', copied: 'client' }, '']
+  ];
+
+  for (const [pattern, where, expected] of sampleCases) {
+    const actual = gitignoreSamples(pattern, where).join(' ');
+
+    if (actual !== expected) {
+      failures.push({ input: `gitignore ${pattern}`, expected, actual });
+    }
   }
 
   return failures;
