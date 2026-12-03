@@ -144,7 +144,8 @@ jobs:
       run:
         working-directory: server
 
-    env:
+    # server-topology reuses this block through the anchor.
+    env: &server-e2e-env
       DB_HOST: localhost
       DB_PORT: 5432
       DB_USER: postgres
@@ -266,25 +267,7 @@ jobs:
       run:
         working-directory: server
 
-    # The same values as the env of server-tests.
-    env:
-      DB_HOST: localhost
-      DB_PORT: 5432
-      DB_USER: postgres
-      DB_PASSWORD: postgres
-      DB_REGIONAL_PASSWORD: ci-regional-only-not-a-real-secret
-      DB_SETTINGS_PASSWORD: ci-settings-only-not-a-real-secret
-      DB_NAME: testdb
-      DB_SCHEMA: public
-      SETTINGS_DB_NAME: testdb_settings
-      JWT_SECRET: ${{ secrets.CI_JWT_SECRET || 'ci-e2e-only-not-a-real-secret-value' }}
-      JWT_EXPIRATION: 3600
-      JWT_REFRESH_EXPIRATION: 604800
-      DATA_REGION: intl
-      CLIENT_URL: http://localhost:4200
-      SMTP_HOST: localhost
-      SMTP_PORT: 1025
-      SMTP_REGION: intl
+    env: *server-e2e-env
 
     steps:
       - uses: actions/checkout@v6
