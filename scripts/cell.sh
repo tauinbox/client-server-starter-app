@@ -6,6 +6,7 @@
 #   scripts/cell.sh backup  <region> [--stop-writers]
 #   scripts/cell.sh restore <region> <backup dir>
 #   scripts/cell.sh env     <region>
+#   scripts/cell.sh orphan-resources <region> <declared resource names>
 #   scripts/cell.sh --self-test
 #
 # env prints shell lines that make a plain `docker compose` use the cell and
@@ -34,6 +35,11 @@
 # the restore time: a session revoked after the backup is a deleted row, and
 # the dump would bring it back. It does not start the application: start it
 # after the counts match.
+#
+# orphan-resources is the last step of a deploy, on the home pool: it runs
+# scripts/orphan-resources.sql with psql in the db container, so no second Node
+# runtime starts beside the server. The names are the comma-separated
+# RESOURCE_NAMES of the deployed build; psql sends them as one parameter.
 #
 set -euo pipefail
 
@@ -270,6 +276,47 @@ cmd_restore() {
   echo "Next: scripts/cell.sh compose $region up -d --wait, then check it before any DNS change."
 }
 
+# home_region ROOT - HOME_DATA_REGION of the region constants of a checkout.
+home_region() {
+  sed -n "s/^export const HOME_DATA_REGION: DataRegion = '\([a-z]*\)';\$/\1/p" \
+    "$1/shared/src/constants/data-region.constants.ts"
+}
+
+# check_orphan_resources REGION NAMES ROOT - refuse a call that would write
+# the settings replica of another pool, or orphan the wrong resources.
+check_orphan_resources() {
+  local region="$1" names="$2" root="$3" home server_env
+  home="$(home_region "$root")"
+  [ -n "$home" ] || die "HOME_DATA_REGION not found in the region constants"
+  [ "$region" = "$home" ] \
+    || die "Settings are written only on the $home pool; this pool is $region"
+  # An empty list would orphan every resource.
+  [[ "$names" =~ ^[a-z-]+(,[a-z-]+)*$ ]] \
+    || die "the resource names '$names' are not a comma-separated list of names"
+  server_env="$root/$(server_env_of "$region")"
+  for key in SETTINGS_DB_HOST SETTINGS_DB_PORT SETTINGS_DB_NAME; do
+    [ -z "$(env_value "$key" "$server_env")" ] \
+      || die "$server_env sets $key: the settings are in a database that this command does not reach"
+  done
+}
+
+cmd_orphan_resources() {
+  local region="$1" names="${2:-}"
+  check_orphan_resources "$region" "$names" .
+  local user db orphaned
+  user="$(db_env "$region" POSTGRES_USER)"
+  db="$(db_env "$region" POSTGRES_DB)"
+  orphaned="$(
+    { printf '%s %s\n' '\bind' "'$names'"; cat scripts/orphan-resources.sql; } \
+      | cell_compose "$region" exec -T db psql -U "$user" -d "$db" -v ON_ERROR_STOP=1 -qAt
+  )"
+  if [ -z "$orphaned" ]; then
+    echo "No resource to orphan"
+  else
+    echo "Orphaned resources: $(sort <<< "$orphaned" | paste -sd , | sed 's/,/, /g')"
+  fi
+}
+
 self_test() {
   local root scripts failures=0
   root="$(mktemp -d)"
@@ -364,6 +411,28 @@ self_test() {
     test "$(CELL=ru COMPOSE_ENV_FILES=x; eval "$(cmd_env intl)"; \
       echo "${CELL-unset} ${COMPOSE_ENV_FILES-unset}")" = "unset unset"
 
+  # The copy of the real constants proves that home_region parses them.
+  mkdir -p "$root/shared/src/constants"
+  cp "$scripts/../shared/src/constants/data-region.constants.ts" "$root/shared/src/constants/"
+  local home names=billing,feature-flags,users
+  home="$(home_region "$root")"
+  expect pass "home_region reads HOME_DATA_REGION" test -n "$home"
+  : > "$root/$(server_env_of "$home")"
+  expect pass "orphan-resources on the home pool" \
+    check_orphan_resources "$home" "$names" "$root"
+  good_ru
+  expect refuse "orphan-resources on another pool" \
+    check_orphan_resources ru "$names" "$root"
+  expect refuse "orphan-resources with an empty list" \
+    check_orphan_resources "$home" '' "$root"
+  expect refuse "orphan-resources with an empty name in the list" \
+    check_orphan_resources "$home" 'users,,roles' "$root"
+  expect refuse "orphan-resources with a quote in a name" \
+    check_orphan_resources "$home" "users','roles" "$root"
+  echo SETTINGS_DB_NAME=settings > "$root/$(server_env_of "$home")"
+  expect refuse "orphan-resources with a settings database of its own" \
+    check_orphan_resources "$home" "$names" "$root"
+
   [ "$failures" -eq 0 ] || exit 1
   echo "cell: self-test OK"
 }
@@ -373,7 +442,7 @@ if [ "${1:-}" = --self-test ]; then
   exit 0
 fi
 
-[ $# -ge 2 ] || die "usage: $0 {compose|backup|restore|env} <region> ... | --self-test"
+[ $# -ge 2 ] || die "usage: $0 {compose|backup|restore|env|orphan-resources} <region> ... | --self-test"
 command="$1"
 region="$2"
 shift 2
@@ -386,5 +455,6 @@ case "$command" in
   backup) cmd_backup "$region" "$@" ;;
   restore) cmd_restore "$region" "$@" ;;
   env) cmd_env "$region" ;;
+  orphan-resources) cmd_orphan_resources "$region" "$@" ;;
   *) die "unknown command '$command'" ;;
 esac

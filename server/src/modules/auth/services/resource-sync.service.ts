@@ -193,7 +193,7 @@ export class ResourceSyncService implements OnApplicationBootstrap {
 
     // A node of the previous build, in this pool or another one, can still
     // serve the resource, so the boot does not orphan it: the last step of
-    // the deploy does (`orphanUndeclaredResources`).
+    // the deploy does (`scripts/orphan-resources.sql`).
     const allResources = await this.resourceRepository.find();
 
     for (const resource of allResources) {

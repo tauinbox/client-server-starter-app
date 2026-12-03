@@ -215,6 +215,18 @@ jobs:
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
 
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+
+      # The names come from the deployed commit and are read here, so the host
+      # starts no Node runtime beside the running server.
+      - name: Read the declared resources
+        id: resources
+        run: |
+          NAMES=$(node --input-type=module -e "const { RESOURCE_NAMES } = await import('./server/src/modules/auth/constants/resource-names.ts'); console.log(RESOURCE_NAMES.join(','))")
+          echo "names=$NAMES" >> "$GITHUB_OUTPUT"
+
       - name: Preseed the SSH client
         id: ssh-client
         uses: ./.github/actions/preseed-ssh-client
@@ -228,17 +240,12 @@ jobs:
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
           fingerprint: ${{ steps.ssh-client.outputs.fingerprint }}
-          envs: POOL_REGION
+          envs: POOL_REGION,RESOURCE_NAMES
           script: |
             set -euo pipefail
             cd /home/deploy/nexus
 
-            # Same as in deploy-pool.yml.
-            if [ -d "cells/$POOL_REGION" ]; then
-              POOL_ENV=$(bash scripts/cell.sh env "$POOL_REGION")
-              eval "$POOL_ENV"
-            fi
-
-            docker compose exec -T server node dist/server/src/run-orphan-resources.js
+            bash scripts/cell.sh orphan-resources "$POOL_REGION" "$RESOURCE_NAMES"
         env:
           POOL_REGION: ${{ needs.pools.outputs.home }}
+          RESOURCE_NAMES: ${{ steps.resources.outputs.names }}

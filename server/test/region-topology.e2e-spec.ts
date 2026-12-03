@@ -1715,13 +1715,7 @@ runWithRedis('the regions topology (e2e)', () => {
         await expect(holdsGrant(region)).resolves.toBe(true);
       }
 
-      for (const region of OTHER_REGIONS) {
-        await expect(topology.orphanResources(region)).rejects.toThrow(
-          'Settings are written only on the'
-        );
-      }
-
-      await topology.orphanResources(HOME_DATA_REGION);
+      await topology.orphanResources();
 
       for (const region of DATA_REGIONS) {
         await waitUntil(

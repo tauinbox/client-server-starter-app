@@ -313,16 +313,20 @@ flowchart LR
   subgraph job_orphan_resources["job Orphan removed resources"]
     direction TB
     orphan_resources_0["actions/checkout@v6"]
-    orphan_resources_1["Preseed the SSH client<br/>./.github/actions/preseed-ssh-client"]
+    orphan_resources_1["actions/setup-node@v6"]
     orphan_resources_0 --> orphan_resources_1
-    orphan_resources_2["Orphan resources via SSH<br/>appleboy/ssh-action@v1"]
+    orphan_resources_2["Read the declared resources"]
     orphan_resources_1 --> orphan_resources_2
+    orphan_resources_3["Preseed the SSH client<br/>./.github/actions/preseed-ssh-client"]
+    orphan_resources_2 --> orphan_resources_3
+    orphan_resources_4["Orphan resources via SSH<br/>appleboy/ssh-action@v1"]
+    orphan_resources_3 --> orphan_resources_4
   end
   job_pools -->|"needs"| job_orphan_resources
   job_deploy_home -->|"needs"| job_orphan_resources
   job_deploy_others -->|"needs"| job_orphan_resources
   hostcompose["docker compose on the host<br/>docker-compose.yml at the deployed commit"]
-  orphan_resources_2 -->|"SSH script"| hostcompose
+  orphan_resources_4 -->|"SSH script"| hostcompose
 ```
 
 ### ./.github/workflows/deploy-pool.yml: Deploy via SSH
@@ -381,8 +385,7 @@ exit 1
 The conditions and the commands that change state, in the order of the script:
 
 ```text
-if [ -d "cells/$POOL_REGION" ]; then
-docker compose exec -T server node dist/server/src/run-orphan-resources.js
+bash scripts/cell.sh orphan-resources "$POOL_REGION" "$RESOURCE_NAMES"
 ```
 
 ## Development and CI

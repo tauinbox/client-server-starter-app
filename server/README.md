@@ -59,7 +59,7 @@ npm run start:dev          # Starts in-memory Express API on port 3000 (watch mo
 | Generate migration | `npm run migrations:gen -- ./src/migrations/<settings\|regional>/<kebab-name>` (build first). Each set starts with its baseline (`1795600000000-<set>-baseline.ts`), which is applied history: never edit it. A migration of settings tables goes into `settings/`, every other one into `regional/` |
 | Expand a settings replica | `npm run migrations:expand-settings` (build first). It runs the `expand` DDL of the settings migrations on the replica of this pool; a database with no replica needs nothing |
 | Copy a settings replica again | `npm run settings:resync` (build first). Only after a restore of the settings primary, on each pool with a replica |
-| Orphan removed resources | `npm run resources:orphan` (build first). It orphans each resource that the build does not declare. A deploy runs it last, on the home pool only, after every pool runs the build |
+| Orphan removed resources | `bash scripts/cell.sh orphan-resources <home region> <names>` (from the repository root, on the host). It orphans each resource outside the comma-separated `RESOURCE_NAMES`. A deploy runs it last, on the home pool only, after every pool runs the build |
 | Revert migration | `npm run migrations:revert` (regional set) or `npm run migrations:revert:settings` (settings set) (build first) |
 | Run seeders | `npm run seed:run` (build first). The seeders write settings rows, so they run on the settings database (`settings-data-source.ts`) and refuse to run when `DATA_REGION` is not the home region |
 | Check the migration sets | `npm run check:migration-sets` fails on a file at the top of `src/migrations/`, on a set with no baseline or with a migration older than it, on a migration in `settings/` that names a regional table, on a migration in `regional/` that names a settings table, on a settings migration that does not extend `SettingsMigration` or holds a statement in the wrong part (`expand`, `rows`, `contract`), and on a seeder that does not call `assertSettingsWriter()`. `--self-test` runs planted cases. CI applies both in the `Repo - Checks` job |
@@ -411,7 +411,8 @@ already read is skipped with an `error` log line, and `npm run check:permissions
 The nodes of a pool run the sync one at a time (`runSerializedInPool`): a second node waits for
 the first, then runs its own sync, which fills its in-memory resource registry.
 The sync orphans no resource: a node of the previous build can still serve it. The last step of a
-deploy does (`src/run-orphan-resources.ts`, `npm run resources:orphan`). It sets `is_orphaned` on
+deploy does (`scripts/orphan-resources.sql`, run by `scripts/cell.sh orphan-resources` with `psql`
+in the db container, so no second Node runtime starts beside the server). It sets `is_orphaned` on
 each resource outside `RESOURCE_NAMES` (`auth/constants/resource-names.ts`), the closed list of the
 names that `@RegisterResource` accepts. A new controller adds its name there, and a removed one
 removes it; the compiler and `npm run check:permissions` refuse a difference.
@@ -2701,8 +2702,8 @@ settings migration deploys in this order:
 In another order the replica refuses a row of the new schema, and its settings stay old until the
 boot steps of its pool run.
 
-Every deploy ends with `node dist/server/src/run-orphan-resources.js` on the home pool, after every
-pool runs the new build. A deploy that fails or rolls back does not run it.
+Every deploy ends with `scripts/cell.sh orphan-resources` on the home pool, after every pool runs
+the new build. The runner reads `RESOURCE_NAMES` of the deployed commit and passes them to the host. A deploy that fails or rolls back does not run it.
 
 **After a restore of the settings primary.** The restored primary has no replication slot, so the
 subscription of each replica fails every 5 s (`replication slot "app_settings_<region>" does not
