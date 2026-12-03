@@ -10,7 +10,7 @@ import request from 'supertest';
 import * as crypto from 'crypto';
 import { Server } from 'http';
 import { DataSource, In, SelectQueryBuilder } from 'typeorm';
-import { ErrorKeys } from '@app/shared/constants';
+import { ErrorKeys, OAUTH_ERROR } from '@app/shared/constants';
 import { CoreModule } from '../src/modules/core/core.module';
 import { UsersService } from '../src/modules/users/services/users.service';
 import { OAuthService } from '../src/modules/auth/services/oauth.service';
@@ -202,7 +202,10 @@ runWithInfra('A write that proves mailbox ownership (e2e)', () => {
     expect(after.isEmailVerified).toBe(false);
   }, 30000);
 
-  it('a provider sign-in that races an administrator email change leaves the new address unverified', async () => {
+  // The provider vouched for the old address only, so the account keeps the
+  // unverified address of the administrator and the sign-in is refused, as a
+  // password sign-in would be.
+  it('a provider sign-in that races an administrator email change leaves the new address unverified and refuses the sign-in', async () => {
     const user = await createUser({});
     const providerId = `google-proof-${stamp}`;
 
@@ -220,13 +223,15 @@ runWithInfra('A write that proves mailbox ownership (e2e)', () => {
       return read;
     });
 
-    await app.get(OAuthService).loginWithOAuth({
-      provider: 'google',
-      providerId,
-      email: user.email,
-      name: 'Proof Owner',
-      emailVerified: true
-    });
+    await expect(
+      app.get(OAuthService).loginWithOAuth({
+        provider: 'google',
+        providerId,
+        email: user.email,
+        name: 'Proof Owner',
+        emailVerified: true
+      })
+    ).rejects.toMatchObject({ oauthError: OAUTH_ERROR.EMAIL_NOT_VERIFIED });
 
     const after = await reload(user.id);
 
