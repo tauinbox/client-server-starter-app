@@ -1,0 +1,313 @@
+# Cases for the Grafana-managed rules of grafana/provisioning/alerting/alert-rules.yml.
+# `npm run check:alert-rules` (from server/) turns each rule into a Prometheus
+# rule and runs these cases with promtool. Each rule needs a case where it
+# fires and a case where it stays quiet, and its cases must fail when the
+# comparison of the rule is reversed.
+evaluation_interval: 1m
+
+tests:
+  - name: dependency degraded fires after 10 min of a failed check
+    interval: 1m
+    input_series:
+      - series: 'dependency_up{dependency="smtp"}'
+        values: '0x30'
+      - series: 'dependency_up{dependency="redis"}'
+        values: '1x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: nexus-dependency-degraded
+        exp_alerts:
+          - exp_labels: { dependency: smtp }
+
+  - name: dependency degraded stays quiet while every check passes
+    interval: 1m
+    input_series:
+      - series: 'dependency_up{dependency="smtp"}'
+        values: '1x30'
+    alert_rule_test:
+      - eval_time: 20m
+        alertname: nexus-dependency-degraded
+        exp_alerts: []
+
+  - name: redis memory fires above 80 percent for 5 min
+    interval: 1m
+    input_series:
+      - series: 'redis_memory_used_ratio{dependency="redis"}'
+        values: '0.9x20'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: nexus-redis-memory-high
+        exp_alerts:
+          - exp_labels: {}
+
+  - name: redis memory stays quiet at 50 percent
+    interval: 1m
+    input_series:
+      - series: 'redis_memory_used_ratio{dependency="redis"}'
+        values: '0.5x20'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: nexus-redis-memory-high
+        exp_alerts: []
+
+  - name: settings lag fires when the heartbeat is older than 60 s
+    interval: 1m
+    input_series:
+      - series: 'settings_heartbeat_age_seconds'
+        values: '120x10'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: nexus-settings-lag
+        exp_alerts:
+          - exp_labels: {}
+
+  - name: settings lag stays quiet with a fresh heartbeat
+    interval: 1m
+    input_series:
+      - series: 'settings_heartbeat_age_seconds'
+        values: '5x10'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: nexus-settings-lag
+        exp_alerts: []
+
+  - name: catalog change fires on a change in the last 15 min
+    interval: 1m
+    input_series:
+      - series: 'billing_catalog_change_age_seconds'
+        values: '100x5'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: nexus-billing-catalog-changed
+        exp_alerts:
+          - exp_labels: {}
+
+  - name: catalog change stays quiet for an old change
+    interval: 1m
+    input_series:
+      - series: 'billing_catalog_change_age_seconds'
+        values: '2000x5'
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: nexus-billing-catalog-changed
+        exp_alerts: []
+
+  - name: catalog watch fires when no run ended for 60 s
+    interval: 1m
+    input_series:
+      - series: 'billing_catalog_watch_age_seconds'
+        values: '300x10'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: nexus-billing-catalog-watch-stopped
+        exp_alerts:
+          - exp_labels: {}
+
+  - name: catalog watch stays quiet while it runs
+    interval: 1m
+    input_series:
+      - series: 'billing_catalog_watch_age_seconds'
+        values: '10x10'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: nexus-billing-catalog-watch-stopped
+        exp_alerts: []
+
+  - name: server down fires after 5 min of failed scrapes
+    interval: 1m
+    input_series:
+      - series: 'up{job="nestjs-server"}'
+        values: '0x10'
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: nexus-server-down
+        exp_alerts:
+          - exp_labels: { job: nestjs-server }
+
+  - name: server down stays quiet while scrapes succeed
+    interval: 1m
+    input_series:
+      - series: 'up{job="nestjs-server"}'
+        values: '1x10'
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: nexus-server-down
+        exp_alerts: []
+
+  - name: heap fires above 85 percent of its ceiling for 10 min
+    interval: 1m
+    input_series:
+      - series: 'nodejs_heap_size_used_bytes{job="nestjs-server"}'
+        values: '240000000x20'
+      - series: 'nodejs_heap_size_limit_bytes{job="nestjs-server"}'
+        values: '271581184x20'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: nexus-heap-near-limit
+        exp_alerts:
+          - exp_labels: {}
+
+  - name: heap stays quiet at the prod level of 28 percent
+    interval: 1m
+    input_series:
+      - series: 'nodejs_heap_size_used_bytes{job="nestjs-server"}'
+        values: '75000000x20'
+      - series: 'nodejs_heap_size_limit_bytes{job="nestjs-server"}'
+        values: '271581184x20'
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: nexus-heap-near-limit
+        exp_alerts: []
+
+  - name: container memory fires above 85 percent of the limit for 2 min
+    interval: 1m
+    input_series:
+      - series: 'cgroup_memory_bytes{job="nestjs-server",kind="working_set"}'
+        values: '350000000x10'
+      - series: 'cgroup_memory_bytes{job="nestjs-server",kind="limit"}'
+        values: '402653184x10'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: nexus-container-memory-near-limit
+        exp_alerts:
+          - exp_labels: {}
+
+  - name: container memory stays quiet at the prod level
+    interval: 1m
+    input_series:
+      - series: 'cgroup_memory_bytes{job="nestjs-server",kind="working_set"}'
+        values: '118833152x10'
+      - series: 'cgroup_memory_bytes{job="nestjs-server",kind="limit"}'
+        values: '402653184x10'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: nexus-container-memory-near-limit
+        exp_alerts: []
+
+  - name: event loop fires at a p99 delay of 190 ms for 5 min
+    interval: 1m
+    input_series:
+      - series: 'nodejs_eventloop_lag_p99_seconds{job="nestjs-server"}'
+        values: '0.2x10'
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: nexus-event-loop-blocked
+        exp_alerts:
+          - exp_labels: {}
+
+  - name: event loop stays quiet when the raw p99 is 105 ms, which is 95 ms after the timer interval
+    interval: 1m
+    input_series:
+      - series: 'nodejs_eventloop_lag_p99_seconds{job="nestjs-server"}'
+        values: '0.105x10'
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: nexus-event-loop-blocked
+        exp_alerts: []
+
+  - name: server errors fire on the first 5xx answer
+    interval: 1m
+    input_series:
+      - series: 'http_server_errors_total{job="nestjs-server"}'
+        values: '0 0 1 1 1 1'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: nexus-server-errors
+        exp_alerts:
+          - exp_labels: {}
+
+  - name: server errors stay quiet with no 5xx answer
+    interval: 1m
+    input_series:
+      - series: 'http_server_errors_total{job="nestjs-server"}'
+        values: '0x10'
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: nexus-server-errors
+        exp_alerts: []
+
+  - name: crash loop fires on 4 starts in 15 min
+    interval: 1m
+    input_series:
+      - series: 'process_start_time_seconds{job="nestjs-server"}'
+        values: '100 220 340 460 580 580 580'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: nexus-crash-loop
+        exp_alerts:
+          - exp_labels: {}
+
+  - name: crash loop stays quiet for the 2 starts of a deploy
+    interval: 1m
+    input_series:
+      - series: 'process_start_time_seconds{job="nestjs-server"}'
+        values: '100 100 220 220 340 340 340'
+    alert_rule_test:
+      - eval_time: 6m
+        alertname: nexus-crash-loop
+        exp_alerts: []
+
+  - name: db pool fires when a pool queue stays for 5 min
+    interval: 1m
+    input_series:
+      - series: 'db_pool_connections{pool="regional",state="waiting"}'
+        values: '2x10'
+      - series: 'db_pool_connections{pool="settings",state="waiting"}'
+        values: '0x10'
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: nexus-db-pool-waiting
+        exp_alerts:
+          - exp_labels: { pool: regional }
+
+  - name: db pool stays quiet with empty queues
+    interval: 1m
+    input_series:
+      - series: 'db_pool_connections{pool="regional",state="waiting"}'
+        values: '0x10'
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: nexus-db-pool-waiting
+        exp_alerts: []
+
+  - name: webhook dead letter fires when a delivery is quarantined
+    interval: 1m
+    input_series:
+      - series: 'billing_webhook_dead_letter_events{job="nestjs-server"}'
+        values: '0 0 1 1 1'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: nexus-billing-webhook-dead-letter
+        exp_alerts:
+          - exp_labels: {}
+
+  - name: webhook dead letter stays quiet with no quarantined delivery
+    interval: 1m
+    input_series:
+      - series: 'billing_webhook_dead_letter_events{job="nestjs-server"}'
+        values: '0x10'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: nexus-billing-webhook-dead-letter
+        exp_alerts: []
+
+  - name: audit fires on the first lost row of an action
+    interval: 1m
+    input_series:
+      - series: 'audit_write_failures_total{action="LOGIN"}'
+        values: '0 0 0 1 1 1 1'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: nexus-audit-write-failures
+        exp_alerts:
+          - exp_labels: { action: LOGIN }
+
+  - name: audit stays quiet with no lost row
+    interval: 1m
+    input_series:
+      - series: 'audit_write_failures_total{action="LOGIN"}'
+        values: '0x10'
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: nexus-audit-write-failures
+        exp_alerts: []

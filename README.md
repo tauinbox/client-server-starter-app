@@ -1470,6 +1470,12 @@ shows them as read-only with `provenance: file`:
 | Billing catalog changed | `min(billing_catalog_change_age_seconds) < 900` | 0m | `KeepLast`. The series is absent until the first change |
 | Billing catalog watch stopped | `max(billing_catalog_watch_age_seconds) > 60` | 2m | `KeepLast`. A restart has no series |
 | Audit rows lost | `sum by (action) (increase(audit_write_failures_total[15m])) > 0` | 0m | `OK`. The series exist from startup, so no data means a dead server |
+| Heap near its ceiling | `max(nodejs_heap_size_used_bytes / nodejs_heap_size_limit_bytes) > 0.85` | 10m | `OK`. The series exist from startup. At the ceiling V8 stops the process |
+| Container memory near its limit | `max(cgroup_memory_bytes{kind="working_set"} / ignoring(kind) cgroup_memory_bytes{kind="limit"}) > 0.85` | 2m | `OK`. The series are absent outside a container. At the limit the kernel kills the container |
+| Event loop blocked | `max(clamp_min(nodejs_eventloop_lag_p99_seconds - 0.01, 0)) > 0.1` | 5m | `OK`. The query subtracts the 10 ms timer interval of the delay histogram |
+| Server errors | `sum(increase(http_server_errors_total[15m])) > 0` | 0m | `OK`. The counter has no label and starts at 0, so the first 5xx answer fires it; health probes are not counted |
+| Billing webhook in dead letter | `max(billing_webhook_dead_letter_events) > 0` | 0m | `KeepLast`. The gauge counts the rows at each scrape; no series means the database cannot be read |
+| Server restarting in a loop | `max(changes(process_start_time_seconds{job="nestjs-server"}[15m])) > 3` | 0m | `OK`. A deploy starts the process 1 or 2 times |
 | DB pool exhausted | `sum by (pool) (db_pool_connections{state="waiting"}) > 0` | 5m | `OK`. The series exist when a pool is initialized |
 
 The pools set no `connectionTimeoutMillis`, so a request that finds every connection of a pool in use
@@ -1477,6 +1483,13 @@ waits in the queue of the pool with no limit and no error. The last rule fires f
 (`regional`, `settings`) whose queue is not empty for 5 minutes. Look in `pg_stat_activity` for a
 long query or a transaction that stays `idle in transaction`; when the load is real, raise
 `DB_POOL_MAX` within `max_connections` of Postgres.
+
+Each rule has tests. `monitoring/alert-rules.test.yml` holds, for each rule, a case where it fires and
+a case where it stays quiet. `npm run check:alert-rules` (from `server/`, CI job `Repo – Checks`)
+turns each rule into a Prometheus rule and runs the cases with promtool, in the `prom/prometheus`
+image of `docker-compose.yml`. It fails on a rule with no firing case or no quiet case, on a failed
+case, and on a rule whose cases still pass when its comparison is reversed. A new rule gets its two
+cases in the same change. The check does not cover `noDataState`, which is a Grafana setting.
 
 Each pool compares the plans and products of its settings with the last ones that it saw, every
 10 seconds, and records each change in `audit_logs` of its own database
@@ -2085,8 +2098,8 @@ activates the git hooks through the `prepare` script.
 
 | Type | Tool | Scope | Status |
 |------|------|-------|--------|
-| Server unit tests | Jest | A `*.spec.ts` file beside its source file | 3568 tests pass |
-| Server E2E tests | Jest | A separate configuration in `test/` | 1151 tests. The database settings and the mail settings come from the environment first, and from `.env` for the rest. The mail suite skips until `SMTP_HOST` points at a sink, the Redis suites skip without `REDIS_URL`, and the full-Redis suite skips without `REDIS_FULL_URL`. With Postgres and a mail sink and no Redis (the main CI run), 1072 pass and 79 skip. CI then runs the Redis suites and the mail suite with Redis: 63 pass and none skip. The CI job `Server – Region topology` runs `region-topology.e2e-spec.ts` alone: 40 pass. `production-boot.e2e-spec.ts` (main run), `two-node.e2e-spec.ts` (Redis run) and `region-topology.e2e-spec.ts` start processes of the built server, so `npm run build` comes first. `region-topology.e2e-spec.ts` creates its own databases and starts one pool of two nodes for each region. It skips without `E2E_SETTINGS_PORT`, the second Postgres of the settings primary, and without `SMTP_HOST` |
+| Server unit tests | Jest | A `*.spec.ts` file beside its source file | 3575 tests pass |
+| Server E2E tests | Jest | A separate configuration in `test/` | 1159 tests. The database settings and the mail settings come from the environment first, and from `.env` for the rest. The mail suite skips until `SMTP_HOST` points at a sink, the Redis suites skip without `REDIS_URL`, and the full-Redis suite skips without `REDIS_FULL_URL`. With Postgres and a mail sink and no Redis (the main CI run), 1080 pass and 79 skip. CI then runs the Redis suites and the mail suite with Redis: 63 pass and none skip. The CI job `Server – Region topology` runs `region-topology.e2e-spec.ts` alone: 40 pass. `production-boot.e2e-spec.ts` (main run), `two-node.e2e-spec.ts` (Redis run) and `region-topology.e2e-spec.ts` start processes of the built server, so `npm run build` comes first. `region-topology.e2e-spec.ts` creates its own databases and starts one pool of two nodes for each region. It skips without `E2E_SETTINGS_PORT`, the second Postgres of the settings primary, and without `SMTP_HOST` |
 | Client unit tests | Vitest | A `*.spec.ts` file beside its source file. The runner options are in `client/vitest-base.config.mjs` | 1929 tests pass |
 | Client E2E tests | Playwright | The `e2e/` directory. It uses the mock-server with 4 parallel workers | 380 tests |
 | Mock server | Express | The `mock-server/` directory. It gives a full API simulation with RBAC support. The parity specs in `src/__tests__/` assert that its answers agree with the server | 1553 tests pass |

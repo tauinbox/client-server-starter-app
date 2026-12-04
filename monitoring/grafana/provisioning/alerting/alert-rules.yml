@@ -284,6 +284,232 @@ groups:
                     params:
                       - 1
 
+      # V8 stops the process with "JavaScript heap out of memory" when the used
+      # heap reaches heap_size_limit, which Node sets from mem_limit. A leak
+      # climbs for hours before that, so this rule gives the time to act.
+      - uid: nexus-heap-near-limit
+        title: Heap near its ceiling
+        condition: B
+        # Above one burst of garbage that the next major GC frees.
+        for: 10m
+        annotations:
+          summary: 'The server uses more than 85 % of its V8 heap ceiling'
+          description: 'The used V8 heap has been above 85 % of heap_size_limit for 10 minutes. At 100 % the process stops with "JavaScript heap out of memory" and restarts. Compare the Heap Memory panel over hours: a heap that does not fall after a major GC is a leak; take a heap snapshot before the restart. A real load needs a larger mem_limit, which raises the ceiling.'
+        labels:
+          severity: critical
+        # The series exist from startup; no data means no server, which
+        # nexus-server-down reports.
+        noDataState: OK
+        execErrState: Error
+        isPaused: false
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: max(nodejs_heap_size_used_bytes / nodejs_heap_size_limit_bytes)
+              instant: true
+          - refId: B
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              datasource:
+                type: __expr__
+                uid: __expr__
+              conditions:
+                - evaluator:
+                    type: gt
+                    params:
+                      - 0.85
+
+      # The kernel kills the container when its working set reaches mem_limit.
+      # Memory outside the heap (buffers, native code) counts too, so the heap
+      # rule above does not cover it.
+      - uid: nexus-container-memory-near-limit
+        title: Container memory near its limit
+        condition: B
+        # An OOM kill needs only a moment above the limit, so the window is
+        # short; one scrape above the threshold does not fire.
+        for: 2m
+        annotations:
+          summary: 'The server container uses more than 85 % of its mem_limit'
+          description: 'The working set of the server container has been above 85 % of mem_limit for 2 minutes. At 100 % the kernel kills the container (OOM) and Docker restarts it. Read the Process Memory panel: a high heap points to the heap rule, a high working set with a low heap is memory outside the heap (nodejs_external_memory_bytes, buffers). Raise mem_limit only for a real load.'
+        labels:
+          severity: critical
+        # The series are absent outside a container and while no server runs,
+        # which nexus-server-down reports.
+        noDataState: OK
+        execErrState: Error
+        isPaused: false
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: max(cgroup_memory_bytes{kind="working_set"} / ignoring(kind) cgroup_memory_bytes{kind="limit"})
+              instant: true
+          - refId: B
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              datasource:
+                type: __expr__
+                uid: __expr__
+              conditions:
+                - evaluator:
+                    type: gt
+                    params:
+                      - 0.85
+
+      # A blocked event loop delays every request of the process, and the
+      # readiness probe still answers between the blocks.
+      - uid: nexus-event-loop-blocked
+        title: Event loop blocked
+        condition: B
+        # Above one slow request; on the old 1-vCPU host each episode of
+        # host starvation held for 5 minutes or more.
+        for: 5m
+        annotations:
+          summary: 'The p99 event loop delay of the server is above 100 ms'
+          description: 'The p99 event loop delay has been above 100 ms for 5 minutes, so each request waits that long before it runs. Read the CPU Usage panel: near 100 % is synchronous work in the server (a large JSON body, a sync crypto or fs call); a low CPU with a high delay is a starved host (load average, swap, another container). The query subtracts the 10 ms timer interval of the histogram.'
+        labels:
+          severity: warning
+        # The series exist from startup; no data means no server, which
+        # nexus-server-down reports.
+        noDataState: OK
+        execErrState: Error
+        isPaused: false
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: max(clamp_min(nodejs_eventloop_lag_p99_seconds - 0.01, 0))
+              instant: true
+          - refId: B
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              datasource:
+                type: __expr__
+                uid: __expr__
+              conditions:
+                - evaluator:
+                    type: gt
+                    params:
+                      - 0.1
+
+      # A 5xx answer to a user is a defect or a dead dependency. Health probes
+      # are not counted, so the 503 of a starting server does not fire it.
+      - uid: nexus-server-errors
+        title: Server errors
+        condition: B
+        for: 0m
+        annotations:
+          summary: 'The server answered a request with a 5xx status'
+          description: 'The server sent one or more answers with a status of 500 or above in the last 15 minutes. Find them in the Requests by Status Code panel and in the server log (level error, with the request id). In 30 days before this rule, no user route answered 5xx, so each one is worth a look.'
+        labels:
+          severity: warning
+        # The counter has no label and starts at 0, so no data means no
+        # server, which nexus-server-down reports.
+        noDataState: OK
+        execErrState: Error
+        isPaused: false
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 900
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: sum(increase(http_server_errors_total[15m]))
+              instant: true
+          - refId: B
+            relativeTimeRange:
+              from: 900
+              to: 0
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              datasource:
+                type: __expr__
+                uid: __expr__
+              conditions:
+                - evaluator:
+                    type: gt
+                    params:
+                      - 0
+
+      # A process that the kernel kills (OOM) or that V8 stops (heap) comes
+      # back at once, so a short crash can pass between two evaluations of the
+      # memory rules and of nexus-server-down. The restarts stay in the count.
+      - uid: nexus-crash-loop
+        title: Server restarting in a loop
+        condition: B
+        for: 0m
+        annotations:
+          summary: 'The server process started more than 3 times in 15 minutes'
+          description: 'The server process started more than 3 times in 15 minutes. A deploy starts it 1 or 2 times. Read the exit reason before the logs rotate: docker inspect (State.OOMKilled, ExitCode 137 for a kill) and the last lines of docker logs ("JavaScript heap out of memory", a failed boot step).'
+        labels:
+          severity: critical
+        noDataState: OK
+        execErrState: Error
+        isPaused: false
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 900
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: max(changes(process_start_time_seconds{job="nestjs-server"}[15m]))
+              instant: true
+          - refId: B
+            relativeTimeRange:
+              from: 900
+              to: 0
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              datasource:
+                type: __expr__
+                uid: __expr__
+              conditions:
+                - evaluator:
+                    type: gt
+                    params:
+                      - 3
+
       # The pools set no connectionTimeoutMillis, so a request that finds every
       # connection busy waits in the pg-pool queue with no limit and no error.
       - uid: nexus-db-pool-waiting
@@ -310,6 +536,51 @@ groups:
             model:
               refId: A
               expr: sum by (pool) (db_pool_connections{state="waiting"})
+              instant: true
+          - refId: B
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              datasource:
+                type: __expr__
+                uid: __expr__
+              conditions:
+                - evaluator:
+                    type: gt
+                    params:
+                      - 0
+
+      # The reconciliation sweep moves a delivery that failed every replay to
+      # dead_letter and logs one warning. The provider event (a payment, a
+      # refund, a cancel) has no effect until an admin requeues it.
+      - uid: nexus-billing-webhook-dead-letter
+        title: Billing webhook in dead letter
+        condition: B
+        for: 0m
+        annotations:
+          summary: 'A billing webhook delivery failed every replay and had no effect'
+          description: 'One or more provider events are in billing_webhook_events with status dead_letter. Each one (a payment, a refund, a cancel) did not change the subscription. Read last_error of the row, fix the cause, then requeue it with the billing-admin replay route. The alert clears when no row is in dead_letter.'
+        labels:
+          severity: critical
+        # No series means the database cannot be read, which is not a
+        # recovery; nexus-server-down reports a dead server.
+        noDataState: KeepLast
+        execErrState: Error
+        isPaused: false
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: max(billing_webhook_dead_letter_events)
               instant: true
           - refId: B
             relativeTimeRange:

@@ -6,6 +6,7 @@ import { DataSource } from 'typeorm';
 import { poolLockDataSource } from '../../../common/testing/pool-lock.mock';
 import { SettingsChangeLogService } from '../../core/settings-change-log/settings-change-log.service';
 import { RegionService } from '../../core/region/region.service';
+import { MetricsService } from '../../core/metrics/metrics.service';
 import { ResourceSyncService } from './resource-sync.service';
 import { ResourceService } from './resource.service';
 import { ResourceRegistryService } from './resource-registry.service';
@@ -42,6 +43,7 @@ describe('ResourceSyncService', () => {
   let actionRepoMock: { find: jest.Mock; create: jest.Mock; save: jest.Mock };
   let region: { writesSettings: boolean };
   let poolLock: ReturnType<typeof poolLockDataSource>;
+  let metrics: { startPermissionDenials: jest.Mock };
 
   const usersMeta = {
     name: 'users',
@@ -68,6 +70,7 @@ describe('ResourceSyncService', () => {
     discoveryServiceMock = { getControllers: jest.fn().mockReturnValue([]) };
     region = { writesSettings: true };
     poolLock = poolLockDataSource();
+    metrics = { startPermissionDenials: jest.fn() };
 
     reflectorMock = { get: jest.fn().mockReturnValue(undefined) };
 
@@ -126,7 +129,8 @@ describe('ResourceSyncService', () => {
         { provide: repositoryToken(Action), useValue: actionRepoMock },
         { provide: DataSource, useValue: poolLock },
         { provide: SettingsChangeLogService, useValue: settingsChangeLog },
-        { provide: RegionService, useValue: region }
+        { provide: RegionService, useValue: region },
+        { provide: MetricsService, useValue: metrics }
       ]
     }).compile();
 
@@ -153,6 +157,24 @@ describe('ResourceSyncService', () => {
 
       expect(resourceRegistryMock.register).toHaveBeenCalled();
       expect(settingsChangeLog.applyPending).toHaveBeenCalledTimes(1);
+    });
+
+    it('starts the denial series of every declared action and subject', async () => {
+      discoveryServiceMock.getControllers.mockReturnValue([
+        makeController('UsersController'),
+        makeController('RolesController')
+      ]);
+      reflectorMock.get
+        .mockReturnValueOnce(usersMeta)
+        .mockReturnValueOnce(rolesMeta);
+
+      await service.onApplicationBootstrap();
+
+      expect(metrics.startPermissionDenials).toHaveBeenCalledWith([
+        { action: 'read', subject: 'User' },
+        { action: 'search', subject: 'User' },
+        { action: 'assign', subject: 'Role' }
+      ]);
     });
 
     it('should catch errors and log warning instead of crashing', async () => {

@@ -41,6 +41,7 @@
     "check:controllers": "ts-node scripts/check-controllers.ts",
     "check:permissions": "ts-node scripts/check-permissions.ts",
     "check:i18n": "ts-node -r tsconfig-paths/register scripts/check-i18n-keys.ts",
+    "check:alert-rules": "ts-node scripts/check-alert-rules.ts",
     "check:error-status": "ts-node -r tsconfig-paths/register scripts/check-error-status.ts",
     "check:race": "ts-node scripts/check-race.ts",
     "check:regex-modifiers": "ts-node scripts/check-regex-modifiers.ts",

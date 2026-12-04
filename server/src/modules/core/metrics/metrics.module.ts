@@ -14,8 +14,10 @@ import { MetricsController } from './metrics.controller';
 import {
   BILLING_CATALOG_CHANGE_METRIC_NAME,
   BILLING_CATALOG_WATCH_METRIC_NAME,
+  BILLING_WEBHOOK_DEAD_LETTER_METRIC_NAME,
   createBillingCatalogChangeGauge,
-  createBillingCatalogWatchGauge
+  createBillingCatalogWatchGauge,
+  createBillingWebhookDeadLetterGauge
 } from './billing-catalog.gauges';
 import { DB_POOL_METRIC_NAME, createDbPoolGauge } from './db-pool.gauge';
 import {
@@ -76,6 +78,13 @@ export const MAIL_QUEUE_REF = Symbol('MAIL_QUEUE_REF');
       name: 'http_requests_total',
       help: 'Total number of HTTP requests',
       labelNames: ['method', 'route', 'status_code']
+    }),
+    // No label, so the series is 0 from startup and increase() sees the first
+    // server error, which a new route and status series of
+    // http_requests_total does not show.
+    makeCounterProvider({
+      name: 'http_server_errors_total',
+      help: 'HTTP answers with a status of 500 or above'
     }),
     makeHistogramProvider({
       name: 'http_request_duration_seconds',
@@ -207,6 +216,12 @@ export const MAIL_QUEUE_REF = Symbol('MAIL_QUEUE_REF');
       provide: getToken(BILLING_CATALOG_WATCH_METRIC_NAME),
       useFactory: (regional: DataSource): Gauge<string> =>
         createBillingCatalogWatchGauge(regional),
+      inject: [getDataSourceToken()]
+    },
+    {
+      provide: getToken(BILLING_WEBHOOK_DEAD_LETTER_METRIC_NAME),
+      useFactory: (regional: DataSource): Gauge<string> =>
+        createBillingWebhookDeadLetterGauge(regional),
       inject: [getDataSourceToken()]
     },
     {
