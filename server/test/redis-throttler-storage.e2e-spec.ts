@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from 'node:timers/promises';
 import Redis from 'ioredis';
 import { RedisThrottlerStorage } from '../src/modules/core/redis-throttler.storage';
 
@@ -146,9 +147,17 @@ describe('Redis throttler storage (Redis unreachable)', () => {
 
   // The client default retries a command 20 times, about 70 s with the
   // reconnect delays of ioredis 6; each throttled request would wait for it.
+  // One retry takes about 250 ms.
   it('counts the hit in memory without a wait for the reconnects', async () => {
-    await expect(
-      storage.increment(KEY, 60_000, 3, 0, 'login')
-    ).resolves.toMatchObject({ totalHits: 1, isBlocked: false });
-  }, 10_000);
+    const deadline = new AbortController();
+    const record = await Promise.race([
+      storage.increment(KEY, 60_000, 3, 0, 'login'),
+      sleep(5_000, 'still waiting for Redis', {
+        signal: deadline.signal
+      }).catch(() => 'aborted')
+    ]);
+
+    deadline.abort();
+    expect(record).toMatchObject({ totalHits: 1, isBlocked: false });
+  });
 });
