@@ -10,6 +10,7 @@ import { CaslAbilityFactory } from '../auth/casl/casl-ability.factory';
 import type { AppAbility } from '../auth/casl/app-ability';
 import { PermissionService } from '../auth/services/permission.service';
 import { RefreshTokenService } from '../auth/services/refresh-token.service';
+import { ShutdownWaitService } from '../core/shutdown-wait.service';
 import { SSE_HEARTBEAT_INTERVAL_MS } from './notifications.constants';
 import { NotificationsBus } from './notifications-bus';
 import type { BusPeer } from './notifications-bus';
@@ -36,6 +37,7 @@ class FakeBus extends NotificationsBus {
 describe('NotificationsService', () => {
   let service: NotificationsService;
   let bus: FakeBus;
+  let shutdownWait: ShutdownWaitService;
   let caslAbilityFactory: { resolveForUser: jest.Mock };
   let refreshTokenService: { hasLiveSession: jest.Mock };
   let permissionService: { filterGrantHolders: jest.Mock };
@@ -46,6 +48,7 @@ describe('NotificationsService', () => {
     mockSseRef.getCount = () => 0;
     usersWithListAccess = new Set<string>();
     bus = new FakeBus();
+    shutdownWait = new ShutdownWaitService();
 
     permissionService = {
       filterGrantHolders: jest
@@ -75,7 +78,8 @@ describe('NotificationsService', () => {
         { provide: PermissionService, useValue: permissionService },
         { provide: RefreshTokenService, useValue: refreshTokenService },
         { provide: SSE_HEARTBEAT_INTERVAL_MS, useValue: HEARTBEAT_MS },
-        { provide: NotificationsBus, useValue: bus }
+        { provide: NotificationsBus, useValue: bus },
+        { provide: ShutdownWaitService, useValue: shutdownWait }
       ]
     }).compile();
 
@@ -160,6 +164,17 @@ describe('NotificationsService', () => {
       expect(stream.frames).toEqual(['', '']);
       expect(stream.isCompleted()).toBe(false);
       stream.subscription.unsubscribe();
+    });
+
+    it('completes the stream and removes the connection when the shutdown starts', async () => {
+      const stream = collect('user-1', 'session-1');
+
+      expect(mockSseRef.getCount()).toBe(1);
+
+      await shutdownWait.beforeApplicationShutdown();
+
+      expect(stream.isCompleted()).toBe(true);
+      expect(mockSseRef.getCount()).toBe(0);
     });
 
     it('removes the connection when the subscriber goes away', () => {

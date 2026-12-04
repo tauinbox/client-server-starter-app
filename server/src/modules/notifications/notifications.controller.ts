@@ -29,6 +29,7 @@ import { UserNotificationsService } from './user-notifications.service';
 import { UserNotificationCursorQueryDto } from './dtos/user-notification-cursor-query.dto';
 import { UserNotificationUnreadCountResponseDto } from './dtos/user-notification-response.dto';
 import { JwtAuthRequest } from '../auth/types/auth.request';
+import { ShutdownWaitService } from '../core/shutdown-wait.service';
 
 @ApiTags('Notifications API')
 @ApiBearerAuth()
@@ -40,7 +41,8 @@ import { JwtAuthRequest } from '../auth/types/auth.request';
 export class NotificationsController {
   constructor(
     private readonly notificationsService: NotificationsService,
-    private readonly userNotifications: UserNotificationsService
+    private readonly userNotifications: UserNotificationsService,
+    private readonly shutdownWait: ShutdownWaitService
   ) {}
 
   @Get()
@@ -92,6 +94,13 @@ export class NotificationsController {
     res.on('close', () => {
       this.notificationsService.closeStream(req.user.userId, connectionId);
     });
+    // The shutdown waits for the last frame to flush, so the HTTP server then
+    // finds an idle socket and closes it at once.
+    this.shutdownWait.track(
+      new Promise((resolve) => {
+        res.on('close', resolve);
+      })
+    );
 
     // The heartbeat also keeps nginx/proxy from closing an idle stream.
     return this.notificationsService.openStream(
