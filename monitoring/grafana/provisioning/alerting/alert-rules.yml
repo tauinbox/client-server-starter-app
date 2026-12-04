@@ -284,6 +284,51 @@ groups:
                     params:
                       - 1
 
+      # The pools set no connectionTimeoutMillis, so a request that finds every
+      # connection busy waits in the pg-pool queue with no limit and no error.
+      - uid: nexus-db-pool-waiting
+        title: DB pool exhausted
+        condition: B
+        # Above a burst of requests that all get a connection in a few seconds.
+        for: 5m
+        annotations:
+          summary: 'Requests wait for a connection of the {{ $labels.pool }} pool'
+          description: 'Requests have waited for a connection of the {{ $labels.pool }} database pool for 5 minutes, so every connection is in use. The requests do not fail: they wait with no limit. On the database, read pg_stat_activity for a long query or a transaction that stays idle in transaction. When the load is real, raise DB_POOL_MAX within max_connections of Postgres.'
+        labels:
+          severity: warning
+        # The series exist when a pool is initialized; no data means no server,
+        # which nexus-server-down reports.
+        noDataState: OK
+        execErrState: Error
+        isPaused: false
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: sum by (pool) (db_pool_connections{state="waiting"})
+              instant: true
+          - refId: B
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              datasource:
+                type: __expr__
+                uid: __expr__
+              conditions:
+                - evaluator:
+                    type: gt
+                    params:
+                      - 0
+
       # A self-service action, a refusal and a billing-admin route write their
       # audit row after the answer, so a failed write is lost without an error
       # to the caller. This counter is the only record that a row is missing.

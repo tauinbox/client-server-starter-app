@@ -1513,6 +1513,14 @@ shows them as read-only with `provenance: file`:
 | Settings out of date | `max(settings_heartbeat_age_seconds) > 60` | 2m | `KeepLast`. A copy of the settings replica and a restart have no series |
 | Billing catalog changed | `min(billing_catalog_change_age_seconds) < 900` | 0m | `KeepLast`. The series is absent until the first change |
 | Billing catalog watch stopped | `max(billing_catalog_watch_age_seconds) > 60` | 2m | `KeepLast`. A restart has no series |
+| Audit rows lost | `sum by (action) (increase(audit_write_failures_total[15m])) > 0` | 0m | `OK`. The series exist from startup, so no data means a dead server |
+| DB pool exhausted | `sum by (pool) (db_pool_connections{state="waiting"}) > 0` | 5m | `OK`. The series exist when a pool is initialized |
+
+The pools set no `connectionTimeoutMillis`, so a request that finds every connection of a pool in use
+waits in the queue of the pool with no limit and no error. The last rule fires for each `pool`
+(`regional`, `settings`) whose queue is not empty for 5 minutes. Look in `pg_stat_activity` for a
+long query or a transaction that stays `idle in transaction`; when the load is real, raise
+`DB_POOL_MAX` within `max_connections` of Postgres.
 
 Each pool compares the plans and products of its settings with the last ones that it saw, every
 10 seconds, and records each change in `audit_logs` of its own database
