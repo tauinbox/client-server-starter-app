@@ -270,6 +270,27 @@ tests:
         alertname: nexus-db-pool-waiting
         exp_alerts: []
 
+  - name: webhook dead letter fires when a delivery is quarantined
+    interval: 1m
+    input_series:
+      - series: 'billing_webhook_dead_letter_events{job="nestjs-server"}'
+        values: '0 0 1 1 1'
+    alert_rule_test:
+      - eval_time: 3m
+        alertname: nexus-billing-webhook-dead-letter
+        exp_alerts:
+          - exp_labels: {}
+
+  - name: webhook dead letter stays quiet with no quarantined delivery
+    interval: 1m
+    input_series:
+      - series: 'billing_webhook_dead_letter_events{job="nestjs-server"}'
+        values: '0x10'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: nexus-billing-webhook-dead-letter
+        exp_alerts: []
+
   - name: audit fires on the first lost row of an action
     interval: 1m
     input_series:

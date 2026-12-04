@@ -555,6 +555,51 @@ groups:
                     params:
                       - 0
 
+      # The reconciliation sweep moves a delivery that failed every replay to
+      # dead_letter and logs one warning. The provider event (a payment, a
+      # refund, a cancel) has no effect until an admin requeues it.
+      - uid: nexus-billing-webhook-dead-letter
+        title: Billing webhook in dead letter
+        condition: B
+        for: 0m
+        annotations:
+          summary: 'A billing webhook delivery failed every replay and had no effect'
+          description: 'One or more provider events are in billing_webhook_events with status dead_letter. Each one (a payment, a refund, a cancel) did not change the subscription. Read last_error of the row, fix the cause, then requeue it with the billing-admin replay route. The alert clears when no row is in dead_letter.'
+        labels:
+          severity: critical
+        # No series means the database cannot be read, which is not a
+        # recovery; nexus-server-down reports a dead server.
+        noDataState: KeepLast
+        execErrState: Error
+        isPaused: false
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: max(billing_webhook_dead_letter_events)
+              instant: true
+          - refId: B
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              datasource:
+                type: __expr__
+                uid: __expr__
+              conditions:
+                - evaluator:
+                    type: gt
+                    params:
+                      - 0
+
       # A self-service action, a refusal and a billing-admin route write their
       # audit row after the answer, so a failed write is lost without an error
       # to the caller. This counter is the only record that a row is missing.

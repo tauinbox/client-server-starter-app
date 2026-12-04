@@ -1474,6 +1474,7 @@ shows them as read-only with `provenance: file`:
 | Container memory near its limit | `max(cgroup_memory_bytes{kind="working_set"} / ignoring(kind) cgroup_memory_bytes{kind="limit"}) > 0.85` | 2m | `OK`. The series are absent outside a container. At the limit the kernel kills the container |
 | Event loop blocked | `max(clamp_min(nodejs_eventloop_lag_p99_seconds - 0.01, 0)) > 0.1` | 5m | `OK`. The query subtracts the 10 ms timer interval of the delay histogram |
 | Server errors | `sum(increase(http_server_errors_total[15m])) > 0` | 0m | `OK`. The counter has no label and starts at 0, so the first 5xx answer fires it; health probes are not counted |
+| Billing webhook in dead letter | `max(billing_webhook_dead_letter_events) > 0` | 0m | `KeepLast`. The gauge counts the rows at each scrape; no series means the database cannot be read |
 | Server restarting in a loop | `max(changes(process_start_time_seconds{job="nestjs-server"}[15m])) > 3` | 0m | `OK`. A deploy starts the process 1 or 2 times |
 | DB pool exhausted | `sum by (pool) (db_pool_connections{state="waiting"}) > 0` | 5m | `OK`. The series exist when a pool is initialized |
 

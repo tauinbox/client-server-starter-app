@@ -14,8 +14,10 @@ import { MetricsController } from './metrics.controller';
 import {
   BILLING_CATALOG_CHANGE_METRIC_NAME,
   BILLING_CATALOG_WATCH_METRIC_NAME,
+  BILLING_WEBHOOK_DEAD_LETTER_METRIC_NAME,
   createBillingCatalogChangeGauge,
-  createBillingCatalogWatchGauge
+  createBillingCatalogWatchGauge,
+  createBillingWebhookDeadLetterGauge
 } from './billing-catalog.gauges';
 import { DB_POOL_METRIC_NAME, createDbPoolGauge } from './db-pool.gauge';
 import {
@@ -214,6 +216,12 @@ export const MAIL_QUEUE_REF = Symbol('MAIL_QUEUE_REF');
       provide: getToken(BILLING_CATALOG_WATCH_METRIC_NAME),
       useFactory: (regional: DataSource): Gauge<string> =>
         createBillingCatalogWatchGauge(regional),
+      inject: [getDataSourceToken()]
+    },
+    {
+      provide: getToken(BILLING_WEBHOOK_DEAD_LETTER_METRIC_NAME),
+      useFactory: (regional: DataSource): Gauge<string> =>
+        createBillingWebhookDeadLetterGauge(regional),
       inject: [getDataSourceToken()]
     },
     {

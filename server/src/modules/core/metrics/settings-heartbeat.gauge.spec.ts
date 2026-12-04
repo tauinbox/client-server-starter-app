@@ -14,8 +14,8 @@ describe('settings heartbeat gauge', () => {
   it('emits the age that the settings database gives at each scrape', async () => {
     const query = jest
       .fn()
-      .mockResolvedValueOnce([{ age: 3.5 }])
-      .mockResolvedValueOnce([{ age: 90 }]);
+      .mockResolvedValueOnce([{ value: 3.5 }])
+      .mockResolvedValueOnce([{ value: 90 }]);
 
     createSettingsHeartbeatGauge({ query });
 
@@ -34,7 +34,7 @@ describe('settings heartbeat gauge', () => {
     const query = jest
       .fn()
       .mockImplementationOnce(read)
-      .mockResolvedValueOnce([{ age: 1 }])
+      .mockResolvedValueOnce([{ value: 1 }])
       .mockImplementationOnce(read);
 
     createSettingsHeartbeatGauge({ query });
