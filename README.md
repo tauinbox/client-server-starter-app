@@ -1008,7 +1008,8 @@ the same permission both apply.
 ```
 fullstack-starter-app/
 ├── .github/workflows/      # CI/CD pipeline (GitHub Actions)
-│   └── ci.yml              # Lint, test, build on push/PR to master
+│   ├── ci.yml              # Lint, test, build on push/PR to master
+│   └── deploy*.yml, ...    # Deploy, rollback, rebuild, key rotation, security watch
 ├── shared/                 # Shared types and constants (no build step)
 │   ├── tsconfig.json       # Minimal config for IDE support
 │   └── src/
@@ -1030,19 +1031,26 @@ fullstack-starter-app/
 │   │   ├── features/
 │   │   │   ├── auth/       # Login, register, profile, verify-email, forgot/reset-password, guards, JWT interceptor
 │   │   │   ├── users/      # User list (with inline filters), detail, edit
-│   │   │   └── admin/      # Admin panel shell, role/resource management dialogs, RolesStore, ResourcesStore
-│   │   └── shared/         # Shared components (confirm dialog)
+│   │   │   ├── admin/      # Admin panel shell, role/resource management dialogs, RolesStore, ResourcesStore
+│   │   │   ├── billing/    # Pricing, checkout, plan change, credits, usage, billing settings
+│   │   │   ├── feature-flags/ # Feature flag administration
+│   │   │   └── legal/      # Legal documents
+│   │   └── shared/         # Shared components, directives, forms, pipes, services, stores
 │   ├── src/styles/         # SCSS architecture (themes, utilities, components)
 │   └── e2e/                # Playwright E2E tests (uses mock-server)
 ├── server/                 # NestJS 12 API
 │   ├── src/modules/
-│   │   ├── core/           # Config, caching, database, scheduling
-│   │   │   ├── auth/           # JWT + refresh token auth, lockout, verification, reset, permissions endpoint
+│   │   ├── core/           # Config, caching, database, scheduling, health, metrics, regions
+│   │   ├── auth/           # JWT + refresh token auth, lockout, verification, reset, MFA, OAuth, CAPTCHA;
+│   │   │                   # RBAC: Role/Permission/RolePermission entities, RolesController, PermissionsGuard (CASL)
+│   │   ├── audit/          # Audit log, access-refusal records, retention cleanup
+│   │   ├── billing/        # Plans, subscriptions, invoices, credits, renewals, Paddle/YooKassa webhooks
+│   │   ├── entitlements/   # Plan entitlements: EntitlementService, EntitlementGuard, @RequireEntitlement
+│   │   ├── feature-flags/  # Feature flags and their evaluation
 │   │   ├── mail/           # Email delivery (nodemailer, console/SMTP transports)
 │   │   ├── users/          # User CRUD
-│   │   ├── notifications/  # SSE push: NotificationsService, NotificationsListener, NotificationsController;
-│   │   │                   # stored notices: UserNotificationsService, UserNotification entity
-│   │   └── roles/          # RBAC: Role/Permission/RolePermission entities, RolesController, PermissionsGuard
+│   │   └── notifications/  # SSE push: NotificationsService, NotificationsListener, NotificationsController;
+│   │                       # stored notices: UserNotificationsService, UserNotification entity
 │   ├── src/common/
 │   │   ├── dtos/           # CursorPaginationQueryDto, CursorPaginatedResponseDto<T>, EntityCursorQueryDto
 │   │   └── utils/          # escapeLikePattern, hashToken, withTransaction, extractAuditContext, cursor encode/decode, applyKeysetPagination
@@ -1057,7 +1065,9 @@ fullstack-starter-app/
         ├── seed.ts         # Faker-based seed data (70 users)
         ├── factories.ts    # createMockUser, createOAuthAccount
         ├── jwt.utils.ts    # JWT generation/validation
-        ├── middleware/      # Route handlers (auth, users, OAuth, notifications) + guards
+        ├── middleware/     # Route handlers (auth, users, roles, MFA, sessions, OAuth, billing,
+        │                   # feature flags, notifications, regions) + guards
+        ├── routes/         # Config, health and mock billing checkout pages
         ├── sse-hub.ts      # SSE connection registry and push helpers
         ├── helpers/        # Auth helper utilities + requireUuid param guard
         ├── utils/          # mockId (slug -> stable UUID), cursor, period, listen, validation (class-validator mirrors)
@@ -1127,7 +1137,7 @@ The three workspaces import from the `@app/shared/*` path alias. Each workspace 
 ### 1. Clone the repository and install the dependencies
 
 ```bash
-git clone <repository-url>
+git clone <repository-url> fullstack-starter-app
 cd fullstack-starter-app
 
 cd client && npm install        # also activates git hooks (husky)
@@ -1177,12 +1187,14 @@ Then edit `.env`. Put your database credentials and your settings there.
 | `SMTP_HOST` | - | SMTP server host. A value enables the email delivery |
 | `SMTP_REGION` | - | The data region of the SMTP provider: `intl` or `ru`. Necessary when `SMTP_HOST` is set. Each deployment accepts only a provider of its own region |
 | `SMTP_PORT` | `587` | SMTP server port |
+| `SMTP_SECURE` | - | The value `true` forces implicit TLS. When it is empty, the server uses STARTTLS on port 587 and implicit TLS on port 465. TLS is always necessary |
 | `SMTP_USER` | - | SMTP username |
 | `SMTP_PASS` | - | SMTP password |
 | `SMTP_DKIM_SELECTOR`, `SMTP_DKIM_PRIVATE_KEY` | - | The DKIM selector and the base64 of the PEM private key. Set both or neither. With both, the server signs each message for the domain of `SMTP_FROM`. A key that does not parse aborts the boot |
 | `REDIS_URL` | - | Redis connection URL. Necessary in production: `main.ts` refuses to start a production process without it, because each node keeps its single-use ledgers, attempt counters, rate limits, cache versions and SSE registry in Redis. Optional in the other environments, where the server keeps that state in the memory of the process |
 | `TRUSTED_PROXIES` | - (local), `loopback,uniquelocal` (docker-compose) | The Express `trust proxy` setting. It is necessary behind nginx, Caddy, a K8s ingress or Cloudflare, thus `req.ip` gives the true client IP. The throttlers and the audit-log IP record use that value. It accepts `loopback`, `linklocal`, `uniquelocal`, an IP-CIDR list, a hop count, or `true`. The application has no built-in default. `docker-compose.yml` gives `loopback,uniquelocal` for a production deployment. Refer to "Deployment behind a reverse proxy" in `server/README.md` |
 | `SWAGGER_ENABLED` | - | Set it to `true` to enable the Swagger UI in staging or in production. It is always on in `local` and `development` |
+| `GEOIP_DB_PATH` | - (local), `/app/server/geoip/dbip-city-lite.mmdb` (Docker image) | Path of the DB-IP Lite city database (MMDB) that resolves the location of a session from its IP address. Without it, the session list shows the address with no location. Refer to "Active sessions" in `server/README.md` |
 | `AUDIT_LOG_RETENTION_DAYS` | `90` | Days to keep an audit log entry |
 | `DB_POOL_MAX` | `10` | Maximum size of the PostgreSQL connection pool |
 | `DB_POOL_IDLE_TIMEOUT` | `30000` | Milliseconds before the pool closes an idle connection |

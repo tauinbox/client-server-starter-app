@@ -203,10 +203,10 @@ src/
 └── modules/
     ├── core/               # Dynamic root module: config, cache, database, filters,
     │                       #   health, metrics, schedule
-    ├── auth/               # Authentication, OAuth, RBAC resource catalog
+    ├── auth/               # Authentication, OAuth, RBAC: roles, permissions, resource
+    │                       #   catalog, CASL ability factory, guards
     ├── audit/              # Audit log service, decorator, interceptor, entity
     ├── mail/               # Email delivery
-    ├── roles/              # Roles, permissions, CASL ability factory, guards
     ├── notifications/      # SSE push hub and the stored notices of each user
     ├── feature-flags/      # Flag entities, resolver, admin API, guard, middleware
     ├── billing/            # Subscriptions, invoices, providers, rating, renewals,
