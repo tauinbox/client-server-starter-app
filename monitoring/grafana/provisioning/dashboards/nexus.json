@@ -883,7 +883,7 @@
           "refId": "A"
         }
       ],
-      "description": "PostgreSQL connection-pool size by pool (regional, settings) and state (total = open connections, idle = free, waiting = requests blocked waiting for a free connection). DB_POOL_MAX is divided between the two pools. A sustained non-zero waiting count means a pool is exhausted and requests are queuing — raise DB_POOL_MAX or investigate slow queries.",
+      "description": "PostgreSQL connection-pool size by pool (regional, settings) and state (total = open connections, idle = free, waiting = requests blocked waiting for a free connection). DB_POOL_MAX is divided between the two pools. A sustained non-zero waiting count means a pool is exhausted and requests are queuing — raise DB_POOL_MAX or investigate slow queries. The age gauges of the same scrape hold one connection each while it is read, so idle can be lower by that count.",
       "title": "DB Connection Pool",
       "type": "timeseries"
     },
@@ -917,7 +917,7 @@
           "refId": "A"
         }
       ],
-      "description": "Requests currently blocked waiting for a free DB connection. Anything sustained above 0 indicates pool exhaustion.",
+      "description": "Requests currently blocked waiting for a free DB connection, read after the queries of the same scrape got their connections. Anything sustained above 0 indicates pool exhaustion.",
       "title": "DB Pool Waiting",
       "type": "stat"
     },

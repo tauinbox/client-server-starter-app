@@ -71,7 +71,12 @@ export function createDbPoolGauge(pools: DbPools): Gauge<string> {
     name: DB_POOL_METRIC_NAME,
     help: 'PostgreSQL connection-pool size by state',
     labelNames: ['pool', 'state'],
-    collect() {
+    async collect() {
+      // prom-client starts every collect of a scrape at once. The query of an
+      // age gauge enters the pg-pool queue at once and gets its client on the
+      // next tick, so a read in this tick counts it as a waiting request.
+      await new Promise((resolve) => setImmediate(resolve));
+
       for (const [pool, source] of Object.entries(pools)) {
         const counts = readDbPoolCounts(source);
 
