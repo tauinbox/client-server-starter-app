@@ -36,6 +36,13 @@ import {
   SETTINGS_HEARTBEAT_METRIC_NAME,
   createSettingsHeartbeatGauge
 } from './settings-heartbeat.gauge';
+import {
+  CGROUP_MEMORY_METRIC_NAME,
+  EVENT_LOOP_RESOLUTION_MS,
+  HEAP_LIMIT_METRIC_NAME,
+  createCgroupMemoryGauge,
+  createHeapLimitGauge
+} from './runtime.gauges';
 
 export interface SseConnectionsRef {
   getCount: () => number;
@@ -57,7 +64,10 @@ export const MAIL_QUEUE_REF = Symbol('MAIL_QUEUE_REF');
     PrometheusModule.register({
       path: '/metrics',
       controller: MetricsController,
-      defaultMetrics: { enabled: true }
+      defaultMetrics: {
+        enabled: true,
+        config: { eventLoopMonitoringPrecision: EVENT_LOOP_RESOLUTION_MS }
+      }
     })
   ],
   providers: [
@@ -208,6 +218,14 @@ export const MAIL_QUEUE_REF = Symbol('MAIL_QUEUE_REF');
       useFactory: (ref: DependencyHealthRef): Gauge<string> =>
         createDependencyUpGauge(ref),
       inject: [DEPENDENCY_HEALTH_REF]
+    },
+    {
+      provide: getToken(HEAP_LIMIT_METRIC_NAME),
+      useFactory: (): Gauge<string> => createHeapLimitGauge()
+    },
+    {
+      provide: getToken(CGROUP_MEMORY_METRIC_NAME),
+      useFactory: (): Gauge<string> => createCgroupMemoryGauge()
     },
     {
       provide: REDIS_MEMORY_REF,

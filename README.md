@@ -1266,7 +1266,7 @@ Services:
 
   That dashboard shows the HTTP traffic, the p95 latency of each route, the authentication events, the
   SSE connections and the Node.js runtime. It has an RBAC and Reliability section, with the permission
-  denials, the process RSS, the token-reuse alarm, the uptime, and the queue and handle health. It has
+  denials, the process memory against the container limit, the token-reuse alarm, the uptime, and the queue and handle health. It has
   a Mail Queue section, with the BullMQ depth by state and the counts of the failed and completed
   jobs. It has a Database section, with the depth of the connection pool by state. It has a Cache
   section, with the hit ratio of each Redis-backed RBAC cache and feature-flag cache.
@@ -2085,8 +2085,8 @@ activates the git hooks through the `prepare` script.
 
 | Type | Tool | Scope | Status |
 |------|------|-------|--------|
-| Server unit tests | Jest | A `*.spec.ts` file beside its source file | 3558 tests pass |
-| Server E2E tests | Jest | A separate configuration in `test/` | 1147 tests. The database settings and the mail settings come from the environment first, and from `.env` for the rest. The mail suite skips until `SMTP_HOST` points at a sink, the Redis suites skip without `REDIS_URL`, and the full-Redis suite skips without `REDIS_FULL_URL`. With Postgres and a mail sink and no Redis (the main CI run), 1068 pass and 79 skip. CI then runs the Redis suites and the mail suite with Redis: 63 pass and none skip. The CI job `Server – Region topology` runs `region-topology.e2e-spec.ts` alone: 40 pass. `production-boot.e2e-spec.ts` (main run), `two-node.e2e-spec.ts` (Redis run) and `region-topology.e2e-spec.ts` start processes of the built server, so `npm run build` comes first. `region-topology.e2e-spec.ts` creates its own databases and starts one pool of two nodes for each region. It skips without `E2E_SETTINGS_PORT`, the second Postgres of the settings primary, and without `SMTP_HOST` |
+| Server unit tests | Jest | A `*.spec.ts` file beside its source file | 3568 tests pass |
+| Server E2E tests | Jest | A separate configuration in `test/` | 1151 tests. The database settings and the mail settings come from the environment first, and from `.env` for the rest. The mail suite skips until `SMTP_HOST` points at a sink, the Redis suites skip without `REDIS_URL`, and the full-Redis suite skips without `REDIS_FULL_URL`. With Postgres and a mail sink and no Redis (the main CI run), 1072 pass and 79 skip. CI then runs the Redis suites and the mail suite with Redis: 63 pass and none skip. The CI job `Server – Region topology` runs `region-topology.e2e-spec.ts` alone: 40 pass. `production-boot.e2e-spec.ts` (main run), `two-node.e2e-spec.ts` (Redis run) and `region-topology.e2e-spec.ts` start processes of the built server, so `npm run build` comes first. `region-topology.e2e-spec.ts` creates its own databases and starts one pool of two nodes for each region. It skips without `E2E_SETTINGS_PORT`, the second Postgres of the settings primary, and without `SMTP_HOST` |
 | Client unit tests | Vitest | A `*.spec.ts` file beside its source file. The runner options are in `client/vitest-base.config.mjs` | 1929 tests pass |
 | Client E2E tests | Playwright | The `e2e/` directory. It uses the mock-server with 4 parallel workers | 380 tests |
 | Mock server | Express | The `mock-server/` directory. It gives a full API simulation with RBAC support. The parity specs in `src/__tests__/` assert that its answers agree with the server | 1553 tests pass |
