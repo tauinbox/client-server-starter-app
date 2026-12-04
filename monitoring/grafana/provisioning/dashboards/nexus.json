@@ -165,11 +165,12 @@
       },
       "targets": [
         {
-          "expr": "nodejs_heap_size_used_bytes / nodejs_heap_size_total_bytes * 100",
+          "expr": "nodejs_heap_size_used_bytes / nodejs_heap_size_limit_bytes * 100",
           "legendFormat": "Heap %",
           "refId": "A"
         }
       ],
+      "description": "Used V8 heap as a percentage of the heap ceiling (heap_size_limit, set from the container mem_limit). At 100 % the process stops with \"JavaScript heap out of memory\". The committed heap (heap total) is not the ceiling: V8 keeps it 80-90 % full by design.",
       "title": "Heap Usage",
       "type": "stat"
     },
@@ -198,12 +199,12 @@
       },
       "targets": [
         {
-          "expr": "nodejs_eventloop_lag_p99_seconds * 1000",
+          "expr": "clamp_min(nodejs_eventloop_lag_p99_seconds - 0.01, 0) * 1000",
           "legendFormat": "p99 lag",
           "refId": "A"
         }
       ],
-      "description": "p99 event loop lag. Values above 10 ms indicate the event loop is blocked — check for synchronous CPU work.",
+      "description": "p99 event loop delay between two scrapes. The histogram records the whole 10 ms interval of its timer (eventLoopMonitoringPrecision), so the query subtracts 10 ms and an idle process shows 0. Values above 10 ms mean that synchronous work blocks the event loop.",
       "title": "Event Loop Lag (p99)",
       "type": "stat"
     },
@@ -462,10 +463,16 @@
         },
         {
           "expr": "nodejs_heap_size_total_bytes",
-          "legendFormat": "heap total",
+          "legendFormat": "heap committed",
           "refId": "B"
+        },
+        {
+          "expr": "nodejs_heap_size_limit_bytes",
+          "legendFormat": "heap ceiling",
+          "refId": "C"
         }
       ],
+      "description": "heap used: live objects plus garbage not yet collected. heap committed: the memory V8 holds for the heap now; it grows on demand. heap ceiling: the limit of the heap; used heap that reaches it stops the process.",
       "title": "Heap Memory",
       "type": "timeseries"
     },
@@ -490,6 +497,7 @@
           "refId": "A"
         }
       ],
+      "description": "CPU time of the server process (user + system) as a percentage of one core. 100 % means one full core; the JavaScript thread cannot use more than one.",
       "title": "CPU Usage",
       "type": "timeseries"
     },
@@ -509,26 +517,27 @@
       "options": { "legend": { "displayMode": "list", "placement": "bottom" } },
       "targets": [
         {
-          "expr": "nodejs_eventloop_lag_p50_seconds * 1000",
+          "expr": "clamp_min(nodejs_eventloop_lag_p50_seconds - 0.01, 0) * 1000",
           "legendFormat": "p50",
           "refId": "A"
         },
         {
-          "expr": "nodejs_eventloop_lag_p95_seconds * 1000",
-          "legendFormat": "p95",
+          "expr": "clamp_min(nodejs_eventloop_lag_p90_seconds - 0.01, 0) * 1000",
+          "legendFormat": "p90",
           "refId": "B"
         },
         {
-          "expr": "nodejs_eventloop_lag_p99_seconds * 1000",
+          "expr": "clamp_min(nodejs_eventloop_lag_p99_seconds - 0.01, 0) * 1000",
           "legendFormat": "p99",
           "refId": "C"
         },
         {
-          "expr": "nodejs_eventloop_lag_max_seconds * 1000",
+          "expr": "clamp_min(nodejs_eventloop_lag_max_seconds - 0.01, 0) * 1000",
           "legendFormat": "max",
           "refId": "D"
         }
       ],
+      "description": "Event loop delay in each scrape interval. The histogram records the whole 10 ms interval of its timer (eventLoopMonitoringPrecision), so each query subtracts 10 ms and an idle process shows 0.",
       "title": "Event Loop Lag",
       "type": "timeseries"
     },
@@ -552,8 +561,8 @@
           "refId": "A"
         }
       ],
-      "description": "Fraction of CPU time spent in garbage collection, by GC kind (major/minor/incremental)",
-      "title": "GC CPU Time",
+      "description": "Share of wall-clock time the process spent in garbage collection, by GC kind (major/minor/incremental).",
+      "title": "GC Time Share",
       "type": "timeseries"
     },
     {
@@ -629,18 +638,28 @@
       "options": { "legend": { "displayMode": "list", "placement": "bottom" } },
       "targets": [
         {
-          "expr": "process_resident_memory_bytes",
-          "legendFormat": "RSS (total process)",
+          "expr": "cgroup_memory_bytes{kind=\"working_set\"}",
+          "legendFormat": "container working set",
           "refId": "A"
+        },
+        {
+          "expr": "cgroup_memory_bytes{kind=\"limit\"}",
+          "legendFormat": "container limit",
+          "refId": "B"
+        },
+        {
+          "expr": "process_resident_memory_bytes",
+          "legendFormat": "RSS (process)",
+          "refId": "C"
         },
         {
           "expr": "nodejs_heap_size_used_bytes",
           "legendFormat": "heap used",
-          "refId": "B"
+          "refId": "D"
         }
       ],
-      "description": "Resident set size is the total memory the process holds (heap + native + buffers) — this is what counts against a container mem_limit, not heap alone.",
-      "title": "Process Memory (RSS)",
+      "description": "container working set: the cgroup memory without the reclaimable file cache; the kernel kills the container when it reaches container limit (mem_limit). RSS also counts the shared pages of the node binary, which are not charged to the container, so it can be higher than the working set. The container series are absent when the process runs outside a container.",
+      "title": "Process Memory",
       "type": "timeseries"
     },
     {
@@ -1066,5 +1085,5 @@
   "timezone": "browser",
   "title": "App Metrics",
   "uid": "nexus",
-  "version": 6
+  "version": 7
 }

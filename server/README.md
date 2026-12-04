@@ -2554,8 +2554,16 @@ These are the counters and the histograms:
 | `billing_catalog_change_age_seconds` | gauge | - | The age of the last `BILLING_CATALOG_CHANGE` audit row of this pool, read at each scrape. Every 10 seconds one node of the pool records the changes of the plans and products (`CatalogWatchService`). The series is absent until the first change. Grafana alerts below `900` |
 | `billing_catalog_watch_age_seconds` | gauge | - | The age of the last run of that watch that ended, read from `billing_catalog_snapshot` at each scrape. Grafana alerts above `60` for 2 minutes |
 
+| `nodejs_heap_size_limit_bytes` | gauge | - | The V8 heap ceiling (`heap_size_limit`). Node sets it from the container `mem_limit`. A used heap that reaches it stops the process with "JavaScript heap out of memory". Compare `nodejs_heap_size_used_bytes` with this value, not with `nodejs_heap_size_total_bytes`: that is the committed heap, which V8 keeps 80-90 % full by design |
+| `cgroup_memory_bytes` | gauge | `kind`, one of `working_set` or `limit` | The memory of the cgroup of the process, read from `/sys/fs/cgroup` at each scrape (cgroup v2, else cgroup v1). `working_set` is the usage (`memory.current`) without the inactive file cache (`inactive_file`), the value that the kernel compares with `limit` (`memory.max`) before an OOM kill. `limit` is absent when the cgroup has no limit, and both are absent outside a container. `process_resident_memory_bytes` can be higher than `working_set`, because it also counts the shared pages of the node binary, which are not charged to the container |
+
 `prom-client` also supplies the default Node.js process metrics. Those cover the heap, the GC, the
-event-loop lag and the file descriptors.
+event-loop lag and the file descriptors. The event-loop lag statistics (`nodejs_eventloop_lag_p99_seconds`
+and the others from `monitorEventLoopDelay`) record the whole interval of a timer, which
+`EVENT_LOOP_RESOLUTION_MS` (`runtime.gauges.ts`) sets to 10 ms. An idle process reports about 10 ms,
+so the dashboard subtracts 10 ms from each statistic. `test/grafana-metric-names.e2e-spec.ts` fails
+when a dashboard or alert query names a metric that the server does not register, or reads an
+event-loop statistic without that subtraction.
 
 ### Scrape configuration
 
@@ -2658,8 +2666,8 @@ The provisioned **App Metrics** dashboard is at
 HTTP traffic, the authentication events, the p95 latencies, the SSE streams and the Node.js runtime.
 
 It also has an RBAC and Reliability section. That section shows the permission denials by level and
-by action and subject, the process RSS memory, the token-reuse-detected alarm, the uptime, and the
-active handles and requests.
+by action and subject, the process memory (the container working set against its limit, the RSS and
+the used heap), the token-reuse-detected alarm, the uptime, and the active handles and requests.
 
 It has a Mail Queue section, with the BullMQ depth by state and the counts of the failed and
 completed jobs over 1 hour. It has a Database section, with the connection-pool size by state and an

@@ -1266,7 +1266,7 @@ Services:
 
   That dashboard shows the HTTP traffic, the p95 latency of each route, the authentication events, the
   SSE connections and the Node.js runtime. It has an RBAC and Reliability section, with the permission
-  denials, the process RSS, the token-reuse alarm, the uptime, and the queue and handle health. It has
+  denials, the process memory against the container limit, the token-reuse alarm, the uptime, and the queue and handle health. It has
   a Mail Queue section, with the BullMQ depth by state and the counts of the failed and completed
   jobs. It has a Database section, with the depth of the connection pool by state. It has a Cache
   section, with the hit ratio of each Redis-backed RBAC cache and feature-flag cache.
