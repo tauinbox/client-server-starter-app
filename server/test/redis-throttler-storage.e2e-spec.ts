@@ -134,3 +134,21 @@ runWithRedis('Redis throttler storage (real Redis)', () => {
     ).resolves.toMatchObject({ totalHits: 4, isBlocked: true });
   });
 });
+
+describe('Redis throttler storage (Redis unreachable)', () => {
+  let storage: RedisThrottlerStorage;
+
+  beforeAll(() => {
+    storage = new RedisThrottlerStorage('redis://127.0.0.1:1');
+  });
+
+  afterAll(() => storage.disconnect());
+
+  // The client default retries a command 20 times, about 70 s with the
+  // reconnect delays of ioredis 6; each throttled request would wait for it.
+  it('counts the hit in memory without a wait for the reconnects', async () => {
+    await expect(
+      storage.increment(KEY, 60_000, 3, 0, 'login')
+    ).resolves.toMatchObject({ totalHits: 1, isBlocked: false });
+  }, 10_000);
+});
