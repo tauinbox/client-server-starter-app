@@ -89,7 +89,7 @@
     "cookie-parser": "^1.4.7",
     "handlebars": "^4.7.10",
     "helmet": "^8.3.0",
-    "ioredis": "^5.11.1",
+    "ioredis": "^6.1.1",
     "ipaddr.js": "^2.5.0",
     "joi": "^18.2.9",
     "jsonwebtoken": "^9.0.3",
@@ -110,7 +110,7 @@
     "reflect-metadata": "^0.2.2",
     "rxjs": "~7.8.2",
     "temporal-polyfill": "^1.0.5",
-    "typeorm": "^1.1.2"
+    "typeorm": "^1.1.4"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

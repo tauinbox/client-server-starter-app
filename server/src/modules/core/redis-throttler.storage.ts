@@ -57,7 +57,12 @@ export class RedisThrottlerStorage
   );
 
   constructor(url: string) {
-    this.redis = new Redis(url, { lazyConnect: false });
+    // Fail fast to the memory count: with the default of 20 retries a hit
+    // waits about 70 s for each request while Redis is down.
+    this.redis = new Redis(url, {
+      lazyConnect: false,
+      maxRetriesPerRequest: 1
+    });
   }
 
   // ThrottlerModule registers this instance under the ThrottlerStorage token,

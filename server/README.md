@@ -332,7 +332,8 @@ the check also reads `INFO memory` and exports `used_memory / maxmemory` as
 `redis_memory_used_ratio`; Grafana alerts above 0.8. Production Redis runs with `maxmemory` and
 `noeviction`, so at the cap it refuses writes: the single-use ledgers and the attempt counters
 refuse, the throttler keeps a block that Redis holds and counts new hits in the memory of the
-instance (`MemoryThrottlerStorage`) with a warning, a cache invalidation whose `INCR` is refused
+instance (`MemoryThrottlerStorage`) with a warning (an unreachable Redis gets one retry, so a
+request does not wait for the reconnects), a cache invalidation whose `INCR` is refused
 deletes the cached entries of the current version (a full Redis accepts a `DEL`), and a job schedule that cannot be
 written at boot is logged and the boot goes on. The queue processors extend `LoggedWorkerHost`,
 which logs a failed worker loop once in 30 seconds instead of the raw stderr dump of BullMQ.
@@ -3172,7 +3173,7 @@ version in `server/package.json` automatically.
 | Technology | Version |
 |------------|---------|
 | NestJS | 12.1.2 |
-| TypeORM | 1.1.2 |
+| TypeORM | 1.1.4 |
 | PostgreSQL | through `pg` 8.23.1 |
 | Passport | 0.7.0 |
 | bcrypt | 6.0.0 |
@@ -3181,7 +3182,7 @@ version in `server/package.json` automatically.
 | @nestjs/schedule | 12.0.2 |
 | cache-manager | 7.2.9 |
 | @keyv/redis | 5.1.6 |
-| ioredis | 5.11.1 |
+| ioredis | 6.1.1 |
 | TypeScript | 6.0.3 |
 | Jest | 30.5.2 |
 | ESLint | 10.15.0 |
