@@ -21,7 +21,13 @@
  */
 
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { parse, stringify } from 'yaml';
@@ -170,6 +176,10 @@ function runPromtool(
   { reversed }: { reversed: boolean }
 ): { ok: boolean; output: string } {
   const dir = mkdtempSync(path.join(tmpdir(), 'alert-rules-'));
+
+  // mkdtemp creates the folder 0700, and the image runs promtool as nobody,
+  // which then cannot read it on a Linux host.
+  chmodSync(dir, 0o755);
 
   try {
     writeFileSync(
