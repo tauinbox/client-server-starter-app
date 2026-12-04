@@ -173,14 +173,18 @@ runWithInfra('Shutdown with open SSE streams (e2e)', () => {
       return destroy();
     });
 
+    const closing = app.close();
+
     try {
-      await app.close();
-      // The client reads the end of each body after the server has closed.
       await eventually(() =>
         Promise.resolve(streams.every((stream) => stream.ended()) || null)
       );
     } finally {
+      // A stream that did not end holds the close: the client drops it, so
+      // the close ends and the assertions below report the failure.
       for (const stream of streams) stream.close();
+
+      await closing;
     }
 
     expect(streams.map((stream) => stream.ended())).toEqual([true, true]);
