@@ -423,6 +423,93 @@ groups:
                     params:
                       - 0.1
 
+      # A 5xx answer to a user is a defect or a dead dependency. Health probes
+      # are not counted, so the 503 of a starting server does not fire it.
+      - uid: nexus-server-errors
+        title: Server errors
+        condition: B
+        for: 0m
+        annotations:
+          summary: 'The server answered a request with a 5xx status'
+          description: 'The server sent one or more answers with a status of 500 or above in the last 15 minutes. Find them in the Requests by Status Code panel and in the server log (level error, with the request id). In 30 days before this rule, no user route answered 5xx, so each one is worth a look.'
+        labels:
+          severity: warning
+        # The counter has no label and starts at 0, so no data means no
+        # server, which nexus-server-down reports.
+        noDataState: OK
+        execErrState: Error
+        isPaused: false
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 900
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: sum(increase(http_server_errors_total[15m]))
+              instant: true
+          - refId: B
+            relativeTimeRange:
+              from: 900
+              to: 0
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              datasource:
+                type: __expr__
+                uid: __expr__
+              conditions:
+                - evaluator:
+                    type: gt
+                    params:
+                      - 0
+
+      # A process that the kernel kills (OOM) or that V8 stops (heap) comes
+      # back at once, so a short crash can pass between two evaluations of the
+      # memory rules and of nexus-server-down. The restarts stay in the count.
+      - uid: nexus-crash-loop
+        title: Server restarting in a loop
+        condition: B
+        for: 0m
+        annotations:
+          summary: 'The server process started more than 3 times in 15 minutes'
+          description: 'The server process started more than 3 times in 15 minutes. A deploy starts it 1 or 2 times. Read the exit reason before the logs rotate: docker inspect (State.OOMKilled, ExitCode 137 for a kill) and the last lines of docker logs ("JavaScript heap out of memory", a failed boot step).'
+        labels:
+          severity: critical
+        noDataState: OK
+        execErrState: Error
+        isPaused: false
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 900
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: max(changes(process_start_time_seconds{job="nestjs-server"}[15m]))
+              instant: true
+          - refId: B
+            relativeTimeRange:
+              from: 900
+              to: 0
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              datasource:
+                type: __expr__
+                uid: __expr__
+              conditions:
+                - evaluator:
+                    type: gt
+                    params:
+                      - 3
+
       # The pools set no connectionTimeoutMillis, so a request that finds every
       # connection busy waits in the pg-pool queue with no limit and no error.
       - uid: nexus-db-pool-waiting

@@ -1,6 +1,6 @@
 import type { MiddlewareConsumer, NestModule } from '@nestjs/common';
 import { DynamicModule, Module } from '@nestjs/common';
-import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { LoggerModule } from 'nestjs-pino';
 import { configValidationSchema } from './config-validation.schema';
@@ -41,7 +41,7 @@ import { NoStoreMiddleware } from './middleware/no-store.middleware';
 import { OriginGuardMiddleware } from './middleware/origin-guard.middleware';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { MetricsModule } from './metrics/metrics.module';
-import { HttpMetricsInterceptor } from './interceptors/http-metrics.interceptor';
+import { HttpMetricsMiddleware } from './middleware/http-metrics.middleware';
 import { RESPONSE_SERIALIZER } from './interceptors/response-serializer.provider';
 import { ShutdownWaitService } from './shutdown-wait.service';
 import { NotificationsModule } from '../notifications/notifications.module';
@@ -66,6 +66,8 @@ export class CoreModule implements NestModule {
       .apply(RequestIdMiddleware)
       .forRoutes('{*path}')
       .apply(RequestLoggingMiddleware)
+      .forRoutes('{*path}')
+      .apply(HttpMetricsMiddleware)
       .forRoutes('{*path}')
       .apply(NoStoreMiddleware)
       .forRoutes('{*path}')
@@ -154,10 +156,6 @@ export class CoreModule implements NestModule {
         {
           provide: APP_GUARD,
           useClass: LoginThrottlerGuard
-        },
-        {
-          provide: APP_INTERCEPTOR,
-          useClass: HttpMetricsInterceptor
         },
         RESPONSE_SERIALIZER,
         ShutdownWaitService

@@ -69,13 +69,13 @@
       },
       "targets": [
         {
-          "expr": "(sum(rate(http_requests_total{status_code=~\"[45]..\"}[5m])) or vector(0)) / (sum(rate(http_requests_total[5m])) > 0 or vector(1)) * 100",
-          "legendFormat": "Error %",
+          "expr": "(sum(rate(http_requests_total{status_code=~\"5..\"}[5m])) or vector(0)) / (sum(rate(http_requests_total[5m])) > 0 or vector(1)) * 100",
+          "legendFormat": "5xx %",
           "refId": "A"
         }
       ],
-      "description": "Combined 4xx + 5xx errors as % of total requests (5-min window)",
-      "title": "Error Rate",
+      "description": "Answers with a 5xx status as a percentage of all answers (5-min window). 4xx answers are refusals of a caller (an expired token, a missing permission, a throttle) and are in the Error Rate panel of HTTP Traffic. Health probes and /metrics scrapes are not counted.",
+      "title": "Server Error Rate",
       "type": "stat"
     },
     {
@@ -108,7 +108,7 @@
           "refId": "A"
         }
       ],
-      "description": "Global p95 response time across all routes (5-min window). Per-route breakdown in HTTP Traffic section.",
+      "description": "Global p95 response time across all routes (5-min window). A server-sent event stream records no duration (the life of a connection is not a latency), and health probes and /metrics scrapes are not counted. The highest bucket is 5 s, so a p95 above it shows as 5 s. Per-route breakdown in HTTP Traffic section.",
       "title": "p95 Latency",
       "type": "stat"
     },
@@ -807,7 +807,7 @@
           "refId": "A"
         }
       ],
-      "description": "BullMQ mail-queue depth by job state. A growing waiting/active backlog or a climbing failed count means the worker is falling behind or SMTP delivery is failing. Flat at zero when no queue is configured (REDIS_URL unset).",
+      "description": "BullMQ mail-queue jobs by state: waiting and active are the backlog, delayed holds a retry that waits for its backoff, failed holds the last jobs (up to 50) that failed every attempt. Completed jobs are removed at once, so there is no completed series. A growing backlog means the worker is falling behind; a growing delayed or failed count means SMTP delivery fails. Absent when no queue is configured (REDIS_URL unset).",
       "title": "Mail Queue Depth by State",
       "type": "timeseries"
     },
@@ -841,7 +841,7 @@
           "refId": "A"
         }
       ],
-      "description": "Mail jobs that failed delivery in the last hour (counts each failed attempt, including retries). Sustained non-zero values indicate an SMTP or template problem.",
+      "description": "Mails that failed their last attempt in the last hour, so they were not delivered. A failed attempt that BullMQ retries counts as outcome retried, not here. Any value above 0 is a lost mail: check SMTP and the server log.",
       "title": "Mail Jobs Failed (1h)",
       "type": "stat"
     },
@@ -964,7 +964,7 @@
       "options": { "legend": { "displayMode": "list", "placement": "bottom" } },
       "targets": [
         {
-          "expr": "sum(rate(cache_requests_total{outcome=\"hit\"}[5m])) by (cache) / sum(rate(cache_requests_total[5m])) by (cache)",
+          "expr": "sum(rate(cache_requests_total{outcome=\"hit\"}[5m])) by (cache) / (sum(rate(cache_requests_total[5m])) by (cache) > 0)",
           "legendFormat": "{{cache}}",
           "refId": "A"
         }
@@ -988,7 +988,8 @@
           },
           "unit": "percentunit",
           "max": 1,
-          "min": 0
+          "min": 0,
+          "noValue": "No lookups since start"
         },
         "overrides": []
       },
@@ -1001,12 +1002,12 @@
       },
       "targets": [
         {
-          "expr": "(sum(cache_requests_total{outcome=\"hit\"}) or vector(0)) / (sum(cache_requests_total) > 0 or vector(1))",
+          "expr": "sum(cache_requests_total{outcome=\"hit\"}) / (sum(cache_requests_total) > 0)",
           "legendFormat": "overall",
           "refId": "A"
         }
       ],
-      "description": "Aggregate hit ratio across all caches since the server started (counters reset on restart) — a stable headline figure that doesn't drop to red just because the last few minutes were idle. The 'Cache Hit Ratio by Cache' panel shows the recent (5-min) trend. Reads 0 only when no cache lookups have been recorded.",
+      "description": "Aggregate hit ratio across all caches since the server started (counters reset on restart) — a stable headline figure that doesn't drop to red just because the last few minutes were idle. The 'Cache Hit Ratio by Cache' panel shows the recent (5-min) trend. Shows 'No lookups since start' until the first lookup after a restart, never a false 0 %.",
       "title": "Overall Cache Hit Ratio",
       "type": "stat"
     },
@@ -1085,5 +1086,5 @@
   "timezone": "browser",
   "title": "App Metrics",
   "uid": "nexus",
-  "version": 7
+  "version": 8
 }

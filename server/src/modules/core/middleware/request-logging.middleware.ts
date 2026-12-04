@@ -2,14 +2,7 @@ import type { NestMiddleware } from '@nestjs/common';
 import { Injectable, Logger } from '@nestjs/common';
 import type { Request, Response, NextFunction } from 'express';
 import { redactSensitiveQuery } from '@app/shared/utils/redact-url';
-
-// Health probes (docker healthcheck, every 30s) and Prometheus scrapes
-// (every 15s) would dominate the request log; keep them out of it.
-function isObservabilityPoll(originalUrl: string): boolean {
-  const [path] = originalUrl.split('?');
-
-  return path.startsWith('/api/health/') || path === '/metrics';
-}
+import { isObservabilityPoll } from './observability-poll';
 
 @Injectable()
 export class RequestLoggingMiddleware implements NestMiddleware {

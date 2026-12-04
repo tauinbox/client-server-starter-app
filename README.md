@@ -1473,6 +1473,8 @@ shows them as read-only with `provenance: file`:
 | Heap near its ceiling | `max(nodejs_heap_size_used_bytes / nodejs_heap_size_limit_bytes) > 0.85` | 10m | `OK`. The series exist from startup. At the ceiling V8 stops the process |
 | Container memory near its limit | `max(cgroup_memory_bytes{kind="working_set"} / ignoring(kind) cgroup_memory_bytes{kind="limit"}) > 0.85` | 2m | `OK`. The series are absent outside a container. At the limit the kernel kills the container |
 | Event loop blocked | `max(clamp_min(nodejs_eventloop_lag_p99_seconds - 0.01, 0)) > 0.1` | 5m | `OK`. The query subtracts the 10 ms timer interval of the delay histogram |
+| Server errors | `sum(increase(http_server_errors_total[15m])) > 0` | 0m | `OK`. The counter has no label and starts at 0, so the first 5xx answer fires it; health probes are not counted |
+| Server restarting in a loop | `max(changes(process_start_time_seconds{job="nestjs-server"}[15m])) > 3` | 0m | `OK`. A deploy starts the process 1 or 2 times |
 | DB pool exhausted | `sum by (pool) (db_pool_connections{state="waiting"}) > 0` | 5m | `OK`. The series exist when a pool is initialized |
 
 The pools set no `connectionTimeoutMillis`, so a request that finds every connection of a pool in use
@@ -1480,6 +1482,13 @@ waits in the queue of the pool with no limit and no error. The last rule fires f
 (`regional`, `settings`) whose queue is not empty for 5 minutes. Look in `pg_stat_activity` for a
 long query or a transaction that stays `idle in transaction`; when the load is real, raise
 `DB_POOL_MAX` within `max_connections` of Postgres.
+
+Each rule has tests. `monitoring/alert-rules.test.yml` holds, for each rule, a case where it fires and
+a case where it stays quiet. `npm run check:alert-rules` (from `server/`, CI job `Repo – Checks`)
+turns each rule into a Prometheus rule and runs the cases with promtool, in the `prom/prometheus`
+image of `docker-compose.yml`. It fails on a rule with no firing case or no quiet case, on a failed
+case, and on a rule whose cases still pass when its comparison is reversed. A new rule gets its two
+cases in the same change. The check does not cover `noDataState`, which is a Grafana setting.
 
 Each pool compares the plans and products of its settings with the last ones that it saw, every
 10 seconds, and records each change in `audit_logs` of its own database

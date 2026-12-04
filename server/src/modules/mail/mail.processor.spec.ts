@@ -115,9 +115,8 @@ describe('MailProcessor', () => {
     expect(getJobCounts).toHaveBeenCalledWith(
       'waiting',
       'active',
-      'completed',
-      'failed',
-      'delayed'
+      'delayed',
+      'failed'
     );
     expect(counts).toEqual({ waiting: 2, failed: 1 });
   });
@@ -130,13 +129,35 @@ describe('MailProcessor', () => {
     expect(recordMailJob).toHaveBeenCalledWith('completed');
   });
 
-  it('records a failed outcome on the failed worker event', async () => {
+  it('records a retried outcome for a failed attempt that BullMQ retries', async () => {
     const { processor, recordMailJob } = await createProcessor();
 
-    // @ts-expect-error minimal Job stub — onFailed only reads logging fields
+    // @ts-expect-error minimal Job stub — onFailed reads the attempts and logging fields
+    const job: Job<MailJobData> = {
+      id: '1',
+      attemptsMade: 2,
+      opts: { attempts: 3 },
+      data: {
+        format: MAIL_JOB_FORMAT,
+        to: 'user@example.com',
+        subject: 'Hi',
+        html: '<p>x</p>'
+      }
+    };
+
+    processor.onFailed(job, new Error('smtp down'));
+
+    expect(recordMailJob).toHaveBeenCalledWith('retried');
+  });
+
+  it('records a failed outcome when the last attempt fails', async () => {
+    const { processor, recordMailJob } = await createProcessor();
+
+    // @ts-expect-error minimal Job stub — onFailed reads the attempts and logging fields
     const job: Job<MailJobData> = {
       id: '1',
       attemptsMade: 3,
+      opts: { attempts: 3 },
       data: {
         format: MAIL_JOB_FORMAT,
         to: 'user@example.com',
@@ -160,6 +181,7 @@ describe('MailProcessor', () => {
     const job: Job<MailJobData> = {
       id: 'j1',
       attemptsMade: 1,
+      opts: { attempts: 3 },
       data: {
         format: MAIL_JOB_FORMAT,
         to: 'alice.private@example.com',

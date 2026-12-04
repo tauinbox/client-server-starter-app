@@ -371,7 +371,7 @@ The metrics are `http_requests_total`, `http_request_duration_seconds`, `auth_ev
 `billing_catalog_watch_age_seconds`,
 `cache_requests_total{cache,outcome}`,
 `password_breach_lookups_total{outcome}`, `audit_write_failures_total{action}` and
-`dependency_up{dependency}`. The module also supplies `HttpMetricsInterceptor`. Its `route` label is
+`dependency_up{dependency}`. `CoreModule` applies `HttpMetricsMiddleware` to every route. Its `route` label is
 the route template that Express matched (`/api/v1/users/:id`), never the raw path, so no label holds
 a value that the caller sent. `test/metric-labels-no-personal-data.e2e-spec.ts` refuses a label that
 holds a user id, an email or an IP address.
@@ -2539,8 +2539,9 @@ These are the counters and the histograms:
 
 | Metric | Type | Labels | Description |
 |--------|------|--------|-------------|
-| `http_requests_total` | counter | `method`, `route`, `status_code` | Each HTTP request that reaches the app |
-| `http_request_duration_seconds` | histogram | `method`, `route`, `status_code` | The latency of each route, in seconds |
+| `http_requests_total` | counter | `method`, `route`, `status_code` | Each answer, recorded by `HttpMetricsMiddleware` when its connection closes, with the status that the client got. A refusal of a guard (`401`, `403`, `429`), of a middleware or of the exception filter counts; a path with no route counts as `route="unmatched"`; a client that closed before the answer counts as `499`; a server-sent event stream counts once. Health probes and `/metrics` scrapes are not counted (`isObservabilityPoll`) |
+| `http_request_duration_seconds` | histogram | `method`, `route`, `status_code` | The latency of each answer, in seconds. A server-sent event stream records no duration, because the life of a connection is not a latency. The highest bucket is 5 s |
+| `http_server_errors_total` | counter | - | Each answer with a status of 500 or above. It has no label, so the series is 0 from startup and `increase()` sees the first server error, which a new route and status series of `http_requests_total` does not show |
 | `auth_events_total` | counter | `event`, one of `login_success`, `login_failure`, `token_refresh_success`, `token_refresh_failure`, `token_reuse_detected`, `logout`, `register` | The authentication events. Every refused sign-in records `login_failure`: a wrong password, a locked account, an unverified address and a refused provider sign-in. Every refused refresh records `token_refresh_failure`, except a reuse, which records `token_reuse_detected` |
 | `rbac_permission_denied_total` | counter | `action`, `subject`, `level`, one of `guard` or `instance` | The RBAC and ABAC denials. `level=guard` is a rejection from the `@Authorize` decorator. `level=instance` is an `ability.can(action, entity)` rejection after the server loaded the record |
 | `sse_connections_active` | gauge | - | The SSE notification streams that are open now |

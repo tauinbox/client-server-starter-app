@@ -32,14 +32,11 @@ export class MailProcessor extends LoggedWorkerHost {
     private readonly metrics: MetricsService
   ) {
     super();
+    // No `completed`: the jobs set removeOnComplete, so that count is always
+    // 0. `failed` holds the last jobs that failed every attempt
+    // (removeOnFail); a retry waits in `delayed`.
     this.mailQueueRef.getJobCounts = () =>
-      this.queue.getJobCounts(
-        'waiting',
-        'active',
-        'completed',
-        'failed',
-        'delayed'
-      );
+      this.queue.getJobCounts('waiting', 'active', 'delayed', 'failed');
   }
 
   async process(job: Job<MailJobData>, token?: string): Promise<void> {
@@ -52,9 +49,13 @@ export class MailProcessor extends LoggedWorkerHost {
     this.metrics.recordMailJob('completed');
   }
 
+  // BullMQ emits `failed` for each failed attempt, also for one that it will
+  // retry, so only the last attempt is a mail that was not delivered.
   @OnWorkerEvent('failed')
   onFailed(job: Job<MailJobData>, err: Error): void {
-    this.metrics.recordMailJob('failed');
+    this.metrics.recordMailJob(
+      job.attemptsMade < (job.opts.attempts ?? 1) ? 'retried' : 'failed'
+    );
     this.logger.error(
       `Mail job ${job.id} to ${maskEmail(job.data.to)} failed (attempt ${job.attemptsMade})`,
       err

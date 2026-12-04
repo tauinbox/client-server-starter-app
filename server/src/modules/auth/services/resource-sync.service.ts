@@ -19,6 +19,7 @@ import { ResourceRegistryService } from './resource-registry.service';
 import { CASL_RESERVED_ACTION_NAMES } from '@app/shared/constants';
 import { SettingsChangeLogService } from '../../core/settings-change-log/settings-change-log.service';
 import { RegionService } from '../../core/region/region.service';
+import { MetricsService } from '../../core/metrics/metrics.service';
 
 interface DeclaredResource {
   meta: ResourceMetadata;
@@ -42,7 +43,8 @@ export class ResourceSyncService implements OnApplicationBootstrap {
     private readonly actionRepository: Repository<Action>,
     private readonly dataSource: DataSource,
     private readonly settingsChangeLog: SettingsChangeLogService,
-    private readonly region: RegionService
+    private readonly region: RegionService,
+    private readonly metricsService: MetricsService
   ) {}
 
   // Serialized: two concurrent syncs insert one new action twice. The lock
@@ -51,6 +53,12 @@ export class ResourceSyncService implements OnApplicationBootstrap {
   async onApplicationBootstrap(): Promise<void> {
     try {
       const declared = this.discoverResources();
+
+      this.metricsService.startPermissionDenials(
+        declared.flatMap(({ meta }) =>
+          meta.actions.map((action) => ({ action, subject: meta.subject }))
+        )
+      );
 
       if (this.region.writesSettings) {
         await runSerializedInPool(
