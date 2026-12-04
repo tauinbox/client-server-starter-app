@@ -83,6 +83,51 @@ describe('db-pool gauge', () => {
       ]);
     });
 
+    it('does not count a query that a collect of the same scrape starts as waiting', async () => {
+      // pg-pool queues a connect() beside an idle client and serves it on the next tick.
+      let queued = 0;
+      const regional = {
+        get totalCount() {
+          return 2;
+        },
+        get idleCount() {
+          return 2 - queued;
+        },
+        get waitingCount() {
+          return queued;
+        }
+      };
+      const gauge = createDbPoolGauge({
+        regional: { driver: { master: regional } },
+        settings: { driver: {} }
+      });
+
+      queued = 1;
+      process.nextTick(() => {
+        queued = 0;
+      });
+      const metric = await gauge.get();
+
+      expect(
+        metric.values.find(({ labels }) => labels['state'] === 'waiting')?.value
+      ).toBe(0);
+    });
+
+    it('reports a request that still waits after the queue was served', async () => {
+      const gauge = createDbPoolGauge({
+        regional: {
+          driver: { master: { totalCount: 2, idleCount: 0, waitingCount: 1 } }
+        },
+        settings: { driver: {} }
+      });
+
+      const metric = await gauge.get();
+
+      expect(
+        metric.values.find(({ labels }) => labels['state'] === 'waiting')?.value
+      ).toBe(1);
+    });
+
     it('reuses an already-registered metric', () => {
       const unavailable = {
         regional: { driver: {} },
