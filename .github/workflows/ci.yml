@@ -94,6 +94,11 @@ jobs:
       - run: npm run check:regions
       - run: npm run check:status-comments -- --self-test
       - run: npm run check:status-comments
+      # Each marked doc inventory (a tree, the environment table, a list of
+      # modules) equals its source in the repository. It reads tracked files
+      # only: the docs that git does not track are checked where they exist.
+      - run: node ../scripts/check-doc-inventory.mjs --self-test
+      - run: npm run check:doc-inventory
       # Reads client/src and mock-server/src as text only: no install needed.
       - run: npm run check:duplicate-functions -- --self-test
       - run: npm run check:duplicate-functions
