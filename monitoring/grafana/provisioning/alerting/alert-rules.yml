@@ -284,6 +284,145 @@ groups:
                     params:
                       - 1
 
+      # V8 stops the process with "JavaScript heap out of memory" when the used
+      # heap reaches heap_size_limit, which Node sets from mem_limit. A leak
+      # climbs for hours before that, so this rule gives the time to act.
+      - uid: nexus-heap-near-limit
+        title: Heap near its ceiling
+        condition: B
+        # Above one burst of garbage that the next major GC frees.
+        for: 10m
+        annotations:
+          summary: 'The server uses more than 85 % of its V8 heap ceiling'
+          description: 'The used V8 heap has been above 85 % of heap_size_limit for 10 minutes. At 100 % the process stops with "JavaScript heap out of memory" and restarts. Compare the Heap Memory panel over hours: a heap that does not fall after a major GC is a leak; take a heap snapshot before the restart. A real load needs a larger mem_limit, which raises the ceiling.'
+        labels:
+          severity: critical
+        # The series exist from startup; no data means no server, which
+        # nexus-server-down reports.
+        noDataState: OK
+        execErrState: Error
+        isPaused: false
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: max(nodejs_heap_size_used_bytes / nodejs_heap_size_limit_bytes)
+              instant: true
+          - refId: B
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              datasource:
+                type: __expr__
+                uid: __expr__
+              conditions:
+                - evaluator:
+                    type: gt
+                    params:
+                      - 0.85
+
+      # The kernel kills the container when its working set reaches mem_limit.
+      # Memory outside the heap (buffers, native code) counts too, so the heap
+      # rule above does not cover it.
+      - uid: nexus-container-memory-near-limit
+        title: Container memory near its limit
+        condition: B
+        # An OOM kill needs only a moment above the limit, so the window is
+        # short; one scrape above the threshold does not fire.
+        for: 2m
+        annotations:
+          summary: 'The server container uses more than 85 % of its mem_limit'
+          description: 'The working set of the server container has been above 85 % of mem_limit for 2 minutes. At 100 % the kernel kills the container (OOM) and Docker restarts it. Read the Process Memory panel: a high heap points to the heap rule, a high working set with a low heap is memory outside the heap (nodejs_external_memory_bytes, buffers). Raise mem_limit only for a real load.'
+        labels:
+          severity: critical
+        # The series are absent outside a container and while no server runs,
+        # which nexus-server-down reports.
+        noDataState: OK
+        execErrState: Error
+        isPaused: false
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: max(cgroup_memory_bytes{kind="working_set"} / ignoring(kind) cgroup_memory_bytes{kind="limit"})
+              instant: true
+          - refId: B
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              datasource:
+                type: __expr__
+                uid: __expr__
+              conditions:
+                - evaluator:
+                    type: gt
+                    params:
+                      - 0.85
+
+      # A blocked event loop delays every request of the process, and the
+      # readiness probe still answers between the blocks.
+      - uid: nexus-event-loop-blocked
+        title: Event loop blocked
+        condition: B
+        # Above one slow request; on the old 1-vCPU host each episode of
+        # host starvation held for 5 minutes or more.
+        for: 5m
+        annotations:
+          summary: 'The p99 event loop delay of the server is above 100 ms'
+          description: 'The p99 event loop delay has been above 100 ms for 5 minutes, so each request waits that long before it runs. Read the CPU Usage panel: near 100 % is synchronous work in the server (a large JSON body, a sync crypto or fs call); a low CPU with a high delay is a starved host (load average, swap, another container). The query subtracts the 10 ms timer interval of the histogram.'
+        labels:
+          severity: warning
+        # The series exist from startup; no data means no server, which
+        # nexus-server-down reports.
+        noDataState: OK
+        execErrState: Error
+        isPaused: false
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: max(clamp_min(nodejs_eventloop_lag_p99_seconds - 0.01, 0))
+              instant: true
+          - refId: B
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              datasource:
+                type: __expr__
+                uid: __expr__
+              conditions:
+                - evaluator:
+                    type: gt
+                    params:
+                      - 0.1
+
       # The pools set no connectionTimeoutMillis, so a request that finds every
       # connection busy waits in the pg-pool queue with no limit and no error.
       - uid: nexus-db-pool-waiting
