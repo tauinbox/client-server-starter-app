@@ -2558,6 +2558,12 @@ These are the counters and the histograms:
 | `nodejs_heap_size_limit_bytes` | gauge | - | The V8 heap ceiling (`heap_size_limit`). Node sets it from the container `mem_limit`. A used heap that reaches it stops the process with "JavaScript heap out of memory". Compare `nodejs_heap_size_used_bytes` with this value, not with `nodejs_heap_size_total_bytes`: that is the committed heap, which V8 keeps 80-90 % full by design |
 | `cgroup_memory_bytes` | gauge | `kind`, one of `working_set` or `limit` | The memory of the cgroup of the process, read from `/sys/fs/cgroup` at each scrape (cgroup v2, else cgroup v1). `working_set` is the usage (`memory.current`) without the inactive file cache (`inactive_file`), the value that the kernel compares with `limit` (`memory.max`) before an OOM kill. `limit` is absent when the cgroup has no limit, and both are absent outside a container. `process_resident_memory_bytes` can be higher than `working_set`, because it also counts the shared pages of the node binary, which are not charged to the container |
 
+Each counter with a closed label set starts every series at 0 when the app starts, because a series
+that appears at 1 has no earlier sample and `increase()` reads 0 for its first event.
+`test/metric-series-at-startup.e2e-spec.ts` boots the app and fails on a counter with no series,
+unless `OPEN_LABEL_COUNTERS` lists it with its reason (today `http_requests_total`, whose first 5xx
+`http_server_errors_total` carries).
+
 `prom-client` also supplies the default Node.js process metrics. Those cover the heap, the GC, the
 event-loop lag and the file descriptors. The event-loop lag statistics (`nodejs_eventloop_lag_p99_seconds`
 and the others from `monitorEventLoopDelay`) record the whole interval of a timer, which
