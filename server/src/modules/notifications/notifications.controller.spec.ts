@@ -3,6 +3,7 @@ import { lastValueFrom, of } from 'rxjs';
 import { NotificationsController } from './notifications.controller';
 import { NotificationsService } from './notifications.service';
 import type { JwtAuthRequest } from '../auth/types/auth.request';
+import { ShutdownWaitService } from '../core/shutdown-wait.service';
 
 describe('NotificationsController', () => {
   let controller: NotificationsController;
@@ -16,8 +17,10 @@ describe('NotificationsController', () => {
     unreadCount: jest.Mock;
     markRead: jest.Mock;
   };
+  let shutdownWait: ShutdownWaitService;
 
   beforeEach(() => {
+    shutdownWait = new ShutdownWaitService();
     service = {
       openStream: jest.fn().mockReturnValue(of({ data: 'hello' })),
       closeStream: jest.fn()
@@ -28,7 +31,7 @@ describe('NotificationsController', () => {
       markRead: jest.fn().mockResolvedValue(undefined)
     };
     // @ts-expect-error partial mocks
-    controller = new NotificationsController(service, notices);
+    controller = new NotificationsController(service, notices, shutdownWait);
   });
 
   const buildReq = (userId: string, destroyed = false): JwtAuthRequest => {
@@ -109,6 +112,26 @@ describe('NotificationsController', () => {
     res.emitter.emit('close');
 
     expect(service.closeStream).toHaveBeenCalledWith('user-2', connectionId);
+  });
+
+  it('makes the shutdown wait until the stream response closes', async () => {
+    const req = buildReq('user-4');
+    const res = buildRes();
+    let waitEnded = false;
+
+    // @ts-expect-error partial Response mock
+    controller.stream(req, res);
+    const wait = shutdownWait.beforeApplicationShutdown().then(() => {
+      waitEnded = true;
+    });
+
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(waitEnded).toBe(false);
+
+    res.emitter.emit('close');
+    await wait;
+
+    expect(waitEnded).toBe(true);
   });
 
   it('returns a stream that completes at once and opens nothing when the client left during the guard', async () => {

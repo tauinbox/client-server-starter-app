@@ -74,6 +74,28 @@ describe('ShutdownWaitService', () => {
     );
   });
 
+  it('emits the stopping signal before the wait starts, also to a late subscriber', async () => {
+    const order: string[] = [];
+    const { promise: work, resolve: endWork } = Promise.withResolvers<void>();
+
+    service.stopping$.subscribe({
+      next: () => order.push('signal'),
+      complete: () => order.push('complete')
+    });
+    service.track(work);
+    const shutdown = service.beforeApplicationShutdown().then(() => {
+      order.push('wait ended');
+    });
+
+    expect(order).toEqual(['signal', 'complete']);
+
+    service.stopping$.subscribe(() => order.push('late signal'));
+    endWork();
+    await shutdown;
+
+    expect(order).toEqual(['signal', 'complete', 'late signal', 'wait ended']);
+  });
+
   it('ends at once with no open work', async () => {
     jest.useFakeTimers();
 

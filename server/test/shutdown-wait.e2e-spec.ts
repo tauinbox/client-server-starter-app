@@ -1,19 +1,32 @@
 import { randomUUID } from 'crypto';
+import type { Server } from 'http';
+import type { AddressInfo } from 'net';
 import {
   BeforeApplicationShutdown,
   INestApplication,
   Injectable,
-  Logger
+  Logger,
+  VersioningType
 } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import Redis from 'ioredis';
 import { DataSource, EntityManager } from 'typeorm';
 import { CoreModule } from '../src/modules/core/core.module';
+import { AuditService } from '../src/modules/audit/audit.service';
+import { SYSTEM_ABILITY } from '../src/modules/auth/casl/app-ability';
+import { AuthService } from '../src/modules/auth/services/auth.service';
+import { User } from '../src/modules/users/entities/user.entity';
+import { UsersService } from '../src/modules/users/services/users.service';
 import { CatalogWatchService } from '../src/modules/billing/services/catalog-watch.service';
+import {
+  SSE_CONNECTIONS_REF,
+  type SseConnectionsRef
+} from '../src/modules/core/metrics/metrics.module';
 import { SettingsChangeLogService } from '../src/modules/core/settings-change-log/settings-change-log.service';
 import { NotificationsBus } from '../src/modules/notifications/notifications-bus';
 import { RedisNotificationsBus } from '../src/modules/notifications/redis-notifications-bus';
 import { eventually } from './eventually';
+import { openEventStream } from './event-stream';
 import { stopSettingsPoll } from './settings-poll';
 
 // A shutdown waits for a scheduled job that runs, so the job ends on open data
@@ -99,6 +112,84 @@ runWithInfra('Shutdown wait for scheduled jobs (e2e)', () => {
     },
     30000
   );
+});
+
+// Without an end of the open SSE streams, the HTTP server never closes and
+// the close waits for the kill of the container.
+runWithInfra('Shutdown with open SSE streams (e2e)', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('ends each open stream, then destroys the data source, and the close resolves', async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [CoreModule.forRoot()]
+    }).compile();
+    const app = moduleRef.createNestApplication();
+
+    app.setGlobalPrefix('api');
+    app.enableVersioning({ type: VersioningType.URI });
+    await app.listen(0);
+    stopSettingsPoll(app);
+    jest.spyOn(app.get(AuditService), 'log').mockResolvedValue(undefined);
+    jest
+      .spyOn(app.get(AuditService), 'logFireAndForget')
+      .mockImplementation(() => undefined);
+
+    const { port } = (app.getHttpServer() as Server).address() as AddressInfo;
+    const dataSource = app.get(DataSource);
+    const repository = dataSource.getRepository(User);
+    const email = `shutdown-sse-${randomUUID()}@example.com`;
+    const user = await repository.save(
+      repository.create({
+        email,
+        name: 'Shutdown Stream',
+        isEmailVerified: true,
+        password: null
+      })
+    );
+    const { tokens } = await app
+      .get(AuthService)
+      .login(await app.get(UsersService).findOne(user.id, SYSTEM_ABILITY), {
+        userAgent: 'shutdown-e2e',
+        ipAddress: '203.0.113.10'
+      });
+    const streams = [
+      await openEventStream(port, tokens.access_token),
+      await openEventStream(port, tokens.access_token)
+    ];
+
+    // The stream checks the session only at the heartbeat of 30 s.
+    await repository.delete({ email });
+
+    const sseRef = app.get<SseConnectionsRef>(SSE_CONNECTIONS_REF);
+    const openAtDestroy: number[] = [];
+    const destroy = dataSource.destroy.bind(dataSource);
+
+    expect(sseRef.getCount()).toBe(2);
+    jest.spyOn(dataSource, 'destroy').mockImplementation(() => {
+      openAtDestroy.push(sseRef.getCount());
+
+      return destroy();
+    });
+
+    const closing = app.close();
+
+    try {
+      await eventually(() =>
+        Promise.resolve(streams.every((stream) => stream.ended()) || null)
+      );
+    } finally {
+      // A stream that did not end holds the close: the client drops it, so
+      // the close ends and the assertions below report the failure.
+      for (const stream of streams) stream.close();
+
+      await closing;
+    }
+
+    expect(streams.map((stream) => stream.ended())).toEqual([true, true]);
+    expect(openAtDestroy).toEqual([0]);
+  }, 30000);
 });
 
 const runWithRedis = process.env['REDIS_URL'] ? describe : describe.skip;

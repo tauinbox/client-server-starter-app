@@ -14,6 +14,7 @@ import {
   Observable,
   startWith,
   Subject,
+  takeUntil,
   takeWhile
 } from 'rxjs';
 import type { MessageEvent } from '@nestjs/common';
@@ -28,6 +29,7 @@ import type { KnownSubjects } from '@app/shared/generated/casl-subjects';
 import type { Actions, AppAbility } from '../auth/casl/app-ability';
 import { PermissionService } from '../auth/services/permission.service';
 import { RefreshTokenService } from '../auth/services/refresh-token.service';
+import { ShutdownWaitService } from '../core/shutdown-wait.service';
 import { SSE_HEARTBEAT_INTERVAL_MS } from './notifications.constants';
 import { NotificationsBus } from './notifications-bus';
 import type { BusPush } from './notifications-bus';
@@ -46,7 +48,8 @@ export class NotificationsService {
     private readonly refreshTokenService: RefreshTokenService,
     @Inject(SSE_HEARTBEAT_INTERVAL_MS)
     private readonly heartbeatIntervalMs: number,
-    private readonly bus: NotificationsBus
+    private readonly bus: NotificationsBus,
+    private readonly shutdownWait: ShutdownWaitService
   ) {
     this.sseRef.getCount = () => this.#countConnections();
     this.bus.attach({
@@ -59,7 +62,9 @@ export class NotificationsService {
    * The events of one connection and a heartbeat that also checks the session.
    * The stream is authenticated only when it opens, so without the check an
    * ended session keeps receiving events. A dead session gets
-   * `session_invalidated` as the last frame, then the stream completes.
+   * `session_invalidated` as the last frame, then the stream completes. The
+   * stream also completes when the shutdown starts, so the HTTP server can
+   * close and the client reconnects to a node that runs.
    */
   openStream(
     userId: string,
@@ -96,7 +101,8 @@ export class NotificationsService {
     // The first frame tells the client at once that the stream is live, so it
     // can reload what it missed while it was not connected.
     return merge(subject.asObservable(), heartbeat$).pipe(
-      startWith<MessageEvent>({ data: '' })
+      startWith<MessageEvent>({ data: '' }),
+      takeUntil(this.shutdownWait.stopping$)
     );
   }
 
