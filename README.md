@@ -1005,11 +1005,17 @@ the same permission both apply.
 
 ## Project Structure
 
+<!-- doc-inventory: tree root=. complete=server/src/modules,client/src/app/features,.github/workflows -->
 ```
 fullstack-starter-app/
 ├── .github/workflows/      # CI/CD pipeline (GitHub Actions)
 │   ├── ci.yml              # Lint, test, build on push/PR to master
-│   └── deploy*.yml, ...    # Deploy, rollback, rebuild, key rotation, security watch
+│   ├── deploy*.yml         # Deploy of each regional pool after a green CI on master
+│   ├── rollback.yml        # Manual rollback to an earlier version
+│   ├── rebuild.yml         # Weekly rebuild and push of the images
+│   ├── rotate-keys.yml     # Manual JWT key rotation
+│   ├── security-watch.yml  # Daily dependency advisory scan on master
+│   └── edge-patch-cleanup.yml # Quarterly check and cleanup of the CVE patches
 ├── shared/                 # Shared types and constants (no build step)
 │   ├── tsconfig.json       # Minimal config for IDE support
 │   └── src/
@@ -1152,74 +1158,12 @@ cd server
 cp .env.example .env
 ```
 
-Then edit `.env`. Put your database credentials and your settings there.
-
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `APPLICATION_PORT` | `3000` | HTTP listen port |
-| `ENVIRONMENT` | `production` | Environment name. Each value other than `local` makes the session cookies `Secure` and thus needs HTTPS. The server uses `production` when the variable is not set; `.env.example` sets `local` |
-| `DB_HOST` | `localhost` | PostgreSQL host |
-| `DB_PORT` | `5432` | PostgreSQL port |
-| `DB_NAME` | `my-db` | Database name |
-| `DB_USER` | `postgres` | The administrator login of the database. Only the boot steps use it: the migrations, the seeders and the roles below |
-| `DB_PASSWORD` | `password` | The password of `DB_USER`. The container entrypoint starts the server without it |
-| `DB_REGIONAL_PASSWORD` | `regional-password` | Necessary. The password of the login role `app_regional` of the regional data source, which reads and writes only the regional schema. The boot steps create the role and set the password on each start |
-| `DB_SETTINGS_PASSWORD` | `settings-password` | Necessary. The password of the login role `app_settings` of the settings data source, which reads and writes only the `settings` schema |
-| `SETTINGS_DB_HOST`, `SETTINGS_DB_PORT`, `SETTINGS_DB_NAME`, `SETTINGS_DB_USER`, `SETTINGS_DB_PASSWORD` | - | Optional. The database of the settings data source and its administrator login. Each key that is not set takes the `DB_*` value, so with none of them both data sources use one database in two schemas, as production does. The CI server job sets `SETTINGS_DB_NAME` to a database of its own |
-| `SETTINGS_REPLICATION_PASSWORD` | - | Optional, the home pool only. The boot steps create the role `app_replication` with it and publish the settings. They refuse it while a regional database is on the same Postgres server, or while that server has no limit in `max_slot_wal_keep_size`. Production does not set it |
-| `SETTINGS_PRIMARY_URL` | - | Optional, a pool of another region only. The boot steps create a read-only replica of the settings that subscribes to this `postgresql://` URL. Outside `ENVIRONMENT=local` it must set `sslmode=verify-full` |
-| `DATA_REGION` | `intl` | Necessary. The data region of this deployment: `intl` or `ru`. Another value aborts the boot. It is part of the JWT issuer, so a deployment refuses a token of another region. A set key of an integration that may not run in the region also aborts the boot: Paddle, Turnstile, Google and Facebook only in `intl`, YooKassa only in `ru`, VK in both |
-| `JWT_ALGORITHM` | `RS256` | Signing algorithm: `HS256` (symmetric) or `RS256` (asymmetric) |
-| `JWT_SECRET` | - | HS256 secret, a minimum of 32 characters, that is the 256-bit key size RFC 7518 makes necessary for HS256. It is necessary when `JWT_ALGORITHM=HS256` |
-| `JWT_PRIVATE_KEY` | - | RSA private key PEM in base64. It is necessary when `JWT_ALGORITHM=RS256` |
-| `JWT_PUBLIC_KEY` | - | RSA public key PEM in base64. It is necessary when `JWT_ALGORITHM=RS256` |
-| `JWT_MIN_IAT` | - | A Unix timestamp. The server rejects a token that it issued before this value. Use it for key rotation. `scripts/cell.sh restore` sets it to the restore time |
-| `JWT_EXPIRATION` | `3600` | Access token lifetime in seconds. The minimum is `120` |
-| `JWT_REFRESH_EXPIRATION` | `604800` | Refresh token lifetime in seconds |
-| `SESSION_ABSOLUTE_MAX_MS` | `2592000000` | Absolute lifetime of one session in milliseconds, that is 30 days. A refresh does not extend it. Use `0` to disable the cap. The default rises to `JWT_REFRESH_EXPIRATION * 1000` when that window is longer |
-| `GOOGLE_CLIENT_ID` | - | Google OAuth client ID |
-| `GOOGLE_CLIENT_SECRET` | - | Google OAuth client secret |
-| `FACEBOOK_CLIENT_ID` | - | Facebook OAuth client ID |
-| `FACEBOOK_CLIENT_SECRET` | - | Facebook OAuth client secret |
-| `VK_CLIENT_ID` | - | VK OAuth client ID |
-| `VK_CLIENT_SECRET` | - | VK OAuth client secret |
-| `CLIENT_URL` | `http://localhost:4200` | Client URL for the OAuth redirects; on a pool whose region has an API host of its own, also the one `Origin` accepted on a request that can change state |
-| `SMTP_HOST` | - | SMTP server host. A value enables the email delivery |
-| `SMTP_REGION` | - | The data region of the SMTP provider: `intl` or `ru`. Necessary when `SMTP_HOST` is set. Each deployment accepts only a provider of its own region |
-| `SMTP_PORT` | `587` | SMTP server port |
-| `SMTP_SECURE` | - | The value `true` forces implicit TLS. When it is empty, the server uses STARTTLS on port 587 and implicit TLS on port 465. TLS is always necessary |
-| `SMTP_USER` | - | SMTP username |
-| `SMTP_PASS` | - | SMTP password |
-| `SMTP_DKIM_SELECTOR`, `SMTP_DKIM_PRIVATE_KEY` | - | The DKIM selector and the base64 of the PEM private key. Set both or neither. With both, the server signs each message for the domain of `SMTP_FROM`. A key that does not parse aborts the boot |
-| `REDIS_URL` | - | Redis connection URL. Necessary in production: `main.ts` refuses to start a production process without it, because each node keeps its single-use ledgers, attempt counters, rate limits, cache versions and SSE registry in Redis. Optional in the other environments, where the server keeps that state in the memory of the process |
-| `TRUSTED_PROXIES` | - (local), `loopback,uniquelocal` (docker-compose) | The Express `trust proxy` setting. It is necessary behind nginx, Caddy, a K8s ingress or Cloudflare, thus `req.ip` gives the true client IP. The throttlers and the audit-log IP record use that value. It accepts `loopback`, `linklocal`, `uniquelocal`, an IP-CIDR list, a hop count, or `true`. The application has no built-in default. `docker-compose.yml` gives `loopback,uniquelocal` for a production deployment. Refer to "Deployment behind a reverse proxy" in `server/README.md` |
-| `SWAGGER_ENABLED` | - | Set it to `true` to enable the Swagger UI in staging or in production. It is always on in `local` and `development` |
-| `GEOIP_DB_PATH` | - (local), `/app/server/geoip/dbip-city-lite.mmdb` (Docker image) | Path of the DB-IP Lite city database (MMDB) that resolves the location of a session from its IP address. Without it, the session list shows the address with no location. Refer to "Active sessions" in `server/README.md` |
-| `AUDIT_LOG_RETENTION_DAYS` | `90` | Days to keep an audit log entry |
-| `DB_POOL_MAX` | `10` | Maximum size of the PostgreSQL connection pool |
-| `DB_POOL_IDLE_TIMEOUT` | `30000` | Milliseconds before the pool closes an idle connection |
-| `DB_POOL_CONNECTION_TIMEOUT` | `5000` | Milliseconds to wait for a connection before an error |
-| `SMTP_FROM` | `noreply@example.com` | Default "from" address of an email |
-| `MFA_ENCRYPTION_KEY` | - | Base64 of 32 random bytes. It encrypts the two-factor secret column with AES-256-GCM, because a code check needs the original secret back and thus a hash is the wrong tool. While the value is empty, two-factor enrolment answers HTTP 501 and the rest of the application is unchanged. A value that decodes to any other length stops the boot |
-| `MFA_REQUIRED_FOR_ADMINS` | `false` | Set to `true` to make two-factor authentication mandatory for every account that holds a super role. Such an account signs in and reaches its profile as before, but no route behind an authorization check answers it until the enrolment is complete. The requirement stays off while `MFA_ENCRYPTION_KEY` is empty, because enrolment is unavailable in that state |
-| `ADMIN_EMAIL` | - | Email address of the initial administrator. The server seeds the account at startup, and it skips this step when the value is empty |
-| `ADMIN_PASSWORD` | - | Password of the initial administrator |
-| `ADMIN_NAME` | `Admin` | Full name of the initial administrator |
-| `CAPTCHA_PROVIDER` | - | The CAPTCHA vendor of the cell for `/register`, `/forgot-password` and `/resend-verification`: `turnstile`, or empty for no CAPTCHA. The boot is refused when a key of the selected vendor is empty, and when a key of a vendor that is not selected is set. Production sets `turnstile` in `docker-compose.yml` |
-| `TURNSTILE_SITE_KEY` | - | Public site key of Cloudflare Turnstile. Necessary when `CAPTCHA_PROVIDER` is `turnstile`. Get a true pair at `dash.cloudflare.com`, then Turnstile, then Add site. It is free. The test keys (`1x00000000000000000000AA` and `1x0000000000000000000000000000000AA`) operate for local development and for CI. They are public and give no protection in production. Refer to [`server/README.md`, "Enabling CAPTCHA in production"](server/README.md#enabling-captcha-in-production) |
-| `TURNSTILE_SECRET_KEY` | - | Secret key of Cloudflare Turnstile for the `siteverify` calls on the server. Use it with `TURNSTILE_SITE_KEY` |
-| `PADDLE_API_KEY` | - | Paddle server API key. Use it with `PADDLE_WEBHOOK_SECRET`. The two values are necessary before Paddle counts as configured |
-| `PADDLE_WEBHOOK_SECRET` | - | Paddle webhook HMAC secret for the signature verification |
-| `PADDLE_ENVIRONMENT` | `sandbox` | Paddle environment: `sandbox` or `production`. The server API client and Paddle.js in the browser use the same value |
-| `PADDLE_CLIENT_TOKEN` | - | Public client-side token of Paddle.js (`test_...` for sandbox, `live_...` for production). Without it the browser cannot open a Paddle checkout |
-| `YOOKASSA_SHOP_ID` | - | YooKassa shop ID. Use it with `YOOKASSA_SECRET_KEY`. YooKassa counts as configured only when the two values and `REDIS_URL` are set, because the renewal queue needs Redis. With the keys and no `REDIS_URL`, the server logs a warning and refuses new YooKassa checkouts |
-| `YOOKASSA_SECRET_KEY` | - | YooKassa secret key |
-| `YOOKASSA_VAT_CODE` | `1` | VAT code on each 54-FZ receipt line. The range is 1 to 6, and the value depends on the tax regime. The value `1` means "no VAT" |
-| `BILLING_DEFAULT_CURRENCY` | `USD` | Default billing currency of a new customer: `USD` or `RUB` |
-| `BILLING_PROVIDER_TIMEOUT_MS` | `20000` | Deadline of one provider API call, in milliseconds. Neither provider SDK sets a transport timeout. Without this deadline, a stalled socket blocks the sequential renewal scan. Maximum `120000`, because the lease of a plan change is sized from it |
-| `BILLING_WEBHOOK_IP_ALLOWLIST` | - (local), provider egress ranges (docker-compose) | IPs and CIDRs that can call the billing webhook receivers (`/api/v1/billing/webhooks/*`), separated by commas. Each other source gets a `403` before any webhook processing. An empty value disables the check. A malformed entry stops the startup. `docker-compose.yml` defaults it to the published egress ranges of Paddle and YooKassa. Refer to ["Billing webhook source-IP allowlist" in `server/README.md`](server/README.md#billing-webhook-source-ip-allowlist) |
-| `BILLING_WEBHOOK_RETENTION_DAYS` | `90` | The age at which the daily retention sweep deletes a settled webhook delivery from the idempotency ledger. The sweep never deletes an unfinished delivery or a dead-lettered delivery |
-| `BILLING_WEBHOOK_PAYLOAD_RETENTION_DAYS` | `7` | The age at which the sweep clears the stored event of a settled delivery, before it deletes the row. Keep this value below `BILLING_WEBHOOK_RETENTION_DAYS` |
+Then edit `.env`. Put your database credentials and your settings there. The table of every
+variable, with its default and its meaning, is in
+[`server/README.md`, "Environment Configuration"](server/README.md#environment-configuration).
+The variables of a production deployment are in
+[Docker environment variables](#docker-environment-variables) and
+[Production credentials and secrets](#production-credentials-and-secrets).
 
 ### 3. Set up the database
 
@@ -1984,26 +1928,9 @@ The base URL of the API is `/api/v1`.
 
 ## Available Commands
 
-> `format` and `format:check` cover each TypeScript file and each ESM file that the workspace owns.
-> They do not cover `src/` only. They include the root-level configuration files, such as
-> `eslint.config.*`, `playwright.config.ts` and `proxy.conf.mjs`, and they include `scripts/`. The
-> `shared/` module and the root-level `*.mjs` configuration files are formatted from `server/`,
-> because they belong to no single workspace.
-
-> `typecheck` exists in the three workspaces, and it is not redundant with `build`. `build` typechecks
-> only the files that it compiles. The `tsconfig.build.json` file of `server/` excludes `test/`,
-> `*.spec.ts` and each `testing/` directory. The `ng build` command of the client covers the `app` project
-> only, and Playwright transpiles the tests without a typecheck. Thus no other gate examines `e2e/`.
->
-> Each script runs the true project configurations, and never the base `tsconfig.json`. The base
-> configuration of the client is not a compilable program by itself: `e2e/` needs `types: ["node"]`
-> and ESNext modules, the specs need `lib: esnext.disposable`, and the app project needs `types: []`.
-> Run the script in each affected workspace before you push.
-
-> The client splits the gate in two: `typecheck` for the app and spec projects, and `typecheck:e2e`
-> for the e2e project and `playwright.config.ts`. They are separate because the `e2e/` fixtures import
-> mock-server sources. Thus the e2e project typechecks only where that workspace is installed, that is
-> on a local machine and in the `Client E2E` CI job. Run the two before you push a client change.
+The command table of each workspace is in its README: [`server/README.md`, "Commands"](server/README.md#commands)
+and [`client/README.md`, "Commands"](client/README.md#commands). The mock-server has no README, so its
+commands are below.
 
 ### Mock Server (`cd mock-server`)
 
@@ -2033,133 +1960,13 @@ Paddle. It also uses units from the credits, adds credits, runs the renewal cloc
 that fails into dunning), sets the trial days of a paid plan, turns a provider on or off and resets
 the state. Sign in to the app in another tab, change the state on the page, then reload `/billing`.
 
-### Server (`cd server`)
-
-```bash
-npm run start:dev          # Dev server (port 3000, watch mode)
-npm run build              # Production build
-npm run typecheck          # tsc --noEmit incl. test/ and specs (excluded from build)
-npm run lint               # Lint check
-npm run lint:fix           # Lint and auto-fix
-npm run lint:shared        # Lint shared/src (base rules)
-npm run lint:scripts       # Lint the root scripts/*.mjs with the server config
-npm run typecheck:shared   # Typecheck shared/src: browser config (no Node types) + Node-only files
-npm run format:check       # Prettier check
-npm run format             # Prettier format
-npm test                   # Unit tests (Jest)
-npm run test:cov           # Test coverage
-npm run check:imports      # Repo-wide cycle + barrel check (all four source roots)
-npm run graph              # Write architecture/dependency-graph.md and docker-graph.md (--html: interactive pages, needs Graphviz)
-npm run graph:check        # Fail when either file is out of date
-npm run test:e2e           # E2E tests (pinned to Redis DB E2E_REDIS_DB, default 15, wiped per run)
-npm run migrations:run     # Run both migration sets (build first)
-npm run migrations:gen -- ./src/migrations/<settings|regional>/<kebab-name>  # Generate migration (build first)
-npm run seed:run           # Run seeders (build first)
-```
-
-### Client
-
-```bash
-npm start                  # Dev server (port 4200, proxy to backend)
-npm run build              # Production build
-npm run typecheck          # tsc --noEmit over the app + spec projects
-npm run typecheck:e2e      # tsc --noEmit over e2e/ + playwright.config.ts (needs mock-server installed)
-npm run lint               # Lint check
-npm run lint:fix           # Lint and auto-fix (TS + SCSS)
-npm test                   # Unit tests (Vitest)
-npm run check:imports      # Repo-wide cycle + barrel check (same script in all workspaces)
-npm run test:e2e           # E2E tests (builds, then Playwright against dist/ with mock-server)
-npm run test:e2e:ui        # E2E tests (builds, then interactive UI)
-npm run release            # Bump versions, generate CHANGELOG.md, create git tag
-```
-
 ## Architecture
 
-### Client
+The design of each part is in its own document, so this file does not repeat it:
 
-- **Standalone components.** No component uses an NgModule, and each component uses `OnPush` change
-  detection.
-- **No zone.js.** The client uses the zoneless change detection of Angular (the default since
-  Angular 21). A change shows on screen only after a signal write, a template event or
-  `markForCheck`, so code in a timer or a callback writes a signal.
-- **Loading on demand.** Each route uses `loadComponent`.
-- **NgRx Signal Store** manages the state. `AuthStore` is global, and `UsersStore` is at route level.
-- **HTTP interceptors.** The JWT interceptor attaches the token and handles a 401 refresh. The error
-  interceptor shows the snackbar notifications. The region interceptor runs last and sends an
-  `/api/` call to the API host of its region when that region has its own host: the region of
-  the request context (a mailed link names one), else the region of the session. It removes the
-  bearer token from a call to a region that is not the region of the session.
-- **Guards.** `authGuard` checks the authentication and refreshes the token. `permissionGuard(action,
-  subject)` does a typed CASL check for a route. `adminPanelGuard` does an OR check on search/User,
-  read/Role and read/Permission. `guestGuard` sends an authenticated user away. On the server,
-  `PermissionsGuard` checks the RBAC permissions.
-- **Path aliases.** They are `@core/*`, `@features/*` and `@shared/*`.
-
-### Server
-
-- A **modular NestJS architecture** with a dynamic root `CoreModule`.
-- **Passport strategies.** `LocalStrategy` uses the email and the password. `JwtStrategy` uses the
-  Bearer token. It verifies the signature, `tokenRevokedAt` and the `sid` claim, which must name a
-  session that still holds a live refresh row, and it extracts `{ userId, email, sessionId }`. `GoogleStrategy`, `FacebookStrategy` and `VkStrategy` do the OAuth
-  logins, and the module registers them conditionally.
-- **Routing is secure by default.** `APP_GUARD` registers `JwtAuthGuard` globally. Each endpoint
-  requires a valid Bearer token, and `@Public()` is the only exception. The `check-auth-coverage` e2e
-  suite reads the per-feature route manifests in `contracts/routes/`. Thus no protected endpoint can
-  become unauthenticated by accident.
-- **RBAC.** `RolesModule` supplies `PermissionsGuard`, `PolicyEvaluatorService`, `PermissionService`
-  and `CaslAbilityFactory`. The typed tuple `@Authorize(['action', 'Subject'])` replaces
-  `@UseGuards(JwtAuthGuard, RolesGuard) @Roles()` on each protected endpoint.
-- **Request pipeline.** The order is: global middleware, module middleware, guards, interceptors,
-  pipes, controller.
-- **Pagination.** Each list endpoint is cursor-paginated, through `CursorPaginationQueryDto` and
-  `CursorPaginatedResponseDto<T>`. Offset pagination does not exist in this repository.
-- **Cron jobs.** One job cleans up the expired tokens each day. One job cleans up the revoked tokens
-  each week.
-- **Swagger** makes the API documentation automatically.
-
-### Database
-
-TypeORM migrations manage 24 tables. The core tables are below. The billing tables are in
-[`doc/billing-design.md`](doc/billing-design.md), section 3.
-
-- **users** has a UUID primary key, a unique email address, a name, and a bcrypt password hash. The
-  hash is nullable for a user with OAuth only. The row also holds the role and active flags, the email
-  verification data (`isEmailVerified`, the token and `expiresAt`), the preferred `locale` for the
-  email language with the default `en`, the account lockout data (`failedLoginAttempts` and
-  `lockedUntil`), the password reset data (the token and `expiresAt`), and the soft delete column
-  (`deleted_at TIMESTAMPTZ NULL`). Its roles are the `user_roles` rows, read in a second query and
-  not through a relation.
-- **user_roles** holds one row for each role that a user holds (`user_id`, `role_id`), with a
-  CASCADE delete from the user and from the role.
-- **oauth_accounts** links to a user with a CASCADE delete. It holds the provider, the unique
-  provider_id and the timestamps. A user holds at most one row of each provider.
-- **refresh_tokens** links to a user with a CASCADE delete. It holds the token string as a SHA-256
-  hash, the expiry and the revoked flag.
-- **roles** has a UUID primary key, a unique name, a description, an `isSystem` flag and an `isSuper`
-  flag. Its holders are the `user_roles` rows.
-- **resources** has a UUID primary key, a unique name, a `displayName`, a description and an
-  `isSystem` flag. The `is_orphaned` boolean is true when a person removed the controller: the last
-  step of the deploy sets it, after the new build runs everywhere, and a boot never sets it. The
-  permissions of an orphaned resource then give nothing, and a deny rule continues to apply until a
-  person restores it. `action_names text[]` and `conditional_action_names text[]` hold the lists that
-  `@RegisterResource` declares, and the startup sync rewrites them. `allowed_action_names text[]` is
-  the admin narrowing of `action_names`, and `null` offers every declared action.
-- **actions** has a UUID primary key and a unique name. The startup sync creates a row for each
-  declared action.
-- **permissions** has a UUID primary key, a `resource_id` and an `action_id`. The pair is unique, and
-  the two columns are foreign keys to the resources and the actions.
-- **role_permissions** has a foreign key to the roles and a foreign key to the permissions. It has an
-  optional jsonb `conditions` column.
-- **user_roles** is a join table of `user_id` and `role_id`, with a composite primary key.
-- **audit_logs** holds the security-sensitive operations. Each row has the actor, the target, the IP
-  address and the request id. Each string value is truncated to 255 characters on write, because the
-  columns are unbounded `varchar`.
-- **feature_flags** has a UUID primary key, a unique key, a description, the `enabled` flag, the
-  `environments text[]` column with a GIN index, the `public` flag, an integer `version`, an
-  `updated_by_user_id` and the timestamps.
-- **feature_flag_rules** has a UUID primary key, a `flag_id` foreign key with CASCADE and a btree
-  index, a priority, a type, an effect, a `jsonb` payload and the timestamps.
-- **feature** has an auto-increment ID, a name and the timestamps.
+- The client (components, routes, state, interceptors, guards): [`client/README.md`, "Architecture"](client/README.md#architecture).
+- The server (modules, request pipeline, authentication, RBAC): [`server/README.md`, "Module Structure"](server/README.md#module-structure).
+- The database tables: [`server/README.md`, "Database"](server/README.md#database). The billing tables are in the same section.
 
 ## Code Quality
 
@@ -2179,6 +1986,7 @@ TypeORM migrations manage 24 tables. The core tables are below. The billing tabl
 | check-imports | Repo-wide cycles and barrel rules (all four source roots) | `scripts/check-imports.mjs` |
 | dependency-cruiser | `npm run graph` from `server/`. Draws the import graph of the workspaces and modules into `architecture/dependency-graph.md`; `--html` writes interactive pages into the gitignored `architecture/html/` (needs Graphviz). CI runs `graph:check` | `server/scripts/dependency-graph.mjs` |
 | Docker graph | The same `npm run graph` also draws the Docker layout into `architecture/docker-graph.md`: the production connections, start order, volumes, services and cell names, the image build stages, the delivery workflow, and the development and CI containers. It reads the compose files, the Dockerfiles, the configs that name another container, the workflows and the egress lists of `shared/` | `server/scripts/docker-graph.mjs` |
+| check-doc-inventory | `npm run check:doc-inventory` from `server/`. Each doc block under a `<!-- doc-inventory: ... -->` marker equals its source: every entry of a tree exists and each `complete` directory lists every child, the environment table holds the variables of `server/.env.example` and the config schema, and a list names every child directory. A required marker that a person deletes fails too. CI runs it with `--self-test` in `Repo - Checks` | `scripts/check-doc-inventory.mjs` |
 | check-workspace-versions | `npm run check:versions` from any workspace. A package that two or more workspaces declare has the same range and the same locked version. A workspace that uses a package declares it, because the check does not see a transitive copy | `scripts/check-workspace-versions.mjs` |
 | check-unused-deps | `npm run check:unused-deps` from any workspace. Each entry of `dependencies` in each workspace has a use: a tracked file imports it, a JSON config or an npm script names it, or another locked package lists it as a required peer. An optional peer is not a use. A package that must stay with no such use goes into `KEPT` with its reason | `scripts/check-unused-deps.mjs` |
 | check-lint-staged | `node scripts/check-lint-staged.mjs`. Each tracked file that a `lint`, `lint:styles`, `lint:shared`, `lint:scripts` or `format:check` script reads has an entry in `.lintstagedrc.mjs` that runs the same tool, so the pre-commit hook finds what CI finds. `--eslint <workspace>` checks that ESLint gives each of these files the same rules from the repository root (the hook) as from the directory of its gate: a config block with a relative `files` or `ignores` pattern needs `basePath`. CI runs the default mode and `--self-test` in `Repo - Checks`, and `--eslint` in the job of each workspace | `scripts/check-lint-staged.mjs` |

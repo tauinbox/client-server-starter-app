@@ -68,6 +68,7 @@ npm run start:dev          # Starts in-memory Express API on port 3000 (watch mo
 | Find RegExp modifiers in shared code | `npm run check:regex-modifiers` (`scripts/check-regex-modifiers.ts`) scans `shared/src`. It fails on a modifier group such as `(?i:...)` in a regex literal or in the string argument of `RegExp(...)`. The client compiles `shared/src`, and Safari before 26 cannot parse a modifier. The client ESLint config refuses the same pattern in `client/`. `--self-test` runs planted cases. CI applies both in the `Repo - Checks` job |
 | Find a function that two workspaces define | `npm run check:duplicate-functions` (`scripts/check-duplicate-functions.ts`) scans `server/src`, `mock-server/src` and `client/src`. It fails on a top-level function name that two workspaces define, on a named function whose body two workspaces repeat (the own parameters and locals of the function are renamed first), and on an entry of its `KEPT` list that no workspace repeats any more. A pure function that two workspaces need goes into `shared/src/utils/`. `--self-test` runs planted cases. CI applies both in the `Repo - Checks` job |
 | Find HTTP statuses in comments | `npm run check:status-comments` (`scripts/check-status-comments.mjs` at the repository root) scans `server/src`, `mock-server/src` and `shared/src`. It fails on a comment that names an HTTP status, because the status of an error key lives in `ERROR_STATUS` only: a comment names the key or describes the answer in words. Spec files, `__tests__`, `eslint-disable` lines and the transport-layer files of its `TRANSPORT_FILES` list are skipped. `--self-test` runs planted cases. CI applies both in the `Repo - Checks` job |
+| Check the doc inventories | `npm run check:doc-inventory` (`scripts/check-doc-inventory.mjs` at the repository root) compares each doc block under a `<!-- doc-inventory: ... -->` marker with the repository: the trees of the READMEs, the environment table below and the module lists. A server module, a client feature, a workflow or a variable that a doc does not list fails it, and so does a listed one that does not exist. `--self-test` runs planted cases. CI applies both in the `Repo - Checks` job |
 | Validate i18n keys | `npm run check:i18n` verifies that each `ErrorKeys` value exists in each client i18n JSON file. CI applies it in the `Repo - Checks` job. Thus a new error key with no translation fails the build |
 | Generate CASL subjects | `npm run generate:subjects` scans the `@RegisterResource` decorators and writes `shared/src/generated/casl-subjects.ts`. Run it when you add a new resource |
 | Report grants against the grant-scope rule | `npm run check:grant-scope` is read-only. Refer to the description below the table |
@@ -106,6 +107,7 @@ command still exits with 1 when it cannot reach the endpoint at all.
 
 Copy `.env.example` to `.env`, and then configure it:
 
+<!-- doc-inventory: table source=server-env -->
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `APPLICATION_PORT` | `3000` | HTTP listen port |
@@ -126,12 +128,12 @@ Copy `.env.example` to `.env`, and then configure it:
 | `DB_SLOW_QUERY_THRESHOLD` | `200` | Slow query threshold in milliseconds |
 | `DB_LOGGER` | - | TypeORM logger type, for example `advanced-console` or `file`. A value replaces the default logger |
 | `REQUEST_LOG_LEVEL` | `all` | Request logging level. `all` logs each request. `warn` logs a 4xx and a 5xx. `error` logs a 5xx. The logged URL never carries the value of a `code`, `state` or `token` query parameter |
-| `DATA_REGION` | `intl` | Necessary. The data region of this deployment (a cell): `intl` or `ru` (`DATA_REGIONS`). Another value aborts the boot. The JWT issuer is `nexus-api@<region>`, so a cell refuses a token of another cell. A set key of an integration outside its regions in `REGION_INTEGRATIONS` also aborts the boot (Paddle, Turnstile, Google and Facebook OAuth: `intl`; YooKassa: `ru`; VK: both) |
-| `JWT_ALGORITHM` | `RS256` | Signing algorithm: `HS256` (symmetric) or `RS256` (asymmetric) |
+| `DATA_REGION` | `intl` | Necessary. The data region of this deployment (a cell): `intl` or `ru` (`DATA_REGIONS`). Another value aborts the boot. The JWT issuer is `nexus-api@<region>`, so a cell refuses a token of another cell. A set key of an integration outside its regions in `REGION_INTEGRATIONS` also aborts the boot (Paddle, Turnstile, Google and Facebook OAuth: `intl`; YooKassa: `ru`; VK: both). `docker-compose.yml` sets it from `CELL` (`intl` when `CELL` is not set), and that value wins over the env file |
+| `JWT_ALGORITHM` | `HS256` | Signing algorithm: `HS256` (symmetric) or `RS256` (asymmetric). The server uses `HS256` when the variable is not set; `.env.example` sets `RS256`, the recommended value |
 | `JWT_SECRET` | - | Symmetric secret, a minimum of 32 characters, that is the 256-bit key size RFC 7518 makes necessary for HS256. It is necessary when `JWT_ALGORITHM=HS256` |
 | `JWT_PRIVATE_KEY` | - | RSA private key PEM in base64. It is necessary when `JWT_ALGORITHM=RS256` |
 | `JWT_PUBLIC_KEY` | - | RSA public key PEM in base64. It is necessary when `JWT_ALGORITHM=RS256` |
-| `JWT_MIN_IAT` | - | A Unix timestamp. The server rejects a token that it issued before this value. Use it during key rotation |
+| `JWT_MIN_IAT` | - | A Unix timestamp. The server rejects a token that it issued before this value. Use it during key rotation. `scripts/cell.sh restore` sets it to the restore time |
 | `JWT_EXPIRATION` | `3600` | Access token lifetime in seconds, that is 1 h. The minimum is `120`, because the client refreshes 60 s before the expiry |
 | `JWT_REFRESH_EXPIRATION` | `604800` | Refresh token lifetime in seconds, that is 7 days |
 | `SESSION_ABSOLUTE_MAX_MS` | `2592000000` | Absolute lifetime of one session in milliseconds, that is 30 days. A refresh keeps the session id and does not extend this bound, thus it is the only limit on a device that refreshes on schedule. A refresh at or past it answers 401 `errors.auth.sessionExpired` and deletes every row of the session. Use `0` to disable the cap. A non-zero value below `JWT_REFRESH_EXPIRATION * 1000` aborts the boot, and the default rises to that window when the window is longer |
@@ -148,7 +150,7 @@ Copy `.env.example` to `.env`, and then configure it:
 | `ADMIN_PASSWORD` | - | Password of the initial administrator |
 | `ADMIN_NAME` | `Admin` | Full name of the initial administrator |
 | `SMTP_HOST` | - | SMTP server host. When it is empty, the server writes each email to the console |
-| `SMTP_REGION` | - | The data region of the SMTP provider: `intl` or `ru`. Necessary when `SMTP_HOST` is set, because the host name does not tell it. Each cell accepts only a provider of its own region (`smtpProviderRegions` of `REGIONS`); another value aborts the boot |
+| `SMTP_REGION` | - | The data region of the SMTP provider: `intl` or `ru`. Necessary when `SMTP_HOST` is set, because the host name does not tell it. Each cell accepts only a provider of its own region (`smtpProviderRegions` of `REGIONS`); another value aborts the boot. `docker-compose.yml` sets it to the region of the cell, whose `mail` relay sends |
 | `SMTP_PORT` | `587` | SMTP server port |
 | `SMTP_SECURE` | - | The value `true` forces implicit TLS. When it is empty, the server uses STARTTLS on port 587 and implicit TLS on port 465. TLS is always necessary |
 | `SMTP_USER` | - | SMTP username |
@@ -160,11 +162,11 @@ Copy `.env.example` to `.env`, and then configure it:
 | `REDIS_FULL_URL` | - | For a test only. `test/redis-full.e2e-spec.ts` fills this Redis to its `maxmemory` and clears it with `FLUSHALL`, so it must be a Redis of its own (`redis-full` of `server/docker-compose.yml`, `redis://localhost:6380`). The suite skips without it |
 | `E2E_SETTINGS_PORT` | - | For a test only. The port of the Postgres server of the settings primary of `test/region-topology.e2e-spec.ts` on `DB_HOST` (`postgres-settings` of `server/docker-compose.yml`, `5433`). The server of the replicas connects to it by the container name `postgres-settings`. The suite skips without it, and without `SMTP_HOST` |
 | `AUDIT_LOG_RETENTION_DAYS` | `90` | Days to keep an audit log entry before the nightly deletion |
-| `CAPTCHA_PROVIDER` | - | The CAPTCHA vendor of this cell: `turnstile`, or empty for no CAPTCHA. The boot is refused when a key of the selected vendor is empty, and when a key of a vendor that is not selected is set. Turnstile receives the IP of the caller, thus it runs only in an `intl` cell. Refer to [Enabling CAPTCHA in production](#enabling-captcha-in-production) |
-| `TURNSTILE_SITE_KEY` | - | Cloudflare Turnstile site key, which is public. Necessary when `CAPTCHA_PROVIDER` is `turnstile` |
-| `TURNSTILE_SECRET_KEY` | - | Cloudflare Turnstile secret key. Necessary when `CAPTCHA_PROVIDER` is `turnstile` |
+| `CAPTCHA_PROVIDER` | - | The CAPTCHA vendor of this cell for `/register`, `/forgot-password` and `/resend-verification`: `turnstile`, or empty for no CAPTCHA. The boot is refused when a key of the selected vendor is empty, and when a key of a vendor that is not selected is set. Turnstile receives the IP of the caller, thus it runs only in an `intl` cell. Refer to [Enabling CAPTCHA in production](#enabling-captcha-in-production) |
+| `TURNSTILE_SITE_KEY` | - | Cloudflare Turnstile site key, which is public. Necessary when `CAPTCHA_PROVIDER` is `turnstile`. Get a true pair at `dash.cloudflare.com`, then Turnstile, then Add site; it is free. The test keys (`1x00000000000000000000AA` and `1x0000000000000000000000000000000AA`) operate for local development and for CI. They are public and give no protection in production |
+| `TURNSTILE_SECRET_KEY` | - | Cloudflare Turnstile secret key for the `siteverify` calls of the server. Necessary when `CAPTCHA_PROVIDER` is `turnstile` |
 | `PWNED_PASSWORDS_RANGE_URL` | `https://api.pwnedpasswords.com/range` | Range endpoint of the breached-password blocklist. Every path that SETS a password asks it, sending only the first five hex characters of the SHA-1 of the candidate. Point it at a self-hosted mirror when outbound access to the default host is closed. The check fails open, so an unreachable endpoint accepts the password and increments `password_breach_lookups_total{outcome="unavailable"}` |
-| `DB_POOL_MAX` | `10` | Maximum size of the PostgreSQL connection pool |
+| `DB_POOL_MAX` | `10` | Maximum number of PostgreSQL connections of one node, at least `2`. `splitPoolMax` (`src/data-sources.ts`) divides it between the regional pool and the settings pool: the settings pool takes a fifth, at least 1, so the sum does not grow |
 | `DB_POOL_IDLE_TIMEOUT` | `30000` | Milliseconds before the pool closes an idle connection |
 | `DB_POOL_CONNECTION_TIMEOUT` | `5000` | Milliseconds to wait for a connection before an error |
 | `CORS_ORIGINS` | - | Permitted origins, separated by commas, for example `https://app.example.com,https://admin.example.com`. Production rejects the value `*`. A pool whose region has an `apiSubdomain` permits the origin of `CLIENT_URL` only and refuses to start when this variable is set |
@@ -187,6 +189,7 @@ Copy `.env.example` to `.env`, and then configure it:
 
 ### Module Structure
 
+<!-- doc-inventory: tree root=server/src complete=server/src/modules -->
 ```
 src/
 ├── common/

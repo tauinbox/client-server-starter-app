@@ -41,6 +41,7 @@ change detection, and the router loads the routes on demand. The client has no z
 detection is zoneless (the Angular default), so a change shows on screen only after a signal write,
 a template event or `markForCheck`. The unit tests run zoneless too.
 
+<!-- doc-inventory: tree root=client/src/app complete=client/src/app/features -->
 ```
 src/app/
 ├── core/                   # Header, sidenav, theme toggle, storage and session-storage services,
@@ -206,7 +207,7 @@ src/app/
 │       │                                     # exclude rule also gets a tinted background. A
 │       │                                     # handset adds the .vertical class.
 │       │   └── billing/
-│       │       └── billing-admin-list/        # BillingAdminListComponent shows read-only
+│       │       └── billing-admin-list.component.ts # BillingAdminListComponent shows read-only
 │       │                                      # Subscriptions and Invoices tables. It uses a
 │       │                                      # mat-table on a desktop and a card list on a
 │       │                                      # handset. Each list has its own store, its own

@@ -1,0 +1,478 @@
+/**
+ * Refuses a doc inventory that differs from the repository. An inventory is a
+ * part of a doc that lists a set: the directories of a tree, the variables of
+ * an environment table, the modules of a list. A change that adds or removes
+ * an item renames nothing, so a search for changed names does not find the
+ * stale doc. This check compares each marked set with its source.
+ *
+ * A marker is an HTML comment on the line before the block:
+ *
+ *   <!-- doc-inventory: tree root=<dir> complete=<dir>,<dir> -->
+ *     The next fenced block is a tree. Its first line stands for `root`. Each
+ *     entry must exist. Each `complete` directory must list every child that
+ *     git tracks; an entry with `*` matches children as a glob.
+ *   <!-- doc-inventory: table source=<name> -->
+ *     The next table lists, in the backticked names of its first column, the
+ *     set of `SOURCES[name]`, no more and no less.
+ *   <!-- doc-inventory: list dir=<dir> -->
+ *     The next paragraph names, as `**name/**` or `name/` in backticks, every
+ *     child directory of `dir`.
+ *
+ * The check reads every tracked Markdown file, and the docs that git does not
+ * track (`doc/`, `.claude/CLAUDE.md`) when they exist. `REQUIRED` names the
+ * markers that must stay, so a deleted marker fails too.
+ *
+ * `--self-test` runs the check on planted docs and fails if it stays silent.
+ * Exit code 1 if an inventory differs.
+ */
+
+import { execFileSync } from 'node:child_process';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const MARKER = /^<!-- doc-inventory: (tree|table|list)\b(.*?)-->\s*$/;
+const LOCAL_DOCS = ['.claude/CLAUDE.md'];
+const LOCAL_DOC_DIR = 'doc';
+const SKIP_LOCAL = /^doc\/changelog/;
+const ENV_SCHEMA = 'server/src/modules/core/config-validation.schema.ts';
+
+const REQUIRED = [
+  { file: 'README.md', kind: 'tree' },
+  { file: 'server/README.md', kind: 'tree' },
+  { file: 'server/README.md', kind: 'table' },
+  { file: 'client/README.md', kind: 'tree' }
+];
+
+/** The variables of `server/.env.example`, commented ones included. */
+function serverEnvKeys(repo) {
+  const example = new Set(
+    [
+      ...repo.read('server/.env.example').matchAll(/^#?\s*([A-Z][A-Z0-9_]+)=/gm)
+    ].map((m) => m[1])
+  );
+  const schema = [
+    ...repo.read(ENV_SCHEMA).matchAll(/^\s+([A-Z][A-Z0-9_]+): Joi\b/gm)
+  ].map((m) => m[1]);
+  const errors = schema
+    .filter((key) => !example.has(key))
+    .map(
+      (key) =>
+        `server/.env.example misses ${key}, which ${ENV_SCHEMA} validates`
+    );
+
+  return { keys: new Set([...example, ...schema]), errors };
+}
+
+const SOURCES = { 'server-env': serverEnvKeys };
+
+function parseAttrs(text) {
+  return Object.fromEntries(
+    [...text.matchAll(/(\w+)=(\S+)/g)].map(([, key, value]) => [key, value])
+  );
+}
+
+function makeRepo(files) {
+  const tracked = new Set(files);
+  const dirs = new Set(['.']);
+
+  for (const file of files) {
+    const parts = file.split('/');
+
+    for (let i = 1; i < parts.length; i++)
+      dirs.add(parts.slice(0, i).join('/'));
+  }
+
+  return {
+    tracked,
+    dirs,
+    exists: (path) => tracked.has(path) || dirs.has(path),
+    children(dir) {
+      const prefix = dir === '.' ? '' : `${dir}/`;
+      const names = new Map();
+
+      for (const file of files) {
+        if (!file.startsWith(prefix)) continue;
+
+        const [name, ...rest] = file.slice(prefix.length).split('/');
+
+        names.set(name, names.get(name) || rest.length > 0);
+      }
+
+      return names;
+    },
+    read: (path) => readFileSync(join(ROOT, path), 'utf8')
+  };
+}
+
+const globToRegExp = (glob) =>
+  new RegExp(
+    `^${glob.replaceAll(/[.+?^${}()|[\]\\]/g, String.raw`\$&`).replaceAll('*', '.*')}$`
+  );
+
+/** Entries of a fenced tree: the path, the parent and the line of each. */
+function treeEntries({ lines, start, root }) {
+  const stack = [];
+  const entries = [];
+
+  lines.forEach((line, i) => {
+    const m = line.match(/^((?:[│ ] {3})*)[├└]── (\S+)/);
+
+    if (!m) return;
+
+    const depth = m[1].length / 4;
+    const name = m[2].replace(/\/$/, '');
+    const parent = depth === 0 ? root : stack[depth - 1];
+    const path = parent === '.' ? name : `${parent}/${name}`;
+
+    stack[depth] = path;
+    stack.length = depth + 1;
+    entries.push({ path, parent, name, line: start + i + 1 });
+  });
+
+  return entries;
+}
+
+function blockAfter(lines, index) {
+  let i = index + 1;
+
+  while (i < lines.length && lines[i].trim() === '') i++;
+
+  return i;
+}
+
+function checkTree({ lines, index, attrs, file, repo }) {
+  const start = blockAfter(lines, index);
+
+  if (!lines[start]?.startsWith('```'))
+    return [
+      `${file}:${index + 1}: tree marker is not followed by a fenced block`
+    ];
+
+  const end = lines.findIndex((line, i) => i > start && line.startsWith('```'));
+  const root = attrs.root ?? '.';
+  const entries = treeEntries({
+    lines: lines.slice(start + 2, end),
+    start: start + 1,
+    root
+  });
+  const errors = [];
+
+  for (const { path, parent, name, line } of entries) {
+    // A placeholder (`<name>`, `{a,b}`, `...`) or a label in parentheses names no path.
+    if (/[<{(]|\.\.\./.test(name)) continue;
+
+    const found = name.includes('*')
+      ? repo
+          .children(parent)
+          .keys()
+          .some((child) => globToRegExp(name).test(child))
+      : repo.exists(path);
+
+    if (!found)
+      errors.push(`${file}:${line}: tree entry ${path} does not exist`);
+  }
+
+  for (const dir of (attrs.complete ?? '').split(',').filter(Boolean)) {
+    const listed = entries
+      .filter((entry) => entry.parent === dir)
+      .map((entry) => entry.name);
+
+    for (const child of repo.children(dir).keys()) {
+      if (
+        !listed.some(
+          (name) =>
+            name === child ||
+            (name.includes('*') && globToRegExp(name).test(child))
+        )
+      ) {
+        errors.push(`${file}:${index + 1}: tree misses ${dir}/${child}`);
+      }
+    }
+  }
+
+  return errors;
+}
+
+function checkTable({ lines, index, attrs, file, repo }) {
+  const source = SOURCES[attrs.source];
+
+  if (!source)
+    return [`${file}:${index + 1}: unknown table source ${attrs.source}`];
+
+  let i = blockAfter(lines, index);
+  const listed = new Set();
+
+  if (!lines[i]?.startsWith('|'))
+    return [`${file}:${index + 1}: table marker is not followed by a table`];
+
+  for (; lines[i]?.startsWith('|'); i++) {
+    const [, first = ''] = lines[i].split('|');
+
+    for (const [, key] of first.matchAll(/`([A-Z][A-Z0-9_]+)`/g))
+      listed.add(key);
+  }
+
+  const { keys, errors } = source(repo);
+  const where = `${file}:${index + 1}`;
+
+  return [
+    ...errors,
+    ...[...keys]
+      .filter((key) => !listed.has(key))
+      .map((key) => `${where}: table misses ${key}`),
+    ...[...listed]
+      .filter((key) => !keys.has(key))
+      .map(
+        (key) =>
+          `${where}: table lists ${key}, which ${attrs.source} does not hold`
+      )
+  ];
+}
+
+function checkList({ lines, index, attrs, file, repo }) {
+  let i = blockAfter(lines, index);
+  const listed = new Set();
+
+  for (; i < lines.length && lines[i].trim() !== ''; i++) {
+    for (const [, name] of lines[i].matchAll(
+      /(?:\*\*|`)([\w.-]+)\/(?:\*\*|`)/g
+    ))
+      listed.add(name);
+  }
+
+  const actual = [...repo.children(attrs.dir)]
+    .filter(([, isDir]) => isDir)
+    .map(([name]) => name);
+  const where = `${file}:${index + 1}`;
+
+  return [
+    ...actual
+      .filter((name) => !listed.has(name))
+      .map((name) => `${where}: list misses ${attrs.dir}/${name}`),
+    ...[...listed]
+      .filter((name) => !actual.includes(name))
+      .map(
+        (name) =>
+          `${where}: list names ${attrs.dir}/${name}, which does not exist`
+      )
+  ];
+}
+
+const CHECKS = { tree: checkTree, table: checkTable, list: checkList };
+
+/** Errors of one doc, and the kinds of the markers it holds. */
+function checkDoc({ file, text, repo }) {
+  const lines = text.split(/\r?\n/);
+  const errors = [];
+  const kinds = [];
+
+  lines.forEach((line, index) => {
+    const m = line.match(MARKER);
+
+    if (!m) return;
+
+    kinds.push(m[1]);
+    errors.push(
+      ...CHECKS[m[1]]({ lines, index, attrs: parseAttrs(m[2]), file, repo })
+    );
+  });
+
+  return { errors, kinds };
+}
+
+function requiredErrors(found) {
+  return REQUIRED.filter(
+    ({ file, kind }) => found.has(file) && !found.get(file).includes(kind)
+  ).map(({ file, kind }) => `${file}: the ${kind} inventory marker is missing`);
+}
+
+function localDocs() {
+  const out = LOCAL_DOCS.filter((file) => existsSync(join(ROOT, file)));
+  const walk = (dir) => {
+    for (const name of readdirSync(join(ROOT, dir))) {
+      const path = `${dir}/${name}`;
+
+      if (SKIP_LOCAL.test(path)) continue;
+
+      if (statSync(join(ROOT, path)).isDirectory()) walk(path);
+      else if (path.endsWith('.md')) out.push(path);
+    }
+  };
+
+  if (existsSync(join(ROOT, LOCAL_DOC_DIR))) walk(LOCAL_DOC_DIR);
+
+  return out;
+}
+
+function run() {
+  const files = execFileSync('git', ['-C', ROOT, 'ls-files'], {
+    encoding: 'utf8'
+  })
+    .split(/\r?\n/)
+    .filter(Boolean);
+  const repo = makeRepo(files);
+  const docs = [
+    ...files.filter((file) => file.endsWith('.md')),
+    ...localDocs()
+  ];
+  const found = new Map();
+  const errors = [];
+
+  for (const file of docs) {
+    const result = checkDoc({ file, text: repo.read(file), repo });
+
+    found.set(file, result.kinds);
+    errors.push(...result.errors);
+  }
+
+  errors.push(...requiredErrors(found));
+  const count = found.values().reduce((n, kinds) => n + kinds.length, 0);
+
+  for (const error of errors) console.error(`ERROR: ${error}`);
+
+  console.log(
+    `check-doc-inventory: ${count} inventories in ${docs.length} docs, ${errors.length} difference(s).`
+  );
+
+  if (errors.length > 0) process.exit(1);
+}
+
+function selfTest() {
+  const repo = {
+    ...makeRepo([
+      'server/src/modules/auth/auth.module.ts',
+      'server/src/modules/users/users.module.ts',
+      '.github/workflows/ci.yml',
+      '.github/workflows/deploy.yml',
+      '.github/workflows/deploy-pool.yml'
+    ]),
+    read: (path) =>
+      ({
+        'server/.env.example': 'DB_HOST=localhost\n# REDIS_URL=\n',
+        [ENV_SCHEMA]: '  DB_HOST: Joi.string(),\n  JWT_SECRET: Joi.string(),\n'
+      })[path]
+  };
+  const tree = (items) =>
+    [
+      '<!-- doc-inventory: tree root=. complete=server/src/modules,.github/workflows -->',
+      '```',
+      'app/',
+      ...items,
+      '```'
+    ].join('\n');
+  const goodTree = tree([
+    '├── .github/workflows/',
+    '│   ├── ci.yml',
+    '│   └── deploy*.yml',
+    '└── server/',
+    '    └── src/modules/',
+    '        ├── auth/',
+    '        └── users/'
+  ]);
+  const table = (rows) =>
+    [
+      '<!-- doc-inventory: table source=server-env -->',
+      '| Variable | Default |',
+      '|---|---|',
+      ...rows
+    ].join('\n');
+  const list = (text) =>
+    `<!-- doc-inventory: list dir=server/src/modules -->\n${text}\n`;
+  const cases = [
+    { name: 'a complete tree passes', text: goodTree, expect: [] },
+    {
+      name: 'a stale entry fails',
+      text: goodTree.replace('users/', 'roles/'),
+      expect: [
+        'server/src/modules/roles does not exist',
+        'misses server/src/modules/users'
+      ]
+    },
+    {
+      name: 'a missing child fails',
+      text: goodTree.replace('│   └── deploy*.yml\n', ''),
+      expect: [
+        'misses .github/workflows/deploy.yml',
+        'misses .github/workflows/deploy-pool.yml'
+      ]
+    },
+    {
+      name: 'a schema key absent from .env.example fails',
+      text: table(['| `DB_HOST` | - |', '| `REDIS_URL`, `JWT_SECRET` | - |']),
+      expect: ['server/.env.example misses JWT_SECRET']
+    },
+    {
+      name: 'a label in parentheses is not a path',
+      text: goodTree.replace(
+        '│   ├── ci.yml',
+        '│   ├── ci.yml\n│   ├── (generated)'
+      ),
+      expect: []
+    },
+    {
+      name: 'a table that misses or adds a key fails',
+      text: table(['| `DB_HOST` | - |', '| `OLD_KEY` | - |']),
+      expect: [
+        'table misses REDIS_URL',
+        'table misses JWT_SECRET',
+        'table lists OLD_KEY'
+      ]
+    },
+    {
+      name: 'a complete list passes',
+      text: list('Modules: **auth/**, `users/`.'),
+      expect: []
+    },
+    {
+      name: 'a list that misses or adds a module fails',
+      text: list('Modules: **auth/**, **roles/**.'),
+      expect: [
+        'list misses server/src/modules/users',
+        'names server/src/modules/roles'
+      ]
+    },
+    {
+      name: 'a marker with no block fails',
+      text: '<!-- doc-inventory: tree root=. -->\ntext',
+      expect: ['not followed by a fenced block']
+    }
+  ];
+  let failed = false;
+
+  for (const { name, text, expect } of cases) {
+    const { errors } = checkDoc({ file: 'T.md', text, repo });
+    const ok =
+      expect.length === 0
+        ? errors.length === 0
+        : expect.every((part) => errors.some((e) => e.includes(part)));
+
+    if (!ok) {
+      failed = true;
+      console.error(
+        `ERROR: check-doc-inventory self-test "${name}": expected ${JSON.stringify(expect)}, got ${JSON.stringify(errors)}`
+      );
+    }
+  }
+
+  const missing = requiredErrors(new Map([['README.md', []]]));
+
+  if (
+    !missing.some((e) =>
+      e.includes('README.md: the tree inventory marker is missing')
+    )
+  ) {
+    failed = true;
+    console.error(
+      'ERROR: check-doc-inventory self-test: a deleted required marker was not reported.'
+    );
+  }
+
+  if (failed) process.exit(1);
+
+  console.log('check-doc-inventory: self-test OK.');
+}
+
+if (process.argv.includes('--self-test')) selfTest();
+else run();

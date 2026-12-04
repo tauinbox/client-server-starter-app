@@ -409,6 +409,7 @@ flowchart LR
     dev_mailpit["mailpit<br/>axllent/mailpit:v1.30.0<br/>localhost:1025 to 1025, localhost:8025 to 8025"]
   end
   dev_server -->|"DB_PORT=5432"| dev_postgres
+  dev_server -->|"E2E_SETTINGS_PORT=5433"| dev_postgres_settings
   dev_server -->|"REDIS_URL=redis://localhost:6379"| dev_redis
   dev_server -->|"REDIS_FULL_URL=redis://localhost:6380"| dev_redis_full
   dev_server -->|"SMTP_PORT=1025"| dev_mailpit
