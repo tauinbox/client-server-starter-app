@@ -235,9 +235,12 @@ function deployListErrors(
 
   if (!Array.isArray(list)) return ['not an array'];
 
-  const pools: unknown[] = list;
-  const errors = pools.flatMap((pool) => poolErrors(pool, regions));
-  const names = pools.map(poolRegion);
+  // The shape of an entry is the check of scripts/deploy-list.mjs; this one
+  // compares the regions with the regions of the code.
+  const names = list.map(poolRegion);
+  const errors = names
+    .filter((name) => !regions.some((region) => region === name))
+    .map((name) => `${JSON.stringify(name)} is no region of DATA_REGIONS`);
 
   if (new Set(names).size !== names.length) errors.push('a region twice');
 
@@ -249,35 +252,7 @@ function deployListErrors(
 function poolRegion(pool: unknown): unknown {
   return typeof pool === 'object' && pool !== null && 'region' in pool
     ? pool.region
-    : undefined;
-}
-
-/** One pool: exactly `region` and `serverNodes`, the count a whole number >= 1. */
-function poolErrors(pool: unknown, regions: readonly string[]): string[] {
-  const text = JSON.stringify(pool);
-
-  if (typeof pool !== 'object' || pool === null || Array.isArray(pool))
-    return [`${text} is not an object`];
-
-  const keys = Object.keys(pool).toSorted().join(',');
-
-  if (keys !== 'region,serverNodes')
-    return [`${text} needs the keys region and serverNodes only`];
-
-  const { region, serverNodes } = pool as Record<string, unknown>;
-  const errors: string[] = [];
-
-  if (!regions.some((known) => known === region))
-    errors.push(`${JSON.stringify(region)} is no region of DATA_REGIONS`);
-
-  if (
-    typeof serverNodes !== 'number' ||
-    !Number.isInteger(serverNodes) ||
-    serverNodes < 1
-  )
-    errors.push(`${text}: serverNodes must be a whole number of at least 1`);
-
-  return errors;
+    : pool;
 }
 
 /** The SSH scripts of a workflow that compose before they load the pool env. */
@@ -408,7 +383,7 @@ function selfTest(): void {
         );
     }
 
-    const pool = (region: string, serverNodes: unknown = 1) =>
+    const pool = (region: string, serverNodes = 1) =>
       JSON.stringify({ region, serverNodes });
     const deployCases: { json: string; expected: string }[] = [
       { json: `[${pool('intl')}]`, expected: '' },
@@ -426,23 +401,6 @@ function selfTest(): void {
         json: `[${pool('intl')}, ${pool('eu')}]`,
         expected: '"eu" is no region of DATA_REGIONS'
       },
-      {
-        json: '["intl"]',
-        expected: '"intl" is not an object,the first pool is not intl'
-      },
-      {
-        json: '[{"region": "intl"}]',
-        expected: '{"region":"intl"} needs the keys region and serverNodes only'
-      },
-      {
-        json: '[{"region": "intl", "serverNodes": 1, "x": 1}]',
-        expected:
-          '{"region":"intl","serverNodes":1,"x":1} needs the keys region and serverNodes only'
-      },
-      ...[0, 1.5, '2', null].map((nodes) => ({
-        json: `[${pool('intl', nodes)}]`,
-        expected: `${pool('intl', nodes)}: serverNodes must be a whole number of at least 1`
-      })),
       { json: '{"intl": 1}', expected: 'not an array' },
       { json: '[', expected: 'not JSON' }
     ];

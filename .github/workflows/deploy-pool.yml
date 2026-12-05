@@ -65,12 +65,17 @@ jobs:
       # The node count of this pool, from the deploy list of the same commit
       # that deploy-pools.yml read. sync-prod-env.sh writes it into the root
       # env file of the pool, so a later rollback or key rotation keeps it.
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+
       - name: Read the server nodes of the pool
         id: nodes
+        shell: bash
         env:
           REGION: ${{ inputs.region }}
         run: |
-          NODES=$(jq -er '.[] | select(.region == env.REGION) | .serverNodes' .github/deploy-pools.json)
+          NODES=$(node scripts/deploy-list.mjs nodes "$REGION")
           echo "count=$NODES" >> "$GITHUB_OUTPUT"
 
       # appleboy/ssh-action fetches its worker binary from a GitHub release on

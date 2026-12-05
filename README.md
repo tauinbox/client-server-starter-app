@@ -1759,9 +1759,11 @@ that does not answer.
 
 `.github/deploy-pools.json` lists the regions that have a pool, the home region first. An entry is
 `{ "region": "intl", "serverNodes": 2 }`: the region, and the number of server nodes of its pool.
-`deploy-pool.yml` reads `serverNodes` of its pool, and `scripts/sync-prod-env.sh` writes it into the
-root `.env` of the pool as `SERVER_NODES`, so a rollback, a key rotation and a manual
-`scripts/pool.sh` keep the count. Each pool is a GitHub environment with the name of its region. `deploy.yml` and `rebuild.yml` call
+`scripts/deploy-list.mjs` is the one reader of the file: `deploy-pools.yml` takes the regions from
+it, `deploy-pool.yml` takes `serverNodes` of its pool, and `Repo – Checks` runs its `check` and
+`--self-test`. `scripts/sync-prod-env.sh` writes the count into the root `.env` of the pool as
+`SERVER_NODES`, so a rollback, a key rotation and a manual `scripts/pool.sh` keep the count. Each
+pool is a GitHub environment with the name of its region. `deploy.yml` and `rebuild.yml` call
 `deploy-pool.yml` for the home pool, then for each other pool. When the home pool fails, the others
 stay on the previous build. When another pool fails, it rolls back alone and the rest continue.
 `rollback.yml` rolls every pool back to one build. `rotate-keys.yml` rotates the keys of one pool.
