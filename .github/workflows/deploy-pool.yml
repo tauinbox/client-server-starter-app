@@ -254,6 +254,18 @@ jobs:
               docker compose restart grafana
             fi
 
+            # Prometheus reads its config at startup, and the config is a bind
+            # mount of one file. git writes a changed file as a new inode, and
+            # the container keeps the old one, so a reload reads the old config
+            # too. Only a restart binds the new file. On 2026-12-05 the old
+            # config scraped the name `server` as one target: the two nodes
+            # took turns behind it, and "Server restarting in a loop" fired
+            # while no node had restarted.
+            if [ -z "$PREV_SHA" ] || ! git diff --quiet "$PREV_SHA" "$DEPLOY_SHA" -- monitoring/prometheus.yml; then
+              echo "Prometheus config changed - restarting prometheus to reload it"
+              docker compose restart prometheus
+            fi
+
             # Every service runs, each healthcheck passes and the server has
             # SERVER_NODES nodes. Exit 3: the application is healthy and the
             # monitoring stays unhealthy after one restart. The release is then

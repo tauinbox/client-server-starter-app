@@ -52,6 +52,7 @@
     "check:unused-deps": "node ../scripts/check-unused-deps.mjs",
     "check:accepted-risks": "node ../scripts/check-accepted-risks.mjs",
     "check:status-comments": "node ../scripts/check-status-comments.mjs",
+    "check:deploy-mounts": "node ../scripts/check-deploy-mounts.mjs",
     "check:doc-inventory": "node ../scripts/check-doc-inventory.mjs",
     "check:role-conditions": "ts-node scripts/check-existing-role-conditions.ts",
     "check:grant-scope": "ts-node -r tsconfig-paths/register scripts/check-grant-scope.ts",
