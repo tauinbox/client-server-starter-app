@@ -26,6 +26,14 @@
 # keep serving: the script fails, and the caller rolls back. At the end the
 # pool has SERVER_NODES fresh nodes (compose `deploy.replicas` of `server`).
 #
+# Memory: before each add, the caps of every running container of the host
+# (other projects included) plus one node must fit in MemTotal. When they do
+# not and 2 or more nodes run, the roll stops the stale node first and then
+# adds the fresh one, so the pool serves on one node less for that step. With
+# one node, or with no stale node to stop, it fails. A container with no
+# memory cap fails it too, because its use has no bound. POOL_MEM_TOTAL_KB
+# replaces MemTotal (CI forces the stop-first order with it).
+#
 # health: exit 0 when every service runs, each container with a healthcheck
 # is healthy and the server has SERVER_NODES nodes. When only the monitoring
 # (prometheus, grafana) stays unhealthy, it restarts those once and waits
@@ -87,6 +95,64 @@ pool_verdict() {
   else
     echo ok
   fi
+}
+
+# roll_order TOTAL_KB CAPS_BYTES NODE_BYTES RUNNING_NODES
+# Prints add-first, stop-first or refuse.
+roll_order() {
+  local total_bytes=$(($1 * 1024))
+  if [ $(($2 + $3)) -le "$total_bytes" ]; then
+    echo add-first
+  elif [ "$4" -ge 2 ] && [ "$2" -le "$total_bytes" ]; then
+    echo stop-first
+  else
+    echo refuse
+  fi
+}
+
+mem_total_kb() {
+  if [ -n "${POOL_MEM_TOTAL_KB:-}" ]; then
+    echo "$POOL_MEM_TOTAL_KB"
+  else
+    awk '/^MemTotal:/ {print $2}' /proc/meminfo
+  fi
+}
+
+# The sum of the memory caps of the running containers of the host.
+host_caps_bytes() {
+  local sum=0 name cap
+  while read -r name cap; do
+    [ "$cap" -gt 0 ] || die "container ${name#/} has no memory cap, so the memory of a roll cannot be counted; set mem_limit on it"
+    sum=$((sum + cap))
+  done < <(docker ps -q | xargs -r docker inspect -f '{{.Name}} {{.HostConfig.Memory}}')
+  echo "$sum"
+}
+
+node_cap_bytes() {
+  local cap
+  cap=$(docker compose config | awk -v s="  $SERVICE:" '
+    /^  [^ ]/ { inside = ($0 == s) }
+    inside && /^    mem_limit:/ { gsub(/"/, "", $2); print $2 }')
+  case "$cap" in
+    '' | *[!0-9]*) die "the $SERVICE service has no mem_limit in the compose file" ;;
+    *) echo "$cap" ;;
+  esac
+}
+
+running_nodes() { docker compose ps -q "$SERVICE" | grep -c . || true; }
+
+# Prints the order of the next add (see roll_order).
+next_order() {
+  local total caps node running order
+  # A command substitution does not inherit `set -e`, so a die inside one
+  # ends only that subshell.
+  total=$(mem_total_kb) || exit 1
+  caps=$(host_caps_bytes) || exit 1
+  node=$(node_cap_bytes) || exit 1
+  running=$(running_nodes) || exit 1
+  order=$(roll_order "$total" "$caps" "$node" "$running")
+  echo "memory: caps $((caps / 1048576)) MiB + node $((node / 1048576)) MiB, host $((total / 1024)) MiB, $running nodes: $order" >&2
+  echo "$order"
 }
 
 want_nodes() {
@@ -156,7 +222,7 @@ add_node() {
 }
 
 cmd_roll() {
-  local want hash image id info fresh=0 stale=()
+  local want hash image id info order fresh=0 stale=()
   want=$(want_nodes)
   hash=$(want_hash)
   image=$(want_image)
@@ -172,13 +238,27 @@ cmd_roll() {
   log "roll $SERVICE: $want wanted, $fresh fresh, ${#stale[@]} to replace"
 
   for id in ${stale[@]+"${stale[@]}"}; do
-    if [ "$fresh" -lt "$want" ]; then
-      add_node >/dev/null || die "a new $SERVICE node did not become healthy; the old nodes still serve"
-      fresh=$((fresh + 1))
+    if [ "$fresh" -ge "$want" ]; then
+      retire_node "$id"
+      continue
     fi
-    retire_node "$id"
+    order=$(next_order)
+    case "$order" in
+      add-first)
+        add_node >/dev/null || die "a new $SERVICE node did not become healthy; the old nodes still serve"
+        retire_node "$id"
+        ;;
+      stop-first)
+        retire_node "$id"
+        add_node >/dev/null || die "a new $SERVICE node did not become healthy; the pool serves on one node less"
+        ;;
+      *) die "the memory of the host has no room for one more $SERVICE node, and fewer than 2 nodes run" ;;
+    esac
+    fresh=$((fresh + 1))
   done
   while [ "$fresh" -lt "$want" ]; do
+    order=$(next_order)
+    [ "$order" = add-first ] || die "the memory of the host has no room for one more $SERVICE node"
     add_node >/dev/null || die "a new $SERVICE node did not become healthy"
     fresh=$((fresh + 1))
   done
@@ -282,6 +362,14 @@ grafana|running|'
   got=$(pool_verdict 2 "$all" <<<"${good/grafana|running|/grafana|running|unhealthy}
 db|running|unhealthy")
   expect 'monitoring and app down' app "$got"
+
+  local mib=1048576
+  # The intl host of 2026-12-05: 3916 MiB, caps of 3552 MiB, a node of 384 MiB.
+  expect 'room for one more node' add-first "$(roll_order $((4096 * 1024)) $((3552 * mib)) $((384 * mib)) 2)"
+  expect 'no room, two nodes run' stop-first "$(roll_order $((3916 * 1024)) $((3552 * mib)) $((384 * mib)) 2)"
+  expect 'no room, one node runs' refuse "$(roll_order $((3916 * 1024)) $((3552 * mib)) $((384 * mib)) 1)"
+  expect 'the caps alone do not fit' refuse "$(roll_order $((3000 * 1024)) $((3552 * mib)) $((384 * mib)) 2)"
+  expect 'an exact fit' add-first "$(roll_order $((3936 * 1024)) $((3552 * mib)) $((384 * mib)) 2)"
 
   [ "$failed" -eq 0 ] || exit 1
   echo "pool: self-test OK"

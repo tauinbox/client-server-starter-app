@@ -28,6 +28,8 @@ services:
 
   balancer:
     image: caddy:2.11.9-alpine
+    # scripts/pool.sh refuses a roll while a container of the host has no cap.
+    mem_limit: 128m
     volumes:
       - ./deploy/caddy:/etc/caddy/nexus:ro
       - ./deploy/ci/Caddyfile:/etc/caddy/Caddyfile:ro

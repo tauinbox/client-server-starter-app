@@ -390,31 +390,47 @@ jobs:
           ' "$RUNNER_TEMP/pool-e2e.json"
 
       # A new image id makes both nodes stale. The load runs through the
-      # balancer for the whole roll.
+      # balancer for the whole roll. The first roll adds each fresh node
+      # before it stops a stale one; the second gives pool.sh a host whose
+      # memory holds the caps of the running containers and no more, so it
+      # stops each stale node first.
       - name: Roll both nodes under load
         run: |
           set -a; . "$RUNNER_TEMP/pool/shell.env"; set +a
-          old=$(docker compose ps -q server | sort)
-          printf 'FROM nexus-server:ci\nLABEL pool.roll=%s\n' "$(date +%s)" | docker build -q -t nexus-server:ci - > /dev/null
-          stop="$RUNNER_TEMP/pool/load.stop"
-          rm -f "$stop"
-          node scripts/pool-load.mjs http://127.0.0.1:18080/api/v1/config/region "$stop" > "$RUNNER_TEMP/pool/load.log" 2>&1 &
-          load=$!
-          sleep 3
-          roll=0
-          bash scripts/pool.sh roll || roll=$?
-          sleep 3
-          touch "$stop"
-          status=0
-          wait "$load" || status=$?
-          cat "$RUNNER_TEMP/pool/load.log"
-          [ "$roll" -eq 0 ] && [ "$status" -eq 0 ]
-          bash scripts/pool.sh health
-          new=$(docker compose ps -q server | sort)
-          if [ -n "$(comm -12 <(printf '%s\n' "$old") <(printf '%s\n' "$new"))" ]; then
-            echo "::error::a node of the old image still runs"
-            exit 1
-          fi
+          roll_under_load() {
+            local order="$1" old new stop load roll=0 status=0
+            old=$(docker compose ps -q server | sort)
+            printf 'FROM nexus-server:ci\nLABEL pool.roll=%s\n' "$(date +%s%N)" | docker build -q -t nexus-server:ci - > /dev/null
+            stop="$RUNNER_TEMP/pool/load.stop"
+            rm -f "$stop"
+            node scripts/pool-load.mjs http://127.0.0.1:18080/api/v1/config/region "$stop" > "$RUNNER_TEMP/pool/load.log" 2>&1 &
+            load=$!
+            sleep 3
+            bash scripts/pool.sh roll 2>&1 | tee "$RUNNER_TEMP/pool/roll.log" || roll=$?
+            sleep 3
+            touch "$stop"
+            wait "$load" || status=$?
+            cat "$RUNNER_TEMP/pool/load.log"
+            # `bash -e` ignores a failed test that is not the last of an && list.
+            if [ "$roll" -ne 0 ] || [ "$status" -ne 0 ]; then
+              echo "::error::the roll exited $roll, the load exited $status"
+              exit 1
+            fi
+            if [ "$(grep -c ": $order\$" "$RUNNER_TEMP/pool/roll.log")" -ne 2 ]; then
+              echo "::error::the roll did not take the $order order for each node"
+              exit 1
+            fi
+            bash scripts/pool.sh health
+            new=$(docker compose ps -q server | sort)
+            if [ -n "$(comm -12 <(printf '%s\n' "$old") <(printf '%s\n' "$new"))" ]; then
+              echo "::error::a node of the old image still runs"
+              exit 1
+            fi
+          }
+          roll_under_load add-first
+          caps=$(docker ps -q | xargs docker inspect -f '{{.HostConfig.Memory}}' | awk '{s += $1} END {print s}')
+          export POOL_MEM_TOTAL_KB=$((caps / 1024))
+          roll_under_load stop-first
 
       - name: Stop the pool
         run: |
