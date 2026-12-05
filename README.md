@@ -1560,6 +1560,7 @@ the steady-state value. Thus they hold on each host that runs the stack.
 | grafana | 384m | 192m |
 | prometheus | 192m | - |
 | redis | 96m | - |
+| mail | 64m | - |
 | client | 64m | - |
 
 A limit is a ceiling and not a reservation. Thus the sum of the limits can be more than the available
