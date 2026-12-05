@@ -1313,7 +1313,8 @@ scripts/cell.sh backup ru --stop-writers     # stops the server first (a move)
 scripts/cell.sh restore ru <backup dir>      # only on a host without the cell
 ```
 
-The deploy workflows serve the pools of `.github/deploy-pools.json`, today intl. On a host that has
+The deploy workflows serve the pools of `.github/deploy-pools.json`, today intl with two server
+nodes. On a host that has
 `cells/<region>`, each SSH script first evaluates `scripts/cell.sh env <region>`. Then its plain
 `docker compose` uses the cell, and `scripts/sync-prod-env.sh` writes the two env files of the cell.
 `npm run check:regions` (from `server/`) refuses an SSH script that composes without it.
@@ -1407,7 +1408,7 @@ step. The IDs are the invariants of `doc/architecture.md`, section 12.8.1.
 
 *First start.*
 
-12. Add the region to `.github/deploy-pools.json` and merge. The deploy does the home pool, then this
+12. Add the region with its `serverNodes` to `.github/deploy-pools.json` and merge. The deploy does the home pool, then this
     pool. Until the deploy runs it, run `node dist/server/src/run-expand-settings.js` of the new build
     on this pool by hand before each release with a settings migration (see `server/README.md`).
 13. `scripts/cell.sh compose <region> ps` shows each service healthy, and
@@ -1756,8 +1757,13 @@ that does not answer.
 
 #### Deploy list of the pools
 
-`.github/deploy-pools.json` lists the regions that have a pool, the home region first. Each pool is a
-GitHub environment with the name of its region. `deploy.yml` and `rebuild.yml` call
+`.github/deploy-pools.json` lists the regions that have a pool, the home region first. An entry is
+`{ "region": "intl", "serverNodes": 2 }`: the region, and the number of server nodes of its pool.
+`scripts/deploy-list.mjs` is the one reader of the file: `deploy-pools.yml` takes the regions from
+it, `deploy-pool.yml` takes `serverNodes` of its pool, and `Repo – Checks` runs its `check` and
+`--self-test`. `scripts/sync-prod-env.sh` writes the count into the root `.env` of the pool as
+`SERVER_NODES`, so a rollback, a key rotation and a manual `scripts/pool.sh` keep the count. Each
+pool is a GitHub environment with the name of its region. `deploy.yml` and `rebuild.yml` call
 `deploy-pool.yml` for the home pool, then for each other pool. When the home pool fails, the others
 stay on the previous build. When another pool fails, it rolls back alone and the rest continue.
 `rollback.yml` rolls every pool back to one build. `rotate-keys.yml` rotates the keys of one pool.

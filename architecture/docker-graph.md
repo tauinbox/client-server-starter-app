@@ -260,9 +260,9 @@ flowchart LR
   subgraph job_pools["job Pools<br/>./.github/workflows/deploy-pools.yml"]
     direction TB
     pools_0["actions/checkout@v6"]
-    pools_1["Read the list"]
+    pools_1["actions/setup-node@v6"]
     pools_0 --> pools_1
-    pools_2["actions/setup-node@v6"]
+    pools_2["Read the list"]
     pools_1 --> pools_2
     pools_3["Refuse repository secrets beside several pools"]
     pools_2 --> pools_3
@@ -287,28 +287,36 @@ flowchart LR
   subgraph job_deploy_home["job Deploy the home pool<br/>./.github/workflows/deploy-pool.yml"]
     direction TB
     deploy_home_0["actions/checkout@v6"]
-    deploy_home_1["Preseed the SSH client<br/>./.github/actions/preseed-ssh-client"]
+    deploy_home_1["actions/setup-node@v6"]
     deploy_home_0 --> deploy_home_1
-    deploy_home_2["Deploy via SSH<br/>appleboy/ssh-action@v1"]
+    deploy_home_2["Read the server nodes of the pool"]
     deploy_home_1 --> deploy_home_2
+    deploy_home_3["Preseed the SSH client<br/>./.github/actions/preseed-ssh-client"]
+    deploy_home_2 --> deploy_home_3
+    deploy_home_4["Deploy via SSH<br/>appleboy/ssh-action@v1"]
+    deploy_home_3 --> deploy_home_4
   end
   job_build_push -->|"needs"| job_deploy_home
   job_pools -->|"needs"| job_deploy_home
   hostcompose["docker compose on the host<br/>docker-compose.yml at the deployed commit"]
-  deploy_home_2 -->|"SSH script"| hostcompose
+  deploy_home_4 -->|"SSH script"| hostcompose
   subgraph job_deploy_others["job Deploy pool<br/>./.github/workflows/deploy-pool.yml<br/>for each entry of the matrix"]
     direction TB
     deploy_others_0["actions/checkout@v6"]
-    deploy_others_1["Preseed the SSH client<br/>./.github/actions/preseed-ssh-client"]
+    deploy_others_1["actions/setup-node@v6"]
     deploy_others_0 --> deploy_others_1
-    deploy_others_2["Deploy via SSH<br/>appleboy/ssh-action@v1"]
+    deploy_others_2["Read the server nodes of the pool"]
     deploy_others_1 --> deploy_others_2
+    deploy_others_3["Preseed the SSH client<br/>./.github/actions/preseed-ssh-client"]
+    deploy_others_2 --> deploy_others_3
+    deploy_others_4["Deploy via SSH<br/>appleboy/ssh-action@v1"]
+    deploy_others_3 --> deploy_others_4
   end
   job_build_push -->|"needs"| job_deploy_others
   job_pools -->|"needs"| job_deploy_others
   job_deploy_home -->|"needs"| job_deploy_others
   hostcompose["docker compose on the host<br/>docker-compose.yml at the deployed commit"]
-  deploy_others_2 -->|"SSH script"| hostcompose
+  deploy_others_4 -->|"SSH script"| hostcompose
   subgraph job_orphan_resources["job Orphan removed resources"]
     direction TB
     orphan_resources_0["actions/checkout@v6"]

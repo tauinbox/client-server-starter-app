@@ -120,6 +120,11 @@ upsert DB_PASSWORD            "${DB_PASSWORD:-}"            "$ROOT_ENV"
 # host keeps the real contact point instead of the unroutable compose default.
 upsert ALERT_WEBHOOK_URL      "${ALERT_WEBHOOK_URL:-}"      "$ROOT_ENV"
 
+# The server nodes of the pool (serverNodes of .github/deploy-pools.json).
+# Compose reads it from root .env for the replicas of `server`, so a rollback,
+# a key rotation or a manual `scripts/pool.sh` run keeps the node count.
+upsert SERVER_NODES           "${SERVER_NODES:-}"           "$ROOT_ENV"
+
 # The `mail` relay accepts only this sender domain, and compose reads it from
 # root .env. It follows SMTP_FROM, from the secret or from server/.env.
 mail_from="${SMTP_FROM:-$(grep '^SMTP_FROM=' "$SERVER_ENV" 2>/dev/null | tail -n 1 | cut -d= -f2- || true)}"

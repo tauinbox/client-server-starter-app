@@ -62,6 +62,22 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
 
+      # The node count of this pool, from the deploy list of the same commit
+      # that deploy-pools.yml read. sync-prod-env.sh writes it into the root
+      # env file of the pool, so a later rollback or key rotation keeps it.
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+
+      - name: Read the server nodes of the pool
+        id: nodes
+        shell: bash
+        env:
+          REGION: ${{ inputs.region }}
+        run: |
+          NODES=$(node scripts/deploy-list.mjs nodes "$REGION")
+          echo "count=$NODES" >> "$GITHUB_OUTPUT"
+
       # appleboy/ssh-action fetches its worker binary from a GitHub release on
       # every run and aborts the deploy when that URL is unavailable, which is
       # how run 31621702560 failed on six consecutive 503s. Installing the
@@ -85,7 +101,7 @@ jobs:
           # The default of 10 m would end the script before the job limit
           # above: the worst case of the deploy and its rollback is longer.
           command_timeout: 22m
-          envs: DEPLOY_SHA,OWNER,POOL_REGION,SAME_SHA_ROLLBACK_TAG,GRAFANA_ADMIN_PASSWORD,ALERT_WEBHOOK_URL,JWT_PRIVATE_KEY,JWT_PUBLIC_KEY,DB_PASSWORD,DB_REGIONAL_PASSWORD,DB_SETTINGS_PASSWORD,GOOGLE_CLIENT_SECRET,FACEBOOK_CLIENT_SECRET,VK_CLIENT_SECRET,ADMIN_PASSWORD,MFA_ENCRYPTION_KEY,MFA_REQUIRED_FOR_ADMINS,SMTP_FROM,SMTP_DKIM_SELECTOR,SMTP_DKIM_PRIVATE_KEY,TURNSTILE_SITE_KEY,TURNSTILE_SECRET_KEY,PADDLE_API_KEY,PADDLE_WEBHOOK_SECRET,PADDLE_CLIENT_TOKEN,YOOKASSA_SHOP_ID,YOOKASSA_SECRET_KEY,GH_FETCH_TOKEN
+          envs: DEPLOY_SHA,OWNER,POOL_REGION,SERVER_NODES,SAME_SHA_ROLLBACK_TAG,GRAFANA_ADMIN_PASSWORD,ALERT_WEBHOOK_URL,JWT_PRIVATE_KEY,JWT_PUBLIC_KEY,DB_PASSWORD,DB_REGIONAL_PASSWORD,DB_SETTINGS_PASSWORD,GOOGLE_CLIENT_SECRET,FACEBOOK_CLIENT_SECRET,VK_CLIENT_SECRET,ADMIN_PASSWORD,MFA_ENCRYPTION_KEY,MFA_REQUIRED_FOR_ADMINS,SMTP_FROM,SMTP_DKIM_SELECTOR,SMTP_DKIM_PRIVATE_KEY,TURNSTILE_SITE_KEY,TURNSTILE_SECRET_KEY,PADDLE_API_KEY,PADDLE_WEBHOOK_SECRET,PADDLE_CLIENT_TOKEN,YOOKASSA_SHOP_ID,YOOKASSA_SECRET_KEY,GH_FETCH_TOKEN
           script: |
             set -euo pipefail
             cd /home/deploy/nexus
@@ -307,6 +323,7 @@ jobs:
           DEPLOY_SHA: ${{ inputs.sha }}
           OWNER: ${{ inputs.owner }}
           POOL_REGION: ${{ inputs.region }}
+          SERVER_NODES: ${{ steps.nodes.outputs.count }}
           SAME_SHA_ROLLBACK_TAG: ${{ inputs.same_sha_rollback_tag }}
           GRAFANA_ADMIN_PASSWORD: ${{ secrets.GRAFANA_ADMIN_PASSWORD }}
           ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}

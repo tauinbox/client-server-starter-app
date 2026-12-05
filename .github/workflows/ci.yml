@@ -147,6 +147,9 @@ jobs:
       - run: node ../scripts/check-region-host.mjs --self-test
       # The deploy refuses a secret value of two pools with this script.
       - run: node ../scripts/check-pool-secrets.mjs --self-test
+      # The deploy workflows read the deploy list with this script.
+      - run: node ../scripts/deploy-list.mjs --self-test
+      - run: node ../scripts/deploy-list.mjs check ../.github/deploy-pools.json
 
   server-tests:
     name: Server – Tests & Build

@@ -235,16 +235,24 @@ function deployListErrors(
 
   if (!Array.isArray(list)) return ['not an array'];
 
-  const pools: unknown[] = list;
-  const errors = pools
-    .filter((pool) => !regions.some((region) => region === pool))
-    .map((pool) => `${JSON.stringify(pool)} is no region of DATA_REGIONS`);
+  // The shape of an entry is the check of scripts/deploy-list.mjs; this one
+  // compares the regions with the regions of the code.
+  const names = list.map(poolRegion);
+  const errors = names
+    .filter((name) => !regions.some((region) => region === name))
+    .map((name) => `${JSON.stringify(name)} is no region of DATA_REGIONS`);
 
-  if (new Set(pools).size !== pools.length) errors.push('a region twice');
+  if (new Set(names).size !== names.length) errors.push('a region twice');
 
-  if (pools[0] !== home) errors.push(`the first pool is not ${home}`);
+  if (names[0] !== home) errors.push(`the first pool is not ${home}`);
 
   return errors;
+}
+
+function poolRegion(pool: unknown): unknown {
+  return typeof pool === 'object' && pool !== null && 'region' in pool
+    ? pool.region
+    : pool;
 }
 
 /** The SSH scripts of a workflow that compose before they load the pool env. */
@@ -375,16 +383,23 @@ function selfTest(): void {
         );
     }
 
+    const pool = (region: string, serverNodes = 1) =>
+      JSON.stringify({ region, serverNodes });
     const deployCases: { json: string; expected: string }[] = [
-      { json: '["intl"]', expected: '' },
-      { json: '["intl", "ru"]', expected: '' },
-      { json: '["ru", "intl"]', expected: 'the first pool is not intl' },
-      { json: '[]', expected: 'the first pool is not intl' },
-      { json: '["intl", "intl"]', expected: 'a region twice' },
+      { json: `[${pool('intl')}]`, expected: '' },
+      { json: `[${pool('intl', 2)}, ${pool('ru')}]`, expected: '' },
       {
-        json: '["intl", "eu", 1]',
-        expected:
-          '"eu" is no region of DATA_REGIONS,1 is no region of DATA_REGIONS'
+        json: `[${pool('ru')}, ${pool('intl')}]`,
+        expected: 'the first pool is not intl'
+      },
+      { json: '[]', expected: 'the first pool is not intl' },
+      {
+        json: `[${pool('intl')}, ${pool('intl')}]`,
+        expected: 'a region twice'
+      },
+      {
+        json: `[${pool('intl')}, ${pool('eu')}]`,
+        expected: '"eu" is no region of DATA_REGIONS'
       },
       { json: '{"intl": 1}', expected: 'not an array' },
       { json: '[', expected: 'not JSON' }
