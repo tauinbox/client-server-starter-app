@@ -2422,11 +2422,11 @@ when an IP comes near the rate limit.
 
 3. **Apply the change.**
    - **For the GitHub-secrets method:** start a deploy. Push to master, or run `deploy.yml` with
-     `workflow_dispatch`. The sync script writes the keys, and then `docker compose up -d` reads
-     them.
-   - **For the local-edit method:** restart the `server` service only:
+     `workflow_dispatch`. The sync script writes the keys, and then the deploy replaces the server
+     nodes, which read them.
+   - **For the local-edit method:** replace the server nodes one at a time:
      ```bash
-     docker compose up -d server
+     bash scripts/pool.sh roll
      ```
 
    The client needs no new build in the two cases. It reads the public site key at run time from
@@ -2454,7 +2454,7 @@ when an IP comes near the rate limit.
    provider:
    ```bash
    sed -i 's/^TURNSTILE_/# TURNSTILE_/' server/.env
-   CAPTCHA_PROVIDER= docker compose up -d server
+   CAPTCHA_PROVIDER= bash scripts/pool.sh roll
    ```
    The next deploy selects `turnstile` again, because that is the default of `CAPTCHA_PROVIDER` in
    `docker-compose.yml`, and writes the keys again from the GitHub secrets. To keep the CAPTCHA disabled across deploys,

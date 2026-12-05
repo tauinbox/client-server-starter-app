@@ -153,7 +153,7 @@ jobs:
       contents: read
     # Same bound as the deploy job it undoes, and for the same reason — see the
     # comment in deploy-pool.yml.
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       # Checked out only to make the local composite action below available.
       # No `ref:` — this workflow is dispatched, so the default is correct.
@@ -178,6 +178,8 @@ jobs:
           # See deploy-pool.yml. An emergency rollback is exactly when nobody is
           # going to notice that the far side answered with the wrong key.
           fingerprint: ${{ steps.ssh-client.outputs.fingerprint }}
+          # See deploy-pool.yml: the default of 10 m is below the job limit.
+          command_timeout: 22m
           envs: VERSION,POOL_REGION,GH_FETCH_TOKEN
           script: |
             set -euo pipefail
@@ -244,42 +246,26 @@ jobs:
             # :latest in the registry now points to the target SHA (retagged above)
             docker compose pull
 
-            # force-recreate ensures containers restart even if compose detects no tag change.
-            # Bounded so this script, not the SSH client, decides what happens
-            # when a start goes slow: compose blocks indefinitely on a
-            # depends_on target stuck in `health: starting`, and an unbounded
-            # wait here would leave the health check and the `.deployed-sha`
-            # write below unreachable. `set -euo pipefail` is in force, so the
-            # `|| echo` is required: without it a `timeout` exit of 124 aborts
-            # the script.
-            timeout 300 docker compose up -d --force-recreate --remove-orphans || echo "up -d did not return in 300s - continuing to the health check"
+            # The pulled :latest is another image, so each server node is stale:
+            # the roll replaces them one at a time, and compose recreates the
+            # other services whose image changed. Exit 3 of the health check:
+            # the application is healthy and the monitoring is not, so the
+            # release is recorded and the run still fails.
+            HEALTH=1
+            if bash scripts/pool.sh up; then
+              HEALTH=0
+              bash scripts/pool.sh health || HEALTH=$?
+            fi
 
-            # Health check with timeout — require ALL services with healthcheck to be healthy
-            EXPECTED=$(docker compose config 2>/dev/null | grep -c 'healthcheck:' || true)
-            if [ "$EXPECTED" -lt 1 ]; then EXPECTED=4; fi
-            echo "Expecting $EXPECTED services with healthcheck"
-            TIMEOUT=120
-            ELAPSED=0
-            HEALTHY=0
-            while [ $ELAPSED -lt $TIMEOUT ]; do
-              if docker compose ps --format '{{.Health}}' | grep -q 'unhealthy'; then
-                sleep 5
-                ELAPSED=$((ELAPSED + 5))
-                continue
-              fi
-              HEALTHY=$(docker compose ps --format '{{.Health}}' | grep -c 'healthy' || true)
-              if [ "$HEALTHY" -ge "$EXPECTED" ]; then
-                break
-              fi
-              sleep 5
-              ELAPSED=$((ELAPSED + 5))
-            done
-
-            if [ "$HEALTHY" -ge "$EXPECTED" ]; then
+            if [ "$HEALTH" -eq 0 ] || [ "$HEALTH" -eq 3 ]; then
               echo "Rollback to sha-${VERSION} successful"
               cp -f .deployed-sha .prev-deployed-sha 2>/dev/null || true
               echo "${VERSION}" > .deployed-sha
               docker image prune -f
+              if [ "$HEALTH" -eq 3 ]; then
+                echo "ERROR: app rolled back, monitoring unhealthy - check: docker compose logs grafana prometheus" >&2
+                exit 1
+              fi
               exit 0
             fi
 

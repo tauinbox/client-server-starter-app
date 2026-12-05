@@ -49,10 +49,12 @@ jobs:
     # 52 min until it was cancelled by hand - the action's own `timeout` (30 s
     # connect) and `command_timeout` (10 m) were both in force and neither
     # bounded it. Only a job-level limit is enforced by the runner rather than
-    # by the SSH client, so that is what bounds it here. 15 min still clears
-    # the script's own worst case: two image pulls, 120 s of health checks,
-    # then the rollback branch pulling two more and checking for another 120 s.
-    timeout-minutes: 15
+    # by the SSH client, so that is what bounds it here. 25 min still clears
+    # the script's own worst case: two image pulls, the bounded start of the
+    # other services (300 s), one new server node that never becomes healthy
+    # (150 s), then the rollback branch pulling two more and rolling the
+    # nodes back with up to 240 s of pool health checks.
+    timeout-minutes: 25
     steps:
       # Checked out only to make the local composite action below available;
       # nothing else in this job reads the workspace.
@@ -80,10 +82,15 @@ jobs:
           # side, so a redirected connection collects the deploy key and every
           # secret forwarded through `envs` below.
           fingerprint: ${{ steps.ssh-client.outputs.fingerprint }}
+          # The default of 10 m would end the script before the job limit
+          # above: the worst case of the deploy and its rollback is longer.
+          command_timeout: 22m
           envs: DEPLOY_SHA,OWNER,POOL_REGION,SAME_SHA_ROLLBACK_TAG,GRAFANA_ADMIN_PASSWORD,ALERT_WEBHOOK_URL,JWT_PRIVATE_KEY,JWT_PUBLIC_KEY,DB_PASSWORD,DB_REGIONAL_PASSWORD,DB_SETTINGS_PASSWORD,GOOGLE_CLIENT_SECRET,FACEBOOK_CLIENT_SECRET,VK_CLIENT_SECRET,ADMIN_PASSWORD,MFA_ENCRYPTION_KEY,MFA_REQUIRED_FOR_ADMINS,SMTP_FROM,SMTP_DKIM_SELECTOR,SMTP_DKIM_PRIVATE_KEY,TURNSTILE_SITE_KEY,TURNSTILE_SECRET_KEY,PADDLE_API_KEY,PADDLE_WEBHOOK_SECRET,PADDLE_CLIENT_TOKEN,YOOKASSA_SHOP_ID,YOOKASSA_SECRET_KEY,GH_FETCH_TOKEN
           script: |
             set -euo pipefail
             cd /home/deploy/nexus
+            # The reverse proxy of the host, which imports deploy/caddy.
+            PROXY_CONTAINER=caddy
 
             # The repository is public and this clone has no credential
             # helper, so the fetch used to go out anonymous. On 2026-08-31,
@@ -129,18 +136,18 @@ jobs:
               done
             }
 
-            # Clean up docker-compose.yml if an earlier deploy or rollback left
-            # it checked out at another commit
-            git checkout HEAD -- docker-compose.yml 2>/dev/null || true
+            # Clean up the files that an earlier deploy or rollback left checked
+            # out at another commit
+            git checkout HEAD -- docker-compose.yml deploy/caddy 2>/dev/null || true
             git_authed_retry pull --ff-only
 
-            # Pin the compose file to the commit whose images this run built.
-            # The pull above lands the tip of master, which may already carry a
-            # later merge, so without this a deploy can compose file N+1 with
-            # images N. Same shape as the rollback path, which checks the file
-            # out at its own target SHA. Failing here aborts before any
-            # container is touched.
-            git checkout "${DEPLOY_SHA}" -- docker-compose.yml
+            # Pin the compose file and the proxy routes to the commit whose
+            # images this run built. The pull above lands the tip of master,
+            # which may already carry a later merge, so without this a deploy
+            # can compose file N+1 with images N. Same shape as the rollback
+            # path, which checks the file out at its own target SHA. Failing
+            # here aborts before any container is touched.
+            git checkout "${DEPLOY_SHA}" -- docker-compose.yml deploy/caddy
 
             # The env files of a pool other than the home pool are in
             # cells/<region>. Without this, compose and sync-prod-env.sh would
@@ -192,18 +199,32 @@ jobs:
             # is a safe no-op for any secret not yet populated. See the script.
             bash scripts/sync-prod-env.sh
 
+            # The host proxy imports deploy/caddy/cell.caddy from this checkout
+            # (a folder mount). Caddy reads its config at startup and on a
+            # reload only, so a changed route is applied here, before the
+            # nodes change: a reload that refuses the config keeps the old one
+            # and fails the run before any container is touched.
+            if [ -z "$PREV_SHA" ] || ! git diff --quiet "$PREV_SHA" "$DEPLOY_SHA" -- deploy/caddy; then
+              if docker inspect "$PROXY_CONTAINER" > /dev/null 2>&1; then
+                echo "Proxy routes changed - reloading ${PROXY_CONTAINER}"
+                docker exec "$PROXY_CONTAINER" caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
+              else
+                echo "WARNING: no container '${PROXY_CONTAINER}' on this host - the proxy routes were not reloaded"
+              fi
+            fi
+
             docker compose pull
-            # Bound `up -d` so this script, not the SSH client, decides what
-            # happens when a start goes slow. compose blocks indefinitely on a
-            # depends_on target stuck in `health: starting`, and on 2026-09-16
-            # that ate the whole 10 m `command_timeout` twice: the health loop,
-            # the rollback branch and the `.deployed-sha` write below never ran,
-            # so production served an unrecorded release. 300 s clears a healthy
-            # start by a wide margin and still leaves the health loop and the
-            # rollback room inside the budget. `set -euo pipefail` is in force,
-            # so the `|| echo` is required: without it a `timeout` exit of 124
-            # aborts the script exactly as the SSH timeout did.
-            timeout 300 docker compose up -d --remove-orphans || echo "up -d did not return in 300s - continuing to the health check"
+
+            # Starts every other service, then replaces the server nodes one at
+            # a time behind the proxy (a bare `up -d` stops all of them first).
+            # Its `up -d` is bounded inside, so this script, not the SSH client,
+            # decides what happens when a start goes slow: on 2026-09-16 an
+            # unbounded start ate the whole 10 m `command_timeout` twice, and
+            # production served an unrecorded release. A new node that does
+            # not become healthy is removed, the old nodes keep serving, and
+            # the run goes to the rollback below.
+            POOL_UP=0
+            bash scripts/pool.sh up || POOL_UP=$?
 
             # Grafana reads the provisioning directory at startup only, and the
             # directory is a bind mount, so `up -d` above does not recreate the
@@ -217,29 +238,18 @@ jobs:
               docker compose restart grafana
             fi
 
-            # Health check with timeout - require ALL services with healthcheck to be healthy
-            echo "Waiting for services to become healthy..."
-            EXPECTED=$(docker compose config 2>/dev/null | grep -c 'healthcheck:' || true)
-            if [ "$EXPECTED" -lt 1 ]; then EXPECTED=4; fi
-            echo "Expecting $EXPECTED services with healthcheck"
-            TIMEOUT=120
-            ELAPSED=0
-            HEALTHY=0
-            while [ $ELAPSED -lt $TIMEOUT ]; do
-              if docker compose ps --format '{{.Health}}' | grep -q 'unhealthy'; then
-                sleep 5
-                ELAPSED=$((ELAPSED + 5))
-                continue
-              fi
-              HEALTHY=$(docker compose ps --format '{{.Health}}' | grep -c 'healthy' || true)
-              if [ "$HEALTHY" -ge "$EXPECTED" ]; then
-                break
-              fi
-              sleep 5
-              ELAPSED=$((ELAPSED + 5))
-            done
+            # Every service runs, each healthcheck passes and the server has
+            # SERVER_NODES nodes. Exit 3: the application is healthy and the
+            # monitoring stays unhealthy after one restart. The release is then
+            # recorded, and the run still fails, so GitHub mails the owner:
+            # with Grafana down no alert reaches anyone.
+            HEALTH=1
+            if [ "$POOL_UP" -eq 0 ]; then
+              HEALTH=0
+              bash scripts/pool.sh health || HEALTH=$?
+            fi
 
-            if [ "$HEALTHY" -ge "$EXPECTED" ]; then
+            if [ "$HEALTH" -eq 0 ] || [ "$HEALTH" -eq 3 ]; then
               echo "Deploy successful - sha-${DEPLOY_SHA}"
               cp -f .deployed-sha .prev-deployed-sha 2>/dev/null || true
               echo "$DEPLOY_SHA" > .deployed-sha
@@ -253,11 +263,14 @@ jobs:
                 | grep -E '^ghcr\.io/[^/]+/nexus-(server|client):(sha-|pre-rebuild$)' \
                 | xargs -r docker rmi || true
               docker image prune -f
+              if [ "$HEALTH" -eq 3 ]; then
+                echo "ERROR: app deployed, monitoring unhealthy - check grafana and prometheus with: docker compose logs grafana prometheus" >&2
+                exit 1
+              fi
               exit 0
             fi
 
-            # Health check failed - attempt rollback
-            echo "Health check failed after ${TIMEOUT}s"
+            echo "The new release is not healthy - rolling back"
 
             if [ -z "$PREV_SHA" ]; then
               echo "No previous version on record - bringing services down"
@@ -280,29 +293,10 @@ jobs:
             git_authed_retry fetch --quiet origin
             git checkout "${PREV_SHA}" -- docker-compose.yml
 
-            docker compose down
-            # Bounded for the same reason as the deploy path above: the
-            # rollback must reach its own health check even if a start hangs.
-            timeout 300 docker compose up -d || echo "up -d did not return in 300s - continuing to the health check"
-
-            # Verify rollback health
-            ELAPSED=0
-            ROLLBACK_HEALTHY=0
-            while [ $ELAPSED -lt $TIMEOUT ]; do
-              if docker compose ps --format '{{.Health}}' | grep -q 'unhealthy'; then
-                sleep 5
-                ELAPSED=$((ELAPSED + 5))
-                continue
-              fi
-              ROLLBACK_HEALTHY=$(docker compose ps --format '{{.Health}}' | grep -c 'healthy' || true)
-              if [ "$ROLLBACK_HEALTHY" -ge "$EXPECTED" ]; then
-                break
-              fi
-              sleep 5
-              ELAPSED=$((ELAPSED + 5))
-            done
-
-            if [ "$ROLLBACK_HEALTHY" -ge "$EXPECTED" ]; then
+            # The same path as the deploy: a node of the new release that
+            # still runs is stale now (another image), so the roll replaces it
+            # one node at a time, and the pool keeps serving.
+            if bash scripts/pool.sh up && bash scripts/pool.sh health; then
               echo "Rolled back to ${ROLLBACK_TAG} successfully"
             else
               echo "Rollback health check also failed - manual intervention required"
