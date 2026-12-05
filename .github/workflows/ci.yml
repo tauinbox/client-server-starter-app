@@ -98,6 +98,10 @@ jobs:
       - run: npm run check:alert-rules
       - run: npm run check:status-comments -- --self-test
       - run: npm run check:status-comments
+      # The deploy restarts each service when its bind-mounted repository
+      # path changes. It reads two tracked files only: no install needed.
+      - run: npm run check:deploy-mounts -- --self-test
+      - run: npm run check:deploy-mounts
       # Each marked doc inventory (a tree, the environment table, a list of
       # modules) equals its source in the repository. It reads tracked files
       # only: the docs that git does not track are checked where they exist.

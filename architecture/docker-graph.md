@@ -361,6 +361,8 @@ docker compose pull
 bash scripts/pool.sh up || POOL_UP=$?
 if [ -z "$PREV_SHA" ] || ! git diff --quiet "$PREV_SHA" "$DEPLOY_SHA" -- monitoring/grafana/provisioning; then
   docker compose restart grafana
+if [ -z "$PREV_SHA" ] || ! git diff --quiet "$PREV_SHA" "$DEPLOY_SHA" -- monitoring/prometheus.yml; then
+  docker compose restart prometheus
 if [ "$POOL_UP" -eq 0 ]; then
   bash scripts/pool.sh health || HEALTH=$?
 if [ "$HEALTH" -eq 0 ] || [ "$HEALTH" -eq 3 ]; then
