@@ -1359,6 +1359,26 @@ workflow or a script, and a restart of the server nodes. The CI job `Pool – tw
 nodes behind Caddy with these routes, runs the two-node cases through Caddy, and replaces both nodes
 under load: an answer other than 200 fails the job.
 
+`pool.sh health` also waits until the monitoring sees each node: Prometheus has a target with `up=1`
+at an address of the node, and the log store has a line of the node since it started. If it does
+not see a node after 90 s, it prints the node and the missing part, restarts the monitoring once,
+and then exits 3 ("app deployed, monitoring unhealthy"). `pool.sh seen` runs the same check once.
+
+**Add a server node to a pool.** The balancer, the retry and the roll are proven by the CI job
+`Pool – two nodes`. These steps check what that job cannot reach: the host and its database.
+
+1. Before the merge: `(serverNodes + 1) * DB_POOL_MAX + 5` is at most `max_connections` of the
+   database server (`SHOW max_connections` in the `db` container). The boot steps refuse a larger
+   pool (see `SERVER_NODES` in `server/README.md`). Above that, a connection pooler is needed first.
+2. Before the merge: `scripts/pool.sh host-mem` plus the `mem_limit` of one node is at most
+   `MemTotal` of the host. If not, each roll stops a node before it starts the new one, and the
+   pool serves on one node less during that step.
+3. Set `serverNodes` of the pool in `.github/deploy-pools.json` and merge. The deploy prints
+   `roll server: done, <N> nodes` and `pool healthy`, which includes the monitoring check above.
+4. On the host: `scripts/pool.sh seen` prints `the monitoring sees each of the <N> server nodes`,
+   and the alert "Server node lost" does not fire.
+5. From outside the host: a GET of `/metrics` on each public host of the pool gets no metrics.
+
 **Start a new region.** Do the steps in this order, and put the output of each check into the pull
 request that adds the region to the deploy list. The region is closed to new accounts until the last
 step. The IDs are the invariants of `doc/architecture.md`, section 12.8.1.
@@ -1621,7 +1641,8 @@ privilege drop.
 `log-collector` runs as `65534` (`nobody`). They need no capability.
 
 `loki` and `log-collector` have no shell and no HTTP client in their images, so they have no
-`healthcheck`; `scripts/pool.sh health` requires them to run, and counts them as monitoring.
+`healthcheck`; `scripts/pool.sh health` requires them to run, and counts them as monitoring. Its log
+query (a line of each server node, sent from the `grafana` container) shows that both answer.
 
 Each service also declares a `healthcheck`. Thus `restart: unless-stopped` recovers a container that
 runs but does not answer, and not only a container that stopped. `prometheus` uses `/-/healthy` and

@@ -7,6 +7,7 @@
 #   scripts/pool.sh roll      replace each stale server node, one at a time
 #   scripts/pool.sh health    wait until every container of the pool is healthy
 #   scripts/pool.sh host-mem  print the memory of the running containers that a roll counts
+#   scripts/pool.sh seen      fail when the monitoring does not see each server node
 #   scripts/pool.sh --self-test
 #
 # Run it in the folder of docker-compose.yml with the env of the pool loaded
@@ -41,6 +42,11 @@
 # (prometheus, grafana, loki, log-collector) stays unhealthy, it restarts those once and waits
 # again; if they are still unhealthy, exit 3, so the caller can record the
 # release and still fail the run. Any other state at the timeout: exit 1.
+# The monitoring also counts as unhealthy while it does not see each node:
+# Prometheus has no target with up=1 at an address of the node, or the log
+# store has no line of the node since it started. Each of the two checks runs
+# only when the pool composes its services (the CI pool has no Prometheus and
+# no Grafana).
 #
 set -euo pipefail
 
@@ -50,7 +56,11 @@ MONITORING_SERVICES="prometheus grafana loki log-collector"
 BALANCER_WAIT_SECONDS="${BALANCER_WAIT_SECONDS:-4}"
 NODE_HEALTH_TIMEOUT="${NODE_HEALTH_TIMEOUT:-150}"
 POOL_HEALTH_TIMEOUT="${POOL_HEALTH_TIMEOUT:-120}"
+# Prometheus reads the nodes from DNS every 15 s and scrapes every 15 s.
+SEEN_TIMEOUT="${SEEN_TIMEOUT:-90}"
 POLL_SECONDS="${POLL_SECONDS:-3}"
+# The retention of monitoring/loki/loki.yaml (14 days).
+LOG_RETENTION_SECONDS=1209600
 
 log() { printf '\n==> %s\n' "$*"; }
 die() {
@@ -297,18 +307,111 @@ cmd_up() {
 
 pool_state() { docker compose ps -a --format '{{.Service}}|{{.State}}|{{.Health}}'; }
 
-# wait_pool SERVICES WANT - prints the last verdict.
+urlencode() {
+  local s="$1" out="" c i
+  for ((i = 0; i < ${#s}; i++)); do
+    c=${s:i:1}
+    case "$c" in
+      [a-zA-Z0-9.~_-]) out+="$c" ;;
+      *) out+=$(printf '%%%02X' "'$c") ;;
+    esac
+  done
+  printf '%s' "$out"
+}
+
+# up_addresses < the JSON of a Prometheus query of `up` - the address of each
+# target that answers (value "1").
+up_addresses() {
+  { grep -o '"instance":"[^"]*"[^]]*\]' || true; } |
+    sed -n 's/^"instance":"\([^"]*\):[0-9]*".*,"1"\]$/\1/p'
+}
+
+# has_sample < the JSON of a Loki query - yes when the result holds a sample.
+has_sample() { if grep -q '"result":\[{'; then echo yes; else echo no; fi; }
+
+# log_window AGE_SECONDS - the seconds that the log query looks back: the age
+# of the node and one minute, at most the retention of the log store.
+log_window() {
+  local window=$(($1 + 60))
+  [ "$window" -le "$LOG_RETENTION_SECONDS" ] || window=$LOG_RETENTION_SECONDS
+  echo "$window"
+}
+
+composes() {
+  case " $(docker compose config --services | tr '\n' ' ') " in
+    *" $1 "*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+node_addresses() { docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' "$1"; }
+
+node_age() {
+  local started
+  started=$(docker inspect -f '{{.State.StartedAt}}' "$1")
+  echo $(($(date +%s) - $(date -d "$started" +%s)))
+}
+
+# Prints one line for each server node that the monitoring does not see.
+unseen_nodes() {
+  local scrape=0 logs=0 targets="" id name addr seen query
+  composes prometheus && scrape=1
+  composes grafana && composes loki && logs=1
+  if [ "$scrape" -eq 1 ]; then
+    targets=$(docker compose exec -T prometheus wget -qO- \
+      "http://127.0.0.1:9090/api/v1/query?query=$(urlencode 'up{job="nestjs-server"}')" | up_addresses) || targets=""
+  fi
+  for id in $(docker compose ps -q "$SERVICE"); do
+    name=$(node_name "$id")
+    if [ "$scrape" -eq 1 ]; then
+      seen=no
+      for addr in $(node_addresses "$id"); do
+        if grep -qxF "$addr" <<<"$targets"; then seen=yes; fi
+      done
+      [ "$seen" = yes ] || echo "$name: Prometheus has no target with up=1 at its address"
+    fi
+    if [ "$logs" -eq 1 ]; then
+      # The fluentd log driver sends the container name with its leading slash.
+      query=$(printf 'count_over_time({service="server"} | node="/%s" [%ss])' "$name" "$(log_window "$(node_age "$id")")")
+      seen=$(docker compose exec -T grafana wget -qO- \
+        "http://loki:3100/loki/api/v1/query?query=$(urlencode "$query")" | has_sample) || seen=no
+      [ "$seen" = yes ] || echo "$name: the log store has no line of it since it started"
+    fi
+  done
+}
+
+# Waits until the monitoring sees each node; prints what it does not see at
+# the timeout and fails.
+wait_seen() {
+  local waited=0 unseen
+  while :; do
+    unseen=$(unseen_nodes)
+    [ -n "$unseen" ] || return 0
+    if [ "$waited" -ge "$SEEN_TIMEOUT" ]; then
+      echo "$unseen" >&2
+      return 1
+    fi
+    sleep "$POLL_SECONDS"
+    waited=$((waited + POLL_SECONDS))
+  done
+}
+
+# wait_pool SERVICES WANT - prints the last verdict. A healthy pool whose
+# monitoring does not see each node is "monitoring".
 wait_pool() {
   local services="$1" want="$2" waited=0 verdict
   while :; do
     verdict=$(pool_state | pool_verdict "$want" "$services")
     if [ "$verdict" = ok ] || [ "$waited" -ge "$POOL_HEALTH_TIMEOUT" ]; then
-      echo "$verdict"
-      return
+      break
     fi
     sleep "$POLL_SECONDS"
     waited=$((waited + POLL_SECONDS))
   done
+  if [ "$verdict" = ok ] && ! wait_seen; then
+    verdict=monitoring
+  fi
+  echo "$verdict"
 }
 
 cmd_health() {
@@ -397,6 +500,18 @@ db|running|unhealthy")
   expect 'use in kB' 512000 "$(usage_bytes 512kB)"
   expect 'an unknown unit' fail "$(usage_bytes 3XB || echo fail)"
 
+  # The answers of the intl host (Prometheus) and of Loki 3.7.11, 2026-12-05.
+  local up='{"status":"success","data":{"resultType":"vector","result":[{"metric":{"__name__":"up","instance":"172.19.0.7:3000","job":"nestjs-server"},"value":[1796496414.071,"1"]},{"metric":{"__name__":"up","instance":"172.19.0.8:3000","job":"nestjs-server"},"value":[1796496414.071,"0"]}]}}'
+  expect 'the target that answers' 172.19.0.7 "$(up_addresses <<<"$up")"
+  expect 'no target' '' "$(up_addresses <<<'{"status":"success","data":{"resultType":"vector","result":[]}}')"
+  expect 'a log sample' yes "$(has_sample <<<'{"status":"success","data":{"resultType":"vector","result":[{"metric":{"node":"/nexus-server-7"},"value":[1796496529.029,"1"]}],"stats":{}}}')"
+  expect 'no log sample' no "$(has_sample <<<'{"status":"success","data":{"resultType":"vector","result":[],"stats":{}}}')"
+  expect 'an empty answer' no "$(has_sample </dev/null)"
+  expect 'the query encoding' 'count_over_time%28%7Bservice%3D%22server%22%7D%20%7C%20node%3D%22%2Fnexus-server-7%22%20%5B60s%5D%29' \
+    "$(urlencode 'count_over_time({service="server"} | node="/nexus-server-7" [60s])')"
+  expect 'a young node' 75 "$(log_window 15)"
+  expect 'a node older than the retention' 1209600 "$(log_window 2000000)"
+
   [ "$failed" -eq 0 ] || exit 1
   echo "pool: self-test OK"
 }
@@ -406,6 +521,12 @@ case "${1:-}" in
   roll) cmd_roll ;;
   health) cmd_health ;;
   host-mem) host_caps_bytes ;;
+  seen)
+    unseen=$(unseen_nodes)
+    [ -z "$unseen" ] || die "the monitoring does not see each node:
+$unseen"
+    echo "the monitoring sees each of the $(running_nodes) $SERVICE nodes"
+    ;;
   --self-test) self_test ;;
-  *) die "usage: $0 {up|roll|health|host-mem|--self-test}" ;;
+  *) die "usage: $0 {up|roll|health|host-mem|seen|--self-test}" ;;
 esac
