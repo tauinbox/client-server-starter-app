@@ -129,6 +129,7 @@ runWithRedis('two nodes of one pool (e2e)', () => {
   let redis: Redis;
   let processes: ServerProcess[] = [];
   let nodeUrls: URL[] = [];
+  let logStore = '';
   let viewer: User;
   let prover: User;
   const streams: EventStream[] = [];
@@ -201,6 +202,12 @@ runWithRedis('two nodes of one pool (e2e)', () => {
           `POOL_NODE_URLS must name 2 nodes: '${POOL_NODE_URLS}'`
         );
       }
+
+      if (!POOL_LOKI_URL) {
+        throw new Error('POOL_LOKI_URL must name the log store of the pool');
+      }
+
+      logStore = POOL_LOKI_URL;
     } else {
       processes = await Promise.all([startNode('A'), startNode('B')]);
       nodeUrls = processes.map(
@@ -368,12 +375,11 @@ runWithRedis('two nodes of one pool (e2e)', () => {
     });
   });
 
-  // The CI job runs the log collector and the log store of the pool.
-  const withLogStore = balancer && POOL_LOKI_URL ? it : it.skip;
-
-  withLogStore(
-    'finds the request of each node in the log store of the pool by its X-Request-Id',
-    async () => {
+  // Only the pool of the CI job runs a log store. The case is not registered
+  // without it, because the Redis-backed step reads a skipped test as a run
+  // that did not see Redis.
+  if (balancer) {
+    it('finds the request of each node in the log store of the pool by its X-Request-Id', async () => {
       const served = new Map<number, string>();
       let n = 0;
 
@@ -398,16 +404,15 @@ runWithRedis('two nodes of one pool (e2e)', () => {
         [...served.values()].map((requestId) =>
           waitUntil(
             `the log store holds ${requestId}`,
-            () => loggedNodeOf(POOL_LOKI_URL ?? '', requestId),
+            () => loggedNodeOf(logStore, requestId),
             { timeoutMs: CROSS_TIMEOUT_MS, intervalMs: 500 }
           )
         )
       );
 
       expect(new Set(loggedNodes).size).toBe(2);
-    },
-    90_000
-  );
+    }, 90_000);
+  }
 
   it('delivers to a stream on one node the push that a request on the other node raises', async () => {
     const accessToken = await accessTokenOf(viewer);

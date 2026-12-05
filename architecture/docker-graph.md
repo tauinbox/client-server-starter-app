@@ -231,7 +231,7 @@ flowchart LR
 
 | File | Patterns |
 |---|---|
-| `.dockerignore` | `.git` `.gitignore` `.github` `doc/` `mock-server/` `.editorconfig` `**/node_modules` `server/dist` `client/dist` `shared/dist` `server/coverage` `client/coverage` `server/.nyc_output` `client/.angular` `client/out-tsc` `client/tmp` `client/bazel-out` `client/typings` `client/connect.lock` `client/test-results` `client/playwright-report` `client/src/environments/version.ts` `client/.husky/_` `**/.sass-cache` `**/.playwright-report` `**/*.log*` `**/logs` `**/.env` `**/.env.local` `**/.env.development` `**/*.pem` `**/*.key` `**/*.p12` `**/.idea` `**/.vscode` `**/.history` `**/.run` `**/.project` `**/.classpath` `**/.c9` `**/*.launch` `**/.settings` `**/*.sublime-workspace` `**/.DS_Store` `**/Thumbs.db` `**/*.png` |
+| `.dockerignore` | `.git` `.gitignore` `.github` `doc/` `mock-server/` `.editorconfig` `**/node_modules` `server/dist` `client/dist` `shared/dist` `server/coverage` `client/coverage` `server/.nyc_output` `client/.angular` `client/out-tsc` `client/tmp` `client/bazel-out` `client/typings` `client/connect.lock` `client/test-results` `client/playwright-report` `client/src/environments/version.ts` `client/.husky/_` `**/.sass-cache` `**/.playwright-report` `server/test` `client/e2e` `**/*.spec.ts` `**/*.log*` `**/logs` `**/.env` `**/.env.local` `**/.env.development` `**/*.pem` `**/*.key` `**/*.p12` `**/.idea` `**/.vscode` `**/.history` `**/.run` `**/.project` `**/.classpath` `**/.c9` `**/*.launch` `**/.settings` `**/*.sublime-workspace` `**/.DS_Store` `**/Thumbs.db` `**/*.png` |
 
 ## Delivery
 
