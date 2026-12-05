@@ -1,6 +1,6 @@
 {
   "title": "Personal data processing policy",
-  "updatedAt": "2026-11-14",
+  "updatedAt": "2026-12-05",
   "sections": [
     {
       "heading": "1. Operator",
@@ -14,7 +14,7 @@
       "heading": "2. Data that is processed",
       "paragraphs": [
         "Account data: the email address, the name, the password hash, the selected interface language.",
-        "Technical data: the IP address and the browser data (user agent) of each sign-in session and of the records of the activity log.",
+        "Technical data: the IP address and the browser data (user agent) of each sign-in session, of the records of the activity log and of the technical server logs.",
         "Payment data: the plan, the invoices and payments, the identifier of the saved payment method at the payment service. The Operator does not receive or store full bank card data.",
         "For a sign-in through an external provider (OAuth): the account identifier at the selected provider, the email address and the name.",
         "The Operator does not process special categories of personal data or biometric personal data."
@@ -50,7 +50,8 @@
       "heading": "6. Storage periods",
       "paragraphs": [
         "Account data is processed during the contract and is deleted after the account is deleted, unless the law requires a longer storage.",
-        "The records of the activity log are stored for [PERIOD] days. Payment documents are stored for the periods that tax and accounting law set."
+        "The records of the activity log are stored for [PERIOD] days. Payment documents are stored for the periods that tax and accounting law set.",
+        "The technical server logs, which the Operator uses to protect the service and to find the cause of faults, are stored for 14 days."
       ]
     },
     {

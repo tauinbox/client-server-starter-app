@@ -19,6 +19,10 @@ services:
   redis:
     ports:
       - "127.0.0.1:16379:6379"
+  # The test reads the lines of each node from the log store of the pool.
+  loki:
+    ports:
+      - "127.0.0.1:13100:3100"
   server:
     env_file: !override
       - ${POOL_SERVER_ENV:?run deploy/ci/write-env.sh and load its shell.env}

@@ -38,14 +38,14 @@
 #
 # health: exit 0 when every service runs, each container with a healthcheck
 # is healthy and the server has SERVER_NODES nodes. When only the monitoring
-# (prometheus, grafana) stays unhealthy, it restarts those once and waits
+# (prometheus, grafana, loki, log-collector) stays unhealthy, it restarts those once and waits
 # again; if they are still unhealthy, exit 3, so the caller can record the
 # release and still fail the run. Any other state at the timeout: exit 1.
 #
 set -euo pipefail
 
 SERVICE=server
-MONITORING_SERVICES="prometheus grafana"
+MONITORING_SERVICES="prometheus grafana loki log-collector"
 # deploy/caddy/cell.caddy re-reads the nodes every 2 s; wait twice as long.
 BALANCER_WAIT_SECONDS="${BALANCER_WAIT_SECONDS:-4}"
 NODE_HEALTH_TIMEOUT="${NODE_HEALTH_TIMEOUT:-150}"
@@ -357,13 +357,15 @@ self_test() {
   expect 'new image' no "$(fresh h i1 h i2 running)"
   expect 'exited node' no "$(fresh h i h i exited)"
 
-  local all="db server client prometheus grafana"
+  local all="db server client prometheus grafana loki log-collector"
   local good='db|running|healthy
 server|running|healthy
 server|running|healthy
 client|running|healthy
 prometheus|running|healthy
-grafana|running|'
+grafana|running|
+loki|running|
+log-collector|running|'
   expect 'all healthy' ok "$(pool_verdict 2 "$all" <<<"$good")"
   expect 'one node short' app "$(pool_verdict 3 "$all" <<<"$good")"
   expect 'one node too many' app "$(pool_verdict 1 "$all" <<<"$good")"
@@ -375,6 +377,8 @@ grafana|running|'
   expect 'grafana unhealthy' monitoring "$got"
   got=$(pool_verdict 2 "$all" <<<"$(grep -v '^prometheus' <<<"$good")")
   expect 'no prometheus container' monitoring "$got"
+  got=$(pool_verdict 2 "$all" <<<"${good/log-collector|running|/log-collector|exited|}")
+  expect 'an exited log collector' monitoring "$got"
   got=$(pool_verdict 2 "$all" <<<"$(grep -v '^client' <<<"$good")")
   expect 'no client container' app "$got"
   got=$(pool_verdict 2 "$all" <<<"${good/grafana|running|/grafana|running|unhealthy}

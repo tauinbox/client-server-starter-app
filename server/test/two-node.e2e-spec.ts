@@ -30,8 +30,13 @@ import {
   stopServer
 } from './server-process';
 
-const { REDIS_URL, POOL_BALANCER_URL, POOL_NODE_URLS, POOL_REDIS_URL } =
-  process.env;
+const {
+  REDIS_URL,
+  POOL_BALANCER_URL,
+  POOL_NODE_URLS,
+  POOL_REDIS_URL,
+  POOL_LOKI_URL
+} = process.env;
 
 // Two processes of the built server by default. With POOL_BALANCER_URL (the CI
 // job "Pool – two nodes") every request goes through deploy/caddy/cell.caddy,
@@ -61,6 +66,34 @@ function metricSum(body: string, name: string): number {
 }
 
 const RUN = (Date.now() % 0x10000).toString(16);
+
+interface LokiStreams {
+  data: { result: { stream: Record<string, string> }[] };
+}
+
+/**
+ * The node (container name) of the stored line that holds `requestId`, or
+ * null while the log store of the pool has no such line.
+ */
+async function loggedNodeOf(
+  loki: string,
+  requestId: string
+): Promise<string | null> {
+  const url = new URL('/loki/api/v1/query_range', loki);
+
+  url.searchParams.set('query', `{service="server"} |= "${requestId}"`);
+  url.searchParams.set('start', String((Date.now() - 3_600_000) * 1_000_000));
+
+  const response = await fetch(url);
+
+  if (!response.ok) return null;
+
+  const {
+    data: { result }
+  } = (await response.json()) as LokiStreams;
+
+  return result.find(({ stream }) => stream['node'])?.stream['node'] ?? null;
+}
 
 /**
  * A client address of the documentation range, one for each case, round and
@@ -334,6 +367,47 @@ runWithRedis('two nodes of one pool (e2e)', () => {
       return answers.slice(0, 3).some(({ node }) => node !== last);
     });
   });
+
+  // The CI job runs the log collector and the log store of the pool.
+  const withLogStore = balancer && POOL_LOKI_URL ? it : it.skip;
+
+  withLogStore(
+    'finds the request of each node in the log store of the pool by its X-Request-Id',
+    async () => {
+      const served = new Map<number, string>();
+      let n = 0;
+
+      await waitUntil(
+        'requests reach both nodes',
+        async () => {
+          const requestId = `two-node-log-${RUN}-${n++}`;
+          const answer = await send(0, '/config/region', {
+            method: 'GET',
+            headers: { 'x-request-id': requestId }
+          });
+
+          expect(answer.status).toBe(200);
+          served.set(answer.node, requestId);
+
+          return served.size === 2 || null;
+        },
+        { timeoutMs: CROSS_TIMEOUT_MS }
+      );
+
+      const loggedNodes = await Promise.all(
+        [...served.values()].map((requestId) =>
+          waitUntil(
+            `the log store holds ${requestId}`,
+            () => loggedNodeOf(POOL_LOKI_URL ?? '', requestId),
+            { timeoutMs: CROSS_TIMEOUT_MS, intervalMs: 500 }
+          )
+        )
+      );
+
+      expect(new Set(loggedNodes).size).toBe(2);
+    },
+    90_000
+  );
 
   it('delivers to a stream on one node the push that a request on the other node raises', async () => {
     const accessToken = await accessTokenOf(viewer);

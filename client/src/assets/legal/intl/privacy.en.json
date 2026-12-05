@@ -1,6 +1,6 @@
 {
   "title": "Privacy policy",
-  "updatedAt": "2026-11-14",
+  "updatedAt": "2026-12-05",
   "sections": [
     {
       "heading": "1. Controller",
@@ -12,7 +12,7 @@
       "heading": "2. Data that we process",
       "paragraphs": [
         "Account data: your email address, your name, a hash of your password, your interface language.",
-        "Technical data: the IP address and the browser data (user agent) of each sign-in session and of the records of the activity log.",
+        "Technical data: the IP address and the browser data (user agent) of each sign-in session, of the records of the activity log and of the technical server logs.",
         "Billing data: your plan, your invoices and payments, and the identifiers of your customer and subscription records at the payment provider. We do not receive or store full payment card data.",
         "When you sign in through an external provider (OAuth): your account identifier at that provider, your email address and your name."
       ]
@@ -47,7 +47,8 @@
       "heading": "6. Storage periods",
       "paragraphs": [
         "We keep account data while your account exists and delete it after you delete the account, unless the law requires a longer storage.",
-        "We keep the records of the activity log for [PERIOD] days. We keep billing records for the period that tax and accounting law sets."
+        "We keep the records of the activity log for [PERIOD] days. We keep billing records for the period that tax and accounting law sets.",
+        "We keep the technical server logs, which we use to protect the Service and to find the cause of faults, for 14 days."
       ]
     },
     {

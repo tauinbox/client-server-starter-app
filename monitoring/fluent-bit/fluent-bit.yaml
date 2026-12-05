@@ -1,0 +1,30 @@
+# The log collector of one pool (doc/architecture.md 12.8, MR-26). The Docker
+# daemon sends the stdout of each server node here with its `fluentd` log
+# driver (docker-compose.yml, `logging` of `server`), so the collector needs
+# no Docker socket and no host path, and it sees no other container.
+# A record is {log, container_name, container_id, source}; the stored line is
+# the JSON line of the server, and the node is structured metadata, so a roll,
+# which gives new container names, adds no label values.
+service:
+  flush: 1
+  log_level: warn
+
+pipeline:
+  inputs:
+    - name: forward
+      listen: 0.0.0.0
+      port: 24224
+      # The memory of this input stays bounded when Loki is slow or down; the
+      # daemon keeps its own buffer and the node log keeps every line.
+      mem_buf_limit: 8M
+
+  outputs:
+    - name: loki
+      match: '*'
+      host: loki
+      port: 3100
+      labels: pool=${POOL}, service=server
+      structured_metadata: node=$container_name
+      remove_keys: container_name, container_id, source
+      drop_single_key: raw
+      retry_limit: 5
