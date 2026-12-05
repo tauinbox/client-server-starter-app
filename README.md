@@ -1670,7 +1670,10 @@ of the daemon. The driver connects in the background, so a collector that is dow
 node from starting or stopping; the lines of that time stay in `docker logs` only.
 
 The collector has no Docker socket and no host path, so it cannot read the env of a container or
-the logs of another project on the host. Each stored line is the JSON line of the server, with the
+the logs of another project on the host. `loki`, `log-collector` and `grafana` share the compose
+network `logs`, and `loki` is on no other network, so the server and the client cannot read, forge
+or flood the lines. Loki refuses its deletion API (`deletion_mode: disabled`): a line stays until
+the 14 days end. Each stored line is the JSON line of the server, with the
 labels `pool` and `service` and the node (container name) as structured metadata.
 
 To find one request in Grafana (Explore, data source Loki):

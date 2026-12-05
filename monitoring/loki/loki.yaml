@@ -1,6 +1,7 @@
 # The log store of one pool (doc/architecture.md 12.8, MR-26). One process,
-# chunks and index on the volume `loki_data`. No port leaves the default
-# network of the pool: Grafana reads it, and monitoring/fluent-bit writes to it.
+# chunks and index on the volume `loki_data`. It is only on the network `logs`
+# of the pool, with Grafana, which reads it, and log-collector, which writes to
+# it; the server, the client and the databases do not reach it.
 auth_enabled: false
 
 server:
@@ -36,6 +37,8 @@ limits_config:
   # the IP address and the user agent of the client.
   retention_period: 336h
   allow_structured_metadata: true
+  # No caller deletes a line before the end of the retention period.
+  deletion_mode: disabled
 
 compactor:
   working_directory: /loki/compactor

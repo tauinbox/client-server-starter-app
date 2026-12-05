@@ -30,9 +30,12 @@ flowchart LR
   net_proxy <-->|"network proxy, alias nexus-intl-client"| svc_client
   host_127_0_0_1["Host 127.0.0.1"]
   host_127_0_0_1 -->|"${CLIENT_HOST_PORT:-4200} to 8080"| svc_client
+  net_logs <-->|"network logs, no alias"| svc_grafana
   net_proxy <-->|"network proxy, no alias"| svc_grafana
   host_127_0_0_1["Host 127.0.0.1"]
   host_127_0_0_1 -->|"${GRAFANA_HOST_PORT:-3001} to 3000"| svc_grafana
+  net_logs <-->|"network logs, no alias"| svc_loki
+  net_logs <-->|"network logs, no alias"| svc_log_collector
   host_127_0_0_1["Host 127.0.0.1"]
   host_127_0_0_1 -->|"${LOG_FORWARD_PORT:-24224} to 24224"| svc_log_collector
   svc_server -->|"DB_HOST=db"| svc_db
@@ -119,9 +122,9 @@ flowchart TB
 | `mail` | `boky/postfix:5.2.1-alpine` |  |  | mail |  | 64m | drop ALL; add CHOWN DAC_OVERRIDE FOWNER SETGID SETUID NET_BIND_SERVICE; no-new-privileges:true | unless-stopped |
 | `client` | `${CLIENT_IMAGE:-nexus-client:latest}` | `client/Dockerfile` | 127.0.0.1:${CLIENT_HOST_PORT:-4200} to 8080 | default, proxy | GET / | 64m | drop ALL; no-new-privileges:true | unless-stopped |
 | `prometheus` | `prom/prometheus:v3.12.0` |  |  | default | GET /-/healthy | 192m | drop ALL; no-new-privileges:true | unless-stopped |
-| `grafana` | `grafana/grafana:13.0.1` |  | 127.0.0.1:${GRAFANA_HOST_PORT:-3001} to 3000 | default, proxy | GET /api/health | 384m, reserve 192m | drop ALL; no-new-privileges:true | unless-stopped |
-| `loki` | `grafana/loki:3.7.11` |  |  | default |  | 160m | drop ALL; no-new-privileges:true | unless-stopped |
-| `log-collector` | `fluent/fluent-bit:5.2.1` |  | 127.0.0.1:${LOG_FORWARD_PORT:-24224} to 24224 | default |  | 32m | drop ALL; no-new-privileges:true | unless-stopped |
+| `grafana` | `grafana/grafana:13.0.1` |  | 127.0.0.1:${GRAFANA_HOST_PORT:-3001} to 3000 | default, logs, proxy | GET /api/health | 384m, reserve 192m | drop ALL; no-new-privileges:true | unless-stopped |
+| `loki` | `grafana/loki:3.7.11` |  |  | logs |  | 160m | drop ALL; no-new-privileges:true | unless-stopped |
+| `log-collector` | `fluent/fluent-bit:5.2.1` |  | 127.0.0.1:${LOG_FORWARD_PORT:-24224} to 24224 | logs |  | 32m | drop ALL; no-new-privileges:true | unless-stopped |
 
 ## Production: names of each cell
 
