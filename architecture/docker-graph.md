@@ -35,7 +35,6 @@ flowchart LR
   svc_server -->|"REDIS_URL=redis://redis:6379"| svc_redis
   svc_server -->|"SMTP_HOST=mail"| svc_mail
   svc_client -->|"nginx upstream backend: /api/"| svc_server
-  svc_prometheus -->|"scrape nestjs-server: server:3000/metrics"| svc_server
   svc_grafana -->|"datasource Prometheus: http://prometheus:9090"| svc_prometheus
   recv_ops_webhook["Alert receiver ops-webhook (webhook)<br/>$ALERT_WEBHOOK_URL"]
   svc_grafana -->|"alert notification"| recv_ops_webhook

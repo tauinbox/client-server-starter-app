@@ -1463,8 +1463,9 @@ shows them as read-only with `provenance: file`:
 
 | Rule | Expression | `for` | No-data behaviour |
 |---|---|---|---|
-| Dependency degraded | `min_over_time(dependency_up[15m]) < 1` | 10m | `KeepLast`. A missing series is a scrape gap, and the rule below owns a dead server |
-| Server unreachable | `up{job="nestjs-server"} < 1` | 5m | `Alerting` |
+| Dependency degraded | `min by (dependency) (min_over_time(dependency_up[15m])) < 1` | 10m | `KeepLast`. One alert for each dependency when any node sees it down. A missing series is a scrape gap, and the rule below owns a dead server |
+| Server unreachable | `max(up{job="nestjs-server"}) < 1` | 5m | `Alerting`. Each node is a target; no target at all means no node runs |
+| Server node lost | `max(server_nodes_expected) - count(up{job="nestjs-server"} == 1) > 0` | 5m | `OK`. Fewer nodes answer than `SERVER_NODES`; with no node, `Server unreachable` fires |
 | Redis memory near its cap | `max(redis_memory_used_ratio) > 0.8` | 5m | `OK`. The series exists only when Redis has a `maxmemory` |
 | Settings out of date | `max(settings_heartbeat_age_seconds) > 60` | 2m | `KeepLast`. A copy of the settings replica and a restart have no series |
 | Billing catalog changed | `min(billing_catalog_change_age_seconds) < 900` | 0m | `KeepLast`. The series is absent until the first change |
@@ -1482,7 +1483,10 @@ The pools set no `connectionTimeoutMillis`, so a request that finds every connec
 waits in the queue of the pool with no limit and no error. The last rule fires for each `pool`
 (`regional`, `settings`) whose queue is not empty for 5 minutes. Look in `pg_stat_activity` for a
 long query or a transaction that stays `idle in transaction`; when the load is real, raise
-`DB_POOL_MAX` within `max_connections` of Postgres.
+`DB_POOL_MAX` within `max_connections` of Postgres. The boot steps refuse to start a node when
+`(SERVER_NODES + 1) * DB_POOL_MAX + 5` is above the connections that a database server allows to a
+role that is not a superuser; the `+ 1` is the extra node of a rolling deploy, and the 5 are the
+boot steps of one node and an administrator session.
 
 Each rule has tests. `monitoring/alert-rules.test.yml` holds, for each rule, a case where it fires and
 a case where it stays quiet. `npm run check:alert-rules` (from `server/`, CI job `Repo – Checks`)
@@ -2099,7 +2103,7 @@ activates the git hooks through the `prepare` script.
 
 | Type | Tool | Scope | Status |
 |------|------|-------|--------|
-| Server unit tests | Jest | A `*.spec.ts` file beside its source file | 3575 tests pass |
+| Server unit tests | Jest | A `*.spec.ts` file beside its source file | 3589 tests pass |
 | Server E2E tests | Jest | A separate configuration in `test/` | 1159 tests. The database settings and the mail settings come from the environment first, and from `.env` for the rest. The mail suite skips until `SMTP_HOST` points at a sink, the Redis suites skip without `REDIS_URL`, and the full-Redis suite skips without `REDIS_FULL_URL`. With Postgres and a mail sink and no Redis (the main CI run), 1080 pass and 79 skip. CI then runs the Redis suites and the mail suite with Redis: 63 pass and none skip. The CI job `Server – Region topology` runs `region-topology.e2e-spec.ts` alone: 40 pass. `production-boot.e2e-spec.ts` (main run), `two-node.e2e-spec.ts` (Redis run) and `region-topology.e2e-spec.ts` start processes of the built server, so `npm run build` comes first. `region-topology.e2e-spec.ts` creates its own databases and starts one pool of two nodes for each region. It skips without `E2E_SETTINGS_PORT`, the second Postgres of the settings primary, and without `SMTP_HOST` |
 | Client unit tests | Vitest | A `*.spec.ts` file beside its source file. The runner options are in `client/vitest-base.config.mjs` | 1929 tests pass |
 | Client E2E tests | Playwright | The `e2e/` directory. It uses the mock-server with 4 parallel workers | 380 tests |

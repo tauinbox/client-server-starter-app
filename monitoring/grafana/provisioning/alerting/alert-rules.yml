@@ -43,7 +43,9 @@ groups:
               # 144 rejected logins out of about 156 checks. One healthy sample
               # can no longer clear the condition; the cost is a real recovery
               # that needs 15 min of healthy samples to report.
-              expr: min_over_time(dependency_up[15m])
+              # min by dependency: each node reports its own view, and one
+              # alert for each dependency fires when any node sees it down.
+              expr: min by (dependency) (min_over_time(dependency_up[15m]))
               instant: true
           - refId: B
             relativeTimeRange:
@@ -243,14 +245,17 @@ groups:
                       - 60
 
       # Without this a dead server reports nothing: the dependency rule keeps
-      # the state it last evaluated, which for a healthy stack is Normal.
+      # the state it last evaluated, which for a healthy stack is Normal. Each
+      # node is a target of its own; this rule fires when no node answers, and
+      # nexus-server-node-lost when some do. Docker DNS drops a stopped node,
+      # so a pool with no node has no target at all: noDataState fires then.
       - uid: nexus-server-down
         title: Server unreachable
         condition: B
         for: 5m
         annotations:
-          summary: 'Prometheus cannot scrape the API server'
-          description: 'The nestjs-server scrape target has been down for 5 minutes. Dependency alerts are suppressed while this fires.'
+          summary: 'Prometheus cannot scrape any node of the API server'
+          description: 'No nestjs-server scrape target has answered for 5 minutes. Dependency alerts are suppressed while this fires.'
         labels:
           severity: critical
         noDataState: Alerting
@@ -264,7 +269,7 @@ groups:
             datasourceUid: prometheus
             model:
               refId: A
-              expr: up{job="nestjs-server"}
+              expr: max(up{job="nestjs-server"})
               instant: true
           - refId: B
             relativeTimeRange:
@@ -283,6 +288,52 @@ groups:
                     type: lt
                     params:
                       - 1
+
+      # A pool of many nodes keeps serving when one node is gone, so
+      # nexus-server-down stays quiet. Each node reports server_nodes_expected
+      # (SERVER_NODES); a lost node reports nothing, so the rule compares the
+      # value of the nodes that answer with their count. A rolling deploy runs
+      # one node more for a short time, which gives a negative value.
+      - uid: nexus-server-node-lost
+        title: Server node lost
+        condition: B
+        for: 5m
+        annotations:
+          summary: 'The pool runs fewer API server nodes than SERVER_NODES'
+          description: 'For 5 minutes fewer nestjs-server targets have answered than server_nodes_expected. The pool still serves, with less capacity and no spare node. Find the node with docker compose ps server and read its log.'
+        labels:
+          severity: warning
+        # No node answers: nexus-server-down reports that.
+        noDataState: OK
+        execErrState: Error
+        isPaused: false
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: max(server_nodes_expected) - count(up{job="nestjs-server"} == 1)
+              instant: true
+          - refId: B
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              datasource:
+                type: __expr__
+                uid: __expr__
+              conditions:
+                - evaluator:
+                    type: gt
+                    params:
+                      - 0
 
       # V8 stops the process with "JavaScript heap out of memory" when the used
       # heap reaches heap_size_limit, which Node sets from mem_limit. A leak

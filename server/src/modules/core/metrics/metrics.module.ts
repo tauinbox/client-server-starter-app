@@ -1,4 +1,5 @@
 import { Global, Module } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import {
   PrometheusModule,
   makeCounterProvider,
@@ -45,6 +46,10 @@ import {
   createCgroupMemoryGauge,
   createHeapLimitGauge
 } from './runtime.gauges';
+import {
+  SERVER_NODES_METRIC_NAME,
+  createServerNodesGauge
+} from './server-nodes.gauge';
 
 export interface SseConnectionsRef {
   getCount: () => number;
@@ -237,6 +242,12 @@ export const MAIL_QUEUE_REF = Symbol('MAIL_QUEUE_REF');
     {
       provide: getToken(HEAP_LIMIT_METRIC_NAME),
       useFactory: (): Gauge<string> => createHeapLimitGauge()
+    },
+    {
+      provide: getToken(SERVER_NODES_METRIC_NAME),
+      useFactory: (config: ConfigService): Gauge<string> =>
+        createServerNodesGauge(config.getOrThrow<number>('SERVER_NODES')),
+      inject: [ConfigService]
     },
     {
       provide: getToken(CGROUP_MEMORY_METRIC_NAME),

@@ -4,6 +4,12 @@ global:
 
 scrape_configs:
   - job_name: 'nestjs-server'
-    static_configs:
-      - targets: ['server:3000']
+    # Each node of the pool is a target of its own: the name `server` has one
+    # address for each node, and the rule nexus-server-node-lost counts them.
+    # A rolling deploy changes the addresses, so the list is read again often.
+    dns_sd_configs:
+      - names: ['server']
+        type: A
+        port: 3000
+        refresh_interval: 15s
     metrics_path: '/metrics'

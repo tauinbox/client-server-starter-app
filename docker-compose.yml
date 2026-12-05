@@ -110,6 +110,10 @@ services:
       # Base images already default to UTC; this makes the invariant explicit
       # rather than relying on it.
       TZ: UTC
+      # The nodes of this pool; the same value sets `deploy.replicas` below.
+      # Each node reports it as server_nodes_expected, and the boot steps
+      # refuse a value whose pools do not fit in the database connections.
+      SERVER_NODES: ${SERVER_NODES:-1}
       # Trust the reverse proxy on the same host (loopback) and any proxy sitting
       # inside docker bridge / shared networks (uniquelocal covers RFC1918).
       # Without this, req.ip is the proxy's address and every request shares
@@ -128,6 +132,10 @@ services:
       # disable the check (no-colon form: an exported empty value wins over
       # this default). A malformed entry fails startup on purpose.
       BILLING_WEBHOOK_IP_ALLOWLIST: ${BILLING_WEBHOOK_IP_ALLOWLIST-34.232.58.13,34.195.105.136,34.237.3.244,35.155.119.135,52.11.166.252,34.212.5.7,34.194.127.46,54.234.237.108,3.208.120.145,44.226.236.210,44.241.183.62,100.20.172.113,185.71.76.0/27,185.71.77.0/27,77.75.153.0/25,77.75.156.11,77.75.156.35,77.75.154.128/25,2a02:5180::/32}
+    # Compose outside Swarm starts this many containers, all behind the name
+    # `server`; it has no rolling update of its own.
+    deploy:
+      replicas: ${SERVER_NODES:-1}
     expose:
       - "3000"
     healthcheck:

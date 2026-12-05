@@ -21,6 +21,11 @@ import {
   DEFAULT_WEBHOOK_RETENTION_DAYS
 } from '../billing/webhooks/billing-webhook-queue.constants';
 import { pemFromBase64 } from '../../common/utils/pem-setting';
+import {
+  DEFAULT_DB_POOL_MAX,
+  DEFAULT_SERVER_NODES,
+  MIN_DB_POOL_MAX
+} from '../../pool-settings';
 
 const CAPTCHA_PROVIDER_ENV_KEYS: Record<CaptchaProvider, readonly string[]> = {
   turnstile: ['TURNSTILE_SITE_KEY', 'TURNSTILE_SECRET_KEY']
@@ -250,7 +255,11 @@ export const configValidationSchema = Joi.object({
   AUDIT_LOG_RETENTION_DAYS: Joi.number().min(1).default(90),
   // Divided between the regional and the settings pool (splitPoolMax), each
   // with at least one connection.
-  DB_POOL_MAX: Joi.number().min(2).default(10),
+  DB_POOL_MAX: Joi.number().min(MIN_DB_POOL_MAX).default(DEFAULT_DB_POOL_MAX),
+  // The nodes of the pool. The boot steps refuse a value whose pools do not
+  // fit in max_connections (connection-budget.ts); the metric
+  // server_nodes_expected carries it to the alert that a node is lost.
+  SERVER_NODES: Joi.number().integer().min(1).default(DEFAULT_SERVER_NODES),
   DB_POOL_IDLE_TIMEOUT: Joi.number().min(0).default(30000),
   DB_POOL_CONNECTION_TIMEOUT: Joi.number().min(0).default(5000),
   TRUSTED_PROXIES: Joi.string().optional().allow(''),
