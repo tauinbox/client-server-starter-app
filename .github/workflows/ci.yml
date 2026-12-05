@@ -428,8 +428,10 @@ jobs:
             fi
           }
           roll_under_load add-first
-          caps=$(docker ps -q | xargs docker inspect -f '{{.HostConfig.Memory}}' | awk '{s += $1} END {print s}')
-          export POOL_MEM_TOTAL_KB=$((caps / 1024))
+          # 128 MiB above the counted memory (a container with no cap counts
+          # at its use, which moves) and below one node of 384 MiB.
+          caps=$(bash scripts/pool.sh host-mem)
+          export POOL_MEM_TOTAL_KB=$((caps / 1024 + 131072))
           roll_under_load stop-first
 
       - name: Stop the pool

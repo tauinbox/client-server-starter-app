@@ -6,6 +6,7 @@
 #   scripts/pool.sh up        start every service but the server, then roll
 #   scripts/pool.sh roll      replace each stale server node, one at a time
 #   scripts/pool.sh health    wait until every container of the pool is healthy
+#   scripts/pool.sh host-mem  print the memory of the running containers that a roll counts
 #   scripts/pool.sh --self-test
 #
 # Run it in the folder of docker-compose.yml with the env of the pool loaded
@@ -31,8 +32,9 @@
 # not and 2 or more nodes run, the roll stops the stale node first and then
 # adds the fresh one, so the pool serves on one node less for that step. With
 # one node, or with no stale node to stop, it fails. A container with no
-# memory cap fails it too, because its use has no bound. POOL_MEM_TOTAL_KB
-# replaces MemTotal (CI forces the stop-first order with it).
+# memory cap counts at its current use, with a warning. POOL_MEM_TOTAL_KB
+# replaces MemTotal (CI forces the stop-first order with it, and reads the
+# sum that the roll counts with `host-mem`).
 #
 # health: exit 0 when every service runs, each container with a healthcheck
 # is healthy and the server has SERVER_NODES nodes. When only the monitoring
@@ -118,13 +120,29 @@ mem_total_kb() {
   fi
 }
 
-# The sum of the memory caps of the running containers of the host.
+# usage_bytes "12.5MiB" - the bytes of one `docker stats` memory value.
+usage_bytes() {
+  awk -v v="$1" 'BEGIN {
+    n = v + 0; u = v; sub(/^[0-9.]+/, "", u)
+    m["B"] = 1; m["kB"] = 1000; m["KiB"] = 1024; m["MB"] = 1e6; m["MiB"] = 1048576
+    m["GB"] = 1e9; m["GiB"] = 1073741824
+    if (!(u in m)) exit 1
+    printf "%d\n", n * m[u]
+  }'
+}
+
+# The memory of the running containers of the host: the cap of each, or the
+# current use of a container with no cap (it has no bound, so warn).
 host_caps_bytes() {
-  local sum=0 name cap
-  while read -r name cap; do
-    [ "$cap" -gt 0 ] || die "container ${name#/} has no memory cap, so the memory of a roll cannot be counted; set mem_limit on it"
+  local sum=0 id name cap use
+  while read -r id name cap; do
+    if [ "$cap" -eq 0 ]; then
+      use=$(docker stats --no-stream --format '{{.MemUsage}}' "$id" | awk '{print $1}')
+      cap=$(usage_bytes "$use") || die "cannot read the memory use '$use' of container ${name#/}"
+      echo "warning: container ${name#/} has no memory cap; counted at its current use, $use" >&2
+    fi
     sum=$((sum + cap))
-  done < <(docker ps -q | xargs -r docker inspect -f '{{.Name}} {{.HostConfig.Memory}}')
+  done < <(docker ps -q | xargs -r docker inspect -f '{{.Id}} {{.Name}} {{.HostConfig.Memory}}')
   echo "$sum"
 }
 
@@ -370,6 +388,10 @@ db|running|unhealthy")
   expect 'no room, one node runs' refuse "$(roll_order $((3916 * 1024)) $((3552 * mib)) $((384 * mib)) 1)"
   expect 'the caps alone do not fit' refuse "$(roll_order $((3000 * 1024)) $((3552 * mib)) $((384 * mib)) 2)"
   expect 'an exact fit' add-first "$(roll_order $((3936 * 1024)) $((3552 * mib)) $((384 * mib)) 2)"
+  expect 'use in MiB' 13107200 "$(usage_bytes 12.5MiB)"
+  expect 'use in GiB' 1610612736 "$(usage_bytes 1.5GiB)"
+  expect 'use in kB' 512000 "$(usage_bytes 512kB)"
+  expect 'an unknown unit' fail "$(usage_bytes 3XB || echo fail)"
 
   [ "$failed" -eq 0 ] || exit 1
   echo "pool: self-test OK"
@@ -379,6 +401,7 @@ case "${1:-}" in
   up) cmd_up ;;
   roll) cmd_roll ;;
   health) cmd_health ;;
+  host-mem) host_caps_bytes ;;
   --self-test) self_test ;;
-  *) die "usage: $0 {up|roll|health|--self-test}" ;;
+  *) die "usage: $0 {up|roll|health|host-mem|--self-test}" ;;
 esac
