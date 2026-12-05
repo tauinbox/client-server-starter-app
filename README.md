@@ -1463,7 +1463,7 @@ shows them as read-only with `provenance: file`:
 
 | Rule | Expression | `for` | No-data behaviour |
 |---|---|---|---|
-| Dependency degraded | `min_over_time(dependency_up[15m]) < 1` | 10m | `KeepLast`. A missing series is a scrape gap, and the rule below owns a dead server |
+| Dependency degraded | `min by (dependency) (min_over_time(dependency_up[15m])) < 1` | 10m | `KeepLast`. One alert for each dependency when any node sees it down. A missing series is a scrape gap, and the rule below owns a dead server |
 | Server unreachable | `max(up{job="nestjs-server"}) < 1` | 5m | `Alerting`. Each node is a target; no target at all means no node runs |
 | Server node lost | `max(server_nodes_expected) - count(up{job="nestjs-server"} == 1) > 0` | 5m | `OK`. Fewer nodes answer than `SERVER_NODES`; with no node, `Server unreachable` fires |
 | Redis memory near its cap | `max(redis_memory_used_ratio) > 0.8` | 5m | `OK`. The series exists only when Redis has a `maxmemory` |

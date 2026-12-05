@@ -2705,8 +2705,9 @@ node dist/server/src/run-boot-steps.js   # Apply pending migrations of both sets
 exec node dist/server/src/main           # Start NestJS
 ```
 
-`src/run-boot-steps.ts` runs the boot steps under a Postgres advisory lock (`runSerializedInPool`,
-`src/common/utils/pool-lock.util.ts`). The migration step (`runMigrationSets`,
+`src/run-boot-steps.ts` first checks the connection budget (`assertConnectionBudget`,
+`src/connection-budget.ts`; see `SERVER_NODES`), then runs the boot steps under a Postgres advisory
+lock (`runSerializedInPool`, `src/common/utils/pool-lock.util.ts`). The migration step (`runMigrationSets`,
 `src/migration-sets.ts`) first creates the `settings` schema. It then runs the regional set, then
 the settings set, but only on the pool of the
 home region (`DATA_REGION`). Then every pool checks that each settings migration of its build is in

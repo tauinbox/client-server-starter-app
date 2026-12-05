@@ -43,7 +43,9 @@ groups:
               # 144 rejected logins out of about 156 checks. One healthy sample
               # can no longer clear the condition; the cost is a real recovery
               # that needs 15 min of healthy samples to report.
-              expr: min_over_time(dependency_up[15m])
+              # min by dependency: each node reports its own view, and one
+              # alert for each dependency fires when any node sees it down.
+              expr: min by (dependency) (min_over_time(dependency_up[15m]))
               instant: true
           - refId: B
             relativeTimeRange:

@@ -6,12 +6,14 @@
 evaluation_interval: 1m
 
 tests:
-  - name: dependency degraded fires after 10 min of a failed check
+  - name: dependency degraded fires once when one node of two sees a failed check
     interval: 1m
     input_series:
-      - series: 'dependency_up{dependency="smtp"}'
+      - series: 'dependency_up{dependency="smtp", instance="10.0.0.2:3000"}'
         values: '0x30'
-      - series: 'dependency_up{dependency="redis"}'
+      - series: 'dependency_up{dependency="smtp", instance="10.0.0.3:3000"}'
+        values: '1x30'
+      - series: 'dependency_up{dependency="redis", instance="10.0.0.2:3000"}'
         values: '1x30'
     alert_rule_test:
       - eval_time: 20m
