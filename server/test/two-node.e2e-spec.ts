@@ -184,12 +184,14 @@ runWithRedis('two nodes of one pool (e2e)', () => {
     if (context) {
       const dataSource = context.get(DataSource);
 
-      await settingsDataSourceOf(context)
-        .getRepository(Role)
-        .delete({ name: roleName });
+      // Users first, as in sse-cross-instance.e2e-spec.ts: a pool apply of
+      // the role delete then finds no membership rows to delete.
       await dataSource
         .getRepository(User)
         .delete({ email: In(Object.values(emails)) });
+      await settingsDataSourceOf(context)
+        .getRepository(Role)
+        .delete({ name: roleName });
     }
 
     await context?.close();
