@@ -266,6 +266,17 @@ jobs:
               docker compose restart prometheus
             fi
 
+            # Loki and the log collector read their config at startup from a
+            # bind mount of one file, as Prometheus does.
+            if [ -z "$PREV_SHA" ] || ! git diff --quiet "$PREV_SHA" "$DEPLOY_SHA" -- monitoring/loki; then
+              echo "Loki config changed - restarting loki to reload it"
+              docker compose restart loki
+            fi
+            if [ -z "$PREV_SHA" ] || ! git diff --quiet "$PREV_SHA" "$DEPLOY_SHA" -- monitoring/fluent-bit; then
+              echo "Log collector config changed - restarting log-collector to reload it"
+              docker compose restart log-collector
+            fi
+
             # Every service runs, each healthcheck passes and the server has
             # SERVER_NODES nodes. Exit 3: the application is healthy and the
             # monitoring stays unhealthy after one restart. The release is then
@@ -292,7 +303,7 @@ jobs:
                 | xargs -r docker rmi || true
               docker image prune -f
               if [ "$HEALTH" -eq 3 ]; then
-                echo "ERROR: app deployed, monitoring unhealthy - check grafana and prometheus with: docker compose logs grafana prometheus" >&2
+                echo "ERROR: app deployed, monitoring unhealthy - check the monitoring with: docker compose logs grafana prometheus loki log-collector" >&2
                 exit 1
               fi
               exit 0

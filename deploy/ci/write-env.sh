@@ -68,4 +68,5 @@ printf '%s\n' \
   'DATA_REGION=intl' \
   'REDIS_URL=redis://127.0.0.1:16379' \
   'POOL_REDIS_URL=redis://127.0.0.1:16379/0' \
-  'POOL_BALANCER_URL=http://127.0.0.1:18080' >"$out/test.env"
+  'POOL_BALANCER_URL=http://127.0.0.1:18080' \
+  'POOL_LOKI_URL=http://127.0.0.1:13100' >"$out/test.env"

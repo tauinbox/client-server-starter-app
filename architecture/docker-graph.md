@@ -21,6 +21,8 @@ flowchart LR
     svc_client["client<br/>${CLIENT_IMAGE:-nexus-client:latest}<br/>listens 8080"]
     svc_prometheus["prometheus<br/>prom/prometheus:v3.12.0<br/>listens 9090"]
     svc_grafana["grafana<br/>grafana/grafana:13.0.1<br/>listens 3000"]
+    svc_loki["loki<br/>grafana/loki:3.7.11"]
+    svc_log_collector["log-collector<br/>fluent/fluent-bit:5.2.1<br/>listens 24224"]
   end
   net_mail <-->|"network mail, no alias"| svc_server
   net_proxy <-->|"network proxy, alias nexus-intl-server"| svc_server
@@ -28,13 +30,19 @@ flowchart LR
   net_proxy <-->|"network proxy, alias nexus-intl-client"| svc_client
   host_127_0_0_1["Host 127.0.0.1"]
   host_127_0_0_1 -->|"${CLIENT_HOST_PORT:-4200} to 8080"| svc_client
+  net_logs <-->|"network logs, no alias"| svc_grafana
   net_proxy <-->|"network proxy, no alias"| svc_grafana
   host_127_0_0_1["Host 127.0.0.1"]
   host_127_0_0_1 -->|"${GRAFANA_HOST_PORT:-3001} to 3000"| svc_grafana
+  net_logs <-->|"network logs, no alias"| svc_loki
+  net_logs <-->|"network logs, no alias"| svc_log_collector
+  host_127_0_0_1["Host 127.0.0.1"]
+  host_127_0_0_1 -->|"${LOG_FORWARD_PORT:-24224} to 24224"| svc_log_collector
   svc_server -->|"DB_HOST=db"| svc_db
   svc_server -->|"REDIS_URL=redis://redis:6379"| svc_redis
   svc_server -->|"SMTP_HOST=mail"| svc_mail
   svc_client -->|"nginx upstream backend: /api/"| svc_server
+  svc_grafana -->|"datasource Loki: http://loki:3100"| svc_loki
   svc_grafana -->|"datasource Prometheus: http://prometheus:9090"| svc_prometheus
   recv_ops_webhook["Alert receiver ops-webhook (webhook)<br/>$ALERT_WEBHOOK_URL"]
   svc_grafana -->|"alert notification"| recv_ops_webhook
@@ -75,6 +83,8 @@ flowchart TB
   svc_client["client"]
   svc_prometheus["prometheus"]
   svc_grafana["grafana"]
+  svc_loki["loki"]
+  svc_log_collector["log-collector"]
   vol_postgres_data_18[("volume postgres_data_18<br/>external: nexus_postgres_data_18")]
   svc_db -->|"/var/lib/postgresql/data"| vol_postgres_data_18
   svc_server -.->|"starts after: healthy"| svc_db
@@ -93,6 +103,13 @@ flowchart TB
   svc_grafana -->|"/var/lib/grafana"| vol_grafana_data
   bind___monitoring_grafana_provisioning[/"repo file monitoring/grafana/provisioning"/]
   bind___monitoring_grafana_provisioning -->|"bind /etc/grafana/provisioning (ro)"| svc_grafana
+  bind___monitoring_loki_loki_yaml[/"repo file monitoring/loki/loki.yaml"/]
+  bind___monitoring_loki_loki_yaml -->|"bind /etc/loki/loki.yaml (ro)"| svc_loki
+  vol_loki_data[("volume loki_data<br/>created by compose")]
+  svc_loki -->|"/loki"| vol_loki_data
+  svc_log_collector -.->|"starts after: started"| svc_loki
+  bind___monitoring_fluent_bit_fluent_bit_yaml[/"repo file monitoring/fluent-bit/fluent-bit.yaml"/]
+  bind___monitoring_fluent_bit_fluent_bit_yaml -->|"bind /fluent-bit/etc/nexus.yaml (ro)"| svc_log_collector
 ```
 
 ## Production: services
@@ -105,7 +122,9 @@ flowchart TB
 | `mail` | `boky/postfix:5.2.1-alpine` |  |  | mail |  | 64m | drop ALL; add CHOWN DAC_OVERRIDE FOWNER SETGID SETUID NET_BIND_SERVICE; no-new-privileges:true | unless-stopped |
 | `client` | `${CLIENT_IMAGE:-nexus-client:latest}` | `client/Dockerfile` | 127.0.0.1:${CLIENT_HOST_PORT:-4200} to 8080 | default, proxy | GET / | 64m | drop ALL; no-new-privileges:true | unless-stopped |
 | `prometheus` | `prom/prometheus:v3.12.0` |  |  | default | GET /-/healthy | 192m | drop ALL; no-new-privileges:true | unless-stopped |
-| `grafana` | `grafana/grafana:13.0.1` |  | 127.0.0.1:${GRAFANA_HOST_PORT:-3001} to 3000 | default, proxy | GET /api/health | 384m, reserve 192m | drop ALL; no-new-privileges:true | unless-stopped |
+| `grafana` | `grafana/grafana:13.0.1` |  | 127.0.0.1:${GRAFANA_HOST_PORT:-3001} to 3000 | default, logs, proxy | GET /api/health | 384m, reserve 192m | drop ALL; no-new-privileges:true | unless-stopped |
+| `loki` | `grafana/loki:3.7.11` |  |  | logs |  | 160m | drop ALL; no-new-privileges:true | unless-stopped |
+| `log-collector` | `fluent/fluent-bit:5.2.1` |  | 127.0.0.1:${LOG_FORWARD_PORT:-24224} to 24224 | logs |  | 32m | drop ALL; no-new-privileges:true | unless-stopped |
 
 ## Production: names of each cell
 
@@ -121,6 +140,7 @@ The names that `CELL` changes. `scripts/cell.sh` runs a cell other than `intl` w
 | `DATA_REGION` of `server` | `intl` | `ru` |
 | `SMTP_REGION` of `server` | `intl` | `ru` |
 | Alias of `client` on `proxy` | `nexus-intl-client` | `nexus-ru-client` |
+| `POOL` of `log-collector` | `intl` | `ru` |
 
 ## Image build
 
@@ -211,7 +231,7 @@ flowchart LR
 
 | File | Patterns |
 |---|---|
-| `.dockerignore` | `.git` `.gitignore` `.github` `doc/` `mock-server/` `.editorconfig` `**/node_modules` `server/dist` `client/dist` `shared/dist` `server/coverage` `client/coverage` `server/.nyc_output` `client/.angular` `client/out-tsc` `client/tmp` `client/bazel-out` `client/typings` `client/connect.lock` `client/test-results` `client/playwright-report` `client/src/environments/version.ts` `client/.husky/_` `**/.sass-cache` `**/.playwright-report` `**/*.log*` `**/logs` `**/.env` `**/.env.local` `**/.env.development` `**/*.pem` `**/*.key` `**/*.p12` `**/.idea` `**/.vscode` `**/.history` `**/.run` `**/.project` `**/.classpath` `**/.c9` `**/*.launch` `**/.settings` `**/*.sublime-workspace` `**/.DS_Store` `**/Thumbs.db` `**/*.png` |
+| `.dockerignore` | `.git` `.gitignore` `.github` `doc/` `mock-server/` `.editorconfig` `**/node_modules` `server/dist` `client/dist` `shared/dist` `server/coverage` `client/coverage` `server/.nyc_output` `client/.angular` `client/out-tsc` `client/tmp` `client/bazel-out` `client/typings` `client/connect.lock` `client/test-results` `client/playwright-report` `client/src/environments/version.ts` `client/.husky/_` `**/.sass-cache` `**/.playwright-report` `server/test` `client/e2e` `**/*.spec.ts` `**/*.log*` `**/logs` `**/.env` `**/.env.local` `**/.env.development` `**/*.pem` `**/*.key` `**/*.p12` `**/.idea` `**/.vscode` `**/.history` `**/.run` `**/.project` `**/.classpath` `**/.c9` `**/*.launch` `**/.settings` `**/*.sublime-workspace` `**/.DS_Store` `**/Thumbs.db` `**/*.png` |
 
 ## Delivery
 
@@ -363,6 +383,10 @@ if [ -z "$PREV_SHA" ] || ! git diff --quiet "$PREV_SHA" "$DEPLOY_SHA" -- monitor
   docker compose restart grafana
 if [ -z "$PREV_SHA" ] || ! git diff --quiet "$PREV_SHA" "$DEPLOY_SHA" -- monitoring/prometheus.yml; then
   docker compose restart prometheus
+if [ -z "$PREV_SHA" ] || ! git diff --quiet "$PREV_SHA" "$DEPLOY_SHA" -- monitoring/loki; then
+  docker compose restart loki
+if [ -z "$PREV_SHA" ] || ! git diff --quiet "$PREV_SHA" "$DEPLOY_SHA" -- monitoring/fluent-bit; then
+  docker compose restart log-collector
 if [ "$POOL_UP" -eq 0 ]; then
   bash scripts/pool.sh health || HEALTH=$?
 if [ "$HEALTH" -eq 0 ] || [ "$HEALTH" -eq 3 ]; then

@@ -31,6 +31,13 @@ client/.husky/_
 **/.sass-cache
 **/.playwright-report
 
+# Tests. No image build reads them (server/tsconfig.build.json excludes them,
+# and the client app compiles from src/main.ts), so a change of a test alone
+# keeps the build cache of each image.
+server/test
+client/e2e
+**/*.spec.ts
+
 # Logs
 **/*.log*
 **/logs

@@ -264,7 +264,7 @@ jobs:
               echo "${VERSION}" > .deployed-sha
               docker image prune -f
               if [ "$HEALTH" -eq 3 ]; then
-                echo "ERROR: app rolled back, monitoring unhealthy - check: docker compose logs grafana prometheus" >&2
+                echo "ERROR: app rolled back, monitoring unhealthy - check: docker compose logs grafana prometheus loki log-collector" >&2
                 exit 1
               fi
               exit 0

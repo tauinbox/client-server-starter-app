@@ -1226,8 +1226,8 @@ docker-compose up -d
 
 ### Host Docker daemon
 
-Configure a Docker Hub pull mirror on the deployment host. The redis, db, prometheus and grafana
-images come from Docker Hub, and an anonymous Docker Hub pull can fail with `429 Too Many Requests`.
+Configure a Docker Hub pull mirror on the deployment host. The redis, db, prometheus, grafana, loki
+and log-collector images come from Docker Hub, and an anonymous Docker Hub pull can fail with `429 Too Many Requests`.
 Add this key to `/etc/docker/daemon.json` and keep the other keys:
 
 ```json
@@ -1297,6 +1297,7 @@ the region:
 | Proxy aliases | `nexus-intl-server`, `-client` | `nexus-ru-server`, `-client` |
 | Client loopback port | 4200 | `CLIENT_HOST_PORT` |
 | Grafana loopback port | 3001 | `GRAFANA_HOST_PORT` |
+| Log collector loopback port | 24224 | `LOG_FORWARD_PORT` (required; `scripts/cell.sh` refuses 24224) |
 | `DATA_REGION` of the server | `intl` | `ru` |
 
 Never rename the volume of a running cell: a new name starts an empty database. The database volume
@@ -1597,7 +1598,9 @@ the steady-state value. Thus they hold on each host that runs the stack.
 | db | 256m | 96m |
 | grafana | 384m | 192m |
 | prometheus | 192m | - |
+| loki | 160m | - |
 | redis | 96m | - |
+| log-collector | 32m | - |
 | mail | 64m | - |
 | client | 64m | - |
 
@@ -1614,8 +1617,11 @@ images keep only the minimal capabilities for that drop. `redis` keeps `SETUID` 
 keeps `CHOWN`, `DAC_OVERRIDE`, `FOWNER`, `SETGID` and `SETUID`, for initdb, for chown and for the
 privilege drop.
 
-`server`, `client`, `prometheus` and `grafana` already run as a non-root user on a high port. They
-need no capability.
+`server`, `client`, `prometheus`, `grafana` and `loki` already run as a non-root user on a high port.
+`log-collector` runs as `65534` (`nobody`). They need no capability.
+
+`loki` and `log-collector` have no shell and no HTTP client in their images, so they have no
+`healthcheck`; `scripts/pool.sh health` requires them to run, and counts them as monitoring.
 
 Each service also declares a `healthcheck`. Thus `restart: unless-stopped` recovers a container that
 runs but does not answer, and not only a container that stopped. `prometheus` uses `/-/healthy` and
@@ -1653,6 +1659,32 @@ ssh -L 3001:127.0.0.1:3001 <user>@<host>
 
 Then open http://localhost:3001 on your machine. Do not add a reverse-proxy route to Grafana.
 
+#### Logs of the pool
+
+The Docker daemon sends the stdout of each server node to `log-collector` (Fluent Bit) through the
+`fluentd` log driver of the `server` service, on `127.0.0.1:${LOG_FORWARD_PORT:-24224}` of the host.
+Each cell on one host needs its own `LOG_FORWARD_PORT`. The collector writes the lines into `loki`,
+the log store of the pool, which keeps them for 14 days (the period of the privacy policy: the lines
+hold the client IP address and user agent). `docker logs` still shows each node, from the local copy
+of the daemon. The driver connects in the background, so a collector that is down does not stop a
+node from starting or stopping; the lines of that time stay in `docker logs` only.
+
+The collector has no Docker socket and no host path, so it cannot read the env of a container or
+the logs of another project on the host. `loki`, `log-collector` and `grafana` share the compose
+network `logs`, and `loki` is on no other network, so the server and the client cannot read, forge
+or flood the lines. Loki refuses its deletion API (`deletion_mode: disabled`): a line stays until
+the 14 days end. Each stored line is the JSON line of the server, with the
+labels `pool` and `service` and the node (container name) as structured metadata.
+
+To find one request in Grafana (Explore, data source Loki):
+
+```
+{service="server"} |= "<X-Request-Id>"
+```
+
+The `node` field of the result names the node that served it. `| json` gives the fields of the line,
+for example `{service="server"} | json | level >= 40` for the warnings and errors of every node.
+
 ### Deploy pipeline
 
 `.github/workflows/deploy.yml` starts manually (`workflow_dispatch`) or on a push to `master`. It
@@ -1671,7 +1703,8 @@ the host recorded. The bound gives the decision back to the deploy script.
 Grafana reads `monitoring/grafana/provisioning/` at startup only, and that directory is a bind mount.
 Thus `docker compose up -d` does not apply a changed alert rule, datasource or contact point. The
 deploy compares the directory against the commit of the last successful deploy, and it restarts the
-Grafana container only when a file in it changed.
+Grafana container only when a file in it changed. It does the same for `monitoring/prometheus.yml`
+(Prometheus), `monitoring/loki/` (Loki) and `monitoring/fluent-bit/` (the log collector).
 
 `.github/workflows/rebuild.yml` is a weekly rebuild on Sunday at 03:00 UTC. It collects the OS
 security patches. It rebuilds the images with `no-cache`, scans them and deploys them. It also
@@ -2145,7 +2178,7 @@ activates the git hooks through the `prepare` script.
 | Type | Tool | Scope | Status |
 |------|------|-------|--------|
 | Server unit tests | Jest | A `*.spec.ts` file beside its source file | 3589 tests pass |
-| Server E2E tests | Jest | A separate configuration in `test/` | 1159 tests. The database settings and the mail settings come from the environment first, and from `.env` for the rest. The mail suite skips until `SMTP_HOST` points at a sink, the Redis suites skip without `REDIS_URL`, and the full-Redis suite skips without `REDIS_FULL_URL`. With Postgres and a mail sink and no Redis (the main CI run), 1080 pass and 79 skip. CI then runs the Redis suites and the mail suite with Redis: 63 pass and none skip. The CI job `Server – Region topology` runs `region-topology.e2e-spec.ts` alone: 40 pass. The CI job `Pool – two nodes` runs `two-node.e2e-spec.ts` through Caddy against two compose nodes: 3 pass. `production-boot.e2e-spec.ts` (main run), `two-node.e2e-spec.ts` (Redis run) and `region-topology.e2e-spec.ts` start processes of the built server, so `npm run build` comes first. `region-topology.e2e-spec.ts` creates its own databases and starts one pool of two nodes for each region. It skips without `E2E_SETTINGS_PORT`, the second Postgres of the settings primary, and without `SMTP_HOST` |
+| Server E2E tests | Jest | A separate configuration in `test/` | 1159 tests. The database settings and the mail settings come from the environment first, and from `.env` for the rest. The mail suite skips until `SMTP_HOST` points at a sink, the Redis suites skip without `REDIS_URL`, and the full-Redis suite skips without `REDIS_FULL_URL`. With Postgres and a mail sink and no Redis (the main CI run), 1080 pass and 79 skip. CI then runs the Redis suites and the mail suite with Redis: 63 pass and none skip. The CI job `Server – Region topology` runs `region-topology.e2e-spec.ts` alone: 40 pass. The CI job `Pool – two nodes` runs `two-node.e2e-spec.ts` through Caddy against two compose nodes, with the log collector and Loki of the pool: 4 pass. `production-boot.e2e-spec.ts` (main run), `two-node.e2e-spec.ts` (Redis run) and `region-topology.e2e-spec.ts` start processes of the built server, so `npm run build` comes first. `region-topology.e2e-spec.ts` creates its own databases and starts one pool of two nodes for each region. It skips without `E2E_SETTINGS_PORT`, the second Postgres of the settings primary, and without `SMTP_HOST` |
 | Client unit tests | Vitest | A `*.spec.ts` file beside its source file. The runner options are in `client/vitest-base.config.mjs` | 1929 tests pass |
 | Client E2E tests | Playwright | The `e2e/` directory. It uses the mock-server with 4 parallel workers | 380 tests |
 | Mock server | Express | The `mock-server/` directory. It gives a full API simulation with RBAC support. The parity specs in `src/__tests__/` assert that its answers agree with the server | 1553 tests pass |

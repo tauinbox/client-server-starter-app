@@ -93,6 +93,11 @@ check_cell() {
   port="$(env_value CLIENT_HOST_PORT "$env_file")"
   [[ "$port" =~ ^[0-9]+$ ]] || die "$env_file must set CLIENT_HOST_PORT"
   [ "$port" != 4200 ] || die "$env_file: CLIENT_HOST_PORT 4200 belongs to the intl cell"
+  # With the port of the intl cell, the daemon would send the log lines of
+  # this cell to the log store of intl, in another country (MR-01).
+  port="$(env_value LOG_FORWARD_PORT "$env_file")"
+  [[ "$port" =~ ^[0-9]+$ ]] || die "$env_file must set LOG_FORWARD_PORT"
+  [ "$port" != 24224 ] || die "$env_file: LOG_FORWARD_PORT 24224 belongs to the intl cell"
   for key in DB_NAME DB_USER DB_PASSWORD GRAFANA_ADMIN_PASSWORD; do
     [ -n "$(env_value "$key" "$env_file")" ] || die "$env_file must set $key"
   done
@@ -337,7 +342,7 @@ self_test() {
   good_ru() {
     mkdir -p "$root/cells/ru/server"
     : > "$root/cells/ru/server/.env"
-    printf '%s\n' 'CELL="ru"' CLIENT_HOST_PORT=4201 DB_NAME=nexus DB_USER=nexus \
+    printf '%s\n' 'CELL="ru"' CLIENT_HOST_PORT=4201 LOG_FORWARD_PORT=24225 DB_NAME=nexus DB_USER=nexus \
       DB_PASSWORD=secret GRAFANA_ADMIN_PASSWORD=secret > "$root/cells/ru/.env"
   }
 
@@ -373,6 +378,12 @@ self_test() {
   good_ru
   sed -i 's/^CLIENT_HOST_PORT=.*/CLIENT_HOST_PORT=4200/' "$root/cells/ru/.env"
   expect refuse "ru env file with the intl port" check_cell ru "$root"
+  good_ru
+  sed -i 's/^LOG_FORWARD_PORT=.*/LOG_FORWARD_PORT=24224/' "$root/cells/ru/.env"
+  expect refuse "ru env file with the intl log port" check_cell ru "$root"
+  good_ru
+  sed -i '/^LOG_FORWARD_PORT=/d' "$root/cells/ru/.env"
+  expect refuse "ru env file with no log port" check_cell ru "$root"
   good_ru
   sed -i 's/^DB_PASSWORD=.*/DB_PASSWORD=/' "$root/cells/ru/.env"
   expect refuse "ru env file with an empty DB_PASSWORD" check_cell ru "$root"

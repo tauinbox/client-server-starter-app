@@ -34,13 +34,13 @@ export const LEGAL_DOCUMENTS: Record<
 > = {
   ru: {
     terms: { version: '2026-11-14', status: 'draft' },
-    privacy: { version: '2026-11-14', status: 'draft' },
+    privacy: { version: '2026-12-05', status: 'draft' },
     refund: { version: '2026-11-14', status: 'draft' },
     contacts: { version: '2026-11-14', status: 'draft' }
   },
   intl: {
     terms: { version: '2026-11-14', status: 'draft' },
-    privacy: { version: '2026-11-14', status: 'draft' },
+    privacy: { version: '2026-12-05', status: 'draft' },
     refund: { version: '2026-11-14', status: 'draft' },
     contacts: { version: '2026-11-14', status: 'draft' }
   }

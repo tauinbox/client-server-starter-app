@@ -1,0 +1,64 @@
+# The log store of one pool (doc/architecture.md 12.8, MR-26). One process,
+# chunks and index on the volume `loki_data`. It is only on the network `logs`
+# of the pool, with Grafana, which reads it, and log-collector, which writes to
+# it; the server, the client and the databases do not reach it.
+auth_enabled: false
+
+server:
+  http_listen_port: 3100
+  grpc_listen_port: 9096
+  log_level: warn
+
+common:
+  instance_addr: 127.0.0.1
+  path_prefix: /loki
+  storage:
+    filesystem:
+      chunks_directory: /loki/chunks
+      rules_directory: /loki/rules
+  replication_factor: 1
+  ring:
+    kvstore:
+      store: inmemory
+
+schema_config:
+  configs:
+    - from: 2026-12-01
+      store: tsdb
+      object_store: filesystem
+      schema: v13
+      index:
+        prefix: index_
+        # Retention needs a period of 24h.
+        period: 24h
+
+limits_config:
+  # The privacy policy states 14 days for the technical logs: the lines hold
+  # the IP address and the user agent of the client.
+  retention_period: 336h
+  allow_structured_metadata: true
+  # No caller deletes a line before the end of the retention period.
+  deletion_mode: disabled
+
+compactor:
+  working_directory: /loki/compactor
+  retention_enabled: true
+  delete_request_store: filesystem
+
+# With no Memcached or Redis, Loki makes an in-process cache of 100 MB for
+# each of these two, which a cap of 192m cannot hold.
+chunk_store_config:
+  chunk_cache_config:
+    embedded_cache:
+      enabled: true
+      max_size_mb: 16
+
+query_range:
+  results_cache:
+    cache:
+      embedded_cache:
+        enabled: true
+        max_size_mb: 16
+
+analytics:
+  reporting_enabled: false
