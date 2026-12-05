@@ -130,7 +130,7 @@
       },
       "targets": [
         {
-          "expr": "sse_connections_active",
+          "expr": "sum(sse_connections_active)",
           "legendFormat": "SSE",
           "refId": "A"
         }
@@ -165,8 +165,8 @@
       },
       "targets": [
         {
-          "expr": "nodejs_heap_size_used_bytes / nodejs_heap_size_limit_bytes * 100",
-          "legendFormat": "Heap %",
+          "expr": "max(nodejs_heap_size_used_bytes / nodejs_heap_size_limit_bytes * 100)",
+          "legendFormat": "Heap % (highest node)",
           "refId": "A"
         }
       ],
@@ -199,8 +199,8 @@
       },
       "targets": [
         {
-          "expr": "clamp_min(nodejs_eventloop_lag_p99_seconds - 0.01, 0) * 1000",
-          "legendFormat": "p99 lag",
+          "expr": "max(clamp_min(nodejs_eventloop_lag_p99_seconds - 0.01, 0)) * 1000",
+          "legendFormat": "p99 lag (highest node)",
           "refId": "A"
         }
       ],
@@ -427,7 +427,7 @@
       "options": { "legend": { "displayMode": "list", "placement": "bottom" } },
       "targets": [
         {
-          "expr": "sse_connections_active",
+          "expr": "sum(sse_connections_active)",
           "legendFormat": "Active connections",
           "refId": "A"
         }
@@ -458,17 +458,17 @@
       "targets": [
         {
           "expr": "nodejs_heap_size_used_bytes",
-          "legendFormat": "heap used",
+          "legendFormat": "heap used {{instance}}",
           "refId": "A"
         },
         {
           "expr": "nodejs_heap_size_total_bytes",
-          "legendFormat": "heap committed",
+          "legendFormat": "heap committed {{instance}}",
           "refId": "B"
         },
         {
           "expr": "nodejs_heap_size_limit_bytes",
-          "legendFormat": "heap ceiling",
+          "legendFormat": "heap ceiling {{instance}}",
           "refId": "C"
         }
       ],
@@ -493,7 +493,7 @@
       "targets": [
         {
           "expr": "rate(process_cpu_seconds_total[1m]) * 100",
-          "legendFormat": "CPU %",
+          "legendFormat": "CPU % {{instance}}",
           "refId": "A"
         }
       ],
@@ -518,22 +518,22 @@
       "targets": [
         {
           "expr": "clamp_min(nodejs_eventloop_lag_p50_seconds - 0.01, 0) * 1000",
-          "legendFormat": "p50",
+          "legendFormat": "p50 {{instance}}",
           "refId": "A"
         },
         {
           "expr": "clamp_min(nodejs_eventloop_lag_p90_seconds - 0.01, 0) * 1000",
-          "legendFormat": "p90",
+          "legendFormat": "p90 {{instance}}",
           "refId": "B"
         },
         {
           "expr": "clamp_min(nodejs_eventloop_lag_p99_seconds - 0.01, 0) * 1000",
-          "legendFormat": "p99",
+          "legendFormat": "p99 {{instance}}",
           "refId": "C"
         },
         {
           "expr": "clamp_min(nodejs_eventloop_lag_max_seconds - 0.01, 0) * 1000",
-          "legendFormat": "max",
+          "legendFormat": "max {{instance}}",
           "refId": "D"
         }
       ],
@@ -639,22 +639,22 @@
       "targets": [
         {
           "expr": "cgroup_memory_bytes{kind=\"working_set\"}",
-          "legendFormat": "container working set",
+          "legendFormat": "container working set {{instance}}",
           "refId": "A"
         },
         {
           "expr": "cgroup_memory_bytes{kind=\"limit\"}",
-          "legendFormat": "container limit",
+          "legendFormat": "container limit {{instance}}",
           "refId": "B"
         },
         {
           "expr": "process_resident_memory_bytes",
-          "legendFormat": "RSS (process)",
+          "legendFormat": "RSS (process) {{instance}}",
           "refId": "C"
         },
         {
           "expr": "nodejs_heap_size_used_bytes",
-          "legendFormat": "heap used",
+          "legendFormat": "heap used {{instance}}",
           "refId": "D"
         }
       ],
@@ -714,8 +714,8 @@
       },
       "targets": [
         {
-          "expr": "time() - process_start_time_seconds",
-          "legendFormat": "uptime",
+          "expr": "min(time() - process_start_time_seconds)",
+          "legendFormat": "uptime (newest node)",
           "refId": "A"
         }
       ],
@@ -741,7 +741,7 @@
       },
       "targets": [
         {
-          "expr": "nodejs_active_handles_total",
+          "expr": "sum(nodejs_active_handles_total)",
           "legendFormat": "handles",
           "refId": "A"
         }
@@ -768,7 +768,7 @@
       },
       "targets": [
         {
-          "expr": "nodejs_active_requests_total",
+          "expr": "sum(nodejs_active_requests_total)",
           "legendFormat": "requests",
           "refId": "A"
         }
@@ -802,7 +802,7 @@
       },
       "targets": [
         {
-          "expr": "mail_queue_jobs",
+          "expr": "max by (state) (mail_queue_jobs)",
           "legendFormat": "{{state}}",
           "refId": "A"
         }
@@ -897,7 +897,7 @@
       },
       "targets": [
         {
-          "expr": "db_pool_connections",
+          "expr": "sum by (pool, state) (db_pool_connections)",
           "legendFormat": "{{pool}} {{state}}",
           "refId": "A"
         }

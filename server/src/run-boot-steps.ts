@@ -1,6 +1,7 @@
 import * as dotenv from 'dotenv';
 import type { DataRegion } from '@app/shared/constants';
 import { seedAdmin } from './seed-admin';
+import { assertConnectionBudget } from './connection-budget';
 import {
   POOL_LOCK_KEYS,
   runSerializedInPool
@@ -34,8 +35,10 @@ dotenv.config();
  */
 export async function runBootSteps(
   sources: MigrationSources,
-  region: DataRegion
+  region: DataRegion,
+  env: Readonly<Record<string, string | undefined>> = process.env
 ): Promise<void> {
+  await assertConnectionBudget(sources, env);
   await runSerializedInPool(
     sources.regional,
     POOL_LOCK_KEYS.bootSteps,

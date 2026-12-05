@@ -113,25 +113,62 @@ tests:
         alertname: nexus-billing-catalog-watch-stopped
         exp_alerts: []
 
-  - name: server down fires after 5 min of failed scrapes
+  - name: server down fires after 5 min with no node that answers
     interval: 1m
     input_series:
-      - series: 'up{job="nestjs-server"}'
+      - series: 'up{job="nestjs-server", instance="10.0.0.2:3000"}'
+        values: '0x10'
+      - series: 'up{job="nestjs-server", instance="10.0.0.3:3000"}'
         values: '0x10'
     alert_rule_test:
       - eval_time: 8m
         alertname: nexus-server-down
         exp_alerts:
-          - exp_labels: { job: nestjs-server }
+          - exp_labels: {}
 
-  - name: server down stays quiet while scrapes succeed
+  - name: server down stays quiet while one node of two answers
     interval: 1m
     input_series:
-      - series: 'up{job="nestjs-server"}'
+      - series: 'up{job="nestjs-server", instance="10.0.0.2:3000"}'
         values: '1x10'
+      - series: 'up{job="nestjs-server", instance="10.0.0.3:3000"}'
+        values: '0x10'
     alert_rule_test:
       - eval_time: 8m
         alertname: nexus-server-down
+        exp_alerts: []
+
+  - name: node lost fires after 5 min with fewer nodes than expected
+    interval: 1m
+    input_series:
+      - series: 'up{job="nestjs-server", instance="10.0.0.2:3000"}'
+        values: '1x10'
+      - series: 'up{job="nestjs-server", instance="10.0.0.3:3000"}'
+        values: '0x10'
+      - series: 'server_nodes_expected{job="nestjs-server", instance="10.0.0.2:3000"}'
+        values: '2x10'
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: nexus-server-node-lost
+        exp_alerts:
+          - exp_labels: {}
+
+  - name: node lost stays quiet with every node and with the extra node of a roll
+    interval: 1m
+    input_series:
+      - series: 'up{job="nestjs-server", instance="10.0.0.2:3000"}'
+        values: '1x10'
+      - series: 'up{job="nestjs-server", instance="10.0.0.3:3000"}'
+        values: '1x10'
+      - series: 'up{job="nestjs-server", instance="10.0.0.4:3000"}'
+        values: '_x4 1x6'
+      - series: 'server_nodes_expected{job="nestjs-server", instance="10.0.0.2:3000"}'
+        values: '2x10'
+      - series: 'server_nodes_expected{job="nestjs-server", instance="10.0.0.3:3000"}'
+        values: '2x10'
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: nexus-server-node-lost
         exp_alerts: []
 
   - name: heap fires above 85 percent of its ceiling for 10 min

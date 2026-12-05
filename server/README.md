@@ -169,6 +169,7 @@ Copy `.env.example` to `.env`, and then configure it:
 | `DB_POOL_MAX` | `10` | Maximum number of PostgreSQL connections of one node, at least `2`. `splitPoolMax` (`src/data-sources.ts`) divides it between the regional pool and the settings pool: the settings pool takes a fifth, at least 1, so the sum does not grow |
 | `DB_POOL_IDLE_TIMEOUT` | `30000` | Milliseconds before the pool closes an idle connection |
 | `DB_POOL_CONNECTION_TIMEOUT` | `5000` | Milliseconds to wait for a connection before an error |
+| `SERVER_NODES` | `1` | The server nodes of the pool, the same value on each node; `docker-compose.yml` sets `deploy.replicas` from it. The boot steps refuse to start when `(SERVER_NODES + 1) * DB_POOL_MAX + 5` exceeds the connections that a database server allows (`assertConnectionBudget`, `src/connection-budget.ts`); the `+ 1` is the extra node of a rolling deploy. The gauge `server_nodes_expected` reports it, and the alert "Server node lost" compares it with the nodes that answer |
 | `CORS_ORIGINS` | - | Permitted origins, separated by commas, for example `https://app.example.com,https://admin.example.com`. Production rejects the value `*`. A pool whose region has an `apiSubdomain` permits the origin of `CLIENT_URL` only and refuses to start when this variable is set |
 | `TRUSTED_PROXIES` | - (local), `loopback,uniquelocal` (docker-compose) | The Express `trust proxy` setting. It is necessary behind a reverse proxy, thus `req.ip` gives the true client. Refer to [Deployment behind a reverse proxy](#deployment-behind-a-reverse-proxy). It accepts `loopback`, `linklocal`, `uniquelocal`, a list of IPs and CIDRs separated by commas, a hop count such as `1`, or `true`. The application has no built-in default, thus an empty value disables the setting. The `docker-compose.yml` file of the repository sets `loopback,uniquelocal` for a production deployment behind a host-local reverse proxy or a docker-bridge sidecar. To change it, export `TRUSTED_PROXIES` in the shell |
 | `PADDLE_API_KEY` | - | Paddle server API key. Use it with `PADDLE_WEBHOOK_SECRET`. The two values are necessary before Paddle counts as configured |
@@ -2545,7 +2546,8 @@ These are the counters and the histograms:
 | `http_server_errors_total` | counter | - | Each answer with a status of 500 or above. It has no label, so the series is 0 from startup and `increase()` sees the first server error, which a new route and status series of `http_requests_total` does not show |
 | `auth_events_total` | counter | `event`, one of `login_success`, `login_failure`, `token_refresh_success`, `token_refresh_failure`, `token_reuse_detected`, `logout`, `register` | The authentication events. Every refused sign-in records `login_failure`: a wrong password, a locked account, an unverified address and a refused provider sign-in. Every refused refresh records `token_refresh_failure`, except a reuse, which records `token_reuse_detected` |
 | `rbac_permission_denied_total` | counter | `action`, `subject`, `level`, one of `guard` or `instance` | The RBAC and ABAC denials. `level=guard` is a rejection from the `@Authorize` decorator. `level=instance` is an `ability.can(action, entity)` rejection after the server loaded the record |
-| `sse_connections_active` | gauge | - | The SSE notification streams that are open now |
+| `sse_connections_active` | gauge | - | The SSE notification streams that are open now on this node; the dashboard shows the sum of the nodes |
+| `server_nodes_expected` | gauge | - | `SERVER_NODES`, the nodes that the pool must run. Every node reports the same value, and the alert "Server node lost" compares its max with the count of the nodes that answer |
 | `mail_queue_jobs` | gauge | `state`, one of `waiting`, `active`, `delayed`, `failed` | The BullMQ mail queue by job state. `waiting` and `active` are the backlog, `delayed` holds a retry that waits for its backoff, and `failed` holds the last jobs (up to 50, `removeOnFail`) that failed every attempt. There is no `completed` state: the jobs set `removeOnComplete`. The metric stays absent when no queue is configured, that is when `REDIS_URL` is empty and `MailService` sends the mail in the process |
 | `mail_jobs_processed_total` | counter | `outcome`, one of `completed`, `retried` or `failed` | The mail jobs that the queue worker processed. BullMQ emits a failure for each failed attempt: an attempt that it retries counts as `retried`, and only a mail that failed its last attempt (not delivered) counts as `failed` |
 | `db_pool_connections` | gauge | `pool`, one of `regional`, `settings`; `state`, one of `total`, `idle`, `waiting` | The size of each PostgreSQL connection pool, by state. The metric reads the pg pool of the two `DataSource` objects (the default regional one and `settings`), which divide `DB_POOL_MAX`. It reads the counters after one `setImmediate`, so the query that a query gauge of the same scrape starts has its connection and is not counted as waiting; that query lowers `idle` by one while it runs. A `waiting` value above 0 for a long time means that the pool is exhausted and the requests are in a queue |
@@ -2576,9 +2578,11 @@ event-loop statistic without that subtraction.
 
 ### Scrape configuration
 
-The `monitoring/prometheus.yml` file of the project already targets `server:3000` at the `/metrics`
-path. The interval is 15 seconds, inside the Docker Compose network. A self-hosted Prometheus
-instance must add an equivalent scrape job.
+The `monitoring/prometheus.yml` file of the project finds the targets through DNS: each address of
+the name `server` (one for each node of the pool) is a target on port 3000, at the `/metrics` path.
+Prometheus reads the addresses again every 15 seconds, so a rolling deploy changes the targets
+without a restart. The scrape interval is 15 seconds, inside the Docker Compose network. A
+self-hosted Prometheus instance must add an equivalent scrape job with one target for each node.
 
 ### Permission-denied alert recipes
 
