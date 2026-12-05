@@ -1,0 +1,38 @@
+# The routes of one cell. The site block of the host Caddyfile imports this
+# file with the region of the cell:
+#
+#   import /etc/caddy/nexus/cell.caddy intl
+#
+# The proxy container mounts deploy/caddy/ of the cell checkout as a folder,
+# not as a file: git replaces a file on checkout, and a bind mount of a single
+# file keeps the old copy. The deploy reloads Caddy when this folder changes.
+
+handle /api/* {
+	reverse_proxy {
+		# One upstream for each server node of the pool. Compose gives each
+		# node the alias of the cell on the proxy network, and Docker DNS
+		# returns one A record for each running node. Caddy runs no active
+		# health check on dynamic upstreams, so a node that has stopped
+		# accepting is skipped by the retry below. scripts/pool.sh waits
+		# longer than `refresh` before it stops an old node.
+		dynamic a nexus-{args[0]}-server 3000 {
+			refresh 2s
+			dial_timeout 1s
+		}
+		lb_policy round_robin
+		# A request that finds a node closed (a rolling deploy) goes to the
+		# next node. Caddy repeats a request on another node only when the
+		# connection failed, or when a GET failed in its round trip, so a
+		# write that reached a node is not sent twice.
+		lb_try_duration 10s
+	}
+}
+
+handle /nexus {
+	redir * /nexus/ 308
+}
+
+handle /nexus/* {
+	uri strip_prefix /nexus
+	reverse_proxy nexus-{args[0]}-client:8080
+}

@@ -116,7 +116,7 @@ upsert DB_PASSWORD            "${DB_PASSWORD:-}"            "$ROOT_ENV"
 
 # Grafana reads the alert webhook from the compose environment, so it belongs in
 # root .env rather than server/.env. Persisting it there (instead of relying on
-# the workflow's exported variable) means a manual `docker compose up` on the
+# the workflow's exported variable) means a manual `scripts/pool.sh up` on the
 # host keeps the real contact point instead of the unroutable compose default.
 upsert ALERT_WEBHOOK_URL      "${ALERT_WEBHOOK_URL:-}"      "$ROOT_ENV"
 

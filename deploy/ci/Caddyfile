@@ -1,0 +1,13 @@
+# The balancer of the CI job "Pool – two nodes" (deploy/ci/compose.yml).
+{
+	auto_https off
+	# The test sends the client address of each case in X-Forwarded-For, so
+	# its rate limits are its own. The host proxy trusts no client header.
+	servers {
+		trusted_proxies static private_ranges
+	}
+}
+
+:80 {
+	import /etc/caddy/nexus/cell.caddy intl
+}

@@ -333,9 +333,9 @@ flowchart LR
 The conditions and the commands that change state, in the order of the script:
 
 ```text
-git checkout HEAD -- docker-compose.yml 2>/dev/null || true
+git checkout HEAD -- docker-compose.yml deploy/caddy 2>/dev/null || true
 git_authed_retry pull --ff-only
-git checkout "${DEPLOY_SHA}" -- docker-compose.yml
+git checkout "${DEPLOY_SHA}" -- docker-compose.yml deploy/caddy
 if [ -d "cells/$POOL_REGION" ]; then
 if [ "$HOST_REGION" != "$POOL_REGION" ]; then
   exit 1
@@ -345,19 +345,23 @@ if [ -z "${GRAFANA_ADMIN_PASSWORD:-}" ]; then
 if [ -z "${ALERT_WEBHOOK_URL:-}" ]; then
   exit 1
 bash scripts/sync-prod-env.sh
+if [ -z "$PREV_SHA" ] || ! git diff --quiet "$PREV_SHA" "$DEPLOY_SHA" -- deploy/caddy; then
+  if docker inspect "$PROXY_CONTAINER" > /dev/null 2>&1; then
+    docker exec "$PROXY_CONTAINER" caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile
+  else
 docker compose pull
-timeout 300 docker compose up -d --remove-orphans || echo "up -d did not return in 300s - continuing to the health check"
+bash scripts/pool.sh up || POOL_UP=$?
 if [ -z "$PREV_SHA" ] || ! git diff --quiet "$PREV_SHA" "$DEPLOY_SHA" -- monitoring/grafana/provisioning; then
   docker compose restart grafana
-if [ "$EXPECTED" -lt 1 ]; then EXPECTED=4; fi
-while [ $ELAPSED -lt $TIMEOUT ]; do
-  if docker compose ps --format '{{.Health}}' | grep -q 'unhealthy'; then
-  if [ "$HEALTHY" -ge "$EXPECTED" ]; then
-if [ "$HEALTHY" -ge "$EXPECTED" ]; then
+if [ "$POOL_UP" -eq 0 ]; then
+  bash scripts/pool.sh health || HEALTH=$?
+if [ "$HEALTH" -eq 0 ] || [ "$HEALTH" -eq 3 ]; then
   cp -f .deployed-sha .prev-deployed-sha 2>/dev/null || true
   echo "$DEPLOY_SHA" > .deployed-sha
   docker images --format '{{.Repository}}:{{.Tag}}' | grep -E '^ghcr\.io/[^/]+/nexus-(server|client):(sha-|pre-rebuild$)' | xargs -r docker rmi || true
   docker image prune -f
+  if [ "$HEALTH" -eq 3 ]; then
+    exit 1
   exit 0
 if [ -z "$PREV_SHA" ]; then
   docker compose down
@@ -369,12 +373,7 @@ docker tag "ghcr.io/${OWNER}/nexus-server:${ROLLBACK_TAG}" "ghcr.io/${OWNER}/nex
 docker tag "ghcr.io/${OWNER}/nexus-client:${ROLLBACK_TAG}" "ghcr.io/${OWNER}/nexus-client:latest"
 git_authed_retry fetch --quiet origin
 git checkout "${PREV_SHA}" -- docker-compose.yml
-docker compose down
-timeout 300 docker compose up -d || echo "up -d did not return in 300s - continuing to the health check"
-while [ $ELAPSED -lt $TIMEOUT ]; do
-  if docker compose ps --format '{{.Health}}' | grep -q 'unhealthy'; then
-  if [ "$ROLLBACK_HEALTHY" -ge "$EXPECTED" ]; then
-if [ "$ROLLBACK_HEALTHY" -ge "$EXPECTED" ]; then
+if bash scripts/pool.sh up && bash scripts/pool.sh health; then
 else
 exit 1
 ```

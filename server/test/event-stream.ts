@@ -11,17 +11,23 @@ export interface EventStream {
 }
 
 /**
- * Opens the notification stream of the server on `port` with an access token.
- * It rejects when the server refuses the stream.
+ * Opens the notification stream with an access token, on the server that
+ * listens on `target`: a port of 127.0.0.1, or the base URL of a host (a load
+ * balancer). It rejects when the server refuses the stream.
  */
 export function openEventStream(
-  port: number,
+  target: number | URL,
   token: string
 ): Promise<EventStream> {
+  const { hostname: host, port } =
+    typeof target === 'number'
+      ? { hostname: '127.0.0.1', port: String(target) }
+      : target;
+
   return new Promise((resolve, reject) => {
     const req = get(
       {
-        host: '127.0.0.1',
+        host,
         port,
         path: '/api/v1/notifications/stream',
         headers: { authorization: `Bearer ${token}` }

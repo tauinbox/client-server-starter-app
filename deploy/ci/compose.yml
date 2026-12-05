@@ -1,0 +1,46 @@
+# The CI job "Pool – two nodes" adds this file to docker-compose.yml through
+# COMPOSE_FILE (deploy/ci/write-env.sh writes it, with the env files outside
+# the checkout). No host uses it. The job runs the pool
+# with the real compose file and scripts/pool.sh, and puts Caddy with
+# deploy/caddy/cell.caddy in front of the server nodes, as the host proxy does.
+# The ports are on loopback for the test process on the runner only.
+services:
+  # Not needed for the server nodes, and the client image is not built here.
+  client:
+    profiles: [not-in-ci]
+  prometheus:
+    profiles: [not-in-ci]
+  grafana:
+    profiles: [not-in-ci]
+
+  db:
+    ports:
+      - "127.0.0.1:15432:5432"
+  redis:
+    ports:
+      - "127.0.0.1:16379:6379"
+  server:
+    env_file: !override
+      - ${POOL_SERVER_ENV:?run deploy/ci/write-env.sh and load its shell.env}
+    # A free port for each node, read with `docker compose port --index`.
+    ports:
+      - "127.0.0.1::3000"
+
+  balancer:
+    image: caddy:2.11.9-alpine
+    volumes:
+      - ./deploy/caddy:/etc/caddy/nexus:ro
+      - ./deploy/ci/Caddyfile:/etc/caddy/Caddyfile:ro
+    ports:
+      - "127.0.0.1:18080:80"
+    networks:
+      - proxy
+
+# Names of their own, so a run on a development machine never touches the
+# volume or the network of a real cell.
+networks:
+  proxy:
+    name: nexus-pool-ci-proxy
+volumes:
+  postgres_data_18:
+    name: nexus-pool-ci_postgres_data_18

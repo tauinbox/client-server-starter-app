@@ -138,6 +138,11 @@ jobs:
       - run: bash ../scripts/sync-prod-env.sh --self-test
       # The guard that stops a cell env file from composing another cell.
       - run: bash ../scripts/cell.sh --self-test
+      # The server nodes start and stop through scripts/pool.sh only: a bare
+      # compose command on the server stops every node at once.
+      - run: bash ../scripts/pool.sh --self-test
+      - run: node ../scripts/check-server-roll.mjs --self-test
+      - run: node ../scripts/check-server-roll.mjs
       # A person runs the check itself before a region opens.
       - run: node ../scripts/check-region-host.mjs --self-test
       # The deploy refuses a secret value of two pools with this script.
@@ -317,6 +322,105 @@ jobs:
             console.log(`Region topology e2e: ${r.numPassedTests} passed, ${r.numPendingTests} skipped`);
             if (r.numTotalTests === 0 || r.numPendingTests > 0) process.exit(1);
           ' "$RUNNER_TEMP/topology-e2e.json"
+
+  # Two server nodes of one pool, started by scripts/pool.sh from the real
+  # compose file, behind Caddy with the routes of deploy/caddy/cell.caddy, as
+  # on the host. The two-node cases run through the balancer; then both nodes
+  # are replaced under load, and any answer other than 200 fails the job.
+  pool-two-nodes:
+    name: Pool – two nodes
+    needs: [repo-checks]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            server/package-lock.json
+            client/package-lock.json
+            mock-server/package-lock.json
+
+      - run: npm ci --no-audit --fund=false
+        working-directory: server
+
+      - name: Build the server image
+        run: docker build -q -f server/Dockerfile -t nexus-server:ci .
+
+      # The external network and volume that deploy/ci/compose.yml names,
+      # removed first in case an earlier run on this machine left them.
+      - name: Start the pool
+        run: |
+          bash deploy/ci/write-env.sh "$RUNNER_TEMP/pool"
+          set -a; . "$RUNNER_TEMP/pool/shell.env"; set +a
+          docker compose down -t 5 2>/dev/null || true
+          docker network rm nexus-pool-ci-proxy 2>/dev/null || true
+          docker volume rm nexus-pool-ci_postgres_data_18 2>/dev/null || true
+          docker network create nexus-pool-ci-proxy
+          docker volume create nexus-pool-ci_postgres_data_18
+          bash scripts/pool.sh up
+          bash scripts/pool.sh health
+
+      - name: E2E – two nodes through the balancer
+        working-directory: server
+        run: |
+          set -a; . "$RUNNER_TEMP/pool/shell.env"; . "$RUNNER_TEMP/pool/test.env"; set +a
+          nodes=""
+          for i in 1 2; do
+            nodes="$nodes,http://$(cd .. && docker compose port --index "$i" server 3000)"
+          done
+          export POOL_NODE_URLS="${nodes#,}"
+          npm run test:e2e -- --testPathPatterns=two-node --json --outputFile="$RUNNER_TEMP/pool-e2e.json"
+          # A skip here means that the suite did not see the pool.
+          node -e '
+            const r = require(process.argv[1]);
+            console.log(`Pool e2e: ${r.numPassedTests} passed, ${r.numPendingTests} skipped`);
+            if (r.numTotalTests === 0 || r.numPendingTests > 0) process.exit(1);
+          ' "$RUNNER_TEMP/pool-e2e.json"
+
+      # A new image id makes both nodes stale. The load runs through the
+      # balancer for the whole roll.
+      - name: Roll both nodes under load
+        run: |
+          set -a; . "$RUNNER_TEMP/pool/shell.env"; set +a
+          old=$(docker compose ps -q server | sort)
+          printf 'FROM nexus-server:ci\nLABEL pool.roll=%s\n' "$(date +%s)" | docker build -q -t nexus-server:ci - > /dev/null
+          stop="$RUNNER_TEMP/pool/load.stop"
+          rm -f "$stop"
+          node scripts/pool-load.mjs http://127.0.0.1:18080/api/v1/config/region "$stop" > "$RUNNER_TEMP/pool/load.log" 2>&1 &
+          load=$!
+          sleep 3
+          roll=0
+          bash scripts/pool.sh roll || roll=$?
+          sleep 3
+          touch "$stop"
+          status=0
+          wait "$load" || status=$?
+          cat "$RUNNER_TEMP/pool/load.log"
+          [ "$roll" -eq 0 ] && [ "$status" -eq 0 ]
+          bash scripts/pool.sh health
+          new=$(docker compose ps -q server | sort)
+          if [ -n "$(comm -12 <(printf '%s\n' "$old") <(printf '%s\n' "$new"))" ]; then
+            echo "::error::a node of the old image still runs"
+            exit 1
+          fi
+
+      - name: Stop the pool
+        run: |
+          set -a; . "$RUNNER_TEMP/pool/shell.env"; set +a
+          docker compose down -t 5 -v
+          docker network rm nexus-pool-ci-proxy
+          docker volume rm nexus-pool-ci_postgres_data_18
+
+      - name: Pool logs
+        if: failure()
+        run: |
+          set -a; . "$RUNNER_TEMP/pool/shell.env"; set +a
+          docker compose logs --no-color --tail 200
 
   mock-server:
     name: Mock Server

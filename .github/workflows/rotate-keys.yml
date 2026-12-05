@@ -54,10 +54,10 @@ jobs:
     needs: target
     runs-on: ubuntu-latest
     environment: ${{ needs.target.outputs.region }}
-    # Same bound as the other VPS jobs - see the comment in deploy-pool.yml. This
-    # script is the lightest of the four (rewrite server/.env, recreate one
-    # container, 60 s of health checks), so 15 min is pure headroom.
-    timeout-minutes: 15
+    # Same bound as the other VPS jobs - see the comment in deploy-pool.yml. A
+    # roll replaces the nodes one at a time, and a failed roll rolls the old
+    # keys back the same way, so this job needs the bound of the deploy.
+    timeout-minutes: 25
     steps:
       - name: Compute JWT_MIN_IAT
         id: min-iat
@@ -89,6 +89,7 @@ jobs:
           # See deploy-pool.yml - this job hands the signing keys themselves over
           # the same connection.
           fingerprint: ${{ steps.ssh-client.outputs.fingerprint }}
+          command_timeout: 22m
           envs: POOL_REGION,JWT_PRIVATE_KEY,JWT_PUBLIC_KEY,JWT_MIN_IAT
           script: |
             set -euo pipefail
@@ -131,28 +132,22 @@ jobs:
 
             echo "${SERVER_ENV} updated - restarting server container..."
 
-            # Recreate only the server container so Docker re-reads its env_file
-            # (docker compose restart keeps the old environment; up -d recreates with the new one)
-            docker compose up -d server
+            # The new env file gives the server a new compose config hash, so
+            # each node is stale: the roll replaces them one at a time and
+            # waits until each new node is healthy (`docker compose restart`
+            # would keep the old environment).
+            if bash scripts/pool.sh roll; then
+              echo "Server nodes are healthy — key rotation complete"
+              rm -f "$SERVER_ENV.bak"
+              exit 0
+            fi
 
-            # Health check via HTTP endpoint
-            echo "Waiting for server to become healthy..."
-            TIMEOUT=60
-            ELAPSED=0
-            while [ $ELAPSED -lt $TIMEOUT ]; do
-              if docker compose exec server wget -qO- http://127.0.0.1:3000/api/health/ready > /dev/null 2>&1; then
-                echo "Server is healthy — key rotation complete"
-                rm -f "$SERVER_ENV.bak"
-                exit 0
-              fi
-              sleep 5
-              ELAPSED=$((ELAPSED + 5))
-            done
-
-            # Health check failed — restore backup and recreate container
-            echo "Health check failed - rolling back ${SERVER_ENV}"
+            # A new node did not become healthy and was removed; the old nodes
+            # still serve. Restore the env file, so the old nodes match the
+            # config again and a later roll keeps them.
+            echo "A new node is not healthy - rolling back ${SERVER_ENV}"
             mv "$SERVER_ENV.bak" "$SERVER_ENV"
-            docker compose up -d server
+            bash scripts/pool.sh roll || true
             echo "Rollback complete — investigate server logs"
             exit 1
         env:

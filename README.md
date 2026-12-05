@@ -1322,7 +1322,35 @@ The deploy workflows serve the pools of `.github/deploy-pools.json`, today intl.
 the proxy network. Each cell has its own proxy network, and a proxy that joins two of them and
 resolves `server` gets one of the two cells, and which one is not defined. Thus a Caddyfile that
 serves two cells must use `nexus-intl-server:3000` and `nexus-ru-server:3000`, never `server:3000`.
-The intl cell keeps the bare names, so the current Caddyfile works with one cell.
+
+**The routes of a cell are in the repository.** `deploy/caddy/cell.caddy` holds the `/api/*` and
+`/nexus/*` routes of one cell. It finds every server node of the cell by the DNS name
+`nexus-<region>-server` (refreshed every 2 s), sends the requests round robin, and sends a request
+again to another node when a node refuses the connection. The deploy checks the folder out at the
+deployed commit, and reloads Caddy when it changed. The host Caddy mounts the folder, not the file,
+because a file mount keeps the old file after `git checkout` replaces it:
+
+```yaml
+# /home/deploy/docker-compose.yml, service caddy
+volumes:
+  - /home/deploy/nexus/deploy/caddy:/etc/caddy/nexus:ro
+```
+
+```caddyfile
+# /home/deploy/Caddyfile, in the site block, in place of the nexus routes
+import /etc/caddy/nexus/cell.caddy intl
+```
+
+**Start and replace the server nodes with `scripts/pool.sh` only.** Compose has no rolling update:
+`docker compose up -d` recreates every changed node at the same time, and the pool serves no
+request until a new node is healthy. `pool.sh up` starts the other services, then rolls the nodes:
+it adds one node of the current image and configuration, waits until it is healthy and Caddy has
+read it, then stops one old node. `pool.sh roll` does the roll only, and `pool.sh health` is the
+deploy gate: exactly `SERVER_NODES` healthy nodes, and every other container healthy.
+`node scripts/check-server-roll.mjs` (CI, `Repo – Checks`) refuses a `docker compose up` in a
+workflow or a script, and a restart of the server nodes. The CI job `Pool – two nodes` starts two
+nodes behind Caddy with these routes, runs the two-node cases through Caddy, and replaces both nodes
+under load: an answer other than 200 fails the job.
 
 **Start a new region.** Do the steps in this order, and put the output of each check into the pull
 request that adds the region to the deploy list. The region is closed to new accounts until the last
@@ -1626,7 +1654,9 @@ builds the Docker images locally and scans them with Trivy for CRITICAL findings
 to GHCR only after the two scans pass. Then it deploys to each pool with health checks and an automatic
 rollback. Last, after a healthy deploy, it orphans the resources whose controller the build removed.
 
-Each `docker compose up -d` on the host has a bound of `timeout 300`. Compose waits without a limit
+The deploy starts the stack with `scripts/pool.sh up`, which rolls the server nodes one at a time
+(see "Start and replace the server nodes" above). Its `docker compose up -d` of the other services
+has a bound of `timeout 300`. Compose waits without a limit
 for a `depends_on` target that stays in `health: starting`, and such a wait consumed the whole SSH
 budget of two deploys on 2026-09-16. The health check, the rollback and the write of `.deployed-sha`
 all come after that command, thus an unbounded wait left production with a release that no file on
@@ -2104,7 +2134,7 @@ activates the git hooks through the `prepare` script.
 | Type | Tool | Scope | Status |
 |------|------|-------|--------|
 | Server unit tests | Jest | A `*.spec.ts` file beside its source file | 3589 tests pass |
-| Server E2E tests | Jest | A separate configuration in `test/` | 1159 tests. The database settings and the mail settings come from the environment first, and from `.env` for the rest. The mail suite skips until `SMTP_HOST` points at a sink, the Redis suites skip without `REDIS_URL`, and the full-Redis suite skips without `REDIS_FULL_URL`. With Postgres and a mail sink and no Redis (the main CI run), 1080 pass and 79 skip. CI then runs the Redis suites and the mail suite with Redis: 63 pass and none skip. The CI job `Server – Region topology` runs `region-topology.e2e-spec.ts` alone: 40 pass. `production-boot.e2e-spec.ts` (main run), `two-node.e2e-spec.ts` (Redis run) and `region-topology.e2e-spec.ts` start processes of the built server, so `npm run build` comes first. `region-topology.e2e-spec.ts` creates its own databases and starts one pool of two nodes for each region. It skips without `E2E_SETTINGS_PORT`, the second Postgres of the settings primary, and without `SMTP_HOST` |
+| Server E2E tests | Jest | A separate configuration in `test/` | 1159 tests. The database settings and the mail settings come from the environment first, and from `.env` for the rest. The mail suite skips until `SMTP_HOST` points at a sink, the Redis suites skip without `REDIS_URL`, and the full-Redis suite skips without `REDIS_FULL_URL`. With Postgres and a mail sink and no Redis (the main CI run), 1080 pass and 79 skip. CI then runs the Redis suites and the mail suite with Redis: 63 pass and none skip. The CI job `Server – Region topology` runs `region-topology.e2e-spec.ts` alone: 40 pass. The CI job `Pool – two nodes` runs `two-node.e2e-spec.ts` through Caddy against two compose nodes: 3 pass. `production-boot.e2e-spec.ts` (main run), `two-node.e2e-spec.ts` (Redis run) and `region-topology.e2e-spec.ts` start processes of the built server, so `npm run build` comes first. `region-topology.e2e-spec.ts` creates its own databases and starts one pool of two nodes for each region. It skips without `E2E_SETTINGS_PORT`, the second Postgres of the settings primary, and without `SMTP_HOST` |
 | Client unit tests | Vitest | A `*.spec.ts` file beside its source file. The runner options are in `client/vitest-base.config.mjs` | 1929 tests pass |
 | Client E2E tests | Playwright | The `e2e/` directory. It uses the mock-server with 4 parallel workers | 380 tests |
 | Mock server | Express | The `mock-server/` directory. It gives a full API simulation with RBAC support. The parity specs in `src/__tests__/` assert that its answers agree with the server | 1553 tests pass |

@@ -159,12 +159,15 @@ runWithRedis('server pushes across instances (e2e)', () => {
     if (first) {
       const dataSource = first.get(DataSource);
 
-      await settingsDataSourceOf(first)
-        .getRepository(Role)
-        .delete({ name: roleName });
+      // Users first: their membership rows go with them, before the log entry
+      // of the role delete exists. In the other order a pool apply of that
+      // entry deletes the same rows in another order and deadlocks.
       await dataSource
         .getRepository(User)
         .delete({ email: In(Object.values(emails)) });
+      await settingsDataSourceOf(first)
+        .getRepository(Role)
+        .delete({ name: roleName });
     }
 
     await first?.close();
