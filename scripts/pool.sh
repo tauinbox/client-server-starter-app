@@ -6,6 +6,7 @@
 #   scripts/pool.sh up        start every service but the server, then roll
 #   scripts/pool.sh roll      replace each stale server node, one at a time
 #   scripts/pool.sh health    wait until every container of the pool is healthy
+#   scripts/pool.sh host-mem  print the memory of the running containers that a roll counts
 #   scripts/pool.sh --self-test
 #
 # Run it in the folder of docker-compose.yml with the env of the pool loaded
@@ -25,6 +26,15 @@
 # A fresh node that does not become healthy is removed, and the stale nodes
 # keep serving: the script fails, and the caller rolls back. At the end the
 # pool has SERVER_NODES fresh nodes (compose `deploy.replicas` of `server`).
+#
+# Memory: before each add, the caps of every running container of the host
+# (other projects included) plus one node must fit in MemTotal. When they do
+# not and 2 or more nodes run, the roll stops the stale node first and then
+# adds the fresh one, so the pool serves on one node less for that step. With
+# one node, or with no stale node to stop, it fails. A container with no
+# memory cap counts at its current use, with a warning. POOL_MEM_TOTAL_KB
+# replaces MemTotal (CI forces the stop-first order with it, and reads the
+# sum that the roll counts with `host-mem`).
 #
 # health: exit 0 when every service runs, each container with a healthcheck
 # is healthy and the server has SERVER_NODES nodes. When only the monitoring
@@ -87,6 +97,80 @@ pool_verdict() {
   else
     echo ok
   fi
+}
+
+# roll_order TOTAL_KB CAPS_BYTES NODE_BYTES RUNNING_NODES
+# Prints add-first, stop-first or refuse.
+roll_order() {
+  local total_bytes=$(($1 * 1024))
+  if [ $(($2 + $3)) -le "$total_bytes" ]; then
+    echo add-first
+  elif [ "$4" -ge 2 ] && [ "$2" -le "$total_bytes" ]; then
+    echo stop-first
+  else
+    echo refuse
+  fi
+}
+
+mem_total_kb() {
+  if [ -n "${POOL_MEM_TOTAL_KB:-}" ]; then
+    echo "$POOL_MEM_TOTAL_KB"
+  else
+    awk '/^MemTotal:/ {print $2}' /proc/meminfo
+  fi
+}
+
+# usage_bytes "12.5MiB" - the bytes of one `docker stats` memory value.
+usage_bytes() {
+  awk -v v="$1" 'BEGIN {
+    n = v + 0; u = v; sub(/^[0-9.]+/, "", u)
+    m["B"] = 1; m["kB"] = 1000; m["KiB"] = 1024; m["MB"] = 1e6; m["MiB"] = 1048576
+    m["GB"] = 1e9; m["GiB"] = 1073741824
+    if (!(u in m)) exit 1
+    printf "%d\n", n * m[u]
+  }'
+}
+
+# The memory of the running containers of the host: the cap of each, or the
+# current use of a container with no cap (it has no bound, so warn).
+host_caps_bytes() {
+  local sum=0 id name cap use
+  while read -r id name cap; do
+    if [ "$cap" -eq 0 ]; then
+      use=$(docker stats --no-stream --format '{{.MemUsage}}' "$id" | awk '{print $1}')
+      cap=$(usage_bytes "$use") || die "cannot read the memory use '$use' of container ${name#/}"
+      echo "warning: container ${name#/} has no memory cap; counted at its current use, $use" >&2
+    fi
+    sum=$((sum + cap))
+  done < <(docker ps -q | xargs -r docker inspect -f '{{.Id}} {{.Name}} {{.HostConfig.Memory}}')
+  echo "$sum"
+}
+
+node_cap_bytes() {
+  local cap
+  cap=$(docker compose config | awk -v s="  $SERVICE:" '
+    /^  [^ ]/ { inside = ($0 == s) }
+    inside && /^    mem_limit:/ { gsub(/"/, "", $2); print $2 }')
+  case "$cap" in
+    '' | *[!0-9]*) die "the $SERVICE service has no mem_limit in the compose file" ;;
+    *) echo "$cap" ;;
+  esac
+}
+
+running_nodes() { docker compose ps -q "$SERVICE" | grep -c . || true; }
+
+# Prints the order of the next add (see roll_order).
+next_order() {
+  local total caps node running order
+  # A command substitution does not inherit `set -e`, so a die inside one
+  # ends only that subshell.
+  total=$(mem_total_kb) || exit 1
+  caps=$(host_caps_bytes) || exit 1
+  node=$(node_cap_bytes) || exit 1
+  running=$(running_nodes) || exit 1
+  order=$(roll_order "$total" "$caps" "$node" "$running")
+  echo "memory: caps $((caps / 1048576)) MiB + node $((node / 1048576)) MiB, host $((total / 1024)) MiB, $running nodes: $order" >&2
+  echo "$order"
 }
 
 want_nodes() {
@@ -156,7 +240,7 @@ add_node() {
 }
 
 cmd_roll() {
-  local want hash image id info fresh=0 stale=()
+  local want hash image id info order fresh=0 stale=()
   want=$(want_nodes)
   hash=$(want_hash)
   image=$(want_image)
@@ -172,13 +256,27 @@ cmd_roll() {
   log "roll $SERVICE: $want wanted, $fresh fresh, ${#stale[@]} to replace"
 
   for id in ${stale[@]+"${stale[@]}"}; do
-    if [ "$fresh" -lt "$want" ]; then
-      add_node >/dev/null || die "a new $SERVICE node did not become healthy; the old nodes still serve"
-      fresh=$((fresh + 1))
+    if [ "$fresh" -ge "$want" ]; then
+      retire_node "$id"
+      continue
     fi
-    retire_node "$id"
+    order=$(next_order)
+    case "$order" in
+      add-first)
+        add_node >/dev/null || die "a new $SERVICE node did not become healthy; the old nodes still serve"
+        retire_node "$id"
+        ;;
+      stop-first)
+        retire_node "$id"
+        add_node >/dev/null || die "a new $SERVICE node did not become healthy; the pool serves on one node less"
+        ;;
+      *) die "the memory of the host has no room for one more $SERVICE node, and fewer than 2 nodes run" ;;
+    esac
+    fresh=$((fresh + 1))
   done
   while [ "$fresh" -lt "$want" ]; do
+    order=$(next_order)
+    [ "$order" = add-first ] || die "the memory of the host has no room for one more $SERVICE node"
     add_node >/dev/null || die "a new $SERVICE node did not become healthy"
     fresh=$((fresh + 1))
   done
@@ -283,6 +381,18 @@ grafana|running|'
 db|running|unhealthy")
   expect 'monitoring and app down' app "$got"
 
+  local mib=1048576
+  # The intl host of 2026-12-05: 3916 MiB, caps of 3552 MiB, a node of 384 MiB.
+  expect 'room for one more node' add-first "$(roll_order $((4096 * 1024)) $((3552 * mib)) $((384 * mib)) 2)"
+  expect 'no room, two nodes run' stop-first "$(roll_order $((3916 * 1024)) $((3552 * mib)) $((384 * mib)) 2)"
+  expect 'no room, one node runs' refuse "$(roll_order $((3916 * 1024)) $((3552 * mib)) $((384 * mib)) 1)"
+  expect 'the caps alone do not fit' refuse "$(roll_order $((3000 * 1024)) $((3552 * mib)) $((384 * mib)) 2)"
+  expect 'an exact fit' add-first "$(roll_order $((3936 * 1024)) $((3552 * mib)) $((384 * mib)) 2)"
+  expect 'use in MiB' 13107200 "$(usage_bytes 12.5MiB)"
+  expect 'use in GiB' 1610612736 "$(usage_bytes 1.5GiB)"
+  expect 'use in kB' 512000 "$(usage_bytes 512kB)"
+  expect 'an unknown unit' fail "$(usage_bytes 3XB || echo fail)"
+
   [ "$failed" -eq 0 ] || exit 1
   echo "pool: self-test OK"
 }
@@ -291,6 +401,7 @@ case "${1:-}" in
   up) cmd_up ;;
   roll) cmd_roll ;;
   health) cmd_health ;;
+  host-mem) host_caps_bytes ;;
   --self-test) self_test ;;
-  *) die "usage: $0 {up|roll|health|--self-test}" ;;
+  *) die "usage: $0 {up|roll|health|host-mem|--self-test}" ;;
 esac

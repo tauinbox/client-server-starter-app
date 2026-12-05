@@ -1346,7 +1346,12 @@ import /etc/caddy/nexus/cell.caddy intl
 `docker compose up -d` recreates every changed node at the same time, and the pool serves no
 request until a new node is healthy. `pool.sh up` starts the other services, then rolls the nodes:
 it adds one node of the current image and configuration, waits until it is healthy and Caddy has
-read it, then stops one old node. `pool.sh roll` does the roll only, and `pool.sh health` is the
+read it, then stops one old node. Before each add it compares the memory caps of every running
+container of the host, other projects included, plus one node with `MemTotal`. When they do not fit
+and 2 or more nodes run, it stops the old node first, so the pool serves on one node less for that
+step; with 1 node it fails. A container with no `mem_limit` counts at its current use, with a
+warning, because its memory has no bound: give each container of a pool host a cap.
+`pool.sh host-mem` prints the sum that a roll counts. `pool.sh roll` does the roll only, and `pool.sh health` is the
 deploy gate: exactly `SERVER_NODES` healthy nodes, and every other container healthy.
 `node scripts/check-server-roll.mjs` (CI, `Repo – Checks`) refuses a `docker compose up` in a
 workflow or a script, and a restart of the server nodes. The CI job `Pool – two nodes` starts two
