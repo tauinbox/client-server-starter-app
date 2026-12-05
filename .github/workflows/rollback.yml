@@ -18,7 +18,8 @@ concurrency:
   # pending for the whole outage. An operator asking for a rollback is asking
   # for the in-flight deploy to stop, so it cancels that deploy and takes the
   # group. A stack left half-recreated by the cancellation is then repaired by
-  # this workflow's own `docker compose up -d --force-recreate`.
+  # this workflow's own `scripts/pool.sh up`, which starts each missing service
+  # and replaces each server node that does not run the current release.
   cancel-in-progress: true
 
 jobs:
