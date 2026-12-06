@@ -350,3 +350,22 @@ tests:
       - eval_time: 8m
         alertname: nexus-audit-write-failures
         exp_alerts: []
+
+  # promtool starts at 1970-01-01T00:00:00Z, the first day of a month.
+  - name: delivery test fires at 09:00 UTC on the first day of a month
+    interval: 1m
+    alert_rule_test:
+      - eval_time: 9h30m
+        alertname: nexus-alert-delivery-test
+        exp_alerts:
+          - exp_labels: {}
+
+  - name: delivery test stays quiet at another hour and on another day
+    interval: 1m
+    alert_rule_test:
+      - eval_time: 10h
+        alertname: nexus-alert-delivery-test
+        exp_alerts: []
+      - eval_time: 1d9h30m
+        alertname: nexus-alert-delivery-test
+        exp_alerts: []

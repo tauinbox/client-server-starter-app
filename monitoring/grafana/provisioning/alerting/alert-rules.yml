@@ -695,3 +695,47 @@ groups:
                     type: gt
                     params:
                       - 0
+
+      # A silent receiver looks the same as a quiet month. This rule fires for
+      # one hour each month through the same contact point and policy as the
+      # other rules, so a month with no test message means the delivery broke.
+      - uid: nexus-alert-delivery-test
+        title: Alert delivery test
+        condition: B
+        for: 0m
+        annotations:
+          summary: 'Monthly test of the alert delivery'
+          description: 'This alert fires from 09:00 to 10:00 UTC on the first day of each month, and needs no action. It proves that Grafana evaluates the rules and that the receiver gets its messages. If it did not arrive, check the Grafana health, the ALERT_WEBHOOK_URL secret of the pool and the receiver.'
+        labels:
+          severity: warning
+        # The query reads the clock only, so it always has data.
+        noDataState: Alerting
+        execErrState: Error
+        isPaused: false
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: (day_of_month() == bool 1) * (hour() == bool 9)
+              instant: true
+          - refId: B
+            relativeTimeRange:
+              from: 600
+              to: 0
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              datasource:
+                type: __expr__
+                uid: __expr__
+              conditions:
+                - evaluator:
+                    type: gt
+                    params:
+                      - 0

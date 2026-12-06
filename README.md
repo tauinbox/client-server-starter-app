@@ -1571,6 +1571,7 @@ shows them as read-only with `provenance: file`:
 | Billing catalog changed | `min(billing_catalog_change_age_seconds) < 900` | 0m | `KeepLast`. The series is absent until the first change |
 | Billing catalog watch stopped | `max(billing_catalog_watch_age_seconds) > 60` | 2m | `KeepLast`. A restart has no series |
 | Audit rows lost | `sum by (action) (increase(audit_write_failures_total[15m])) > 0` | 0m | `OK`. The series exist from startup, so no data means a dead server |
+| Alert delivery test | `(day_of_month() == bool 1) * (hour() == bool 9) > 0` | 0m | `Alerting`. The query reads the clock only. It fires from 09:00 to 10:00 UTC on the first day of each month |
 | Heap near its ceiling | `max(nodejs_heap_size_used_bytes / nodejs_heap_size_limit_bytes) > 0.85` | 10m | `OK`. The series exist from startup. At the ceiling V8 stops the process |
 | Container memory near its limit | `max(cgroup_memory_bytes{kind="working_set"} / ignoring(kind) cgroup_memory_bytes{kind="limit"}) > 0.85` | 2m | `OK`. The series are absent outside a container. At the limit the kernel kills the container |
 | Event loop blocked | `max(clamp_min(nodejs_eventloop_lag_p99_seconds - 0.01, 0)) > 0.1` | 5m | `OK`. The query subtracts the 10 ms timer interval of the delay histogram |
@@ -1658,6 +1659,13 @@ The payload has the Alertmanager shape. It holds `status`,
 `alerts[].labels.{alertname,dependency,severity}` and
 `alerts[].annotations.{summary,description}`. Do the routing on `severity` (`warning` or `critical`)
 or on `dependency` in the receiver, and not in Grafana.
+
+**Monthly delivery test:** the rule `Alert delivery test` fires at 09:00 UTC on the first day of each
+month, and it resolves at 10:00. It goes through the same contact point and policy as the other rules,
+so the receiver gets one `FIRING` and one `RESOLVED` message each month. A month with no test message
+means that the delivery is broken: check the health of Grafana, the `ALERT_WEBHOOK_URL` secret of the
+pool and the receiver. Do not filter the rule out in the receiver, or the test proves nothing. A pool
+with `ALERT_DELIVERY=none` sends no test message.
 
 ### Resource limits
 
