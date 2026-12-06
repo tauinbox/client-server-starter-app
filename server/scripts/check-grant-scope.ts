@@ -45,6 +45,7 @@
 
 import * as dotenv from 'dotenv';
 import { DataSource } from 'typeorm';
+import { databaseTarget } from '../src/postgres-hosts';
 import {
   analyzeGrants,
   grantLabel,
@@ -59,8 +60,10 @@ async function main(): Promise<void> {
   // Minimal DataSource - no entities, schema or migrations. Only raw SELECTs.
   const ds = new DataSource({
     type: 'postgres',
-    host: process.env['DB_HOST'],
-    port: process.env['DB_PORT'] ? Number(process.env['DB_PORT']) : 5432,
+    ...databaseTarget(
+      process.env['DB_HOST'] ?? '',
+      process.env['DB_PORT'] ? Number(process.env['DB_PORT']) : 5432
+    ),
     username: process.env['DB_USER'],
     password: process.env['DB_PASSWORD'],
     database: process.env['DB_NAME'],

@@ -26,6 +26,9 @@ services:
   server:
     env_file: !override
       - ${POOL_SERVER_ENV:?run deploy/ci/write-env.sh and load its shell.env}
+    # deploy/ci/postgres-failover.sh starts db-replica and promotes it.
+    environment:
+      DB_HOST: db,db-replica
     # A free port for each node, read with `docker compose port --index`.
     ports:
       - "127.0.0.1::3000"

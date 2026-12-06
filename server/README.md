@@ -114,8 +114,8 @@ Copy `.env.example` to `.env`, and then configure it:
 | `APPLICATION_PORT` | `3000` | HTTP listen port |
 | `ENVIRONMENT` | `production` | Environment name. The value `local` enables the automatic schema sync and a permissive CORS policy. Each other value makes the session cookies `Secure`, thus the deployment must use HTTPS. The server uses `production` when the variable is not set; `.env.example` sets `local` |
 | `SWAGGER_ENABLED` | - | Set it to `true` to enable the Swagger UI in staging or in production. It is always on in `local` and `development` |
-| `DB_HOST` | `localhost` | PostgreSQL host |
-| `DB_PORT` | `5432` | PostgreSQL port |
+| `DB_HOST` | `localhost` | PostgreSQL host, or a list `host[:port],...` of a primary and its standbys. With a list, each pool connects to the first host that accepts writes, as libpq does with `target_session_attrs=read-write`, and moves to the next host after a refused connection or a standby (`src/postgres-hosts.ts`). Promoting a standby and stopping the old primary is the work of the failover manager. The CI job `Pool – two nodes` runs the drill (`deploy/ci/postgres-failover.sh`) |
+| `DB_PORT` | `5432` | PostgreSQL port, and the port of each entry of a `DB_HOST` list that names none |
 | `DB_NAME` | `my-db` | Database name |
 | `DB_USER` | `postgres` | The administrator login of the database. Only the boot steps use it: the migrations, the seeders and the roles below |
 | `DB_PASSWORD` | `password` | The password of `DB_USER`. The container entrypoint starts the server without it |
