@@ -1313,6 +1313,7 @@ recreates the containers of that cell. The script refuses such a file before Doc
 scripts/cell.sh compose ru up -d --wait     # any docker compose command
 scripts/cell.sh backup ru                    # online backup
 scripts/cell.sh backup ru --stop-writers     # stops the server first (a move)
+scripts/cell.sh scheduled-backup ru          # the daily job (a deploy installs it)
 scripts/cell.sh restore ru <backup dir>      # only on a host without the cell
 ```
 
@@ -1500,6 +1501,17 @@ of each table), `manifest` and `SHA256SUMS`. A failed backup stays under a
 `.partial` name. The backup does not keep Redis (no volume), Prometheus (the metrics history starts
 again) or Grafana (the repository provisions the dashboards and the alerts). The backup holds personal
 data: keep it on a host in the jurisdiction of the cell.
+
+**Scheduled backup.** Each deploy runs `scripts/cell.sh backup-schedule <region>`, which writes one
+line into the crontab of the deploy user: `scripts/cell.sh scheduled-backup <region>` at 03:17 host
+time each day, with its log in `$HOME/nexus-backups/scheduled/<region>.log`. The job writes the
+backup into `$BACKUP_ROOT/scheduled/`, keeps the newest `BACKUP_KEEP` (default 7) backups of the cell
+there and removes the `.partial` directories of failed runs; a manual backup outside that directory
+stays. When a run fails, the job posts one firing alert to `ALERT_WEBHOOK_URL` (the payload shape of
+a Grafana webhook), so the receiver must be reachable from the host, not only from Grafana. A backup
+on the host does not survive a lost host: a store outside the host, in the jurisdiction of the cell,
+pulls each new directory and checks its `SHA256SUMS`. The host holds no key to that store. Alert when
+the newest pulled backup is older than 26 hours, because a job that does not run posts nothing.
 
 **Restore.** `scripts/cell.sh restore <region> <backup dir>` checks the checksums and the region of
 the backup, and refuses when the database volume or a container of the cell exists. It creates the

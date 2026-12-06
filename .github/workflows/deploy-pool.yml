@@ -215,6 +215,11 @@ jobs:
             # is a safe no-op for any secret not yet populated. See the script.
             bash scripts/sync-prod-env.sh
 
+            # The daily backup of the cell runs from the crontab of the deploy
+            # user. Writing the line on each deploy gives a new host the job
+            # with its first deploy; a line that is already there stays as is.
+            bash scripts/cell.sh backup-schedule "$POOL_REGION"
+
             # The host proxy imports deploy/caddy/cell.caddy from this checkout
             # (a folder mount). Caddy reads its config at startup and on a
             # reload only, so a changed route is applied here, before the
