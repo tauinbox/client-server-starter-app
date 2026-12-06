@@ -24,10 +24,20 @@ TIMEOUT="${GRAFANA_BOOT_TIMEOUT:-120}"
 
 work="$(mktemp -d)"
 : > "$work/root.env"
-# Compose requires the external volume and network of a cell even for a
-# service that does not use them. Here they belong to the check project, so
-# the check never names the database volume of a cell.
+: > "$work/server.env"
+# Compose reads this path from the YAML text, where Git Bash on Windows does
+# not convert it; the Linux runner has no cygpath and needs no change.
+server_env="$work/server.env"
+if command -v cygpath > /dev/null; then server_env="$(cygpath -m "$server_env")"; fi
+# Compose requires the external volume and network of a cell, and the env
+# file of the server, even for a service that does not use them. Here they
+# belong to the check project, so the check never names the database volume
+# of a cell and needs no gitignored server/.env (CI has none).
 cat > "$work/override.yml" <<EOF
+services:
+  server:
+    env_file: !override
+      - $server_env
 volumes:
   postgres_data_18:
     external: false
