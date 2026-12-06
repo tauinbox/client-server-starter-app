@@ -1,11 +1,44 @@
 import { createServer } from 'node:net';
 import * as pg from 'pg';
+import type { LookupAddress } from 'node:dns';
+import type { LookupFunction } from 'node:net';
 import {
+  createSharedLookup,
   databaseTarget,
-  HOST_RETRY_AFTER_MS,
-  nextHost,
   parseHostList
 } from './postgres-hosts';
+
+/** Runs a lookup function and resolves with what its callback received. */
+function lookupWith(
+  lookup: LookupFunction,
+  { hostname, all }: { hostname: string; all: boolean }
+): Promise<string | LookupAddress[]> {
+  return new Promise((resolve, reject) => {
+    lookup(hostname, { all }, (error, address) =>
+      error ? reject(error) : resolve(address)
+    );
+  });
+}
+
+/** A resolver whose answers the test releases, with the count of its calls. */
+function heldResolver() {
+  const releases: Array<() => void> = [];
+  const resolve = jest.fn(
+    (hostname: string) =>
+      new Promise<LookupAddress[]>((done, fail) => {
+        releases.push(() =>
+          hostname === 'gone'
+            ? fail(Object.assign(new Error('gone'), { code: 'ENOTFOUND' }))
+            : done([
+                { address: '10.0.0.1', family: 4 },
+                { address: '10.0.0.2', family: 4 }
+              ])
+        );
+      })
+  );
+
+  return { resolve, release: () => releases.splice(0).forEach((r) => r()) };
+}
 
 /** A port that refuses connections: a server takes it, then closes. */
 async function closedPort(): Promise<number> {
@@ -45,28 +78,71 @@ describe('parseHostList', () => {
   });
 });
 
-describe('nextHost', () => {
-  const now = 100_000;
-  const recent = now - 1;
-  const old = now - HOST_RETRY_AFTER_MS;
-  const never = Number.NEGATIVE_INFINITY;
+describe('createSharedLookup', () => {
+  it('runs one lookup of a name for the callers that ask while it runs', async () => {
+    const { resolve, release } = heldResolver();
+    const lookup = createSharedLookup(resolve);
 
-  it('takes the next host when it has not failed', () => {
-    expect(nextHost([now, never, never], { from: 0, now })).toBe(1);
+    const answers = Promise.all([
+      lookupWith(lookup, { hostname: 'db', all: false }),
+      lookupWith(lookup, { hostname: 'db', all: true }),
+      lookupWith(lookup, { hostname: 'db', all: false })
+    ]);
+
+    release();
+
+    expect(await answers).toEqual([
+      '10.0.0.1',
+      [
+        { address: '10.0.0.1', family: 4 },
+        { address: '10.0.0.2', family: 4 }
+      ],
+      '10.0.0.1'
+    ]);
+    expect(resolve).toHaveBeenCalledTimes(1);
   });
 
-  it('takes a host whose failure is older than the retry time', () => {
-    expect(nextHost([now, old], { from: 0, now })).toBe(1);
+  it('looks the name up again after the lookup ended, and each name apart', async () => {
+    const { resolve, release } = heldResolver();
+    const lookup = createSharedLookup(resolve);
+
+    const first = lookupWith(lookup, { hostname: 'db', all: false });
+    const other = lookupWith(lookup, { hostname: 'db-replica', all: false });
+
+    release();
+    await Promise.all([first, other]);
+
+    const again = lookupWith(lookup, { hostname: 'db', all: false });
+
+    release();
+    await again;
+
+    expect(resolve.mock.calls.map(([hostname]) => hostname)).toEqual([
+      'db',
+      'db-replica',
+      'db'
+    ]);
   });
 
-  it('skips a host that failed a moment ago', () => {
-    expect(nextHost([now, recent, never], { from: 0, now })).toBe(2);
-    expect(nextHost([never, recent, now], { from: 2, now })).toBe(0);
-  });
+  it('gives the error of the lookup to each caller', async () => {
+    const { resolve, release } = heldResolver();
+    const lookup = createSharedLookup(resolve);
 
-  it('takes the host with the oldest failure when each host failed a moment ago', () => {
-    expect(nextHost([now - 300, now], { from: 1, now })).toBe(0);
-    expect(nextHost([now - 100, now - 300, now], { from: 2, now })).toBe(1);
+    const answers = Promise.allSettled([
+      lookupWith(lookup, { hostname: 'gone', all: false }),
+      lookupWith(lookup, { hostname: 'gone', all: false })
+    ]);
+
+    release();
+
+    const codes = (await answers).map((answer) =>
+      answer.status === 'rejected'
+        ? (answer.reason as NodeJS.ErrnoException).code
+        : 'resolved'
+    );
+
+    expect(codes).toEqual(['ENOTFOUND', 'ENOTFOUND']);
+    expect(resolve).toHaveBeenCalledTimes(1);
   });
 });
 

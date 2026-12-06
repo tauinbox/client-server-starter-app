@@ -1,3 +1,6 @@
+import type { LookupAddress, LookupAllOptions } from 'node:dns';
+import { lookup } from 'node:dns/promises';
+import { type LookupFunction, Socket } from 'node:net';
 import * as pg from 'pg';
 
 export interface DatabaseHost {
@@ -44,42 +47,74 @@ export function parseHostList(
     });
 }
 
-/** A host that failed less than this long ago is skipped while another host has not. */
-export const HOST_RETRY_AFTER_MS = 10_000;
-
 /**
- * The host that a pool takes after host `from` failed: the next host in list
- * order that has not failed for `HOST_RETRY_AFTER_MS`, else the host whose
- * last failure is the oldest. `failedAt` holds the time of the last failure
- * of each host on a monotonic clock. The oldest failure, and not the next
- * index, decides when every host failed: while the name of a stopped host
- * resolves slowly, the lookups of the connections to it fill the thread pool
- * of Node, and a connection to the next host times out in that queue. A
- * rotation by index went back to the stopped host each time and never left
- * the loop (CI drill of 2026-12-06).
+ * A `dns.lookup` that runs one lookup of a name at a time: each caller while
+ * it runs gets its answer; `resolve` is `dns.promises.lookup`. Node runs
+ * each lookup on one of the 4 threads of its pool. The name of a stopped Postgres container
+ * answered `ENOTFOUND` after 3.8 s, so a lookup for each connection attempt
+ * filled the threads; a lookup of the standby then waited 47 s in the queue,
+ * each connection timed out, and the pools never reached the promoted
+ * standby (CI drill of 2026-12-06).
  */
-export function nextHost(
-  failedAt: readonly number[],
-  { from, now }: { from: number; now: number }
-): number {
-  for (let step = 1; step < failedAt.length; step += 1) {
-    const host = (from + step) % failedAt.length;
+export function createSharedLookup(
+  resolve: (
+    hostname: string,
+    options: LookupAllOptions
+  ) => Promise<LookupAddress[]>
+): LookupFunction {
+  const lookups = new Map<string, Promise<LookupAddress[]>>();
 
-    if (now - failedAt[host] >= HOST_RETRY_AFTER_MS) return host;
-  }
+  return (hostname, options, callback) => {
+    const key = `${hostname}/${options.family ?? 0}/${options.hints ?? 0}`;
+    let pending = lookups.get(key);
 
-  return failedAt.indexOf(Math.min(...failedAt));
+    if (!pending) {
+      pending = resolve(hostname, { ...options, all: true }).finally(() =>
+        lookups.delete(key)
+      );
+      lookups.set(key, pending);
+    }
+
+    pending.then(
+      (addresses) => {
+        if (options.all) {
+          callback(null, addresses);
+
+          return;
+        }
+
+        const [{ address, family }] = addresses;
+
+        callback(null, address, family);
+      },
+      (error: NodeJS.ErrnoException) => callback(error, '')
+    );
+  };
+}
+
+/** The lookup of the host names of each host list pool of this process. */
+export const sharedLookup = createSharedLookup(lookup);
+
+/** A socket for pg that resolves the name of its host with `sharedLookup`. */
+function sharedLookupSocket(): Socket {
+  const socket = new Socket();
+  const connect = socket.connect.bind(socket);
+
+  // pg calls connect(port, host) on the socket of its connection.
+  return Object.assign(socket, {
+    connect: (port: number, host: string) =>
+      connect({ port, host, lookup: sharedLookup })
+  });
 }
 
 /**
  * A `pg` module whose pool connects to the first host of `hosts` that accepts
  * writes, as libpq does with `target_session_attrs=read-write`. pg has no host
  * list. A host that refuses the connection, or that is a standby, moves the
- * pool to another host (`nextHost`), and the pool tries again until each host
- * had one try. A wait for a free slot of the pool is not tried again.
- * Promoting a standby and stopping the old primary is the work of the
- * failover manager: a list with two primaries writes to the first one that
- * answers.
+ * pool to the next host, and the pool tries again until each host had one
+ * try. A wait for a free slot of the pool is not tried again. Promoting a
+ * standby and stopping the old primary is the work of the failover manager:
+ * a list with two primaries writes to the first one that answers.
  */
 export function hostListDriver(hosts: readonly DatabaseHost[]): typeof pg {
   class HostListPool extends pg.Pool {
@@ -87,20 +122,11 @@ export function hostListDriver(hosts: readonly DatabaseHost[]): typeof pg {
 
     constructor(config: pg.PoolConfig = {}) {
       const state = { current: 0, moves: 0 };
-      const failedAt = hosts.map(() => Number.NEGATIVE_INFINITY);
       const slots = new WeakMap<pg.ClientBase, number>();
       const leave = (slot: number) => {
-        const now = performance.now();
-
-        failedAt[slot] = now;
-
         if (state.current !== slot) return;
 
-        const next = nextHost(failedAt, { from: slot, now });
-
-        if (next === slot) return;
-
-        state.current = next;
+        state.current = (slot + 1) % hosts.length;
         state.moves += 1;
       };
 
@@ -114,7 +140,8 @@ export function hostListDriver(hosts: readonly DatabaseHost[]): typeof pg {
           super({
             ...clientConfig,
             password: clientConfig.password,
-            ...hosts[slot]
+            ...hosts[slot],
+            stream: sharedLookupSocket
           });
           this.#slot = slot;
           slots.set(this, slot);
