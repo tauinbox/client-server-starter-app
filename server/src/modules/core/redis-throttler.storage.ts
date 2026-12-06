@@ -2,7 +2,8 @@ import { Logger, type OnModuleDestroy } from '@nestjs/common';
 import type { ThrottlerStorageRecord } from '@nestjs/throttler/dist/throttler-storage-record.interface';
 import { msToSeconds } from './throttler-storage.interface';
 import type { DecrementableThrottlerStorage } from './throttler-storage.interface';
-import Redis from 'ioredis';
+import type Redis from 'ioredis';
+import { createIoredis } from '../../common/utils/parse-redis-connection';
 import { ThrottledFailureLog } from '../../common/utils/redis-client';
 import { MemoryThrottlerStorage } from './memory-throttler.storage';
 
@@ -59,7 +60,7 @@ export class RedisThrottlerStorage
   constructor(url: string) {
     // Fail fast to the memory count: with the default of 20 retries a hit
     // waits about 70 s for each request while Redis is down.
-    this.redis = new Redis(url, {
+    this.redis = createIoredis(url, {
       lazyConnect: false,
       maxRetriesPerRequest: 1
     });

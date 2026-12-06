@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import type { CacheModuleOptions } from '@nestjs/cache-manager';
 import KeyvRedis from '@keyv/redis';
+import { parseRedisSentinelUrl } from '../../common/utils/parse-redis-connection';
 
 // Without a bound, a cache call against an unreachable Redis never settles and
 // the request hangs forever instead of degrading to an uncached read.
@@ -10,10 +11,24 @@ const CONNECTION_TIMEOUT_MS = 1000;
 const ERROR_LOG_THROTTLE_MS = 30_000;
 
 export function createRedisCacheStore(url: string): KeyvRedis<unknown> {
-  const store = new KeyvRedis<unknown>(url, {
-    connectionTimeout: CONNECTION_TIMEOUT_MS,
-    throwOnConnectError: false
-  });
+  const sentinel = parseRedisSentinelUrl(url);
+  const store = new KeyvRedis<unknown>(
+    sentinel
+      ? {
+          name: sentinel.name,
+          sentinelRootNodes: sentinel.sentinels,
+          nodeClientOptions: {
+            database: sentinel.db,
+            username: sentinel.username,
+            password: sentinel.password
+          }
+        }
+      : url,
+    {
+      connectionTimeout: CONNECTION_TIMEOUT_MS,
+      throwOnConnectError: false
+    }
+  );
 
   const logger = new Logger('RedisCacheStore');
   let lastLoggedAt = 0;

@@ -5,7 +5,8 @@ import type {
   OnModuleDestroy,
   OnModuleInit
 } from '@nestjs/common';
-import Redis from 'ioredis';
+import type Redis from 'ioredis';
+import { createIoredis } from '../../common/utils/parse-redis-connection';
 import { ThrottledFailureLog } from '../../common/utils/redis-client';
 import { NotificationsBus } from './notifications-bus';
 import type { BusPeer, BusPush } from './notifications-bus';
@@ -51,9 +52,9 @@ export class RedisNotificationsBus
   constructor(url: string, namespace = DEFAULT_BUS_NAMESPACE) {
     super();
     // Fail fast: a push must not wait for a reconnect.
-    this.#publisher = new Redis(url, { maxRetriesPerRequest: 1 });
+    this.#publisher = createIoredis(url, { maxRetriesPerRequest: 1 });
     // Keep the subscribe queued until Redis is reachable.
-    this.#subscriber = new Redis(url, { maxRetriesPerRequest: null });
+    this.#subscriber = createIoredis(url, { maxRetriesPerRequest: null });
     this.#publisher.on('error', (error) => this.#failureLog.log(error));
     this.#subscriber.on('error', (error) => this.#failureLog.log(error));
     // Keys belong to one database, channels do not. The database index keeps
