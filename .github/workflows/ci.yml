@@ -142,6 +142,10 @@ jobs:
       - run: node ../scripts/check-lint-staged.mjs --eslint server
       # The deploy writes the production secrets with this script.
       - run: bash ../scripts/sync-prod-env.sh --self-test
+      # Grafana of docker-compose.yml starts with the provisioning of the
+      # repository in each alert delivery mode of a pool (webhook, none).
+      # The runner has Docker; the image is the one of the compose file.
+      - run: bash ../scripts/check-grafana-boot.sh
       # The guard that stops a cell env file from composing another cell.
       - run: bash ../scripts/cell.sh --self-test
       # The server nodes start and stop through scripts/pool.sh only: a bare

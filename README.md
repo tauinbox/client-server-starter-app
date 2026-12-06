@@ -1646,6 +1646,14 @@ for a host with no dot.
 The deploy stops while that secret is empty. Grafana refuses to start with an empty
 webhook URL, and it would stop the monitoring stack.
 
+**A pool with no receiver:** set the variable `ALERT_DELIVERY` of the environment of the pool to
+`none` (unset or `webhook` is the default above). The deploy then removes `ALERT_WEBHOOK_URL` from
+the root `.env` of the pool, and Grafana keeps the placeholder receiver of `docker-compose.yml`,
+a closed port of its own loopback address. Grafana starts, evaluates the rules and shows them in its
+UI, but no alert leaves the host, and each deploy prints a warning. Any other value stops the deploy.
+`scripts/check-grafana-boot.sh` (CI, `Repo – Checks`) starts Grafana of `docker-compose.yml` with
+the provisioning of the repository in each mode and checks its health and its receiver.
+
 The payload has the Alertmanager shape. It holds `status`,
 `alerts[].labels.{alertname,dependency,severity}` and
 `alerts[].annotations.{summary,description}`. Do the routing on `severity` (`warning` or `critical`)
@@ -1967,7 +1975,7 @@ the script is the authoritative reference for the key list.
 | `VPS_HOST_KEY` | all VPS workflows | - (SSH host verification) | The public key of the VPS host, as one line in the `ssh-keyscan` output format. Each SSH job verifies the far side against it before it authenticates. Thus a redirected connection cannot collect the deploy key and the secrets with it. **An empty value fails the job by design**, because the SSH client skips the verification silently when it has no key to compare against. **The value must be the ECDSA key of the host.** The host answers with the host key that the client asks for. The Go client inside `drone-ssh` prefers `ecdsa-sha2-nistp256`. Thus an `ssh-ed25519` value fails each job with `host key fingerprint mismatch`. Local OpenSSH prefers ed25519 and verifies against such a value without an error, thus the incorrect key looks correct. Take the key again if a person reinstalls the host: run `ssh-keyscan -t ecdsa <host>` and compare it with `/etc/ssh/ssh_host_ecdsa_key.pub`, read on the host itself. A reboot or a resize keeps the same key. |
 | `GITHUB_TOKEN` | all | `GH_FETCH_TOKEN` on the VPS (deploy, rebuild, rollback) | Actions supplies it automatically. It logs the build jobs in to GHCR, and the deploy jobs of `deploy-pool.yml` and `rollback.yml` forward it to the host so the `git` fetch there is authenticated. Those jobs pin `permissions: contents: read`, so the forwarded copy is read-only and expires with the job. |
 | `GRAFANA_ADMIN_PASSWORD` | deploy, rebuild | `docker-compose.yml` `${}` | Environment of the Grafana container. An empty `GRAFANA_ADMIN_PASSWORD` stops the deploy, thus production gets no silent `admin` default. |
-| `ALERT_WEBHOOK_URL` | deploy, rebuild | root `.env`, then `docker-compose.yml` `${}` | The address to which Grafana POSTs a firing alert. An empty value stops the deploy, because Grafana exits at startup when a provisioned webhook has no URL. Treat the URL as a capability: a person who can POST to it can inject false alerts. |
+| `ALERT_WEBHOOK_URL` | deploy, rebuild | root `.env`, then `docker-compose.yml` `${}` | The address to which Grafana POSTs a firing alert. An empty value stops the deploy, because Grafana exits at startup when a provisioned webhook has no URL. Not read when the variable `ALERT_DELIVERY` of the pool is `none`. Treat the URL as a capability: a person who can POST to it can inject false alerts. |
 | `JWT_PRIVATE_KEY`, `JWT_PUBLIC_KEY` | deploy, rebuild, rotate-keys | `server/.env` | The RS256 keypair, as base64 PEM |
 | `DB_PASSWORD` | deploy, rebuild | `server/.env` and root `.env` | It must be equal to the password of the postgres volume. Refer to the caution below |
 | `DB_REGIONAL_PASSWORD`, `DB_SETTINGS_PASSWORD` | deploy, rebuild | `server/.env` | The passwords of the login roles of the server (`app_regional`, `app_settings`). The boot steps set them in Postgres on each start, so a change of the secret takes effect on the next deploy. An empty value stops the boot |
