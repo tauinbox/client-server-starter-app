@@ -69,6 +69,10 @@ POLL_SECONDS="${POLL_SECONDS:-3}"
 # The retention of monitoring/loki/loki.yaml (14 days).
 LOG_RETENTION_SECONDS=1209600
 
+# env_value, set_env_value
+# shellcheck source=lib/env-file.sh
+. "$(dirname "${BASH_SOURCE[0]}")/lib/env-file.sh"
+
 log() { printf '\n==> %s\n' "$*"; }
 die() {
   printf '\nERROR: %s\n' "$*" >&2
@@ -114,16 +118,10 @@ compose_env_file() {
 # Writes PROXY_SUBNET into that file, so a `docker compose` command run by
 # hand composes the same trusted list as this script.
 persist_proxy_subnet() {
-  local file tmp
+  local file
   file=$(compose_env_file)
-  [ "$(sed -n 's/^PROXY_SUBNET=//p' "$file" 2>/dev/null | tail -n 1)" != "$PROXY_SUBNET" ] || return 0
-  tmp="$file.tmp.$$"
-  {
-    grep -v '^PROXY_SUBNET=' "$file" 2>/dev/null || true
-    printf 'PROXY_SUBNET=%s\n' "$PROXY_SUBNET"
-  } >"$tmp"
-  chmod 600 "$tmp"
-  mv "$tmp" "$file"
+  [ "$(env_value PROXY_SUBNET "$file")" != "$PROXY_SUBNET" ] || return 0
+  set_env_value PROXY_SUBNET "$PROXY_SUBNET" "$file"
 }
 
 # trusts_subnets TRUSTED_PROXIES SUBNETS - yes when the comma list of the

@@ -26,6 +26,10 @@ set -euo pipefail
 SERVER_ENV="${SERVER_ENV:-server/.env}"
 ROOT_ENV="${ROOT_ENV:-.env}"
 
+# set_env_value
+# shellcheck source=lib/env-file.sh
+. "$(dirname "${BASH_SOURCE[0]}")/lib/env-file.sh"
+
 # upsert KEY VALUE FILE — replace or append `KEY=VALUE`; no-op when VALUE empty.
 # Compose interpolates both files (`env_file:` and the project `.env`), so a
 # `$` in a secret starts a variable reference and the value is cut there.
@@ -33,12 +37,7 @@ ROOT_ENV="${ROOT_ENV:-.env}"
 upsert() {
   local key="$1" val="$2" file="$3"
   [ -z "$val" ] && return 0
-  val="${val//\$/\$\$}"
-  touch "$file"
-  local tmp="${file}.tmp.$$"
-  grep -v "^${key}=" "$file" > "$tmp" 2>/dev/null || true
-  printf '%s=%s\n' "$key" "$val" >> "$tmp"
-  mv "$tmp" "$file"
+  set_env_value "$key" "${val//\$/\$\$}" "$file"
 }
 
 # drop KEY FILE — remove every `KEY=` line; no-op when the file or key is absent.
