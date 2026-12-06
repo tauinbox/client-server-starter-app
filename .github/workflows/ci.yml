@@ -361,13 +361,14 @@ jobs:
         run: docker build -q -f server/Dockerfile -t nexus-server:ci .
 
       # The external network and volume that deploy/ci/compose.yml names,
-      # removed first in case an earlier run on this machine left them.
+      # removed first in case an earlier run on this machine left them. The
+      # -v removes the anonymous volumes of the image VOLUME paths too.
       - name: Start the pool
         run: |
           bash deploy/ci/write-env.sh "$RUNNER_TEMP/pool"
           set -a; . "$RUNNER_TEMP/pool/shell.env"; set +a
-          docker compose down -t 5 2>/dev/null || true
-          docker rm -f nexus-pool-ci-db-replica nexus-pool-ci-redis-replica 2>/dev/null || true
+          docker compose down -t 5 -v 2>/dev/null || true
+          docker rm -f -v nexus-pool-ci-db-replica nexus-pool-ci-redis-replica 2>/dev/null || true
           docker network rm nexus-pool-ci-proxy 2>/dev/null || true
           docker volume rm nexus-pool-ci_postgres_data_18 2>/dev/null || true
           docker network create nexus-pool-ci-proxy
@@ -475,7 +476,7 @@ jobs:
       - name: Stop the pool
         run: |
           set -a; . "$RUNNER_TEMP/pool/shell.env"; set +a
-          docker rm -f nexus-pool-ci-db-replica nexus-pool-ci-redis-replica
+          docker rm -f -v nexus-pool-ci-db-replica nexus-pool-ci-redis-replica
           docker compose down -t 5 -v
           docker network rm nexus-pool-ci-proxy
           docker volume rm nexus-pool-ci_postgres_data_18
