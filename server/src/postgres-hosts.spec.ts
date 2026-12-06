@@ -1,6 +1,11 @@
 import { createServer } from 'node:net';
 import * as pg from 'pg';
-import { databaseTarget, parseHostList } from './postgres-hosts';
+import {
+  databaseTarget,
+  HOST_RETRY_AFTER_MS,
+  nextHost,
+  parseHostList
+} from './postgres-hosts';
 
 /** A port that refuses connections: a server takes it, then closes. */
 async function closedPort(): Promise<number> {
@@ -37,6 +42,31 @@ describe('parseHostList', () => {
     ['', []]
   ])('splits %j', (value, hosts) => {
     expect(parseHostList(value, 5432)).toEqual(hosts);
+  });
+});
+
+describe('nextHost', () => {
+  const now = 100_000;
+  const recent = now - 1;
+  const old = now - HOST_RETRY_AFTER_MS;
+  const never = Number.NEGATIVE_INFINITY;
+
+  it('takes the next host when it has not failed', () => {
+    expect(nextHost([now, never, never], { from: 0, now })).toBe(1);
+  });
+
+  it('takes a host whose failure is older than the retry time', () => {
+    expect(nextHost([now, old], { from: 0, now })).toBe(1);
+  });
+
+  it('skips a host that failed a moment ago', () => {
+    expect(nextHost([now, recent, never], { from: 0, now })).toBe(2);
+    expect(nextHost([never, recent, now], { from: 2, now })).toBe(0);
+  });
+
+  it('takes the host with the oldest failure when each host failed a moment ago', () => {
+    expect(nextHost([now - 300, now], { from: 1, now })).toBe(0);
+    expect(nextHost([now - 100, now - 300, now], { from: 2, now })).toBe(1);
   });
 });
 
