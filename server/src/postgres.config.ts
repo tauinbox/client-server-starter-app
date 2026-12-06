@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { DataSourceOptions, LoggerOptions } from 'typeorm';
 import { DEFAULT_REGIONAL_SCHEMA, SETTINGS_SCHEMA } from './database-roles';
 import { loadExportedClasses } from './load-exported-classes';
+import { databaseTarget, type DatabaseTarget } from './postgres-hosts';
 
 const ENTITY_FILE = /\.entity\.(ts|js)$/;
 const MIGRATION_FILE = /^\d+-[\w-]+\.(ts|js)$/;
@@ -12,9 +13,9 @@ type PostgresConnectionOptions = Extract<
   { type: 'postgres' }
 >;
 
+const DEFAULT_PORT = 5432;
+
 const localConfig: Partial<PostgresConnectionOptions> = {
-  host: '',
-  port: 5432,
   username: '',
   password: '',
   database: '',
@@ -26,10 +27,10 @@ const localConfig: Partial<PostgresConnectionOptions> = {
 
 export const postgresConfig: () => PostgresConnectionOptions = () => ({
   type: 'postgres',
-  host: process.env['DB_HOST'] || localConfig.host,
-  port: process.env['DB_PORT']
-    ? Number(process.env['DB_PORT'])
-    : localConfig.port,
+  ...databaseTarget(
+    process.env['DB_HOST'] ?? '',
+    process.env['DB_PORT'] ? Number(process.env['DB_PORT']) : DEFAULT_PORT
+  ),
   username: process.env['DB_USER'] || localConfig.username,
   password: process.env['DB_PASSWORD'] || localConfig.password,
   database: process.env['DB_NAME'] || localConfig.database,
@@ -58,17 +59,19 @@ export const postgresConfig: () => PostgresConnectionOptions = () => ({
   applicationName: 'Starter Project'
 });
 
-/** The keys of the database of a data source: the server, the database and the administrator. */
-type ConnectionKeys = Pick<
-  PostgresConnectionOptions,
-  'host' | 'port' | 'database' | 'username' | 'password'
->;
+/**
+ * The keys of the database of a data source: the server or the host list
+ * with its driver, the database and the administrator.
+ */
+type ConnectionKeys = DatabaseTarget &
+  Pick<PostgresConnectionOptions, 'database' | 'username' | 'password'>;
 
 /**
  * The connection of the settings database, as the administrator. Each
  * `SETTINGS_DB_*` value that is not set takes the `DB_*` value of the
  * regional database, so with no `SETTINGS_DB_*` value both data sources use
- * one database in two schemas.
+ * one database in two schemas. `driver` is always set, so a spread of these
+ * keys over the regional options does not keep the regional host list.
  */
 export function settingsConnection(): ConnectionKeys {
   const regional = postgresConfig();
@@ -76,8 +79,10 @@ export function settingsConnection(): ConnectionKeys {
   const port = read('PORT');
 
   return {
-    host: read('HOST') ?? regional.host,
-    port: port ? Number(port) : regional.port,
+    ...databaseTarget(
+      read('HOST') ?? process.env['DB_HOST'] ?? '',
+      port ? Number(port) : (regional.port ?? DEFAULT_PORT)
+    ),
     database: read('NAME') ?? regional.database,
     username: read('USER') ?? regional.username,
     password: read('PASSWORD') ?? regional.password

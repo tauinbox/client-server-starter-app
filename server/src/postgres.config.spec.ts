@@ -113,4 +113,24 @@ describe('settingsConnection', () => {
       password: 'settings-secret'
     });
   });
+
+  it('keeps the host list of DB_HOST with its driver', () => {
+    process.env = { ...regional, DB_HOST: 'db-a,db-b:5433' };
+
+    const { host, port, driver } = settingsConnection();
+
+    expect({ host, port }).toEqual({ host: 'db-a,db-b:5433', port: 5432 });
+    expect(driver).toBeDefined();
+  });
+
+  it('drops the regional host list when SETTINGS_DB_HOST names one host', () => {
+    process.env = {
+      ...regional,
+      DB_HOST: 'db-a,db-b',
+      SETTINGS_DB_HOST: 'settings-host'
+    };
+
+    expect(postgresConfig().driver).toBeDefined();
+    expect(settingsConnection()).toHaveProperty('driver', undefined);
+  });
 });
