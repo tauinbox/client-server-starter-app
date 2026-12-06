@@ -389,6 +389,27 @@ jobs:
             if (r.numTotalTests === 0 || r.numPendingTests > 0) process.exit(1);
           ' "$RUNNER_TEMP/pool-e2e.json"
 
+      # The nodes trust X-Forwarded-For from the proxy network only. A
+      # container on the default network sends a public address to /metrics:
+      # the node must ignore it and see a private peer (200). A container on
+      # the proxy network sends the same header: the node must read it (403).
+      - name: Only the proxy network sets the client address
+        run: |
+          set -a; . "$RUNNER_TEMP/pool/shell.env"; set +a
+          probe() {
+            docker run --rm --network "$1" --entrypoint node nexus-server:ci -e '
+              fetch("http://server:3000/metrics", { headers: { "x-forwarded-for": "8.8.8.8" } })
+                .then((r) => console.log(r.status), (e) => { console.error(e.message); process.exit(1); });
+            '
+          }
+          outside=$(probe "${COMPOSE_PROJECT_NAME}_default")
+          inside=$(probe nexus-pool-ci-proxy)
+          echo "default network: $outside, proxy network: $inside"
+          if [ "$outside" != 200 ] || [ "$inside" != 403 ]; then
+            echo "::error::want 200 from the default network and 403 from the proxy network"
+            exit 1
+          fi
+
       # A new image id makes both nodes stale. The load runs through the
       # balancer for the whole roll. The first roll adds each fresh node
       # before it stops a stale one; the second gives pool.sh a host whose

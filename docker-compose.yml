@@ -1,6 +1,6 @@
 # One copy of this file runs one data-region cell. CELL is unset for the
 # intl cell, which keeps the names it had before cells existed: project
-# `nexus`, volume `nexus_postgres_data_18`, proxy network `shared-network`. A
+# `nexus`, volume `nexus_postgres_data_18`. A
 # new cell sets CELL=<region> in its own env file and runs through
 # `scripts/cell.sh`, which refuses an env file whose CELL does not match. Every
 # name below then carries the region, so no container, volume or network is
@@ -114,12 +114,15 @@ services:
       # Each node reports it as server_nodes_expected, and the boot steps
       # refuse a value whose pools do not fit in the database connections.
       SERVER_NODES: ${SERVER_NODES:-1}
-      # Trust the reverse proxy on the same host (loopback) and any proxy sitting
-      # inside docker bridge / shared networks (uniquelocal covers RFC1918).
-      # Without this, req.ip is the proxy's address and every request shares
-      # one throttler/audit key — see server/README.md "Deployment behind a
-      # reverse proxy". Override by exporting TRUSTED_PROXIES in the shell.
-      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-loopback,uniquelocal}
+      # Trust X-Forwarded-For only from loopback and the proxy network of the
+      # cell, whose members are the host proxy, the server and the client.
+      # scripts/pool.sh reads PROXY_SUBNET from that network before it starts
+      # a node, so the value always agrees with the network. A container on
+      # another network cannot choose the client address of its requests.
+      # Without a trusted proxy, req.ip is the address of the proxy and every
+      # request shares one throttler and audit key - see server/README.md
+      # "Deployment behind a reverse proxy".
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-loopback,${PROXY_SUBNET:-loopback}}
       # Source-IP allowlist for /api/v1/billing/webhooks/* - other addresses
       # get 403 before any webhook processing. Default = provider egress
       # ranges as published on 2026-07-05 (Paddle live + sandbox; YooKassa
@@ -343,9 +346,6 @@ services:
       default:
       # Grafana reads loki there.
       logs:
-      # The receiver of ALERT_WEBHOOK_URL can be on the proxy network. No proxy
-      # route points here, so the service has no alias.
-      proxy:
     # Grafana 13's unified-storage/apiserver working set exceeds the old 256m
     # cap: it pegged memory.max (peak == cap, 1600+ cgroup "max" reclaim events),
     # and the resulting reclaim/swap stalls made its internal apiserver time out
@@ -416,11 +416,12 @@ networks:
   # publishes no port of a container that is only on an internal network, and
   # the daemon reaches log-collector through its published loopback port.
   logs:
-  # The intl cell keeps `shared-network`; another cell gets `nexus-<region>-proxy`,
-  # so the containers of two cells never share a network. The proxy joins both.
+  # The host proxy, the server and the client only: the server trusts the
+  # X-Forwarded-For header of its members. Each cell has its own, so the
+  # containers of two cells never share a network; the proxy joins each.
   proxy:
     external: true
-    name: ${CELL:+nexus-}${CELL:-shared-network}${CELL:+-proxy}
+    name: nexus-${CELL:-intl}-proxy
 
 volumes:
   postgres_data_18:

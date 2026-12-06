@@ -11,7 +11,7 @@ Source: `docker-compose.yml`. A solid arrow is a connection that a config file n
 ```mermaid
 flowchart LR
   browser(["Browser"])
-  net_proxy["Reverse proxy of the host (not in this repository)<br/>TLS; joins the external network shared-network"]
+  net_proxy["Reverse proxy of the host (not in this repository)<br/>TLS; joins the external network nexus-intl-proxy"]
   browser -->|"HTTPS"| net_proxy
   subgraph project["Compose project nexus, network default"]
     svc_redis["redis<br/>redis:7.4-alpine"]
@@ -31,7 +31,6 @@ flowchart LR
   host_127_0_0_1["Host 127.0.0.1"]
   host_127_0_0_1 -->|"${CLIENT_HOST_PORT:-4200} to 8080"| svc_client
   net_logs <-->|"network logs, no alias"| svc_grafana
-  net_proxy <-->|"network proxy, no alias"| svc_grafana
   host_127_0_0_1["Host 127.0.0.1"]
   host_127_0_0_1 -->|"${GRAFANA_HOST_PORT:-3001} to 3000"| svc_grafana
   net_logs <-->|"network logs, no alias"| svc_loki
@@ -122,7 +121,7 @@ flowchart TB
 | `mail` | `boky/postfix:5.2.1-alpine` |  |  | mail |  | 64m | drop ALL; add CHOWN DAC_OVERRIDE FOWNER SETGID SETUID NET_BIND_SERVICE; no-new-privileges:true | unless-stopped |
 | `client` | `${CLIENT_IMAGE:-nexus-client:latest}` | `client/Dockerfile` | 127.0.0.1:${CLIENT_HOST_PORT:-4200} to 8080 | default, proxy | GET / | 64m | drop ALL; no-new-privileges:true | unless-stopped |
 | `prometheus` | `prom/prometheus:v3.12.0` |  |  | default | GET /-/healthy | 192m | drop ALL; no-new-privileges:true | unless-stopped |
-| `grafana` | `grafana/grafana:13.0.1` |  | 127.0.0.1:${GRAFANA_HOST_PORT:-3001} to 3000 | default, logs, proxy | GET /api/health | 384m, reserve 192m | drop ALL; no-new-privileges:true | unless-stopped |
+| `grafana` | `grafana/grafana:13.0.1` |  | 127.0.0.1:${GRAFANA_HOST_PORT:-3001} to 3000 | default, logs | GET /api/health | 384m, reserve 192m | drop ALL; no-new-privileges:true | unless-stopped |
 | `loki` | `grafana/loki:3.7.11` |  |  | logs |  | 160m | drop ALL; no-new-privileges:true | unless-stopped |
 | `log-collector` | `fluent/fluent-bit:5.2.1` |  | 127.0.0.1:${LOG_FORWARD_PORT:-24224} to 24224 | logs |  | 32m | drop ALL; no-new-privileges:true | unless-stopped |
 
@@ -134,7 +133,7 @@ The names that `CELL` changes. `scripts/cell.sh` runs a cell other than `intl` w
 |---|---|---|
 | Compose project | `nexus` | `nexus-ru` |
 | Volume `postgres_data_18` | `nexus_postgres_data_18` | `nexus-ru_postgres_data_18` |
-| Network `proxy` | `shared-network` | `nexus-ru-proxy` |
+| Network `proxy` | `nexus-intl-proxy` | `nexus-ru-proxy` |
 | Alias of `server` on `proxy` | `nexus-intl-server` | `nexus-ru-server` |
 | Env file of `server` | `server/.env` | `cells/ru/server/.env` |
 | `DATA_REGION` of `server` | `intl` | `ru` |
@@ -458,6 +457,9 @@ flowchart LR
     ci_server_topology_mailpit["docker run mailpit<br/>axllent/mailpit:v1.30.0<br/>-p 1025:1025 -p 8025:8025"]
     ci_server_topology_redis["docker run redis<br/>redis:7.4-alpine<br/>-p 6379:6379"]
     ci_server_topology_redis_full["docker run redis-full<br/>redis:7.4-alpine<br/>-p 6380:6379"]
+  end
+  subgraph ci_pool_two_nodes["CI job Pool – two nodes (.github/workflows/ci.yml)"]
+    ci_pool_two_nodes_undefined["docker run undefined<br/>nexus-server:ci"]
   end
   subgraph ci_docker_images["CI job Docker Images (.github/workflows/ci.yml)"]
     ci_docker_images_server_Dockerfile["build server/Dockerfile<br/>no push"]

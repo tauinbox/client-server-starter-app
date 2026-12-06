@@ -123,9 +123,7 @@ cmd_env() {
   echo "export ROOT_ENV=$(root_env_of "$region") SERVER_ENV=$(server_env_of "$region")"
 }
 
-proxy_network_of() {
-  if [ "$1" = intl ]; then echo shared-network; else echo "nexus-$1-proxy"; fi
-}
+proxy_network_of() { echo "nexus-$1-proxy"; }
 
 # The shell environment wins over an env file in compose, so a CELL or
 # COMPOSE_PROJECT_NAME left in the shell would override the checks above.

@@ -13,6 +13,13 @@
 # Run it in the folder of docker-compose.yml with the env of the pool loaded
 # (the deploy workflows evaluate `scripts/cell.sh env <region>` first).
 #
+# Each command but --self-test first reads the subnets of the proxy network
+# into PROXY_SUBNET, which the compose default of TRUSTED_PROXIES trusts, and
+# fails when the network does not exist or has no subnet. It writes the value
+# into the env file of compose, so a hand-run compose command agrees. health
+# fails when a running node does not trust each of those subnets (unless
+# TRUSTED_PROXIES is set by hand).
+#
 # Compose outside Swarm has no rolling update: `up` stops a changed container,
 # and the containers that depend on it, before it starts the new one. This
 # script is the only place that starts or recreates a server node, and
@@ -66,6 +73,85 @@ log() { printf '\n==> %s\n' "$*"; }
 die() {
   printf '\nERROR: %s\n' "$*" >&2
   exit 1
+}
+
+# proxy_network_name < "docker compose config" - the name of the network
+# that the compose file calls `proxy`.
+proxy_network_name() {
+  awk '
+    /^networks:/ { top = 1; next }
+    top && /^[^ ]/ { top = 0 }
+    top && /^  proxy:/ { proxy = 1; next }
+    proxy && /^  [^ ]/ { proxy = 0 }
+    proxy && /^    name:/ { print $2; exit }'
+}
+
+# subnet_list < one subnet a line - the subnets joined with commas.
+subnet_list() { awk 'NF { s = s (s ? "," : "") $1 } END { print s }'; }
+
+# The compose default of TRUSTED_PROXIES trusts loopback and PROXY_SUBNET.
+# Read it from the network, so the trusted list is always the network of the
+# proxy: a value that missed the proxy would give every client the address
+# of the proxy, and one rate limit.
+export_proxy_subnet() {
+  local network subnets
+  network=$(docker compose config | proxy_network_name)
+  [ -n "$network" ] || die "the compose file names no proxy network"
+  subnets=$(docker network inspect -f '{{range .IPAM.Config}}{{println .Subnet}}{{end}}' "$network") ||
+    die "no network $network: create it first (scripts/cell.sh provision)"
+  PROXY_SUBNET=$(subnet_list <<<"$subnets")
+  [ -n "$PROXY_SUBNET" ] || die "the network $network has no subnet"
+  export PROXY_SUBNET
+  persist_proxy_subnet
+}
+
+# The env file that compose reads for interpolation; the last one wins.
+compose_env_file() {
+  local files="${COMPOSE_ENV_FILES:-.env}"
+  printf '%s' "${files##*,}"
+}
+
+# Writes PROXY_SUBNET into that file, so a `docker compose` command run by
+# hand composes the same trusted list as this script.
+persist_proxy_subnet() {
+  local file tmp
+  file=$(compose_env_file)
+  [ "$(sed -n 's/^PROXY_SUBNET=//p' "$file" 2>/dev/null | tail -n 1)" != "$PROXY_SUBNET" ] || return 0
+  tmp="$file.tmp.$$"
+  {
+    grep -v '^PROXY_SUBNET=' "$file" 2>/dev/null || true
+    printf 'PROXY_SUBNET=%s\n' "$PROXY_SUBNET"
+  } >"$tmp"
+  chmod 600 "$tmp"
+  mv "$tmp" "$file"
+}
+
+# trusts_subnets TRUSTED_PROXIES SUBNETS - yes when the comma list of the
+# node names each subnet.
+trusts_subnets() {
+  local subnet
+  for subnet in ${2//,/ }; do
+    case ",$1," in
+      *",$subnet,"*) ;;
+      *)
+        echo no
+        return 0
+        ;;
+    esac
+  done
+  echo yes
+}
+
+# untrusting_nodes - each server node that does not trust every subnet of
+# the proxy network: one started with another TRUSTED_PROXIES would read the
+# address of the proxy as the client of every request.
+untrusting_nodes() {
+  local id trusted
+  for id in $(docker compose ps -q "$SERVICE"); do
+    trusted=$(docker inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$id" | sed -n 's/^TRUSTED_PROXIES=//p')
+    [ "$(trusts_subnets "$trusted" "$PROXY_SUBNET")" = yes ] ||
+      echo "$(node_name "$id"): TRUSTED_PROXIES=$trusted does not name $PROXY_SUBNET"
+  done
 }
 
 # node_is_fresh HASH IMAGE WANT_HASH WANT_IMAGE STATE
@@ -414,8 +500,19 @@ wait_pool() {
   echo "$verdict"
 }
 
+want_trusted() {
+  docker compose config "$SERVICE" | sed -n 's/^ *TRUSTED_PROXIES: *//p' | head -n 1
+}
+
 cmd_health() {
-  local services want verdict service
+  local services want verdict service untrusting
+  if [ "$(trusts_subnets "$(want_trusted)" "$PROXY_SUBNET")" = yes ]; then
+    untrusting=$(untrusting_nodes)
+    [ -z "$untrusting" ] || die "a $SERVICE node does not trust the proxy network (run scripts/pool.sh roll):
+$untrusting"
+  else
+    log "TRUSTED_PROXIES is set by hand, so the trust of the proxy network is not checked"
+  fi
   services=$(docker compose config --services | tr '\n' ' ')
   want=$(want_nodes)
   log "wait until the pool is healthy ($want $SERVICE nodes)"
@@ -509,12 +606,58 @@ db|running|unhealthy")
   expect 'an empty answer' no "$(has_sample </dev/null)"
   expect 'the query encoding' 'count_over_time%28%7Bservice%3D%22server%22%7D%20%7C%20node%3D%22%2Fnexus-server-7%22%20%5B60s%5D%29' \
     "$(urlencode 'count_over_time({service="server"} | node="/nexus-server-7" [60s])')"
+  local config='services:
+  server:
+    networks:
+      proxy:
+        aliases:
+          - nexus-intl-server
+networks:
+  default:
+    name: nexus_default
+  proxy:
+    name: nexus-intl-proxy
+    external: true
+volumes:
+  data:
+    name: nexus_data'
+  expect 'the proxy network' nexus-intl-proxy "$(proxy_network_name <<<"$config")"
+  expect 'no proxy network' '' "$(proxy_network_name <<<"${config/  proxy:
+    name: nexus-intl-proxy/  other:
+    name: x}")"
+  expect 'one subnet' 172.18.0.0/16 "$(subnet_list <<<'172.18.0.0/16
+')"
+  expect 'IPv4 and IPv6' 172.18.0.0/16,fd00::/64 "$(subnet_list <<<'172.18.0.0/16
+fd00::/64
+')"
+  expect 'no subnet' '' "$(subnet_list <<<'')"
+  expect 'trusts the subnet' yes "$(trusts_subnets loopback,172.18.0.0/16 172.18.0.0/16)"
+  expect 'trusts both subnets' yes "$(trusts_subnets loopback,172.18.0.0/16,fd00::/64 172.18.0.0/16,fd00::/64)"
+  expect 'misses one subnet' no "$(trusts_subnets loopback,172.18.0.0/16 172.18.0.0/16,fd00::/64)"
+  expect 'loopback only' no "$(trusts_subnets loopback,loopback 172.18.0.0/16)"
+  expect 'a wider list is not the subnet' no "$(trusts_subnets loopback,uniquelocal 172.18.0.0/16)"
+  expect 'a prefix of the subnet' no "$(trusts_subnets loopback,172.18.0.0/1 172.18.0.0/16)"
+  expect 'the env file' .env "$(COMPOSE_ENV_FILES='' compose_env_file)"
+  expect 'the last env file' b.env "$(COMPOSE_ENV_FILES=a.env,b.env compose_env_file)"
+  local envdir
+  envdir=$(mktemp -d)
+  printf 'A=1\nPROXY_SUBNET=10.0.0.0/24\nB=2\n' >"$envdir/e"
+  (cd "$envdir" && COMPOSE_ENV_FILES=e PROXY_SUBNET=172.18.0.0/16 persist_proxy_subnet)
+  expect 'the persisted subnet' 'A=1
+B=2
+PROXY_SUBNET=172.18.0.0/16' "$(cat "$envdir/e")"
+  rm -rf "$envdir"
+
   expect 'a young node' 75 "$(log_window 15)"
   expect 'a node older than the retention' 1209600 "$(log_window 2000000)"
 
   [ "$failed" -eq 0 ] || exit 1
   echo "pool: self-test OK"
 }
+
+case "${1:-}" in
+  up | roll | health | host-mem | seen) export_proxy_subnet ;;
+esac
 
 case "${1:-}" in
   up) cmd_up ;;
