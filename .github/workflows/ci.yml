@@ -88,6 +88,8 @@ jobs:
       - run: npm run check:race
       - run: npm run check:regex-modifiers -- --self-test
       - run: npm run check:regex-modifiers
+      - run: npm run check:session-sql -- --self-test
+      - run: npm run check:session-sql
       # Reads the four source roots with the TypeScript of this install and
       # resolves no package, so no other install is needed.
       - run: npm run check:regions -- --self-test
