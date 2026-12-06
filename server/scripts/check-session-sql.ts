@@ -13,9 +13,10 @@
  *
  * Checks the text of each string literal and template, and refuses a `pg`
  * query config with a `name` (a protocol-level named prepared statement).
- * A file that runs only on the administrator login, which connects directly
- * or through a session pool, is listed in `ADMIN_LOGIN_FILES` with its
- * reason. An entry with no refused statement is refused too.
+ * A statement that runs only on the administrator login, which connects
+ * directly or through a session pool, is listed in `ADMIN_LOGIN_STATEMENTS`
+ * with its file and its reason. An entry whose statement is gone is refused
+ * too.
  *
  * Usage (from server/): npm run check:session-sql
  *        npm run check:session-sql -- --self-test
@@ -37,9 +38,12 @@ const START = String.raw`(?:^|;)\s*`;
  * starts with "Set" or "Reset" too, so a keyword form is matched with its
  * case and its grammar. `set <name> =` is matched in any case.
  */
+const SESSION_SETTING =
+  'a session setting (SET, RESET, DISCARD); use SET LOCAL in a transaction';
+
 const RULES: readonly { name: string; pattern: RegExp }[] = [
   {
-    name: 'a session setting (SET, RESET, DISCARD); use SET LOCAL in a transaction',
+    name: SESSION_SETTING,
     pattern: new RegExp(
       [
         String.raw`${START}SET\s+(?:SESSION\s+)?(?:ROLE|AUTHORIZATION|TIME\s+ZONE)\b`,
@@ -49,7 +53,7 @@ const RULES: readonly { name: string; pattern: RegExp }[] = [
     )
   },
   {
-    name: 'a session setting (SET, RESET, DISCARD); use SET LOCAL in a transaction',
+    name: SESSION_SETTING,
     pattern: new RegExp(
       String.raw`${START}(?:set\s+(?:session\s+)?(?!local\b)[a-z_][\w.]*\s*=|discard\s+(?:all|plans|sequences|temp|temporary)\b)`,
       'i'
@@ -86,15 +90,39 @@ const RULES: readonly { name: string; pattern: RegExp }[] = [
 const NAMED_QUERY =
   'a pg query config with a name (a named prepared statement)';
 
+interface Exemption {
+  /** The path relative to `server/src`. */
+  file: string;
+  /** The start of the SQL text. */
+  statement: string;
+  reason: string;
+}
+
+const SUBSCRIBE_REASON =
+  'subscribe() keeps the statement with the password out of the log; CREATE SUBSCRIPTION cannot run in a transaction block, so SET LOCAL cannot do it';
+
 /**
- * Files that run only on the administrator login (`DB_USER`), which the
- * deploy connects directly or through a session pool (A22). The path is
- * relative to `server/src`.
+ * Statements that run only on the administrator login (`DB_USER`), which the
+ * deploy connects directly or through a session pool (A22). One entry is one
+ * statement, so other SQL of the same file is still checked.
  */
-export const ADMIN_LOGIN_FILES: Readonly<Record<string, string>> = {
-  'settings-replication.ts':
-    'subscribe() sets log_statement for the session before CREATE SUBSCRIPTION, which cannot run in a transaction block'
-};
+const ADMIN_LOGIN_STATEMENTS: readonly Exemption[] = [
+  {
+    file: 'settings-replication.ts',
+    statement: 'SET log_statement ',
+    reason: SUBSCRIBE_REASON
+  },
+  {
+    file: 'settings-replication.ts',
+    statement: 'SET log_min_error_statement ',
+    reason: SUBSCRIBE_REASON
+  },
+  {
+    file: 'settings-replication.ts',
+    statement: 'SET log_min_duration_statement ',
+    reason: SUBSCRIBE_REASON
+  }
+];
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -142,6 +170,7 @@ interface Violation {
   file: string;
   line: number;
   rule: string;
+  text: string;
 }
 
 function scanFile(file: string, root: string): Violation[] {
@@ -152,7 +181,10 @@ function scanFile(file: string, root: string): Violation[] {
     ts.ScriptTarget.Latest,
     true
   );
-  const report = (node: ts.Node, rule: string): void => {
+  const report = (
+    node: ts.Node,
+    { rule, text }: Pick<Violation, 'rule' | 'text'>
+  ): void => {
     const { line } = source.getLineAndCharacterOfPosition(
       node.getStart(source)
     );
@@ -160,7 +192,8 @@ function scanFile(file: string, root: string): Violation[] {
     violations.push({
       file: path.relative(root, file).replaceAll('\\', '/'),
       line: line + 1,
-      rule
+      rule,
+      text
     });
   };
   const visit = (node: ts.Node): void => {
@@ -169,9 +202,10 @@ function scanFile(file: string, root: string): Violation[] {
     if (text !== undefined) {
       const rule = RULES.find(({ pattern }) => pattern.test(text));
 
-      if (rule) report(node, rule.name);
+      if (rule) report(node, { rule: rule.name, text });
 
-      // The spans of a template are inside its text already.
+      // The text holds only the literal parts of a template, so each
+      // substitution is visited apart.
       if (ts.isTemplateExpression(node)) {
         for (const span of node.templateSpans) visit(span.expression);
       }
@@ -179,7 +213,7 @@ function scanFile(file: string, root: string): Violation[] {
       return;
     }
 
-    if (isNamedQuery(node)) report(node, NAMED_QUERY);
+    if (isNamedQuery(node)) report(node, { rule: NAMED_QUERY, text: '' });
 
     ts.forEachChild(node, visit);
   };
@@ -191,17 +225,26 @@ function scanFile(file: string, root: string): Violation[] {
 
 interface Result {
   violations: Violation[];
-  staleExemptions: string[];
+  staleExemptions: Exemption[];
+}
+
+function covers(exemption: Exemption, violation: Violation): boolean {
+  return (
+    exemption.file === violation.file &&
+    violation.text.trimStart().startsWith(exemption.statement)
+  );
 }
 
 function scan(
   root: string,
-  exempt: Readonly<Record<string, string>> = ADMIN_LOGIN_FILES
+  exemptions: readonly Exemption[] = ADMIN_LOGIN_STATEMENTS
 ): Result {
   const all = walk(root).flatMap((file) => scanFile(file, root));
-  const violations = all.filter(({ file }) => !Object.hasOwn(exempt, file));
-  const staleExemptions = Object.keys(exempt).filter(
-    (file) => !all.some((v) => v.file === file)
+  const violations = all.filter(
+    (violation) => !exemptions.some((e) => covers(e, violation))
+  );
+  const staleExemptions = exemptions.filter(
+    (e) => !all.some((violation) => covers(e, violation))
   );
 
   return { violations, staleExemptions };
@@ -260,18 +303,18 @@ function selfTest(): void {
     );
     fs.writeFileSync(
       path.join(base, 'admin.ts'),
-      "q('SET log_statement = none');\n"
+      ["q('SET log_statement = none');", "q('SET work_mem = 1');"].join('\n')
     );
 
-    const { violations, staleExemptions } = scan(base, {
-      'admin.ts': 'planted',
-      'gone.ts': 'planted'
-    });
+    const { violations, staleExemptions } = scan(base, [
+      { file: 'admin.ts', statement: 'SET log_statement ', reason: 'planted' },
+      { file: 'admin.ts', statement: 'SET gone ', reason: 'planted' }
+    ]);
     const found = violations.map(({ file, line }) => `${file}:${line}`);
-    const expected = Array.from(
-      { length: 20 },
-      (_, i) => `planted.ts:${i + 1}`
-    );
+    const expected = [
+      'admin.ts:2',
+      ...Array.from({ length: 20 }, (_, i) => `planted.ts:${i + 1}`)
+    ];
     const failures: string[] = [];
 
     if (found.join(',') !== expected.join(',')) {
@@ -280,9 +323,11 @@ function selfTest(): void {
       );
     }
 
-    if (staleExemptions.join(',') !== 'gone.ts') {
+    const stale = staleExemptions.map(({ statement }) => statement.trim());
+
+    if (stale.join(',') !== 'SET gone') {
       failures.push(
-        `expected the stale exemption gone.ts, got ${staleExemptions.join(', ') || 'none'}`
+        `expected the stale exemption SET gone, got ${stale.join(', ') || 'none'}`
       );
     }
 
@@ -308,8 +353,8 @@ if (process.argv.includes('--self-test')) {
       ({ file, line, rule }) => `  server/src/${file}:${line} - ${rule}`
     ),
     ...staleExemptions.map(
-      (file) =>
-        `  ADMIN_LOGIN_FILES lists server/src/${file}, which has no session statement: remove the entry`
+      ({ file, statement }) =>
+        `  ADMIN_LOGIN_STATEMENTS lists "${statement.trim()}" in server/src/${file}, which no longer holds it: remove the entry`
     )
   ];
 
@@ -322,6 +367,6 @@ if (process.argv.includes('--self-test')) {
   }
 
   console.log(
-    'check-session-sql: no session statement outside the administrator login files.'
+    'check-session-sql: no session statement outside the administrator login statements.'
   );
 }
