@@ -79,6 +79,25 @@ alert_url_refusal() {
   esac
 }
 
+# alert_delivery_refusal MODE URL — the reason to refuse the alert delivery of
+# the pool, or nothing. MODE is the pool variable ALERT_DELIVERY: `webhook`
+# (also when it is empty) posts to URL; `none` delivers no alert, and Grafana
+# keeps the placeholder receiver of docker-compose.yml.
+alert_delivery_refusal() {
+  local mode="$1" url="$2"
+  case "$mode" in
+    '' | webhook)
+      if [ -z "$url" ]; then
+        printf 'ALERT_WEBHOOK_URL is empty - set the secret of the pool, or set the variable ALERT_DELIVERY of the pool to none'
+      else
+        alert_url_refusal "$url"
+      fi
+      ;;
+    none) ;;
+    *) printf 'ALERT_DELIVERY is "%s" - use webhook or none' "$mode" ;;
+  esac
+}
+
 if [ "${1:-}" = "--self-test" ]; then
   for url in 'https://example.test/n8n/webhook/x' 'http://user@hooks.example.test:8080/x?y' 'http://10.0.0.5/x' 'http://[fd00::1]:9/x'; do
     if [ -n "$(alert_url_refusal "$url")" ]; then
@@ -89,6 +108,18 @@ if [ "${1:-}" = "--self-test" ]; then
   for url in 'http://n8n:5678/webhook/x' 'http://n8n/webhook' 'http://grafana'; do
     if [ -z "$(alert_url_refusal "$url")" ]; then
       echo "sync-prod-env: self-test FAILED, accepted $url" >&2
+      exit 1
+    fi
+  done
+  for pair in 'webhook|https://example.test/x' '|https://example.test/x' 'none|' 'none|http://n8n:5678/x'; do
+    if [ -n "$(alert_delivery_refusal "${pair%%|*}" "${pair#*|}")" ]; then
+      echo "sync-prod-env: self-test FAILED, refused the delivery $pair" >&2
+      exit 1
+    fi
+  done
+  for pair in 'webhook|' '|' 'webhook|http://n8n:5678/x' 'telegram|https://example.test/x' 'None|'; do
+    if [ -z "$(alert_delivery_refusal "${pair%%|*}" "${pair#*|}")" ]; then
+      echo "sync-prod-env: self-test FAILED, accepted the delivery $pair" >&2
       exit 1
     fi
   done
@@ -115,8 +146,8 @@ if [ "${1:-}" = "--self-test" ]; then
 fi
 
 # Refuse before any write, so a refused deploy changes no env file.
-refusal="$(alert_url_refusal "${ALERT_WEBHOOK_URL:-}")"
-if [ -n "${ALERT_WEBHOOK_URL:-}" ] && [ -n "$refusal" ]; then
+refusal="$(alert_delivery_refusal "${ALERT_DELIVERY:-}" "${ALERT_WEBHOOK_URL:-}")"
+if [ -n "$refusal" ]; then
   echo "sync-prod-env: ERROR: $refusal" >&2
   exit 1
 fi
@@ -160,7 +191,14 @@ upsert DB_PASSWORD            "${DB_PASSWORD:-}"            "$ROOT_ENV"
 # root .env rather than server/.env. Persisting it there (instead of relying on
 # the workflow's exported variable) means a manual `scripts/pool.sh up` on the
 # host keeps the real contact point instead of the unroutable compose default.
-upsert ALERT_WEBHOOK_URL      "${ALERT_WEBHOOK_URL:-}"      "$ROOT_ENV"
+# A pool with no receiver keeps that default: Grafana starts and evaluates the
+# rules, and no alert leaves the host.
+if [ "${ALERT_DELIVERY:-}" = none ]; then
+  drop ALERT_WEBHOOK_URL "$ROOT_ENV"
+  echo "sync-prod-env: WARNING: ALERT_DELIVERY=none - Grafana delivers no alert of this pool"
+else
+  upsert ALERT_WEBHOOK_URL    "${ALERT_WEBHOOK_URL:-}"      "$ROOT_ENV"
+fi
 
 # The server nodes of the pool (serverNodes of .github/deploy-pools.json).
 # Compose reads it from root .env for the replicas of `server`, so a rollback,

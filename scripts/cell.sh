@@ -450,7 +450,7 @@ self_test() {
   synced_by() (
     cd "$1" \
       && eval "$(cmd_env "$2")" \
-      && JWT_PRIVATE_KEY=new bash "$scripts/sync-prod-env.sh" \
+      && JWT_PRIVATE_KEY=new ALERT_WEBHOOK_URL=https://alerts.example.test/hook bash "$scripts/sync-prod-env.sh" \
       && grep -qx JWT_PRIVATE_KEY=new "$3" \
       && grep -qx "JWT_PRIVATE_KEY=$5" "$4"
   )

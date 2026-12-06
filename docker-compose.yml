@@ -320,11 +320,12 @@ services:
       GF_PLUGINS_PREINSTALL_AUTO_UPDATE: "false"
       # Consumed by monitoring/grafana/provisioning/alerting/contact-points.yml.
       # Grafana refuses to start when a provisioned webhook has an empty url, so
-      # the placeholder keeps a local `docker compose up` bootable. Deployments
-      # never reach it: both workflows fail when the secret is empty, and
-      # sync-prod-env.sh writes the real URL into .env so it also survives a
-      # manual restart. Keep it out of the repo - whoever can POST to it can
-      # inject fake alerts.
+      # the placeholder keeps a local `docker compose up` bootable. It is also
+      # the receiver of a pool with ALERT_DELIVERY=none: Grafana evaluates the
+      # rules and no alert leaves the host. For any other pool the deploy
+      # refuses an empty secret, and sync-prod-env.sh writes the real URL into
+      # .env so it also survives a manual restart. Keep it out of the repo -
+      # whoever can POST to it can inject fake alerts.
       ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-http://127.0.0.1:9/alerting-not-configured}
     volumes:
       - grafana_data:/var/lib/grafana

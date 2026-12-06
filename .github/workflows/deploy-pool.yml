@@ -101,7 +101,7 @@ jobs:
           # The default of 10 m would end the script before the job limit
           # above: the worst case of the deploy and its rollback is longer.
           command_timeout: 22m
-          envs: DEPLOY_SHA,OWNER,POOL_REGION,SERVER_NODES,SAME_SHA_ROLLBACK_TAG,GRAFANA_ADMIN_PASSWORD,ALERT_WEBHOOK_URL,JWT_PRIVATE_KEY,JWT_PUBLIC_KEY,DB_PASSWORD,DB_REGIONAL_PASSWORD,DB_SETTINGS_PASSWORD,GOOGLE_CLIENT_SECRET,FACEBOOK_CLIENT_SECRET,VK_CLIENT_SECRET,ADMIN_PASSWORD,MFA_ENCRYPTION_KEY,MFA_REQUIRED_FOR_ADMINS,SMTP_FROM,SMTP_DKIM_SELECTOR,SMTP_DKIM_PRIVATE_KEY,TURNSTILE_SITE_KEY,TURNSTILE_SECRET_KEY,PADDLE_API_KEY,PADDLE_WEBHOOK_SECRET,PADDLE_CLIENT_TOKEN,YOOKASSA_SHOP_ID,YOOKASSA_SECRET_KEY,GH_FETCH_TOKEN
+          envs: DEPLOY_SHA,OWNER,POOL_REGION,SERVER_NODES,SAME_SHA_ROLLBACK_TAG,GRAFANA_ADMIN_PASSWORD,ALERT_DELIVERY,ALERT_WEBHOOK_URL,JWT_PRIVATE_KEY,JWT_PUBLIC_KEY,DB_PASSWORD,DB_REGIONAL_PASSWORD,DB_SETTINGS_PASSWORD,GOOGLE_CLIENT_SECRET,FACEBOOK_CLIENT_SECRET,VK_CLIENT_SECRET,ADMIN_PASSWORD,MFA_ENCRYPTION_KEY,MFA_REQUIRED_FOR_ADMINS,SMTP_FROM,SMTP_DKIM_SELECTOR,SMTP_DKIM_PRIVATE_KEY,TURNSTILE_SITE_KEY,TURNSTILE_SECRET_KEY,PADDLE_API_KEY,PADDLE_WEBHOOK_SECRET,PADDLE_CLIENT_TOKEN,YOOKASSA_SHOP_ID,YOOKASSA_SECRET_KEY,GH_FETCH_TOKEN
           script: |
             set -euo pipefail
             cd /home/deploy/nexus
@@ -199,20 +199,14 @@ jobs:
               exit 1
             fi
 
-            # Refuse to deploy without an alert webhook. Grafana provisions its
-            # contact point from this URL and exits during startup when it is
-            # empty, so an unset secret would take the whole monitoring stack
-            # down - and a compose default would leave alerts silently undelivered.
-            if [ -z "${ALERT_WEBHOOK_URL:-}" ]; then
-              echo "ERROR: ALERT_WEBHOOK_URL is empty - Grafana would fail to provision its alert contact point and exit. Set the ALERT_WEBHOOK_URL secret of the pool." >&2
-              exit 1
-            fi
-
             # Sync managed credentials (SMTP, JWT keys, DB_PASSWORD, OAuth, etc.)
             # from GitHub Secrets into the two env files of the pool.
             # Source of truth is the secrets, so a from-scratch rebuild restores
             # them; each key is written only when its secret is non-empty, so this
             # is a safe no-op for any secret not yet populated. See the script.
+            # Before any write, it refuses an alert delivery that would lose
+            # the alerts: an empty or container-name webhook of a pool whose
+            # ALERT_DELIVERY is not `none`.
             bash scripts/sync-prod-env.sh
 
             # The daily backup of the cell runs from the crontab of the deploy
@@ -354,6 +348,9 @@ jobs:
           SERVER_NODES: ${{ steps.nodes.outputs.count }}
           SAME_SHA_ROLLBACK_TAG: ${{ inputs.same_sha_rollback_tag }}
           GRAFANA_ADMIN_PASSWORD: ${{ secrets.GRAFANA_ADMIN_PASSWORD }}
+          # A variable of the environment of the pool: `webhook` (or unset)
+          # posts the alerts to ALERT_WEBHOOK_URL, `none` delivers no alert.
+          ALERT_DELIVERY: ${{ vars.ALERT_DELIVERY }}
           ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
           JWT_PRIVATE_KEY: ${{ secrets.JWT_PRIVATE_KEY }}
           JWT_PUBLIC_KEY: ${{ secrets.JWT_PUBLIC_KEY }}
