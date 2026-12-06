@@ -372,6 +372,7 @@ if [ -z "${GRAFANA_ADMIN_PASSWORD:-}" ]; then
 if [ -z "${ALERT_WEBHOOK_URL:-}" ]; then
   exit 1
 bash scripts/sync-prod-env.sh
+bash scripts/cell.sh backup-schedule "$POOL_REGION"
 if [ -z "$PREV_SHA" ] || ! git diff --quiet "$PREV_SHA" "$DEPLOY_SHA" -- deploy/caddy; then
   if docker inspect "$PROXY_CONTAINER" > /dev/null 2>&1; then
     docker exec "$PROXY_CONTAINER" caddy reload --config /etc/caddy/Caddyfile --adapter caddyfile

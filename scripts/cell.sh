@@ -5,6 +5,8 @@
 #   scripts/cell.sh compose <region> <docker compose args...>
 #   scripts/cell.sh backup  <region> [--stop-writers]
 #   scripts/cell.sh restore <region> <backup dir>
+#   scripts/cell.sh scheduled-backup <region>
+#   scripts/cell.sh backup-schedule  <region>
 #   scripts/cell.sh env     <region>
 #   scripts/cell.sh orphan-resources <region> <declared resource names>
 #   scripts/cell.sh --self-test
@@ -26,6 +28,18 @@
 # no volume and holds no state to keep. Prometheus and Grafana data are not
 # kept: the repository provisions the dashboards and alerts, and the metrics
 # history starts again.
+#
+# scheduled-backup is the daily job. It writes a backup into
+# <BACKUP_ROOT>/scheduled under a lock, keeps the newest BACKUP_KEEP (default
+# 7) backups of the cell there, and removes the .partial directories of failed
+# runs. A manual backup outside that directory is never removed. When a step
+# fails, it posts one firing alert to ALERT_WEBHOOK_URL of the cell, in the
+# payload shape of a Grafana webhook, and exits non-zero. A store outside the
+# host pulls the directories with their SHA256SUMS.
+#
+# backup-schedule writes the crontab line of scheduled-backup for the cell and
+# keeps every other line. Each deploy runs it, so a new host gets the job with
+# its first deploy.
 #
 # restore works only on a host where the cell does not exist yet: it refuses
 # when the database volume or a container of the cell is present. It starts
@@ -191,6 +205,110 @@ cmd_backup() {
   if [ -n "$stop_writers" ]; then
     echo "The server of cell $region stays stopped. Start it again only if the cell does not move."
   fi
+}
+
+# The UTC time in the name of a backup directory. It sorts as text.
+BACKUP_TIME_GLOB='[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]T[0-9][0-9][0-9][0-9][0-9][0-9]Z'
+
+scheduled_root() { echo "${BACKUP_ROOT:-$HOME/nexus-backups}/scheduled"; }
+
+# prune_backups DIR PROJECT KEEP - keep the newest KEEP complete backups of
+# PROJECT in DIR, and remove the .partial directories of failed runs. The
+# glob of the time keeps the backups of nexus-ru out of the set of nexus.
+prune_backups() {
+  local dir="$1" project="$2" keep="$3" old
+  [[ "$keep" =~ ^[1-9][0-9]*$ ]] || die "BACKUP_KEEP '$keep' is not a positive number"
+  rm -rf -- "$dir/$project-"$BACKUP_TIME_GLOB.partial
+  mapfile -t old < <(compgen -G "$dir/$project-$BACKUP_TIME_GLOB" | sort | head -n "-$keep")
+  [ "${#old[@]}" -eq 0 ] || rm -rf -- "${old[@]}"
+}
+
+# backup_alert_payload REGION TEXT - one firing alert in the payload shape of
+# a Grafana webhook, so the receiver of the Grafana alerts reads it. TEXT keeps
+# only characters that need no JSON escape.
+backup_alert_payload() {
+  local region="$1" text summary
+  text="$(printf '%s' "$2" | tr -c 'A-Za-z0-9 .,:;=_/()+-' ' ')"
+  summary="The scheduled backup of cell $region failed: $text"
+  printf '{"receiver":"cell-backup","status":"firing","state":"alerting","version":"1",'
+  printf '"title":"[FIRING:1] Scheduled backup failed (%s)","message":"%s",' "$region" "$summary"
+  printf '"commonLabels":{"alertname":"Scheduled backup failed","region":"%s","severity":"critical"},' "$region"
+  printf '"alerts":[{"status":"firing","startsAt":"%s",' "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  printf '"labels":{"alertname":"Scheduled backup failed","region":"%s","severity":"critical"},' "$region"
+  printf '"annotations":{"summary":"%s"}}]}\n' "$summary"
+}
+
+post_alert() {
+  local url="$1" body="$2"
+  if command -v curl > /dev/null; then
+    curl -fsS -m 30 -o /dev/null -H 'Content-Type: application/json' --data-binary "$body" "$url"
+  else
+    wget -q -T 30 -O /dev/null --header='Content-Type: application/json' --post-data="$body" "$url"
+  fi
+}
+
+cmd_scheduled_backup() {
+  local region="$1" root project lock log status url reason
+  root="$(scheduled_root)"
+  project="$(project_of "$region")"
+  mkdir -p "$root"
+  chmod 700 "$root"
+  log="$(mktemp)"
+
+  # mkdir is atomic, and flock is not on every host. A lock that a killed run
+  # left makes each later run fail and alert, with the path in the alert.
+  lock="$root/.lock-$project"
+  set +e
+  (
+    set -e
+    mkdir "$lock" 2> /dev/null || die "the lock $lock exists: another run holds it, or a killed run left it"
+    trap 'rmdir "$lock"' EXIT
+    BACKUP_ROOT="$root" cmd_backup "$region"
+    prune_backups "$root" "$project" "${BACKUP_KEEP:-7}"
+    echo "Kept: $(compgen -G "$root/$project-$BACKUP_TIME_GLOB" | wc -l) backups in $root"
+  ) > "$log" 2>&1
+  status=$?
+  set -e
+  printf '%s %s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$([ "$status" -eq 0 ] && echo ok || echo FAILED)"
+  cat "$log"
+
+  if [ "$status" -ne 0 ]; then
+    reason="$(grep -m 1 '^ERROR:' "$log" || tail -n 1 "$log")"
+    url="$(env_value ALERT_WEBHOOK_URL "$(root_env_of "$region")")"
+    if [ -z "$url" ]; then
+      echo "ERROR: ALERT_WEBHOOK_URL is empty - the alert was not sent" >&2
+    elif ! post_alert "$url" "$(backup_alert_payload "$region" "$reason")"; then
+      echo "ERROR: the alert was not delivered to ALERT_WEBHOOK_URL" >&2
+    fi
+  fi
+  rm -f "$log"
+  return "$status"
+}
+
+# backup_cron_line REGION CHECKOUT - the crontab line of the scheduled backup
+# of the cell. The marker at the end finds the line again.
+backup_cron_line() {
+  printf '17 3 * * * cd %q && bash scripts/cell.sh scheduled-backup %s >> "$HOME/nexus-backups/scheduled/%s.log" 2>&1 # nexus-backup %s\n' \
+    "$2" "$1" "$1" "$1"
+}
+
+cmd_backup_schedule() {
+  local region="$1" line current next
+  mkdir -p "$HOME/nexus-backups/scheduled"
+  chmod 700 "$HOME/nexus-backups/scheduled"
+  line="$(backup_cron_line "$region" "$(pwd)")"
+  current="$(crontab -l 2> /dev/null || true)"
+  next="$line"
+  if [ -n "$current" ]; then
+    next="$(grep -v " # nexus-backup $region\$" <<< "$current" || true)"
+    next="${next:+$next$'\n'}$line"
+  fi
+  if [ "$next" = "$current" ]; then
+    echo "The scheduled backup of cell $region is in the crontab"
+    return 0
+  fi
+  printf '%s\n' "$next" | crontab -
+  echo "The scheduled backup of cell $region is now in the crontab: $line"
 }
 
 cmd_restore() {
@@ -425,6 +543,83 @@ self_test() {
   expect refuse "orphan-resources with a settings database of its own" \
     check_orphan_resources "$home" "$names" "$root"
 
+  # Scheduled backups: what stays, what goes, and the alert of a failed run.
+  local backups="$root/backups"
+  fake_backups() {
+    rm -rf "$backups"
+    mkdir -p "$backups/nexus-20261201T000000Z.partial" "$backups/nexus-ru-20261201T000000Z" \
+      "$backups/nexus-20261130T120000Z-manual"
+    for day in 1 2 3 4 5; do mkdir -p "$backups/nexus-2026120${day}T030000Z"; done
+  }
+  kept() { (cd "$backups" && ls -d -- */ | tr -d / | paste -sd ' '); }
+  fake_backups
+  prune_backups "$backups" nexus 2
+  expect pass "prune keeps the newest backups of the cell and no partial" \
+    test "$(kept)" = "nexus-20261130T120000Z-manual nexus-20261204T030000Z nexus-20261205T030000Z nexus-ru-20261201T000000Z"
+  fake_backups
+  expect refuse "prune with BACKUP_KEEP 0" prune_backups "$backups" nexus 0
+
+  local payload
+  payload="$(backup_alert_payload intl "$(printf 'ERROR: "x" \\ broke\nnext')")"
+  expect pass "the alert payload is one line of valid JSON" \
+    node -e 'const p = JSON.parse(require("fs").readFileSync(0, "utf8")); if (!p.alerts[0].annotations.summary.includes("broke")) process.exit(1)' \
+    <<< "$payload"
+  expect pass "the alert payload is one line" test "$(wc -l <<< "$payload")" -eq 1
+
+  # scheduled_run RESULT - one run in a checkout under $root with a stub
+  # backup that fails or writes a backup, and a stub delivery that records
+  # the body in $root/alert.
+  scheduled_run() (
+    cd "$root"
+    printf 'ALERT_WEBHOOK_URL=https://alerts.example/hook\n' > .env
+    rm -f alert
+    export BACKUP_ROOT="$backups"
+    # cmd_scheduled_backup has a local root, so the stub cannot read $root.
+    alert_sink="$root/alert"
+    post_alert() { printf '%s %s' "$1" "$2" > "$alert_sink"; }
+    if [ "$1" = fail ]; then
+      cmd_backup() { die "pg_dump broke"; }
+    else
+      cmd_backup() { mkdir -p "$BACKUP_ROOT/nexus-20261206T030000Z"; }
+    fi
+    cmd_scheduled_backup intl
+  )
+  rm -rf "$backups"
+  expect refuse "a failed scheduled backup fails the run" scheduled_run fail
+  expect pass "a failed scheduled backup posts the reason to the webhook" \
+    grep -q '^https://alerts.example/hook .*pg_dump broke' "$root/alert"
+  expect pass "a failed scheduled backup frees the lock" test ! -e "$backups/scheduled/.lock-nexus"
+  expect pass "a scheduled backup that works passes" scheduled_run ok
+  expect pass "a scheduled backup that works posts no alert" test ! -e "$root/alert"
+  expect pass "a scheduled backup writes into the scheduled directory" \
+    test -d "$backups/scheduled/nexus-20261206T030000Z"
+  mkdir "$backups/scheduled/.lock-nexus"
+  expect refuse "a held lock fails the run" scheduled_run ok
+  expect pass "a held lock posts an alert" grep -q 'lock' "$root/alert"
+  rmdir "$backups/scheduled/.lock-nexus"
+
+  # schedule_twice - backup-schedule run two times, in a checkout at $root, on
+  # the crontab in $root/crontab.
+  schedule_twice() (
+    cd "$root"
+    export HOME="$root/home"
+    crontab() { if [ "$1" = -l ]; then cat "$root/crontab"; else cat > "$root/crontab"; fi; }
+    cmd_backup_schedule intl > /dev/null
+    cmd_backup_schedule intl
+  )
+  local others
+  others="$(printf '%s\n' '* * * * * /home/deploy/memwatch.sh' "$(backup_cron_line ru /old)")"
+  printf '%s\n%s\n' "$others" "$(backup_cron_line intl /old)" > "$root/crontab"
+  expect pass "backup-schedule changes nothing on a second run" \
+    test "$(schedule_twice)" = "The scheduled backup of cell intl is in the crontab"
+  expect pass "backup-schedule keeps the other jobs and replaces the line of its cell" \
+    test "$(cat "$root/crontab")" = "$others"$'\n'"$(backup_cron_line intl "$root")"
+  : > "$root/crontab"
+  schedule_twice > /dev/null
+  expect pass "backup-schedule fills an empty crontab with its line only" \
+    test "$(cat "$root/crontab")" = "$(backup_cron_line intl "$root")"
+  expect pass "backup-schedule makes the directory of its log" test -d "$root/home/nexus-backups/scheduled"
+
   [ "$failures" -eq 0 ] || exit 1
   echo "cell: self-test OK"
 }
@@ -434,7 +629,7 @@ if [ "${1:-}" = --self-test ]; then
   exit 0
 fi
 
-[ $# -ge 2 ] || die "usage: $0 {compose|backup|restore|env|orphan-resources} <region> ... | --self-test"
+[ $# -ge 2 ] || die "usage: $0 {compose|backup|scheduled-backup|backup-schedule|restore|env|orphan-resources} <region> ... | --self-test"
 command="$1"
 region="$2"
 shift 2
@@ -445,6 +640,8 @@ check_cell "$region" .
 case "$command" in
   compose) cell_compose "$region" "$@" ;;
   backup) cmd_backup "$region" "$@" ;;
+  scheduled-backup) cmd_scheduled_backup "$region" ;;
+  backup-schedule) cmd_backup_schedule "$region" ;;
   restore) cmd_restore "$region" "$@" ;;
   env) cmd_env "$region" ;;
   orphan-resources) cmd_orphan_resources "$region" "$@" ;;
