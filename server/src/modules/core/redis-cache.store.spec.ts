@@ -50,4 +50,16 @@ describe('createRedisCacheStore', () => {
     expect(store.connectionTimeout).toBe(1000);
     expect(store.throwOnConnectError).toBe(false);
   });
+
+  it('asks the sentinels for the master when the URL names them', () => {
+    const plain = createRedisCacheStore(REDIS_URL);
+    const sentinel = createRedisCacheStore(
+      'redis-sentinel://sentinel-a?name=nexus'
+    );
+
+    expect(plain.isSentinel()).toBe(false);
+    expect(sentinel.isSentinel()).toBe(true);
+    expect(sentinel.connectionTimeout).toBe(1000);
+    expect(sentinel.throwOnConnectError).toBe(false);
+  });
 });

@@ -4,7 +4,8 @@ import {
   HealthIndicatorService
 } from '@nestjs/terminus';
 import { ConfigService } from '@nestjs/config';
-import Redis from 'ioredis';
+import type Redis from 'ioredis';
+import { createIoredis } from '../../../common/utils/parse-redis-connection';
 import {
   DEPENDENCY_HEALTH_REF,
   DependencyHealthRef
@@ -81,7 +82,7 @@ export class RedisHealthIndicator implements OnModuleDestroy {
   }
 
   private createClient(url: string): Redis {
-    const client = new Redis(url, {
+    const client = createIoredis(url, {
       lazyConnect: true,
       connectTimeout: PING_TIMEOUT_MS,
       maxRetriesPerRequest: 1

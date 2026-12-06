@@ -19,6 +19,25 @@ services:
   redis:
     ports:
       - "127.0.0.1:16379:6379"
+  # The nodes ask this sentinel for the Redis master (REDIS_URL of server).
+  # deploy/ci/redis-failover.sh starts a replica of redis, and the sentinel
+  # promotes it when redis stops. The sentinel monitors the address of redis,
+  # not its name: when redis stops, each lookup of the name waits for the DNS
+  # of Docker, the sentinel enters TILT mode, and it does not fail over.
+  redis-sentinel:
+    image: redis:7.4-alpine
+    mem_limit: 32m
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        until ip=$$(getent hosts redis | cut -d' ' -f1) && [ -n "$$ip" ]; do sleep 1; done
+        printf 'port 26379\nsentinel monitor nexus %s 6379 1\nsentinel down-after-milliseconds nexus 1000\nsentinel failover-timeout nexus 10000\n' "$$ip" > /tmp/sentinel.conf
+        exec redis-sentinel /tmp/sentinel.conf
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -p 26379 sentinel get-master-addr-by-name nexus | grep -q ."]
+      interval: 2s
+      timeout: 2s
+      retries: 30
   # The test reads the lines of each node from the log store of the pool.
   loki:
     ports:
@@ -29,6 +48,10 @@ services:
     # deploy/ci/postgres-failover.sh starts db-replica and promotes it.
     environment:
       DB_HOST: db,db-replica
+      REDIS_URL: redis-sentinel://redis-sentinel?name=nexus
+    depends_on:
+      redis-sentinel:
+        condition: service_healthy
     # A free port for each node, read with `docker compose port --index`.
     ports:
       - "127.0.0.1::3000"

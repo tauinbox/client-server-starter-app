@@ -365,7 +365,7 @@ jobs:
           bash deploy/ci/write-env.sh "$RUNNER_TEMP/pool"
           set -a; . "$RUNNER_TEMP/pool/shell.env"; set +a
           docker compose down -t 5 2>/dev/null || true
-          docker rm -f nexus-pool-ci-db-replica 2>/dev/null || true
+          docker rm -f nexus-pool-ci-db-replica nexus-pool-ci-redis-replica 2>/dev/null || true
           docker network rm nexus-pool-ci-proxy 2>/dev/null || true
           docker volume rm nexus-pool-ci_postgres_data_18 2>/dev/null || true
           docker network create nexus-pool-ci-proxy
@@ -463,10 +463,17 @@ jobs:
           set -a; . "$RUNNER_TEMP/pool/shell.env"; set +a
           bash deploy/ci/postgres-failover.sh "$RUNNER_TEMP/pool"
 
+      # The nodes ask a sentinel for the Redis master (deploy/ci/compose.yml).
+      # The drill stops redis under load, and the sentinel promotes a replica.
+      - name: Redis failover under load
+        run: |
+          set -a; . "$RUNNER_TEMP/pool/shell.env"; set +a
+          bash deploy/ci/redis-failover.sh "$RUNNER_TEMP/pool"
+
       - name: Stop the pool
         run: |
           set -a; . "$RUNNER_TEMP/pool/shell.env"; set +a
-          docker rm -f nexus-pool-ci-db-replica
+          docker rm -f nexus-pool-ci-db-replica nexus-pool-ci-redis-replica
           docker compose down -t 5 -v
           docker network rm nexus-pool-ci-proxy
           docker volume rm nexus-pool-ci_postgres_data_18
@@ -477,6 +484,7 @@ jobs:
           set -a; . "$RUNNER_TEMP/pool/shell.env"; set +a
           docker compose logs --no-color --tail 200
           docker logs --tail 100 nexus-pool-ci-db-replica 2>&1 || true
+          docker logs --tail 100 nexus-pool-ci-redis-replica 2>&1 || true
 
   mock-server:
     name: Mock Server
