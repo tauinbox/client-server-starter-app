@@ -8,9 +8,9 @@ import { CoreModule } from '../src/modules/core/core.module';
 import { applyTrustProxy } from '../src/modules/core/trust-proxy.util';
 
 // Bootstrap mirrors check-auth-coverage.e2e-spec.ts: DataSource.initialize is
-// stubbed so the app boots without PostgreSQL. Trust proxy mirrors the
-// docker-compose TRUSTED_PROXIES default so X-Forwarded-For simulates the
-// client address a reverse proxy would report.
+// stubbed so the app boots without PostgreSQL. Trust proxy trusts the test
+// client (loopback), so X-Forwarded-For simulates the client address that a
+// reverse proxy would report.
 describe('Metrics endpoint — internal-network gating', () => {
   let app: NestExpressApplication;
   let server: Server;

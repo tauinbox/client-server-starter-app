@@ -49,26 +49,9 @@ die() {
   exit 1
 }
 
-# env_value KEY FILE - the last value of KEY in an env file, quotes removed.
-env_value() {
-  local key="$1" file="$2"
-  [ -f "$file" ] || return 0
-  sed -n "s/^[[:space:]]*${key}[[:space:]]*=[[:space:]]*//p" "$file" \
-    | tail -n 1 | sed -e 's/^"\(.*\)"$/\1/' -e "s/^'\(.*\)'\$/\1/"
-}
-
-# set_env_value KEY VALUE FILE - replace each line of KEY in an env file with
-# one KEY=VALUE line, and keep every other line.
-set_env_value() {
-  local key="$1" value="$2" file="$3" tmp
-  tmp="$(mktemp "$file.XXXXXX")"
-  chmod 600 "$tmp"
-  {
-    grep -v "^[[:space:]]*${key}[[:space:]]*=" "$file" || true
-    printf '%s=%s\n' "$key" "$value"
-  } > "$tmp"
-  mv "$tmp" "$file"
-}
+# env_value, set_env_value
+# shellcheck source=lib/env-file.sh
+. "$(dirname "${BASH_SOURCE[0]}")/lib/env-file.sh"
 
 # check_cell REGION ROOT - refuse an env layout that would compose the wrong
 # cell. Prints nothing on success.
@@ -123,9 +106,7 @@ cmd_env() {
   echo "export ROOT_ENV=$(root_env_of "$region") SERVER_ENV=$(server_env_of "$region")"
 }
 
-proxy_network_of() {
-  if [ "$1" = intl ]; then echo shared-network; else echo "nexus-$1-proxy"; fi
-}
+proxy_network_of() { echo "nexus-$1-proxy"; }
 
 # The shell environment wins over an env file in compose, so a CELL or
 # COMPOSE_PROJECT_NAME left in the shell would override the checks above.

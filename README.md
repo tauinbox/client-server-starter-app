@@ -1246,8 +1246,10 @@ Services:
 - **db** is postgres:18-alpine with a persistent named volume.
 - **server** is the NestJS API on port 3000. Its entrypoint runs the migrations, does the optional
   administrator seed, and then starts the server. It exposes `GET /metrics` for Prometheus. It joins
-  the `default` network and the external `proxy` network (`shared-network` for the intl cell), thus a
-  Caddy instance on the host reaches it as `server:3000`, and also as `nexus-intl-server:3000`.
+  the `default` network and the external `proxy` network (`nexus-intl-proxy` for the intl cell), thus
+  a Caddy instance on the host reaches it as `nexus-intl-server:3000`. Only Caddy, the server and the
+  client are on the proxy network, and the server trusts `X-Forwarded-For` only from it (refer to
+  "The proxy network of a cell" below).
 - **client** is the Angular SPA. nginx serves it on port 8080. The host binding is
   `127.0.0.1:4200:8080`, thus only the localhost reaches it, and Caddy uses `client:8080` internally.
   The build uses `--base-href /nexus/`, and `docker build --build-arg BASE_HREF=/` changes it. The
@@ -1293,7 +1295,7 @@ the region:
 | Env files | `.env`, `server/.env` | `cells/ru/.env`, `cells/ru/server/.env` |
 | Database volume (external) | `nexus_postgres_data_18` | `nexus-ru_postgres_data_18` |
 | Other volumes | `nexus_mail_spool`, ... | `nexus-ru_mail_spool`, ... |
-| Proxy network (external) | `shared-network` | `nexus-ru-proxy` |
+| Proxy network (external) | `nexus-intl-proxy` | `nexus-ru-proxy` |
 | Proxy aliases | `nexus-intl-server`, `-client` | `nexus-ru-server`, `-client` |
 | Client loopback port | 4200 | `CLIENT_HOST_PORT` |
 | Grafana loopback port | 3001 | `GRAFANA_HOST_PORT` |
@@ -1342,6 +1344,37 @@ volumes:
 # /home/deploy/Caddyfile, in the site block, in place of the nexus routes
 import /etc/caddy/nexus/cell.caddy intl
 ```
+
+**The proxy network of a cell.** The network `nexus-<region>-proxy` holds the host Caddy, the server
+nodes and the client of the cell, and nothing else: no container of another project (n8n, a
+watchtower) joins it. The compose default of `TRUSTED_PROXIES` is loopback and the subnets of that
+network, which `scripts/pool.sh` reads from the network into `PROXY_SUBNET` before it starts a node.
+Thus only the proxy can set the client address of a request (the rate limits, the audit and the
+session rows read it). A list that missed the proxy would give every client the address of the proxy
+and one rate limit, so three checks guard it: `pool.sh` stops when the network does not exist or has
+no subnet; it writes `PROXY_SUBNET` into the env file of compose (the root `.env` of the intl cell),
+so a `docker compose` command run by hand composes the same list; and `pool.sh health` fails the
+deploy when a running node does not trust each subnet. A pool whose balancer is not on this network
+(another host) sets `TRUSTED_PROXIES` by hand, and `health` then skips the check. The host Caddy joins
+the network of each cell that it serves:
+
+```yaml
+# /home/deploy/docker-compose.yml
+services:
+  caddy:
+    networks:
+      - shared           # the other sites of the host, if any
+      - nexus-intl
+networks:
+  nexus-intl:
+    external: true
+    name: nexus-intl-proxy
+```
+
+To move a running cell to its own network: `docker network create nexus-<region>-proxy`, add it to
+the Caddy service and run `docker compose up -d caddy` in `/home/deploy` (Caddy restarts for a few
+seconds), then deploy. The roll moves the nodes one at a time; Caddy finds them by the alias on the
+new network.
 
 **Start and replace the server nodes with `scripts/pool.sh` only.** Compose has no rolling update:
 `docker compose up -d` recreates every changed node at the same time, and the pool serves no
@@ -1593,7 +1626,10 @@ continues to route to its built-in email contact point. Grafana would then try t
 
 **To set up the receiver:** make a webhook endpoint that accepts a `POST` with a JSON body. An n8n
 *Webhook* node with the method `POST` and "Respond immediately" is sufficient. Then store its URL as
-the `ALERT_WEBHOOK_URL` secret of the pool.
+the `ALERT_WEBHOOK_URL` secret of the pool. Use its public address (for n8n behind the host Caddy:
+`https://<domain>/n8n/webhook/<id>`): Grafana is on no network of another project, so a container
+name such as `http://n8n:5678` resolves nowhere, and `scripts/sync-prod-env.sh` stops the deploy
+for a host with no dot.
 
 The deploy stops while that secret is empty. Grafana refuses to start with an empty
 webhook URL, and it would stop the monitoring stack.
@@ -1940,7 +1976,7 @@ the script is the authoritative reference for the key list.
 > rotate it truly, change it inside postgres too.
 
 **Hand-maintained values, which are not secrets.** Set these directly in the VPS file `server/.env`.
-They are the non-secret configuration: `CLIENT_URL`, `CORS_ORIGINS`, `TRUSTED_PROXIES`, the OAuth
+They are the non-secret configuration: `CLIENT_URL`, `CORS_ORIGINS`, the OAuth
 client **IDs** such as `GOOGLE_CLIENT_ID`, `ADMIN_EMAIL`, `JWT_ALGORITHM`, `JWT_MIN_IAT` (which
 `rotate-keys.yml` sets), `BILLING_DEFAULT_CURRENCY`, and the DB pool and logging settings.
 
@@ -1948,8 +1984,9 @@ client **IDs** such as `GOOGLE_CLIENT_ID`, `ADMIN_EMAIL`, `JWT_ALGORITHM`, `JWT_
 
 1. Install Docker and Compose. Make the `deploy` user and the directory `/home/deploy/nexus`. Clone
    the repository there.
-2. Make sure that the `shared-network` Docker network exists. Make sure that Caddy routes `/api` to
-   `server` and `/nexus` to `client`.
+2. Create the proxy network of the cell, `docker network create nexus-intl-proxy`, and join the host
+   Caddy to it (refer to "The proxy network of a cell"). Make sure that Caddy imports
+   `deploy/caddy/cell.caddy`.
 3. Fill each GitHub secret in the inventory above.
 4. Make `server/.env` from `server/.env.example`. Fill the **hand-maintained** non-secret keys. Leave
    the secret-managed keys empty, because the deploy injects them.

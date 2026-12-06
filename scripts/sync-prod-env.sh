@@ -26,6 +26,10 @@ set -euo pipefail
 SERVER_ENV="${SERVER_ENV:-server/.env}"
 ROOT_ENV="${ROOT_ENV:-.env}"
 
+# set_env_value
+# shellcheck source=lib/env-file.sh
+. "$(dirname "${BASH_SOURCE[0]}")/lib/env-file.sh"
+
 # upsert KEY VALUE FILE — replace or append `KEY=VALUE`; no-op when VALUE empty.
 # Compose interpolates both files (`env_file:` and the project `.env`), so a
 # `$` in a secret starts a variable reference and the value is cut there.
@@ -33,12 +37,7 @@ ROOT_ENV="${ROOT_ENV:-.env}"
 upsert() {
   local key="$1" val="$2" file="$3"
   [ -z "$val" ] && return 0
-  val="${val//\$/\$\$}"
-  touch "$file"
-  local tmp="${file}.tmp.$$"
-  grep -v "^${key}=" "$file" > "$tmp" 2>/dev/null || true
-  printf '%s=%s\n' "$key" "$val" >> "$tmp"
-  mv "$tmp" "$file"
+  set_env_value "$key" "${val//\$/\$\$}" "$file"
 }
 
 # drop KEY FILE — remove every `KEY=` line; no-op when the file or key is absent.
@@ -56,7 +55,43 @@ domain_of() {
   printf '%s' "${domain%>}"
 }
 
+# url_host URL — the host of `scheme://[user@]host[:port][/path]`.
+url_host() {
+  local rest="${1#*://}"
+  rest="${rest%%[/?#]*}"
+  rest="${rest##*@}"
+  case "$rest" in
+    \[*) rest="${rest%%]*}]" ;;
+    *) rest="${rest%%:*}" ;;
+  esac
+  printf '%s' "$rest"
+}
+
+# alert_url_refusal URL — the reason to refuse an alert receiver, or nothing.
+# Grafana is on no network of another project, so a bare container name (no
+# dot, such as `n8n`) resolves nowhere, and every alert would be lost.
+alert_url_refusal() {
+  local host
+  host="$(url_host "$1")"
+  case "$host" in
+    *.* | \[*) ;;
+    *) printf 'the host %s of ALERT_WEBHOOK_URL is a container name; Grafana reaches only a public address' "${host:-(empty)}" ;;
+  esac
+}
+
 if [ "${1:-}" = "--self-test" ]; then
+  for url in 'https://example.test/n8n/webhook/x' 'http://user@hooks.example.test:8080/x?y' 'http://10.0.0.5/x' 'http://[fd00::1]:9/x'; do
+    if [ -n "$(alert_url_refusal "$url")" ]; then
+      echo "sync-prod-env: self-test FAILED, refused $url" >&2
+      exit 1
+    fi
+  done
+  for url in 'http://n8n:5678/webhook/x' 'http://n8n/webhook' 'http://grafana'; do
+    if [ -z "$(alert_url_refusal "$url")" ]; then
+      echo "sync-prod-env: self-test FAILED, accepted $url" >&2
+      exit 1
+    fi
+  done
   dir="$(mktemp -d)"
   trap 'rm -rf "$dir"' EXIT
   upsert KEY 'old' "$dir/env"
@@ -77,6 +112,13 @@ if [ "${1:-}" = "--self-test" ]; then
   fi
   echo "sync-prod-env: self-test OK"
   exit 0
+fi
+
+# Refuse before any write, so a refused deploy changes no env file.
+refusal="$(alert_url_refusal "${ALERT_WEBHOOK_URL:-}")"
+if [ -n "${ALERT_WEBHOOK_URL:-}" ] && [ -n "$refusal" ]; then
+  echo "sync-prod-env: ERROR: $refusal" >&2
+  exit 1
 fi
 
 # --- managed secret keys (server/.env) ---
