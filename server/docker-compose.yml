@@ -12,7 +12,8 @@
 # stack works whether or not server/.env is present.
 #
 # The project and container names start with `nexus-dev`, so they do not look
-# like the production project `nexus` of the root docker-compose.yml. The
+# like the production project `nexus` of the root docker-compose.yml. A
+# container that only an e2e suite uses starts with `nexus-dev-e2e-`. The
 # service names stay: test/region-topology.ts reaches the settings primary by
 # the service name `postgres-settings`.
 name: nexus-dev
@@ -47,7 +48,7 @@ services:
   # It holds no development data. A slot that a killed run leaves behind keeps
   # at most 256 MB of WAL.
   postgres-settings:
-    container_name: nexus-dev-postgres-settings
+    container_name: nexus-dev-e2e-postgres-settings
     image: postgres:18-alpine
     command: ["postgres", "-c", "wal_level=logical", "-c", "max_slot_wal_keep_size=256MB"]
     environment:
@@ -80,7 +81,7 @@ services:
   # server answers when a full Redis refuses writes, as production does under
   # noeviction. Set REDIS_FULL_URL=redis://localhost:6380 for that suite only.
   redis-full:
-    container_name: nexus-dev-redis-full
+    container_name: nexus-dev-e2e-redis-full
     image: redis:7.4-alpine
     command: ["redis-server", "--maxmemory", "8mb", "--maxmemory-policy", "noeviction"]
     ports:
