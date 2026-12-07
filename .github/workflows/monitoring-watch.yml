@@ -1,0 +1,66 @@
+name: Monitoring Watch
+
+# Every alert rule runs in Grafana on the host, so a Grafana that hangs, a
+# Prometheus that stops or a lost host sends no alert. This run checks them
+# from outside the host, and a red run is the notice: GitHub mails the owner.
+# It depends on neither Grafana nor the alert webhook.
+#
+# The key of MONITORING_SSH_KEY can run only scripts/monitoring-check.sh on
+# the host (the `restrict,command=` line in its header), so it cannot open a
+# shell, forward a port or run another command.
+on:
+  schedule:
+    # Away from the start of the hour, where GitHub delays and drops most
+    # scheduled runs. A dropped run delays the notice by one period.
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: monitoring-watch
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  watch:
+    name: Check the monitoring of the host
+    runs-on: ubuntu-latest
+    # The script retries for 3 min; a hung connection must not hold the runner.
+    timeout-minutes: 8
+    steps:
+      - name: Run the monitoring check via SSH
+        shell: bash
+        env:
+          HOST: ${{ secrets.VPS_HOST }}
+          LOGIN: ${{ secrets.VPS_USER }}
+          HOST_KEY: ${{ secrets.VPS_HOST_KEY }}
+          KEY: ${{ secrets.MONITORING_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          for name in HOST LOGIN HOST_KEY KEY; do
+            if [ -z "${!name}" ]; then
+              echo "ERROR: the secret of $name is empty" >&2
+              exit 1
+            fi
+          done
+          dir="$RUNNER_TEMP/ssh"
+          mkdir -m 700 "$dir"
+          printf '%s\n' "$KEY" > "$dir/key"
+          chmod 600 "$dir/key"
+          # VPS_HOST_KEY is one `ssh-keyscan -t ecdsa <host>` line, read as the
+          # resolve job of rollback.yml reads it: the client accepts only that
+          # key, under an alias, so the host field of the secret does not have
+          # to match VPS_HOST, and the algorithm is pinned to the key's own.
+          fields=$(printf '%s\n' "$HOST_KEY" | grep -v '^[[:space:]]*#' | grep -v '^[[:space:]]*$' | head -1 | cut -d ' ' -f 2-)
+          if [ -z "$fields" ]; then
+            echo "ERROR: VPS_HOST_KEY holds no key line" >&2
+            exit 1
+          fi
+          printf 'watched-host %s\n' "$fields" > "$dir/known_hosts"
+          # The host runs the forced command whatever this command is.
+          ssh -i "$dir/key" -o IdentitiesOnly=yes -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$dir/known_hosts" \
+            -o HostKeyAlias=watched-host -o HostKeyAlgorithms="${fields%% *}" \
+            -o ConnectTimeout=30 \
+            -o ServerAliveInterval=30 -o ServerAliveCountMax=4 \
+            "$LOGIN@$HOST" monitoring-check
