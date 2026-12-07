@@ -55,223 +55,108 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
     const { port } = _workerMockServer;
     const baseUrl = `http://localhost:${port}`;
 
-    // Reset state before each test
     resetState();
     resetRequestTracking();
 
     // Redirect all /api requests to worker's mock-server and stub the SSE stream
     await routeApiToMockServer(page, baseUrl);
 
+    // A refused control call fails the test here, not later on data that the
+    // call never wrote.
+    const control = async <T>(path: string, body?: unknown): Promise<T> => {
+      const method = body === undefined ? 'GET' : 'POST';
+      const res = await fetch(`${baseUrl}/__control/${path}`, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: body === undefined ? undefined : JSON.stringify(body)
+      });
+
+      if (!res.ok) {
+        throw new Error(
+          `${method} /__control/${path} answered ${res.status}: ${await res.text()}`
+        );
+      }
+
+      return res.json();
+    };
+
     const api: MockServerApi = {
       url: baseUrl,
       reset() {
         resetState();
       },
-      async getState() {
-        const res = await fetch(`${baseUrl}/__control/state`);
-
-        return res.json();
-      },
-      async getTokens() {
-        const res = await fetch(`${baseUrl}/__control/tokens`);
-
-        return res.json();
-      },
+      getState: () => control('state'),
+      getTokens: () => control('tokens'),
       async expireToken(token) {
-        await fetch(`${baseUrl}/__control/expire-token`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ token })
-        });
+        await control('expire-token', { token });
       },
       async seedUsers(users) {
-        await fetch(`${baseUrl}/__control/users`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(users)
-        });
+        await control('users', users);
       },
       async seedAuditLogs(entries) {
-        await fetch(`${baseUrl}/__control/audit-logs`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(entries)
-        });
+        await control('audit-logs', entries);
       },
       async seedOAuthAccounts(userId, accounts) {
-        const res = await fetch(`${baseUrl}/__control/oauth-accounts`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ userId, accounts })
-        });
-
-        if (!res.ok) {
-          throw new Error(`seedOAuthAccounts failed: ${await res.text()}`);
-        }
+        await control('oauth-accounts', { userId, accounts });
       },
-      async issueOAuthData(userId) {
-        const res = await fetch(`${baseUrl}/__control/oauth-data`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ userId })
-        });
-
-        return res.json();
-      },
-      async issueOAuthSignup(args) {
-        const res = await fetch(`${baseUrl}/__control/oauth-signup`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(args)
-        });
-
-        return res.json();
-      },
-      async issueReauthProof(userId, operation) {
-        const res = await fetch(`${baseUrl}/__control/reauth-proof`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ userId, operation })
-        });
-
-        return res.json();
-      },
+      issueOAuthData: (userId) => control('oauth-data', { userId }),
+      issueOAuthSignup: (args) => control('oauth-signup', args),
+      issueReauthProof: (userId, operation) =>
+        control('reauth-proof', { userId, operation }),
       async seedBreachedPasswords(passwords) {
-        await fetch(`${baseUrl}/__control/breached-passwords`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(passwords)
-        });
+        await control('breached-passwords', passwords);
       },
       async seedRoles(roles) {
-        await fetch(`${baseUrl}/__control/roles`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(roles)
-        });
+        await control('roles', roles);
       },
       async seedPermissions(permissions) {
-        await fetch(`${baseUrl}/__control/permissions`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(permissions)
-        });
+        await control('permissions', permissions);
       },
       async seedRolePermissions(rolePermissions) {
-        await fetch(`${baseUrl}/__control/role-permissions`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(rolePermissions)
-        });
+        await control('role-permissions', rolePermissions);
+      },
+      async seedResources(resources) {
+        await control('resources', resources);
+      },
+      async seedFeatureFlags(flags) {
+        await control('feature-flags', flags);
+      },
+      async seedNotifications(notifications) {
+        await control('notifications', notifications);
       },
       async invalidateAccessTokens(userId) {
-        await fetch(`${baseUrl}/__control/invalidate-access-tokens`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ userId })
-        });
+        await control('invalidate-access-tokens', { userId });
       },
       async ageSession(userId, ageMs) {
-        await fetch(`${baseUrl}/__control/age-session`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ userId, ageMs })
-        });
+        await control('age-session', { userId, ageMs });
       },
       async clearTotpLedger(userId) {
-        await fetch(`${baseUrl}/__control/totp-ledger`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ userId })
-        });
+        await control('totp-ledger', { userId });
       },
       async changeUserRoles(userId, newRoles) {
-        await fetch(`${baseUrl}/__control/change-user-roles`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ userId, newRoles })
-        });
+        await control('change-user-roles', { userId, newRoles });
       },
       async changeRolePermissions(roleName, permissionIds) {
-        await fetch(`${baseUrl}/__control/change-role-permissions`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ roleName, permissionIds })
-        });
+        await control('change-role-permissions', { roleName, permissionIds });
       },
       async setCaptcha(enabled, siteKey) {
-        await fetch(`${baseUrl}/__control/captcha`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ enabled, siteKey: siteKey ?? null })
-        });
+        await control('captcha', { enabled, siteKey: siteKey ?? null });
       },
       async setBillingProviderEnabled(provider, enabled) {
-        await fetch(`${baseUrl}/__control/billing/provider-enabled`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ provider, enabled })
-        });
+        await control('billing/provider-enabled', { provider, enabled });
       },
       async setTermsVersion(jurisdiction, version) {
-        await fetch(`${baseUrl}/__control/billing/terms`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ jurisdiction, version })
-        });
+        await control('billing/terms', { jurisdiction, version });
       },
       async setPaddleClientToken(clientToken) {
-        await fetch(`${baseUrl}/__control/billing/paddle-config`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ clientToken })
-        });
+        await control('billing/paddle-config', { clientToken });
       },
-      async activateBillingSubscription(args) {
-        const res = await fetch(
-          `${baseUrl}/__control/billing/activate-subscription`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(args)
-          }
-        );
-
-        return res.json();
-      },
-      async consumeBillingCredits(args) {
-        const res = await fetch(
-          `${baseUrl}/__control/billing/consume-credits`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(args)
-          }
-        );
-
-        return res.json();
-      },
-      async advanceBillingRenewal(args) {
-        const res = await fetch(
-          `${baseUrl}/__control/billing/advance-renewal`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(args)
-          }
-        );
-
-        return res.json();
-      },
-      async sendBillingRenewalNotice(args) {
-        const res = await fetch(`${baseUrl}/__control/billing/renewal-notice`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(args)
-        });
-
-        return res.json();
-      }
+      activateBillingSubscription: (args) =>
+        control('billing/activate-subscription', args),
+      consumeBillingCredits: (args) => control('billing/consume-credits', args),
+      advanceBillingRenewal: (args) => control('billing/advance-renewal', args),
+      sendBillingRenewalNotice: (args) =>
+        control('billing/renewal-notice', args)
     };
 
     await use(api);
@@ -299,7 +184,6 @@ export {
 export type { MockUser } from './mock-data';
 export { defaultUser } from './mock-data';
 
-// Re-export helpers
 export {
   chooseOption,
   loginViaApi,

@@ -7,10 +7,13 @@ import type {
 } from '@app/shared/types';
 import type {
   MockAuditLog,
+  MockFeatureFlag,
   MockPermission,
+  MockResource,
   MockRole,
   MockRolePermission,
   MockUser,
+  MockUserNotification,
   OAuthAccount,
   State
 } from './types';
@@ -47,6 +50,11 @@ export type ControlApi = {
   seedRoles(roles: MockRole[]): Promise<void>;
   seedPermissions(permissions: MockPermission[]): Promise<void>;
   seedRolePermissions(rolePermissions: MockRolePermission[]): Promise<void>;
+  // Add or replace rows by id, so a test controls the number of rows of a
+  // list without driving the flow that writes each one.
+  seedResources(resources: MockResource[]): Promise<void>;
+  seedFeatureFlags(flags: MockFeatureFlag[]): Promise<void>;
+  seedNotifications(notifications: MockUserNotification[]): Promise<void>;
   // Sets user.tokenRevokedAt = now so existing access tokens fail authentication
   // on the next call. Refresh tokens stay valid — interceptor can recover.
   invalidateAccessTokens(userId: string): Promise<void>;
