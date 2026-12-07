@@ -43,6 +43,56 @@ test.describe('Audit log', () => {
     await expect(page).toHaveURL(/audit\.action=USER_DELETE/);
   });
 
+  test('loads the next page from the server on scroll', async ({
+    _mockServer,
+    page
+  }) => {
+    // Each sign-in writes one audit row: 24 of them, plus the sign-in of the
+    // admin, give more rows than the 20 of one page.
+    for (let i = 0; i < 24; i += 1) {
+      const response = await fetch(`${_mockServer.url}/api/v1/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: 'user@example.com',
+          password: 'Password1'
+        })
+      });
+
+      expect(response.status).toBe(200);
+    }
+
+    await loginViaApi(page, _mockServer.url, { roles: ['admin'] });
+
+    const state = (await (
+      await fetch(`${_mockServer.url}/__control/state`)
+    ).json()) as { auditLogs: unknown[] };
+    const total = state.auditLogs.length;
+
+    expect(total).toBeGreaterThan(20);
+
+    const requests: string[] = [];
+
+    page.on('request', (request) => {
+      if (request.url().includes(path)) requests.push(request.url());
+    });
+
+    await page.goto('/admin/audit-log');
+
+    const rows = page.locator('tbody tr:not(.audit-detail-row)');
+
+    // The sentinel keeps pulling pages while it stays in view, so the list
+    // settles at every row once the server stops handing out cursors.
+    await rows.last().scrollIntoViewIfNeeded();
+    await expect(rows).toHaveCount(total);
+
+    expect(requests[0]).not.toContain('cursor=');
+    expect(requests.length).toBeGreaterThan(1);
+    expect(requests.slice(1).every((url) => url.includes('cursor='))).toBe(
+      true
+    );
+  });
+
   test('is not in the menu of an account without search:AuditLog', async ({
     _mockServer,
     page
