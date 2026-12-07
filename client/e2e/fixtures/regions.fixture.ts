@@ -13,6 +13,7 @@ import {
   portOf
 } from '../../../mock-server/src/utils/listen';
 import { expect, test as base } from './base.fixture';
+import { controlCall } from './helpers';
 import { trackRoutedRequest } from './pending-requests';
 
 /**
@@ -193,11 +194,7 @@ export async function seedResident({
     updatedAt: '2025-01-01T00:00:00.000Z'
   } satisfies Partial<MockUser>;
 
-  await fetch(`${url}/__control/users`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify([user])
-  });
+  await controlCall(url, { path: 'users', body: [user] });
 
   return user;
 }
@@ -274,13 +271,10 @@ export async function replicateRegionStatus(
   instanceUrl: string,
   { region, isPublic }: { region: DataRegion; isPublic: boolean }
 ): Promise<void> {
-  const res = await fetch(`${instanceUrl}/__control/region-registry`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ region, public: isPublic })
+  await controlCall(instanceUrl, {
+    path: 'region-registry',
+    body: { region, public: isPublic }
   });
-
-  expect(res.status).toBe(200);
 }
 
 export { expect };

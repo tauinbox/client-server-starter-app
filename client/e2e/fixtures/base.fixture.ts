@@ -7,7 +7,7 @@ import {
 } from '../../../mock-server/src/utils/listen';
 import type { ControlApi } from '../../../mock-server/src/control.types';
 import type { Server } from 'http';
-import { routeApiToMockServer } from './helpers';
+import { controlCall, routeApiToMockServer } from './helpers';
 import {
   pendingRequestReport,
   recordMockServerArrival,
@@ -61,24 +61,8 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
     // Redirect all /api requests to worker's mock-server and stub the SSE stream
     await routeApiToMockServer(page, baseUrl);
 
-    // A refused control call fails the test here, not later on data that the
-    // call never wrote.
-    const control = async <T>(path: string, body?: unknown): Promise<T> => {
-      const method = body === undefined ? 'GET' : 'POST';
-      const res = await fetch(`${baseUrl}/__control/${path}`, {
-        method,
-        headers: { 'Content-Type': 'application/json' },
-        body: body === undefined ? undefined : JSON.stringify(body)
-      });
-
-      if (!res.ok) {
-        throw new Error(
-          `${method} /__control/${path} answered ${res.status}: ${await res.text()}`
-        );
-      }
-
-      return res.json();
-    };
+    const control = <T>(path: string, body?: unknown): Promise<T> =>
+      controlCall<T>(baseUrl, { path, body });
 
     const api: MockServerApi = {
       url: baseUrl,
