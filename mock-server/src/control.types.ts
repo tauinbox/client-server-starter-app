@@ -6,6 +6,7 @@ import type {
   SubscriptionStatus
 } from '@app/shared/types';
 import type {
+  MockAuditLog,
   MockPermission,
   MockRole,
   MockRolePermission,
@@ -37,6 +38,9 @@ export type ControlApi = {
   expireToken(token: string): Promise<void>;
   seedUsers(users: MockUser[]): Promise<void>;
   seedOAuthAccounts(userId: string, accounts: OAuthAccount[]): Promise<void>;
+  // Appends audit rows as they are given, so a test controls their number,
+  // actions and times without driving each audited flow.
+  seedAuditLogs(entries: MockAuditLog[]): Promise<void>;
   // Adds values to the mock breach corpus, so a set-password route refuses
   // them the way the server refuses a value the public range API lists.
   seedBreachedPasswords(passwords: string[]): Promise<void>;

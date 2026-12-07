@@ -91,6 +91,13 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
           body: JSON.stringify(users)
         });
       },
+      async seedAuditLogs(entries) {
+        await fetch(`${baseUrl}/__control/audit-logs`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(entries)
+        });
+      },
       async seedOAuthAccounts(userId, accounts) {
         const res = await fetch(`${baseUrl}/__control/oauth-accounts`, {
           method: 'POST',

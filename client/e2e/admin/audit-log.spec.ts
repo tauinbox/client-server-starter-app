@@ -47,29 +47,22 @@ test.describe('Audit log', () => {
     _mockServer,
     page
   }) => {
-    // Each sign-in writes one audit row: 24 of them, plus the sign-in of the
-    // admin, give more rows than the 20 of one page.
-    for (let i = 0; i < 24; i += 1) {
-      const response = await fetch(`${_mockServer.url}/api/v1/auth/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          email: 'user@example.com',
-          password: 'Password1'
-        })
-      });
-
-      expect(response.status).toBe(200);
-    }
-
+    // 25 seeded rows and the sign-in of the admin: 26 rows at a 20-row page.
+    await _mockServer.seedAuditLogs(
+      Array.from({ length: 25 }, (_, i) => ({
+        id: `seeded-audit-${i}`,
+        action: 'USER_LOGOUT',
+        actorId: null,
+        actorEmail: null,
+        targetId: null,
+        targetType: null,
+        details: null,
+        ipAddress: null,
+        requestId: null,
+        createdAt: new Date(Date.UTC(2025, 0, 1, 0, i)).toISOString()
+      }))
+    );
     await loginViaApi(page, _mockServer.url, { roles: ['admin'] });
-
-    const state = (await (
-      await fetch(`${_mockServer.url}/__control/state`)
-    ).json()) as { auditLogs: unknown[] };
-    const total = state.auditLogs.length;
-
-    expect(total).toBeGreaterThan(20);
 
     const requests: string[] = [];
 
@@ -84,13 +77,12 @@ test.describe('Audit log', () => {
     // The sentinel keeps pulling pages while it stays in view, so the list
     // settles at every row once the server stops handing out cursors.
     await rows.last().scrollIntoViewIfNeeded();
-    await expect(rows).toHaveCount(total);
+    await expect(rows).toHaveCount(26);
 
+    // Two requests: the first page without a cursor, the second with one.
+    expect(requests).toHaveLength(2);
     expect(requests[0]).not.toContain('cursor=');
-    expect(requests.length).toBeGreaterThan(1);
-    expect(requests.slice(1).every((url) => url.includes('cursor='))).toBe(
-      true
-    );
+    expect(requests[1]).toContain('cursor=');
   });
 
   test('is not in the menu of an account without search:AuditLog', async ({

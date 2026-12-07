@@ -14,6 +14,7 @@ import {
 } from './state';
 import type { StateSnapshot } from './control.types';
 import type {
+  MockAuditLog,
   MockIssuedToken,
   MockPermission,
   MockRole,
@@ -158,6 +159,20 @@ router.post('/users', (req, res) => {
   }
 
   res.json({ message: `Added/updated ${users.length} user(s)` });
+});
+
+// POST /__control/audit-logs - append audit rows
+router.post('/audit-logs', (req, res) => {
+  const entries: MockAuditLog[] = req.body;
+
+  if (!Array.isArray(entries)) {
+    res.status(400).json({ message: 'Body must be an array of audit rows' });
+
+    return;
+  }
+
+  getState().auditLogs.push(...entries);
+  res.json({ message: `Added ${entries.length} audit row(s)` });
 });
 
 // GET /__control/tokens — get all verification and reset tokens (for E2E)
