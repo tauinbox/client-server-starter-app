@@ -57,7 +57,7 @@ drop() {
   mv "$tmp" "$file"
 }
 
-# put KEY VALUE FILE — upsert KEY, or remove it when VALUE is empty.
+# put KEY VALUE FILE - upsert KEY, or remove it when VALUE is empty.
 put() {
   local key="$1" val="$2" file="$3"
   if [ -z "$val" ]; then
@@ -75,7 +75,7 @@ REQUIRED_POOL_KEYS=(CLIENT_URL DB_NAME DB_USER)
 DEFAULT_KEYS=(APPLICATION_PORT ENVIRONMENT DB_HOST DB_PORT DB_SCHEMA DB_LOGGER
   DB_POOL_MAX DB_POOL_IDLE_TIMEOUT DB_POOL_CONNECTION_TIMEOUT AUDIT_LOG_RETENTION_DAYS)
 
-# pool_config_refusal — the reason to refuse the config of the pool, or nothing.
+# pool_config_refusal - the reason to refuse the config of the pool, or nothing.
 pool_config_refusal() {
   local key
   for key in "${REQUIRED_POOL_KEYS[@]}"; do
