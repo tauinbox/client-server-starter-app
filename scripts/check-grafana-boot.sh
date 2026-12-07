@@ -69,6 +69,7 @@ boot() {
   local url="$WEBHOOK"
   [ "$mode" = none ] && url=""
   ALERT_DELIVERY="$mode" ALERT_WEBHOOK_URL="$url" \
+    CLIENT_URL=https://app.example.test DB_NAME=nexus DB_USER=nexus \
     SERVER_ENV="$work/server.env" ROOT_ENV="$work/root.env" \
     bash scripts/sync-prod-env.sh > /dev/null
 

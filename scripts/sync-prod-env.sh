@@ -1,22 +1,30 @@
 #!/usr/bin/env bash
 #
-# Sync production credentials from CI-injected environment variables into the
-# VPS env files. The source of truth for these keys is the GitHub
-# secrets of the pool; this script makes the on-disk server/.env (and root .env for
-# DB_PASSWORD) a DERIVED artifact, so a from-scratch VPS rebuild restores them
-# instead of silently losing email / auth / DB access.
+# Writes the two env files of a pool on its host (server/.env and the root
+# .env) from the deploy, so a host rebuilt from nothing needs the repository,
+# the GitHub environment of the pool and a backup only:
+#   - the secrets of the pool (`${{ secrets.* }}`);
+#   - the config of the pool that is not a secret, the variables of its
+#     environment (`${{ vars.* }}`): CLIENT_URL, DB_NAME, DB_USER, ADMIN_EMAIL
+#     and the OAuth client IDs;
+#   - the production config of every pool, the constants below;
+#   - the image names, from the owner of the images.
 #
 # Run from the deploy checkout root (where docker-compose.yml lives), with the
 # managed keys exported as environment variables (the deploy workflow passes
-# them via appleboy/ssh-action `envs:` from `${{ secrets.* }}`).
+# them via appleboy/ssh-action `envs:`).
 #
 # Rules:
-#   - Each key is written ONLY when its env var is non-empty; otherwise the
+#   - A secret is written ONLY when its env var is non-empty; otherwise the
 #     existing on-disk value is preserved. This makes the script safe to run
 #     before a secret has been populated (it is a no-op for that key).
-#   - Keys NOT listed here are never touched: JWT_MIN_IAT and JWT_ALGORITHM
-#     (managed by rotate-keys.yml), and all non-secret config (CLIENT_URL,
-#     CORS_ORIGINS, OAuth client IDs, ADMIN_EMAIL, pool/log settings, ...).
+#   - An optional variable of the pool that is empty removes its key, so the
+#     file holds what the environment holds. An empty required variable stops
+#     the script before any write.
+#   - The keys of DEFAULT_KEYS are removed: the server default or
+#     docker-compose.yml gives their value.
+#   - Other keys are never touched: JWT_MIN_IAT (managed by rotate-keys.yml),
+#     the SETTINGS_* keys of a cell, CORS_ORIGINS and PROXY_SUBNET.
 #   - DB_PASSWORD must equal the password the postgres data volume was
 #     initialized with — rotating it requires changing it inside postgres too,
 #     not just here. It is mirrored into root .env for the `db` service.
@@ -47,6 +55,35 @@ drop() {
   local tmp="${file}.tmp.$$"
   grep -v "^${key}=" "$file" > "$tmp" 2>/dev/null || true
   mv "$tmp" "$file"
+}
+
+# put KEY VALUE FILE — upsert KEY, or remove it when VALUE is empty.
+put() {
+  local key="$1" val="$2" file="$3"
+  if [ -z "$val" ]; then
+    drop "$key" "$file"
+  else
+    upsert "$key" "$val" "$file"
+  fi
+}
+
+# The variables of the pool that each deploy needs.
+REQUIRED_POOL_KEYS=(CLIENT_URL DB_NAME DB_USER)
+
+# The keys whose value the server default or docker-compose.yml gives: the
+# deploy removes them, so a host keeps no hand-written copy of a default.
+DEFAULT_KEYS=(APPLICATION_PORT ENVIRONMENT DB_HOST DB_PORT DB_SCHEMA DB_LOGGER
+  DB_POOL_MAX DB_POOL_IDLE_TIMEOUT DB_POOL_CONNECTION_TIMEOUT AUDIT_LOG_RETENTION_DAYS)
+
+# pool_config_refusal — the reason to refuse the config of the pool, or nothing.
+pool_config_refusal() {
+  local key
+  for key in "${REQUIRED_POOL_KEYS[@]}"; do
+    if [ -z "${!key:-}" ]; then
+      printf '%s is empty - set the variable %s of the environment of the pool' "$key" "$key"
+      return 0
+    fi
+  done
 }
 
 # domain_of ADDRESS — the domain of `user@domain` or `Name <user@domain>`.
@@ -141,12 +178,59 @@ if [ "${1:-}" = "--self-test" ]; then
     echo "sync-prod-env: self-test FAILED, domain_of" >&2
     exit 1
   fi
+
+  # A full run, as a deploy runs it, on env files of a host that a person
+  # filled by hand.
+  printf '%s\n' APPLICATION_PORT=3000 DB_HOST=db ADMIN_EMAIL=old@example.test \
+    JWT_MIN_IAT=5 CORS_ORIGINS= DB_NAME=stale > "$dir/server.env"
+  printf '%s\n' PROXY_SUBNET=10.0.0.0/24 > "$dir/root.env"
+  cp "$dir/server.env" "$dir/server.before"
+  run_sync() {
+    env -i PATH="$PATH" SERVER_ENV="$dir/server.env" ROOT_ENV="$dir/root.env" \
+      ALERT_DELIVERY=none CLIENT_URL=https://app.example.test DB_NAME=nexus DB_USER=nexus \
+      OWNER=acme JWT_PRIVATE_KEY=key "$@" bash "${BASH_SOURCE[0]}" > /dev/null 2>&1
+  }
+  for key in CLIENT_URL DB_NAME DB_USER; do
+    if run_sync "$key=" || ! cmp -s "$dir/server.env" "$dir/server.before" || [ "$(cat "$dir/root.env")" != PROXY_SUBNET=10.0.0.0/24 ]; then
+      echo "sync-prod-env: self-test FAILED, an empty $key did not stop the run before any write" >&2
+      exit 1
+    fi
+  done
+  if ! run_sync VK_CLIENT_ID=vk-app; then
+    echo "sync-prod-env: self-test FAILED, the full run refused" >&2
+    exit 1
+  fi
+  expected_server='CLIENT_URL=https://app.example.test
+CORS_ORIGINS=
+DB_LOGGING=["warn","error","slow"]
+DB_NAME=nexus
+DB_SLOW_QUERY_THRESHOLD=200
+DB_USER=nexus
+JWT_ALGORITHM=RS256
+JWT_EXPIRATION=3600
+JWT_MIN_IAT=5
+JWT_PRIVATE_KEY=key
+JWT_REFRESH_EXPIRATION=604800
+REQUEST_LOG_LEVEL=warn
+VK_CLIENT_ID=vk-app'
+  expected_root='CLIENT_IMAGE=ghcr.io/acme/nexus-client:latest
+DB_NAME=nexus
+DB_USER=nexus
+PROXY_SUBNET=10.0.0.0/24
+SERVER_IMAGE=ghcr.io/acme/nexus-server:latest'
+  if [ "$(LC_ALL=C sort "$dir/server.env")" != "$expected_server" ] \
+    || [ "$(LC_ALL=C sort "$dir/root.env")" != "$expected_root" ]; then
+    echo "sync-prod-env: self-test FAILED, the full run wrote:" >&2
+    LC_ALL=C sort "$dir/server.env" "$dir/root.env" >&2
+    exit 1
+  fi
   echo "sync-prod-env: self-test OK"
   exit 0
 fi
 
 # Refuse before any write, so a refused deploy changes no env file.
 refusal="$(alert_delivery_refusal "${ALERT_DELIVERY:-}" "${ALERT_WEBHOOK_URL:-}")"
+[ -n "$refusal" ] || refusal="$(pool_config_refusal)"
 if [ -n "$refusal" ]; then
   echo "sync-prod-env: ERROR: $refusal" >&2
   exit 1
@@ -184,6 +268,35 @@ upsert PADDLE_CLIENT_TOKEN    "${PADDLE_CLIENT_TOKEN:-}"    "$SERVER_ENV"
 upsert YOOKASSA_SHOP_ID       "${YOOKASSA_SHOP_ID:-}"       "$SERVER_ENV"
 upsert YOOKASSA_SECRET_KEY    "${YOOKASSA_SECRET_KEY:-}"    "$SERVER_ENV"
 
+# --- the config of the pool: the variables of its environment ---
+upsert CLIENT_URL             "$CLIENT_URL"                 "$SERVER_ENV"
+put    ADMIN_EMAIL            "${ADMIN_EMAIL:-}"            "$SERVER_ENV"
+put    GOOGLE_CLIENT_ID       "${GOOGLE_CLIENT_ID:-}"       "$SERVER_ENV"
+put    FACEBOOK_CLIENT_ID     "${FACEBOOK_CLIENT_ID:-}"     "$SERVER_ENV"
+put    VK_CLIENT_ID           "${VK_CLIENT_ID:-}"           "$SERVER_ENV"
+# The server and the `db` service read the database of the pool.
+for file in "$SERVER_ENV" "$ROOT_ENV"; do
+  upsert DB_NAME              "$DB_NAME"                    "$file"
+  upsert DB_USER              "$DB_USER"                    "$file"
+done
+
+# --- the production config of every pool ---
+upsert REQUEST_LOG_LEVEL      warn                          "$SERVER_ENV"
+upsert DB_LOGGING             '["warn","error","slow"]'     "$SERVER_ENV"
+upsert DB_SLOW_QUERY_THRESHOLD 200                          "$SERVER_ENV"
+upsert JWT_ALGORITHM          RS256                         "$SERVER_ENV"
+upsert JWT_EXPIRATION         3600                          "$SERVER_ENV"
+upsert JWT_REFRESH_EXPIRATION 604800                        "$SERVER_ENV"
+for key in "${DEFAULT_KEYS[@]}"; do
+  drop "$key" "$SERVER_ENV"
+done
+
+# The images of the owner; a deploy pulls :latest after it tags the build.
+if [ -n "${OWNER:-}" ]; then
+  upsert SERVER_IMAGE         "ghcr.io/${OWNER}/nexus-server:latest" "$ROOT_ENV"
+  upsert CLIENT_IMAGE         "ghcr.io/${OWNER}/nexus-client:latest" "$ROOT_ENV"
+fi
+
 # DB_PASSWORD also feeds the postgres `db` service via root .env — keep in sync.
 upsert DB_PASSWORD            "${DB_PASSWORD:-}"            "$ROOT_ENV"
 
@@ -215,4 +328,4 @@ fi
 [ -f "$SERVER_ENV" ] && chmod 600 "$SERVER_ENV"
 [ -f "$ROOT_ENV" ]   && chmod 600 "$ROOT_ENV"
 
-echo "sync-prod-env: applied managed keys (non-empty only) to ${SERVER_ENV} and ${ROOT_ENV}"
+echo "sync-prod-env: applied the secrets and the config of the pool to ${SERVER_ENV} and ${ROOT_ENV}"
