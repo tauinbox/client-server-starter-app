@@ -151,6 +151,8 @@ jobs:
       # The server nodes start and stop through scripts/pool.sh only: a bare
       # compose command on the server stops every node at once.
       - run: bash ../scripts/pool.sh --self-test
+      # The check that monitoring-watch.yml runs on the host.
+      - run: bash ../scripts/monitoring-check.sh --self-test
       - run: node ../scripts/check-server-roll.mjs --self-test
       - run: node ../scripts/check-server-roll.mjs
       # A person runs the check itself before a region opens.
