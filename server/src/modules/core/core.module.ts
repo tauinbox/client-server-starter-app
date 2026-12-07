@@ -35,6 +35,7 @@ import { HealthModule } from './health/health.module';
 import { RegionModule } from './region/region.module';
 import { RegionRegistryApiModule } from './region-registry/region-registry-api.module';
 import { AuditModule } from '../audit/audit.module';
+import { AuditApiModule } from '../audit/audit-api.module';
 import { RequestIdMiddleware } from './middleware/request-id.middleware';
 import { RequestLoggingMiddleware } from './middleware/request-logging.middleware';
 import { NoStoreMiddleware } from './middleware/no-store.middleware';
@@ -133,6 +134,7 @@ export class CoreModule implements NestModule {
         MetricsModule,
         MailModule.forRoot(),
         AuditModule,
+        AuditApiModule,
         AuthModule,
         UsersModule,
         UsersApiModule,

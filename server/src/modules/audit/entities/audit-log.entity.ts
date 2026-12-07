@@ -5,6 +5,7 @@ import {
   Index,
   PrimaryGeneratedColumn
 } from 'typeorm';
+import { Exclude } from 'class-transformer';
 import { AuditAction } from '@app/shared/enums/audit-action.enum';
 
 /**
@@ -48,6 +49,7 @@ export class AuditLog {
   @Column({ name: 'request_id', type: 'varchar', nullable: true })
   requestId: string | null;
 
+  @Exclude()
   @Column({
     name: 'settings_outcome',
     type: 'varchar',
@@ -57,6 +59,6 @@ export class AuditLog {
   settingsOutcome: SettingsWriteOutcome | null;
 
   @Index('IDX_audit_logs_created_at')
-  @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
+  @CreateDateColumn({ name: 'created_at', type: 'timestamptz', precision: 3 })
   createdAt: Date;
 }

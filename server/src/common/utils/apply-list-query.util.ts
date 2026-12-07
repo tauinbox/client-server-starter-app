@@ -44,6 +44,10 @@ const FILTER_CONDITIONS: { [K in ListFilterKind]: FilterCondition<K> } = {
     `(cardinality(${column}) = 0 OR :${param} = ANY(${column}))`,
     { [param]: value }
   ],
+  oneOf: (column, param, value) => [
+    `${column} = :${param}`,
+    { [param]: value }
+  ],
   isSet: (column, _param, value) => [
     value ? `${column} IS NOT NULL` : `${column} IS NULL`,
     {}

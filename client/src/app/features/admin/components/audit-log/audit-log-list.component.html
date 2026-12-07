@@ -1,0 +1,220 @@
+<mat-card *transloco="let t; scope: 'admin'">
+  <mat-card-header>
+    <mat-card-title>{{ t('admin.auditLog.title') }}</mat-card-title>
+  </mat-card-header>
+
+  <mat-card-content>
+    <nxs-list-filters
+      [value]="filters()"
+      [controls]="filterControls"
+      searchLabel="admin.auditLog.searchLabel"
+      (valueChange)="applyFilters($event)"
+    />
+
+    @if (loading() && rows().length === 0) {
+      <nxs-list-skeleton [cells]="skeletonCells" />
+    } @else if (rows().length === 0) {
+      <nxs-list-empty
+        icon="history"
+        [message]="t('admin.auditLog.empty')"
+        [filtered]="hasActiveFilters()"
+      />
+    } @else if (layout.isHandset()) {
+      <div class="audit-card-list">
+        @for (row of rows(); track row.id) {
+          <mat-card appearance="outlined" class="audit-card">
+            <mat-card-content>
+              <div class="audit-action">{{ row.action }}</div>
+              <dl class="audit-fields">
+                <dt>{{ t('admin.auditLog.columnTime') }}</dt>
+                <dd>{{ row.createdAt | localizedDate: 'medium' }}</dd>
+                <dt>{{ t('admin.auditLog.columnActor') }}</dt>
+                <dd>
+                  {{
+                    row.actorEmail ?? row.actorId ?? t('admin.auditLog.system')
+                  }}
+                </dd>
+                <dt>{{ t('admin.auditLog.columnTarget') }}</dt>
+                <dd>
+                  {{ row.targetType ?? t('common.emptyPlaceholder') }}
+                  @if (row.targetId) {
+                    <span class="audit-id">{{ row.targetId }}</span>
+                  }
+                </dd>
+                <dt>{{ t('admin.auditLog.columnIp') }}</dt>
+                <dd>{{ row.ipAddress ?? t('common.emptyPlaceholder') }}</dd>
+                <dt>{{ t('admin.auditLog.requestId') }}</dt>
+                <dd class="audit-id">
+                  {{ row.requestId ?? t('common.emptyPlaceholder') }}
+                </dd>
+              </dl>
+              @if (row.details) {
+                <pre class="audit-details">{{ row.details | json }}</pre>
+              }
+            </mat-card-content>
+          </mat-card>
+        }
+      </div>
+    } @else {
+      <div class="table-wrapper">
+        <table
+          mat-table
+          [dataSource]="rows()"
+          multiTemplateDataRows
+          class="audit-table"
+          matSort
+          [matSortActive]="sortView().active"
+          [matSortDirection]="sortView().direction"
+          (matSortChange)="sortData($event)"
+        >
+          <ng-container matColumnDef="createdAt">
+            <th mat-header-cell *matHeaderCellDef mat-sort-header>
+              {{ t('admin.auditLog.columnTime') }}
+            </th>
+            <td
+              mat-cell
+              *matCellDef="let row"
+              [matTooltip]="row.createdAt | localizedDate: 'medium'"
+            >
+              {{ row.createdAt | localizedDate: 'short' }}
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="action">
+            <th mat-header-cell *matHeaderCellDef>
+              {{ t('admin.auditLog.columnAction') }}
+            </th>
+            <td mat-cell *matCellDef="let row">
+              <span class="audit-action">{{ row.action }}</span>
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="actor">
+            <th mat-header-cell *matHeaderCellDef>
+              {{ t('admin.auditLog.columnActor') }}
+            </th>
+            <td mat-cell *matCellDef="let row">
+              @if (row.actorEmail ?? row.actorId; as actor) {
+                {{ actor }}
+              } @else {
+                <span class="muted">{{ t('admin.auditLog.system') }}</span>
+              }
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="target">
+            <th mat-header-cell *matHeaderCellDef>
+              {{ t('admin.auditLog.columnTarget') }}
+            </th>
+            <td mat-cell *matCellDef="let row">
+              @if (row.targetType || row.targetId) {
+                {{ row.targetType }}
+                @if (row.targetId) {
+                  <span class="audit-id">{{ row.targetId }}</span>
+                }
+              } @else {
+                <span class="muted">{{ t('common.emptyPlaceholder') }}</span>
+              }
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="ipAddress">
+            <th mat-header-cell *matHeaderCellDef>
+              {{ t('admin.auditLog.columnIp') }}
+            </th>
+            <td mat-cell *matCellDef="let row">
+              {{ row.ipAddress ?? t('common.emptyPlaceholder') }}
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="expand">
+            <th mat-header-cell *matHeaderCellDef>
+              <span class="cdk-visually-hidden">{{
+                t('admin.auditLog.showDetails')
+              }}</span>
+            </th>
+            <td mat-cell *matCellDef="let row">
+              @let open = expandedId() === row.id;
+              <button
+                matIconButton
+                type="button"
+                (click)="toggle(row)"
+                [attr.aria-expanded]="open"
+                [attr.aria-label]="
+                  t(
+                    open
+                      ? 'admin.auditLog.hideDetails'
+                      : 'admin.auditLog.showDetails'
+                  )
+                "
+                [matTooltip]="
+                  t(
+                    open
+                      ? 'admin.auditLog.hideDetails'
+                      : 'admin.auditLog.showDetails'
+                  )
+                "
+              >
+                <mat-icon>{{ open ? 'expand_less' : 'expand_more' }}</mat-icon>
+              </button>
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="details">
+            <td
+              mat-cell
+              *matCellDef="let row"
+              [attr.colspan]="displayedColumns.length"
+            >
+              @if (expandedId() === row.id) {
+                <dl class="audit-fields">
+                  <dt>{{ t('admin.auditLog.actorId') }}</dt>
+                  <dd class="audit-id">
+                    {{ row.actorId ?? t('common.emptyPlaceholder') }}
+                  </dd>
+                  <dt>{{ t('admin.auditLog.requestId') }}</dt>
+                  <dd class="audit-id">
+                    {{ row.requestId ?? t('common.emptyPlaceholder') }}
+                  </dd>
+                </dl>
+                @if (row.details) {
+                  <pre class="audit-details">{{ row.details | json }}</pre>
+                } @else {
+                  <p class="muted">{{ t('admin.auditLog.noDetails') }}</p>
+                }
+              }
+            </td>
+          </ng-container>
+
+          <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+          <tr mat-row *matRowDef="let _; columns: displayedColumns"></tr>
+          <!-- The table checks a row "when" only on a data change, so the
+               detail row is always there and a class hides it. -->
+          <tr
+            mat-row
+            *matRowDef="let row; columns: ['details']"
+            class="audit-detail-row"
+            [class.collapsed]="expandedId() !== row.id"
+          ></tr>
+        </table>
+      </div>
+    }
+
+    <div
+      class="scroll-sentinel"
+      nxsInfiniteScroll
+      [hasMore]="hasMore()"
+      [busy]="busy()"
+      (loadMore)="loadMore()"
+    ></div>
+
+    @if (isLoadingMore()) {
+      <div class="load-more-container">
+        <mat-spinner
+          [attr.aria-label]="t('common.loading')"
+          [diameter]="36"
+        ></mat-spinner>
+      </div>
+    }
+  </mat-card-content>
+</mat-card>

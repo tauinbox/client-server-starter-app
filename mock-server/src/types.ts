@@ -113,7 +113,7 @@ export interface MockRolePermission {
 
 export interface MockAuditLog {
   id: string;
-  action: string;
+  action: import('@app/shared/types').AuditActionName;
   actorId: string | null;
   actorEmail: string | null;
   targetId: string | null;

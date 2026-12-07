@@ -37,7 +37,9 @@ import type {
   ActionResponse,
   RoleResponse,
   RoleAdminResponse,
-  SubjectMaps
+  SubjectMaps,
+  AuditActionName,
+  AuditLogResponse
 } from '@app/shared/types';
 import {
   compileAbilityRules,
@@ -542,7 +544,7 @@ export function removeLinkedProviders(
 }
 
 export function logAudit(
-  action: string,
+  action: AuditActionName,
   opts: {
     actorId?: string | null;
     actorEmail?: string | null;
@@ -567,6 +569,34 @@ export function logAudit(
   };
 
   getState().auditLogs.push(entry);
+}
+
+export function toAuditLogResponse(entry: MockAuditLog): AuditLogResponse {
+  const {
+    id,
+    action,
+    actorId,
+    actorEmail,
+    targetId,
+    targetType,
+    details,
+    ipAddress,
+    requestId,
+    createdAt
+  } = entry;
+
+  return {
+    id,
+    action,
+    actorId,
+    actorEmail,
+    targetId,
+    targetType,
+    details,
+    ipAddress,
+    requestId,
+    createdAt
+  };
 }
 
 /** Generated from the server decorators, so the mock cannot fall behind. */

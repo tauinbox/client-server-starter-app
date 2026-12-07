@@ -10,6 +10,7 @@ const SPEC = {
     email: { kind: 'contains' },
     ids: { kind: 'uuidList', field: 'id' },
     region: { kind: 'scopeIncludes', field: 'regions', values: ['eu', 'us'] },
+    status: { kind: 'oneOf', values: ['open', 'closed'] },
     hasOwner: { kind: 'isSet', field: 'ownerId' },
     isExpired: { kind: 'inFuture', field: 'expiresAt' }
   },
@@ -23,6 +24,7 @@ const COLUMNS: ListQueryColumns<typeof SPEC> = {
     email: 'item.email',
     ids: 'item.id',
     region: 'item.regions',
+    status: 'item.status',
     hasOwner: 'item.ownerId',
     isExpired: 'item.expiresAt'
   }
@@ -123,6 +125,19 @@ describe('applyListQuery', () => {
       'item.tenant = :tenant AND (cardinality(item.regions) = 0 OR :listFilter_region = ANY(item.regions))'
     );
     expect(params['listFilter_region']).toBe('eu');
+  });
+
+  it('matches a closed-list column that equals the value', () => {
+    const qb = builder();
+
+    applyListQuery(qb, { spec: SPEC, columns: COLUMNS }, { status: 'open' });
+
+    const { where, params } = render(qb);
+
+    expect(where).toBe(
+      'item.tenant = :tenant AND item.status = :listFilter_status'
+    );
+    expect(params['listFilter_status']).toBe('open');
   });
 
   it.each([

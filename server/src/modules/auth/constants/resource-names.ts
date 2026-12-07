@@ -4,6 +4,7 @@
  * `npm run check:permissions` fails when the list and the decorators differ.
  */
 export const RESOURCE_NAMES = [
+  'audit',
   'billing',
   'feature-flags',
   'permissions',

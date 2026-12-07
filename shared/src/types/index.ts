@@ -115,3 +115,4 @@ export type {
   PurchaseSessionResponse,
   BillingRegionResponse
 } from './billing.types';
+export type { AuditActionName, AuditLogResponse } from './audit-log.types';

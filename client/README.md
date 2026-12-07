@@ -207,6 +207,12 @@ src/app/
 │       │                                     # exclude effect with a colored left border. An
 │       │                                     # exclude rule also gets a tinted background. A
 │       │                                     # handset adds the .vertical class.
+│       │   ├── audit-log/
+│       │   │   └── audit-log-list.component.ts # AuditLogListComponent lists the audit log of
+│       │   │                                  # the pool, newest first: a search, an action
+│       │   │                                  # select, a mat-table on a desktop (a row opens
+│       │   │                                  # its details, actor ID and request ID) and a
+│       │   │                                  # card list on a handset.
 │       │   └── billing/
 │       │       └── billing-admin-list.component.ts # BillingAdminListComponent shows read-only
 │       │                                      # Subscriptions and Invoices tables. It uses a
@@ -227,12 +233,15 @@ src/app/
 │       │                   # sends an If-Match version on a PATCH.
 │       │                   # BillingAdminService reads /api/v1/admin/billing/*: subscriptions,
 │       │                   # invoices, cancel and refund.
+│       │                   # AuditLogAdminService reads /api/v1/admin/audit-logs.
 │       └── store/          # RolesStore (route level).
 │                           # ResourcesStore (route level: resources, actions, loading).
 │                           # FeatureFlagsAdminStore (route level: signalStore with
 │                           # withEntities<FeatureFlagResponse>).
 │                           # BillingSubscriptionsStore and BillingInvoicesStore (route level, one
 │                           # store for each list: withList, plus cancel and refund).
+│                           # AuditLogStore (route level of /admin/audit-log: withList, urlKey
+│                           # 'audit').
 │   ├── legal/              # Legal documents for each jurisdiction (`ru` for YooKassa and
 │   │                       # 152-FZ, `intl` for Paddle and GDPR): terms, privacy, refund and
 │   │                       # contacts. The texts are JSON assets in
@@ -486,7 +495,7 @@ src/app/
 | `/users` | UserListComponent | permissionGuard('search', 'User') |
 | `/users/:id` | UserDetailComponent | permissionGuard('read', 'User') |
 | `/users/:id/edit` | UserEditComponent | permissionGuard('update', 'User') |
-| `/admin` | AdminPanelComponent | adminPanelGuard (search/User OR read/Role OR read/Permission OR search/FeatureFlag OR search/Billing) |
+| `/admin` | AdminPanelComponent | adminPanelGuard (search/User OR read/Role OR read/Permission OR search/FeatureFlag OR search/Billing OR search/AuditLog) |
 | `/admin/users` | UserListComponent | permissionGuard('search', 'User') |
 | `/admin/users/:id` | UserDetailComponent | permissionGuard('read', 'User') |
 | `/admin/users/:id/edit` | UserEditComponent | permissionGuard('update', 'User') |
@@ -495,6 +504,7 @@ src/app/
 | `/admin/resources` | ResourceListComponent | permissionGuard('read', 'Permission') |
 | `/admin/feature-flags` | FeatureFlagListComponent | permissionGuard('search', 'FeatureFlag') |
 | `/admin/billing` | BillingAdminListComponent | permissionGuard('search', 'Billing') |
+| `/admin/audit-log` | AuditLogListComponent | permissionGuard('search', 'AuditLog') |
 | `/billing` | redirect to `/billing/plans` | billingAvailableGuard |
 | `/billing/plans` | PricingPageComponent | billingAvailableGuard (public: anonymous pricing) |
 | `/billing/settings` | BillingSettingsComponent | billingAvailableGuard + authGuard |
@@ -1316,8 +1326,8 @@ resolves to `--mat-sys-error`. `e2e/visual/sidenav-width.spec.ts` asserts that t
 and the content offset resolve to the `--nav-width-*` custom properties. An undeclared token collapses
 the layout silently.
 
-**Coverage.** The suite has 384 Playwright tests. They cover auth, users, admin, billing, a11y,
-keyboard and visual. There are also 1983 Vitest unit tests. They cover login, register and profile.
+**Coverage.** The suite has 386 Playwright tests. They cover auth, users, admin, billing, a11y,
+keyboard and visual. There are also 1989 Vitest unit tests. They cover login, register and profile.
 The profile tests include the self-service email change, which shares one submit with the name edit
 and the password edit. An account created through a provider holds no password. When it carries an
 authenticator, the profile form, the providers card and the sessions card ask for a code instead, and

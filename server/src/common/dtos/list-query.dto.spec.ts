@@ -10,6 +10,8 @@ import {
   SubscriptionCursorQueryDto
 } from '../../modules/billing/dtos/billing-cursor-query.dto';
 import { SearchUsersCursorQueryDto } from '../../modules/users/dtos/search-users-cursor-query.dto';
+import { AuditLogCursorQueryDto } from '../../modules/audit/dtos/audit-log-cursor-query.dto';
+import { AuditAction } from '@app/shared/enums/audit-action.enum';
 
 // The pipe options mirror main.ts. Every case goes through IntersectionType, so
 // it also proves that the composition carries the generated metadata.
@@ -136,6 +138,20 @@ describe('list query DTOs', () => {
     ).resolves.toEqual([
       'environment must be one of the following values: local, development, staging, production'
     ]);
+  });
+
+  it('accepts an audit action and rejects any other value', async () => {
+    await expect(
+      validate(AuditLogCursorQueryDto, { action: AuditAction.ROLE_CREATE })
+    ).resolves.toMatchObject({ action: AuditAction.ROLE_CREATE });
+
+    const [message] = await messages(AuditLogCursorQueryDto, {
+      action: 'NOT_AN_ACTION'
+    });
+
+    expect(message).toBe(
+      `action must be one of the following values: ${Object.values(AuditAction).join(', ')}`
+    );
   });
 
   it('limits sortBy to the sort columns of the definition', async () => {

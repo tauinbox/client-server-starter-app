@@ -40,6 +40,11 @@ export const ADMIN_SECTIONS: readonly AdminSection[] = [
     labelKey: 'sidenav.admin.billing',
     check: { action: 'search', subject: 'Billing' },
     flag: BILLING_FLAG_KEY
+  },
+  {
+    segment: AppRouteSegmentEnum.AuditLog,
+    labelKey: 'sidenav.admin.auditLog',
+    check: { action: 'search', subject: 'AuditLog' }
   }
 ];
 

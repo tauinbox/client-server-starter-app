@@ -69,6 +69,12 @@ const FILTER_DECORATORS: Record<
         description: `Rows that apply there: ${field} is empty (applies everywhere) or holds the value`
       })
     ),
+  oneOf: (name, { values = [] }) =>
+    applyDecorators(
+      IsIn(values),
+      IsOptional(),
+      ApiPropertyOptional({ enum: values, description: `Filter by ${name}` })
+    ),
   contains: (name) =>
     textParam(`Filter by ${name} (case-insensitive partial match)`),
   uuidList: () =>
