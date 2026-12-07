@@ -495,8 +495,10 @@ src/app/
 | `/admin/resources` | ResourceListComponent | permissionGuard('read', 'Permission') |
 | `/admin/feature-flags` | FeatureFlagListComponent | permissionGuard('search', 'FeatureFlag') |
 | `/admin/billing` | BillingAdminListComponent | permissionGuard('search', 'Billing') |
-| `/billing` | PricingPageComponent | billingAvailableGuard (public: anonymous pricing) |
+| `/billing` | redirect to `/billing/plans` | billingAvailableGuard |
+| `/billing/plans` | PricingPageComponent | billingAvailableGuard (public: anonymous pricing) |
 | `/billing/settings` | BillingSettingsComponent | billingAvailableGuard + authGuard |
+| `/billing/notifications` | NotificationsPageComponent (opened by the bell of the header) | billingAvailableGuard + authGuard |
 | `/billing/success` | CheckoutReturnComponent | billingAvailableGuard + authGuard |
 | `/billing/cancel` | CheckoutReturnComponent | billingAvailableGuard + authGuard |
 | `/verify-email` | MailedTokenComponent (`data.action: verifyEmail`) | - |
@@ -994,7 +996,7 @@ role-bound rule can change for that user when their roles change.
 
 `/admin/feature-flags` is the management UI. It uses `permissionGuard('search', 'FeatureFlag')`, and
 the list shows the create, toggle, edit and delete controls only for `create`, `update` and `delete`
-on `FeatureFlag`. It is the fourth tab of `AdminPanelComponent`. Its components are in
+on `FeatureFlag`. It is the fourth admin section in the sidenav (`ADMIN_SECTIONS`). Its components are in
 `features/admin/components/feature-flags/`.
 
 **`FeatureFlagListComponent`** shows a `mat-table` on a desktop. On a handset it shows a `mat-card`
@@ -1314,8 +1316,8 @@ resolves to `--mat-sys-error`. `e2e/visual/sidenav-width.spec.ts` asserts that t
 and the content offset resolve to the `--nav-width-*` custom properties. An undeclared token collapses
 the layout silently.
 
-**Coverage.** The suite has 380 Playwright tests. They cover auth, users, admin, billing, a11y,
-keyboard and visual. There are also 1929 Vitest unit tests. They cover login, register and profile.
+**Coverage.** The suite has 384 Playwright tests. They cover auth, users, admin, billing, a11y,
+keyboard and visual. There are also 1983 Vitest unit tests. They cover login, register and profile.
 The profile tests include the self-service email change, which shares one submit with the name edit
 and the password edit. An account created through a provider holds no password. When it carries an
 authenticator, the profile form, the providers card and the sessions card ask for a code instead, and
