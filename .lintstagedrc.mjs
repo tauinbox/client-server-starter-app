@@ -16,42 +16,44 @@ const sharedEslintConfig = path.join(serverDir, 'eslint.shared.config.ts');
 const stylelintConfig = path.join(clientDir, '.stylelintrc.json');
 
 export default {
+  // Prettier runs last in each entry: a fix of ESLint or Stylelint is not
+  // formatted, and `format:check` refuses it (`check-lint-staged.mjs`).
   'client/{src,e2e}/**/*.ts': (files) => {
     return [
-      `${clientBin('prettier')} --write ${files.join(' ')}`,
-      `${clientBin('eslint')} --fix -c ${clientEslintConfig} ${files.join(' ')}`
+      `${clientBin('eslint')} --fix -c ${clientEslintConfig} ${files.join(' ')}`,
+      `${clientBin('prettier')} --write ${files.join(' ')}`
     ];
   },
   // The client config ignores src/index.html.
   'client/src/**/*.html': (files) => {
     return [
-      `${clientBin('prettier')} --write ${files.join(' ')}`,
-      `${clientBin('eslint')} --fix --no-warn-ignored -c ${clientEslintConfig} ${files.join(' ')}`
+      `${clientBin('eslint')} --fix --no-warn-ignored -c ${clientEslintConfig} ${files.join(' ')}`,
+      `${clientBin('prettier')} --write ${files.join(' ')}`
     ];
   },
   'client/src/**/*.scss': (files) => {
     return [
-      `${clientBin('prettier')} --write ${files.join(' ')}`,
-      `${clientBin('stylelint')} --fix --config ${stylelintConfig} ${files.join(' ')}`
+      `${clientBin('stylelint')} --fix --config ${stylelintConfig} ${files.join(' ')}`,
+      `${clientBin('prettier')} --write ${files.join(' ')}`
     ];
   },
   '{server/{src,test}/**/*.ts,server/scripts/**/*.{ts,mjs}}': (files) => {
     return [
-      `${serverBin('prettier')} --write ${files.join(' ')}`,
-      `${serverBin('eslint')} --fix -c ${serverEslintConfig} ${files.join(' ')}`
+      `${serverBin('eslint')} --fix -c ${serverEslintConfig} ${files.join(' ')}`,
+      `${serverBin('prettier')} --write ${files.join(' ')}`
     ];
   },
   // `npm run lint:scripts` lints them with the server config.
   'scripts/*.mjs': (files) => {
     return [
-      `${serverBin('prettier')} --write ${files.join(' ')}`,
-      `${serverBin('eslint')} --fix -c ${serverEslintConfig} ${files.join(' ')}`
+      `${serverBin('eslint')} --fix -c ${serverEslintConfig} ${files.join(' ')}`,
+      `${serverBin('prettier')} --write ${files.join(' ')}`
     ];
   },
   'mock-server/src/**/*.ts': (files) => {
     return [
-      `${mockServerBin('prettier')} --write ${files.join(' ')}`,
-      `${mockServerBin('eslint')} --fix -c ${mockServerEslintConfig} ${files.join(' ')}`
+      `${mockServerBin('eslint')} --fix -c ${mockServerEslintConfig} ${files.join(' ')}`,
+      `${mockServerBin('prettier')} --write ${files.join(' ')}`
     ];
   },
   'client/{*.{ts,mjs},scripts/*.mjs}': (files) => {
@@ -65,8 +67,8 @@ export default {
   },
   'shared/src/**/*.ts': (files) => {
     return [
-      `${serverBin('prettier')} --write ${files.join(' ')}`,
-      `${serverBin('eslint')} --fix -c ${sharedEslintConfig} ${files.join(' ')}`
+      `${serverBin('eslint')} --fix -c ${sharedEslintConfig} ${files.join(' ')}`,
+      `${serverBin('prettier')} --write ${files.join(' ')}`
     ];
   },
   // Repo-root configs. lint-staged enables picomatch's `matchBase`, so a

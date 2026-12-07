@@ -6,7 +6,9 @@
  * by CI, minutes later.
  *
  * Default mode (zero dependencies): each tracked file that a gate reads has a
- * lint-staged entry that runs the tool of that gate on it.
+ * lint-staged entry that runs the tool of that gate on it, and an entry that
+ * runs Prettier with a fixer (ESLint, Stylelint) runs Prettier last. A fix that
+ * runs after Prettier is not formatted, and `format:check` finds it in CI.
  *
  * `--eslint <workspace>`: for each file that lint-staged passes to ESLint with
  * a config of that workspace, the rules that ESLint calculates from the root
@@ -143,16 +145,24 @@ async function readEntries() {
   );
 
   return Object.entries(config).map(([pattern, task]) => {
-    const commands = [task(['FILE'])].flat();
-    const tools = TOOLS.filter((tool) =>
-      commands.some((command) => parseCommand(command, ROOT)?.tool === tool)
-    );
-    const eslint = commands
-      .map((command) => parseCommand(command, ROOT))
-      .find((parsed) => parsed?.tool === 'eslint');
+    const parsed = [task(['FILE'])]
+      .flat()
+      .map((command) => parseCommand(command, ROOT));
+    const order = parsed.filter(Boolean).map(({ tool }) => tool);
+    const tools = TOOLS.filter((tool) => order.includes(tool));
+    const eslint = parsed.find((command) => command?.tool === 'eslint');
 
-    return { pattern, tools, eslintConfig: eslint?.config ?? null };
+    return { pattern, tools, order, eslintConfig: eslint?.config ?? null };
   });
+}
+
+/** The patterns of the entries that run a fixer after Prettier. */
+export function findFixAfterFormat(entries) {
+  return entries
+    .filter(
+      ({ order }) => order.includes('prettier') && order.at(-1) !== 'prettier'
+    )
+    .map(({ pattern }) => pattern);
 }
 
 /** lint-staged matches a pattern with no slash against the base name. */
@@ -228,8 +238,15 @@ async function checkCoverage() {
     files: gateFiles(gate, tracked)
   }));
   const findings = findUncovered({ gates, entries });
+  const unformatted = findFixAfterFormat(entries);
 
-  if (findings.length === 0) {
+  for (const pattern of unformatted) {
+    console.error(
+      `check-lint-staged: the entry \`${pattern}\` runs a fixer after Prettier. Move \`prettier --write\` to the end of its commands.`
+    );
+  }
+
+  if (findings.length === 0 && unformatted.length === 0) {
     const files = gates.reduce((sum, { files: list }) => sum + list.length, 0);
 
     console.log(
@@ -249,9 +266,11 @@ async function checkCoverage() {
     }
   }
 
-  console.error(
-    'Add or widen an entry in .lintstagedrc.mjs that runs the same tool.'
-  );
+  if (findings.length > 0) {
+    console.error(
+      'Add or widen an entry in .lintstagedrc.mjs that runs the same tool.'
+    );
+  }
 
   return false;
 }
@@ -427,6 +446,22 @@ function selfTest() {
     ['<ignored>']
   );
   expect('equal rules', differingRules({ eqeqeq: [2] }, { eqeqeq: [2] }), []);
+  expect(
+    'a fixer after Prettier',
+    findFixAfterFormat([
+      { pattern: 'a/**/*.ts', order: ['prettier', 'eslint'] },
+      { pattern: 'b/**/*.scss', order: ['prettier', 'stylelint'] }
+    ]),
+    ['a/**/*.ts', 'b/**/*.scss']
+  );
+  expect(
+    'Prettier last, or Prettier alone',
+    findFixAfterFormat([
+      { pattern: 'a/**/*.ts', order: ['eslint', 'prettier'] },
+      { pattern: 'b/*.ts', order: ['prettier'] }
+    ]),
+    []
+  );
 
   if (failures.length > 0) {
     for (const failure of failures) console.error(`self-test: ${failure}`);
@@ -434,7 +469,7 @@ function selfTest() {
     return false;
   }
 
-  console.log('check-lint-staged --self-test: OK - 8 cases.');
+  console.log('check-lint-staged --self-test: OK - 10 cases.');
 
   return true;
 }

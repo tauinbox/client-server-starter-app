@@ -417,7 +417,7 @@ function seedRowsById<T extends { id: string }>(
   select: (state: State) => Map<string, T>
 ): RequestHandler {
   return (req, res) => {
-    const {body} = req;
+    const { body } = req;
 
     if (!Array.isArray(body)) {
       res.status(400).json({ message: `Body must be an array of ${label}s` });
