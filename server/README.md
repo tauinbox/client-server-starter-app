@@ -274,7 +274,10 @@ explicit `null` is a 422 and the server does not pass it on. A DTO that `Partial
 
 `config/` uses `@nestjs/config` and loads `.env`. `config-validation.schema.ts` holds the Joi
 validation for the bootstrap. It coerces the types and applies the defaults. A malformed variable, or
-a missing necessary variable, stops the startup.
+a missing necessary variable, stops the startup. Each default is a named constant, and a reader of a
+variable has no fallback of its own: it calls `getOrThrow()`. The server ESLint refuses a literal
+default in the schema and a `get('KEY') ??`, `get('KEY') ||` or `get('KEY', fallback)` in
+`src/`.
 
 `cache/` uses `@nestjs/cache-manager`. `redis-cache.store.ts` registers the `@keyv/redis` adapter
 under the `stores` option, which is plural. The provider factory ignores a singular `store` option
