@@ -18,6 +18,7 @@ import {
   APP_ENVIRONMENTS,
   BILLING_CONFIGURED_ATTRIBUTE,
   BILLING_PROVIDER_FLAGS,
+  DEFAULT_APP_ENVIRONMENT,
   ErrorKeys,
   FEATURE_FLAG_DESCRIPTION_MAX_LENGTH,
   FEATURE_FLAG_KEY_MAX_LENGTH,
@@ -444,7 +445,7 @@ function actorIdFromReq(req: Request): string | null {
 }
 
 function evaluationEnv(): string {
-  return process.env['ENVIRONMENT'] ?? 'production';
+  return process.env['ENVIRONMENT'] ?? DEFAULT_APP_ENVIRONMENT;
 }
 
 function anonymousContext(anonId: string | null): FeatureFlagEvaluationContext {

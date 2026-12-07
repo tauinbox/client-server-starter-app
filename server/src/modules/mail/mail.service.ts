@@ -75,18 +75,13 @@ export class MailService {
   ) {
     const smtpHost = this.configService.get<string>('SMTP_HOST');
 
-    this.clientUrl =
-      this.configService.get<string>('CLIENT_URL') || 'http://localhost:4200';
-    this.from =
-      this.configService.get<string>('SMTP_FROM') || 'noreply@example.com';
+    this.clientUrl = this.configService.getOrThrow<string>('CLIENT_URL');
+    this.from = this.configService.getOrThrow<string>('SMTP_FROM');
     this.useConsole = !smtpHost;
     this.template = Handlebars.compile(EMAIL_TEMPLATE_SOURCE);
 
     if (smtpHost) {
-      const port = parseInt(
-        this.configService.get<string>('SMTP_PORT') || '587',
-        10
-      );
+      const port = this.configService.getOrThrow<number>('SMTP_PORT');
       const user = this.configService.get<string>('SMTP_USER');
       const pass = this.configService.get<string>('SMTP_PASS');
       // Implicit TLS on 465, or explicit opt-in; otherwise STARTTLS on 587.

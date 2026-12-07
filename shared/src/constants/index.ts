@@ -94,6 +94,8 @@ export {
 
 export {
   APP_ENVIRONMENTS,
+  DEFAULT_APP_ENVIRONMENT,
+  DEFAULT_REQUEST_LOG_LEVEL,
   normalizeEnvironmentList,
   requiresSecureCookies,
   type AppEnvironment

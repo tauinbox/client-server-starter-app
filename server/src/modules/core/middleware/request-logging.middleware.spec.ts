@@ -2,6 +2,14 @@ import { RequestLoggingMiddleware } from './request-logging.middleware';
 import { Logger } from '@nestjs/common';
 import type { Request, Response, NextFunction } from 'express';
 import { EventEmitter } from 'events';
+import { DEFAULT_REQUEST_LOG_LEVEL } from '@app/shared/constants';
+import { isolatedConfig } from '../../../common/testing/isolated-config';
+
+function middlewareAt(level: string): RequestLoggingMiddleware {
+  return new RequestLoggingMiddleware(
+    isolatedConfig({ REQUEST_LOG_LEVEL: level })
+  );
+}
 
 type MockedResponse = {
   statusCode: number;
@@ -34,7 +42,7 @@ describe('RequestLoggingMiddleware', () => {
   let errorSpy: jest.SpyInstance;
 
   beforeEach(() => {
-    middleware = new RequestLoggingMiddleware();
+    middleware = middlewareAt(DEFAULT_REQUEST_LOG_LEVEL);
     req = { method: 'GET', originalUrl: '/api/v1/users' };
     res = createMockResponse();
     next = jest.fn();
@@ -46,7 +54,6 @@ describe('RequestLoggingMiddleware', () => {
 
   afterEach(() => {
     jest.restoreAllMocks();
-    delete process.env['REQUEST_LOG_LEVEL'];
   });
 
   it('should call next()', () => {
@@ -167,7 +174,7 @@ describe('RequestLoggingMiddleware', () => {
 
   describe('REQUEST_LOG_LEVEL', () => {
     it('should log all requests when level is "all"', () => {
-      process.env['REQUEST_LOG_LEVEL'] = 'all';
+      middleware = middlewareAt('all');
       res.statusCode = 200;
 
       middleware.use(req as Request, res, next);
@@ -177,7 +184,7 @@ describe('RequestLoggingMiddleware', () => {
     });
 
     it('should skip 2xx when level is "warn"', () => {
-      process.env['REQUEST_LOG_LEVEL'] = 'warn';
+      middleware = middlewareAt('warn');
       res.statusCode = 200;
 
       middleware.use(req as Request, res, next);
@@ -187,7 +194,7 @@ describe('RequestLoggingMiddleware', () => {
     });
 
     it('should skip 3xx when level is "warn"', () => {
-      process.env['REQUEST_LOG_LEVEL'] = 'warn';
+      middleware = middlewareAt('warn');
       res.statusCode = 301;
 
       middleware.use(req as Request, res, next);
@@ -197,7 +204,7 @@ describe('RequestLoggingMiddleware', () => {
     });
 
     it('should log 4xx when level is "warn"', () => {
-      process.env['REQUEST_LOG_LEVEL'] = 'warn';
+      middleware = middlewareAt('warn');
       res.statusCode = 404;
 
       middleware.use(req as Request, res, next);
@@ -207,7 +214,7 @@ describe('RequestLoggingMiddleware', () => {
     });
 
     it('should log 5xx when level is "warn"', () => {
-      process.env['REQUEST_LOG_LEVEL'] = 'warn';
+      middleware = middlewareAt('warn');
       res.statusCode = 500;
 
       middleware.use(req as Request, res, next);
@@ -217,7 +224,7 @@ describe('RequestLoggingMiddleware', () => {
     });
 
     it('should skip 2xx when level is "error"', () => {
-      process.env['REQUEST_LOG_LEVEL'] = 'error';
+      middleware = middlewareAt('error');
       res.statusCode = 200;
 
       middleware.use(req as Request, res, next);
@@ -227,7 +234,7 @@ describe('RequestLoggingMiddleware', () => {
     });
 
     it('should skip 4xx when level is "error"', () => {
-      process.env['REQUEST_LOG_LEVEL'] = 'error';
+      middleware = middlewareAt('error');
       res.statusCode = 404;
 
       middleware.use(req as Request, res, next);
@@ -237,7 +244,7 @@ describe('RequestLoggingMiddleware', () => {
     });
 
     it('should log 5xx when level is "error"', () => {
-      process.env['REQUEST_LOG_LEVEL'] = 'error';
+      middleware = middlewareAt('error');
       res.statusCode = 500;
 
       middleware.use(req as Request, res, next);

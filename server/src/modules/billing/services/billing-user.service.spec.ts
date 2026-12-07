@@ -3,6 +3,7 @@ import { Test } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { repositoryToken } from '../../../common/testing/repository-token';
+import { isolatedConfig } from '../../../common/testing/isolated-config';
 import { ApiError } from '../../../common/errors/api-error';
 import { DataSource, In } from 'typeorm';
 import { AuditAction } from '@app/shared/enums/audit-action.enum';
@@ -110,7 +111,7 @@ async function build() {
       { provide: CreditService, useValue: credits },
       {
         provide: ConfigService,
-        useValue: { get: () => 'http://localhost:4200' }
+        useValue: isolatedConfig({ CLIENT_URL: 'http://localhost:4200' })
       },
       { provide: EventEmitter2, useValue: { emit } },
       { provide: DataSource, useValue: dataSource },

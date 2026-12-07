@@ -45,7 +45,11 @@
 
 import * as dotenv from 'dotenv';
 import { DataSource } from 'typeorm';
-import { databaseTarget } from '../src/postgres-hosts';
+import {
+  DEFAULT_REGIONAL_SCHEMA,
+  SETTINGS_SCHEMA
+} from '../src/database-roles';
+import { databaseTarget, DEFAULT_DB_PORT } from '../src/postgres-hosts';
 import {
   analyzeGrants,
   grantLabel,
@@ -58,22 +62,23 @@ dotenv.config();
 
 async function main(): Promise<void> {
   // Minimal DataSource - no entities, schema or migrations. Only raw SELECTs.
+  const schema = process.env['DB_SCHEMA'] || DEFAULT_REGIONAL_SCHEMA;
   const ds = new DataSource({
     type: 'postgres',
     ...databaseTarget(
       process.env['DB_HOST'] ?? '',
-      process.env['DB_PORT'] ? Number(process.env['DB_PORT']) : 5432
+      process.env['DB_PORT'] ? Number(process.env['DB_PORT']) : DEFAULT_DB_PORT
     ),
     username: process.env['DB_USER'],
     password: process.env['DB_PASSWORD'],
     database: process.env['DB_NAME'],
-    schema: process.env['DB_SCHEMA'] ?? 'public',
+    schema,
     entities: [],
     migrations: [],
     synchronize: false,
     logging: false,
     // The administrator login reads the settings tables in their own schema.
-    extra: { options: '-c search_path=settings,public' }
+    extra: { options: `-c search_path=${SETTINGS_SCHEMA},${schema}` }
   });
 
   await ds.initialize();

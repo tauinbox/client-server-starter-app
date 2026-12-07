@@ -1,5 +1,6 @@
 import type { NestMiddleware } from '@nestjs/common';
 import { Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
 import type { Request, Response, NextFunction } from 'express';
 import { redactSensitiveQuery } from '@app/shared/utils/redact-url';
 import { isObservabilityPoll } from './observability-poll';
@@ -7,6 +8,13 @@ import { isObservabilityPoll } from './observability-poll';
 @Injectable()
 export class RequestLoggingMiddleware implements NestMiddleware {
   private readonly logger = new Logger('HTTP');
+  private readonly logLevel: string;
+
+  constructor(config: ConfigService) {
+    this.logLevel = config
+      .getOrThrow<string>('REQUEST_LOG_LEVEL')
+      .toLowerCase();
+  }
 
   use(req: Request, res: Response, next: NextFunction): void {
     if (isObservabilityPoll(req.originalUrl)) {
@@ -16,7 +24,7 @@ export class RequestLoggingMiddleware implements NestMiddleware {
     }
 
     const start = Date.now();
-    const logLevel = (process.env['REQUEST_LOG_LEVEL'] || 'all').toLowerCase();
+    const { logLevel } = this;
 
     res.on('finish', () => {
       const { statusCode } = res;

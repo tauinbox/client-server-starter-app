@@ -3,6 +3,9 @@ import { lookup } from 'node:dns/promises';
 import { type LookupFunction, Socket } from 'node:net';
 import * as pg from 'pg';
 
+/** The DB_PORT of a server, a script or a migration run that does not set one. */
+export const DEFAULT_DB_PORT = 5432;
+
 export interface DatabaseHost {
   host: string;
   port: number;

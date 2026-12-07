@@ -145,7 +145,7 @@ Copy `.env.example` to `.env`, and then configure it:
 | `FACEBOOK_CLIENT_SECRET` | - | Facebook OAuth client secret |
 | `VK_CLIENT_ID` | - | VK OAuth client ID |
 | `VK_CLIENT_SECRET` | - | VK OAuth client secret |
-| `CLIENT_URL` | `http://localhost:4200` | Client URL for the OAuth callback redirects; on a pool whose region has an API host of its own, also the one `Origin` accepted on a request other than GET, HEAD or OPTIONS (the pool refuses to start without it) |
+| `CLIENT_URL` | - | Necessary: a missing or malformed value aborts the boot. The local value is `http://localhost:4200`. Client URL for the OAuth callback redirects, the links in the mail and the billing return pages; on a pool whose region has an API host of its own, also the one `Origin` accepted on a request other than GET, HEAD or OPTIONS (the pool refuses to start without it) |
 | `MFA_ENCRYPTION_KEY` | - | Base64 of 32 random bytes. It encrypts the two-factor secret column with AES-256-GCM, because a code check needs the original secret back and thus a hash is the wrong tool. While the value is empty, two-factor enrolment answers HTTP 501 and the rest of the application is unchanged. A value that decodes to any other length stops the boot |
 | `MFA_REQUIRED_FOR_ADMINS` | `false` | Set to `true` to make two-factor authentication mandatory for every account that holds a super role. Such an account signs in and reaches its profile as before, but no route behind an authorization check answers it until the enrolment is complete. The requirement stays off while `MFA_ENCRYPTION_KEY` is empty, because enrolment is unavailable in that state |
 | `ADMIN_EMAIL` | - | Email address of the initial administrator. The server makes the account at startup when it does not exist. It skips this step when the value is empty |
@@ -181,7 +181,6 @@ Copy `.env.example` to `.env`, and then configure it:
 | `YOOKASSA_SHOP_ID` | - | YooKassa shop ID. Use it with `YOOKASSA_SECRET_KEY`. YooKassa counts as configured only when the two values and `REDIS_URL` are set, because the renewal queue needs Redis. With the keys and no `REDIS_URL`, the server logs a warning and refuses new YooKassa checkouts |
 | `YOOKASSA_SECRET_KEY` | - | YooKassa secret key |
 | `YOOKASSA_VAT_CODE` | `1` | VAT code on each 54-FZ receipt line. The range is 1 to 6, and the value depends on the tax regime. The value `1` means "no VAT" |
-| `BILLING_DEFAULT_CURRENCY` | `USD` | Default billing currency of a new customer: `USD` or `RUB`. The billing UI stays hidden until a person configures a minimum of one provider |
 | `BILLING_PROVIDER_TIMEOUT_MS` | `20000` | Deadline of one provider API call. Neither SDK sets a transport timeout. Without this deadline, a stalled socket blocks the sequential renewal scan and holds a webhook delivery open with no end. The deadline bounds our call and not the request of the provider. Maximum `120000`, because the lease of a plan change is sized from it |
 | `GEOIP_DB_PATH` | - (local), `/app/server/geoip/dbip-city-lite.mmdb` (Docker image) | Path of the DB-IP Lite city database (MMDB) that resolves the location of a session from its IP address. Without it, the session list shows the address with no location. Refer to "Active sessions" |
 | `BILLING_WEBHOOK_IP_ALLOWLIST` | - (local), provider egress ranges (docker-compose) | IPs and CIDRs that can call `/billing/webhooks/*`, separated by commas. Each other source gets a `403` before any webhook processing. An empty value disables the check. A malformed entry stops the startup. Behind a reverse proxy the check needs `TRUSTED_PROXIES`. Refer to [Billing webhook source-IP allowlist](#billing-webhook-source-ip-allowlist) |
@@ -275,7 +274,10 @@ explicit `null` is a 422 and the server does not pass it on. A DTO that `Partial
 
 `config/` uses `@nestjs/config` and loads `.env`. `config-validation.schema.ts` holds the Joi
 validation for the bootstrap. It coerces the types and applies the defaults. A malformed variable, or
-a missing necessary variable, stops the startup.
+a missing necessary variable, stops the startup. Each default is a named constant, and a reader of a
+variable has no fallback of its own: it calls `getOrThrow()`. The server ESLint refuses a literal
+default in the schema and a `get('KEY') ??`, `get('KEY') ||` or `get('KEY', fallback)` in
+`src/`.
 
 `cache/` uses `@nestjs/cache-manager`. `redis-cache.store.ts` registers the `@keyv/redis` adapter
 under the `stores` option, which is plural. The provider factory ignores a singular `store` option

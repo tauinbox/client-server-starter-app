@@ -37,6 +37,29 @@ describe('configValidationSchema', () => {
     expect(value['APPLICATION_PORT']).toBe(3000);
     expect(value['YOOKASSA_VAT_CODE']).toBe(1);
     expect(value['JWT_ALGORITHM']).toBe('HS256');
+    expect(value['SMTP_PORT']).toBe(587);
+    expect(value['SMTP_FROM']).toBe('noreply@example.com');
+    expect(value['REQUEST_LOG_LEVEL']).toBe('all');
+  });
+
+  // The deploy writes an empty value for a key that its environment does not
+  // set, and the readers of these keys have no fallback of their own.
+  it('gives an empty SMTP_PORT, SMTP_FROM or REQUEST_LOG_LEVEL the default', () => {
+    const { error, value } = configValidationSchema.validate(
+      { ...validEnv, SMTP_PORT: '', SMTP_FROM: '', REQUEST_LOG_LEVEL: '' },
+      options
+    ) as { error?: Error; value: Record<string, unknown> };
+
+    expect(error).toBeUndefined();
+    expect(value['SMTP_PORT']).toBe(587);
+    expect(value['SMTP_FROM']).toBe('noreply@example.com');
+    expect(value['REQUEST_LOG_LEVEL']).toBe('all');
+  });
+
+  it('rejects an SMTP_PORT that is not a port', () => {
+    expect(messageOf({ ...validEnv, SMTP_PORT: '70000' })).toContain(
+      'SMTP_PORT'
+    );
   });
 
   it('coerces numeric strings to numbers', () => {

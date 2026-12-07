@@ -13,33 +13,33 @@ import {
   MailJobData
 } from './mail-queue.constants';
 import { RegionService } from '../core/region/region.service';
+import { isolatedConfig } from '../../common/testing/isolated-config';
+import { DEFAULT_SMTP_PORT } from '../core/config-validation.schema';
 
 const regionProvider = {
   provide: RegionService,
   useValue: { region: 'ru' } satisfies Pick<RegionService, 'region'>
 };
 
+// The values that the schema gives a server with no SMTP variables set.
+function mailConfig(values: Record<string, unknown> = {}): ConfigService {
+  return isolatedConfig({
+    CLIENT_URL: 'http://localhost:4200',
+    SMTP_FROM: 'test@example.com',
+    SMTP_PORT: DEFAULT_SMTP_PORT,
+    ...values
+  });
+}
+
 describe('MailService', () => {
   let service: MailService;
-  let mockConfigService: { get: jest.Mock };
 
   beforeEach(async () => {
-    mockConfigService = {
-      get: jest.fn().mockImplementation((key: string) => {
-        const config: Record<string, string> = {
-          CLIENT_URL: 'http://localhost:4200',
-          SMTP_FROM: 'test@example.com'
-        };
-
-        return config[key];
-      })
-    };
-
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         MailService,
         regionProvider,
-        { provide: ConfigService, useValue: mockConfigService }
+        { provide: ConfigService, useValue: mailConfig() }
       ]
     }).compile();
 
@@ -82,23 +82,14 @@ describe('MailService', () => {
     });
 
     it('should return true when SMTP_HOST is set', async () => {
-      const smtpConfigService = {
-        get: jest.fn().mockImplementation((key: string) => {
-          const config: Record<string, string> = {
-            SMTP_HOST: 'smtp.example.com',
-            SMTP_PORT: '587',
-            CLIENT_URL: 'http://localhost:4200',
-            SMTP_FROM: 'test@example.com'
-          };
-
-          return config[key];
-        })
-      };
       const smtpModule: TestingModule = await Test.createTestingModule({
         providers: [
           MailService,
           regionProvider,
-          { provide: ConfigService, useValue: smtpConfigService }
+          {
+            provide: ConfigService,
+            useValue: mailConfig({ SMTP_HOST: 'smtp.example.com' })
+          }
         ]
       }).compile();
       const smtpService = smtpModule.get<MailService>(MailService);
@@ -110,15 +101,12 @@ describe('MailService', () => {
   describe('SMTP transport TLS configuration', () => {
     let createTransportSpy: jest.SpyInstance;
 
-    const buildWith = async (overrides: Record<string, string>) => {
-      const config = {
-        get: jest.fn((key: string) => overrides[key])
-      };
+    const buildWith = async (overrides: Record<string, unknown>) => {
       const moduleRef: TestingModule = await Test.createTestingModule({
         providers: [
           MailService,
           regionProvider,
-          { provide: ConfigService, useValue: config }
+          { provide: ConfigService, useValue: mailConfig(overrides) }
         ]
       }).compile();
 
@@ -138,7 +126,7 @@ describe('MailService', () => {
     it('enforces STARTTLS (secure:false, requireTLS:true) on port 587 with credentials', async () => {
       await buildWith({
         SMTP_HOST: 'smtp.example.com',
-        SMTP_PORT: '587',
+        SMTP_PORT: 587,
         SMTP_USER: 'user@example.com',
         SMTP_PASS: 'secret'
       });
@@ -159,7 +147,7 @@ describe('MailService', () => {
     it('does NOT require TLS for an unauthenticated sink (e.g. Mailpit on 1025)', async () => {
       await buildWith({
         SMTP_HOST: 'localhost',
-        SMTP_PORT: '1025'
+        SMTP_PORT: 1025
       });
 
       const [options] = createTransportSpy.mock.calls[0] as [
@@ -176,7 +164,7 @@ describe('MailService', () => {
     it('uses implicit TLS (secure:true, no requireTLS) on port 465', async () => {
       await buildWith({
         SMTP_HOST: 'smtp.example.com',
-        SMTP_PORT: '465'
+        SMTP_PORT: 465
       });
 
       const [options] = createTransportSpy.mock.calls[0] as [
@@ -193,7 +181,7 @@ describe('MailService', () => {
     it('forces implicit TLS when SMTP_SECURE=true on a non-465 port', async () => {
       await buildWith({
         SMTP_HOST: 'smtp.example.com',
-        SMTP_PORT: '587',
+        SMTP_PORT: 587,
         SMTP_SECURE: 'true'
       });
 
@@ -236,7 +224,7 @@ describe('MailService', () => {
       });
       const relay = {
         SMTP_HOST: 'mail',
-        SMTP_PORT: '587',
+        SMTP_PORT: 587,
         SMTP_FROM: 'Nexus <noreply@notify.example.test>'
       };
 
@@ -349,7 +337,7 @@ describe('MailService', () => {
         providers: [
           MailService,
           regionProvider,
-          { provide: ConfigService, useValue: mockConfigService },
+          { provide: ConfigService, useValue: mailConfig() },
           { provide: getQueueToken(MAIL_QUEUE), useValue: { add } }
         ]
       }).compile();

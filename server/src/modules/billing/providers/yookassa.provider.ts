@@ -234,13 +234,12 @@ export class YooKassaProvider implements PaymentProvider {
     // deployment-specific (tax regime), so it is configurable. `1` = "без НДС".
     // The Joi schema already gates this at bootstrap; the guard here keeps a
     // NaN or out-of-range value out of receipts even if that gate changes.
-    const vatCode = Number(config.get<string>('YOOKASSA_VAT_CODE') ?? '1');
+    const configured = config.getOrThrow<unknown>('YOOKASSA_VAT_CODE');
+    const vatCode = Number(configured);
 
     if (!Number.isInteger(vatCode) || vatCode < 1 || vatCode > 6) {
       throw new Error(
-        `YOOKASSA_VAT_CODE must be an integer between 1 and 6, got "${String(
-          config.get<string>('YOOKASSA_VAT_CODE')
-        )}"`
+        `YOOKASSA_VAT_CODE must be an integer between 1 and 6, got "${String(configured)}"`
       );
     }
 

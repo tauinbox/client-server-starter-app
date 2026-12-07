@@ -39,10 +39,7 @@ import {
   BILLING_PROVIDERS,
   type PaymentProvider
 } from './providers/payment-provider.interface';
-import {
-  DEFAULT_BILLING_PROVIDER_TIMEOUT_MS,
-  withProviderDeadline
-} from './providers/provider-deadline';
+import { withProviderDeadline } from './providers/provider-deadline';
 import { FixedRating } from './rating/fixed-rating.strategy';
 import { ProrationCalculator } from './rating/proration-calculator';
 import { PlanService } from './services/plan.service';
@@ -187,9 +184,8 @@ export class BillingModule {
             yookassa: YooKassaProvider,
             config: ConfigService
           ): PaymentProvider[] => {
-            const timeoutMs = Number(
-              config.get<string>('BILLING_PROVIDER_TIMEOUT_MS') ??
-                DEFAULT_BILLING_PROVIDER_TIMEOUT_MS
+            const timeoutMs = config.getOrThrow<number>(
+              'BILLING_PROVIDER_TIMEOUT_MS'
             );
 
             return [paddle, yookassa].map((provider) =>

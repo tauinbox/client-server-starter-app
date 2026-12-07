@@ -11,6 +11,8 @@
 import { Test } from '@nestjs/testing';
 import { EventEmitterModule } from '@nestjs/event-emitter';
 import { ConfigService } from '@nestjs/config';
+import { isolatedConfig } from '../src/common/testing/isolated-config';
+import { DEFAULT_YOOKASSA_VAT_CODE } from '../src/modules/core/config-validation.schema';
 import { getDataSourceToken } from '@nestjs/typeorm';
 import { repositoryToken } from '../src/common/testing/repository-token';
 import { VersioningType, type INestApplication } from '@nestjs/common';
@@ -394,7 +396,9 @@ describe('Billing payment-method update flow (e2e)', () => {
         { provide: YOOKASSA_CLIENT, useValue: { getPayment, createPayment } },
         {
           provide: ConfigService,
-          useValue: { get: () => undefined }
+          useValue: isolatedConfig({
+            YOOKASSA_VAT_CODE: DEFAULT_YOOKASSA_VAT_CODE
+          })
         },
         {
           provide: repositoryToken(User),
