@@ -2117,6 +2117,9 @@ and `SMTP_REGION` of the server, and these values win over `server/.env`. To set
    as TXT `<selector>._domainkey.<subdomain>` = `v=DKIM1; k=rsa; p=<base64 of the public key>`.
 3. Add for the subdomain: TXT `v=spf1 ip4:<IP of the host> -all`, an A record with the IP of the
    host, the PTR of that IP set to the subdomain, and TXT `_dmarc.<subdomain>` = `v=DMARC1; p=none`.
+   Many providers block port 25 out by default: get it opened, and check it from the host with
+   `nc -vz -w 5 <an MX of a mail provider> 25`. A move to another host changes the SPF and the PTR
+   too (root `README.md`, "Move a cell to another host").
 4. Deploy, register a test account, and check that the message reaches the inbox. A bounce is in
    the log of the relay (`docker compose logs mail`, `status=bounced`).
 

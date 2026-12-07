@@ -1227,18 +1227,31 @@ docker-compose up -d
 
 ### Host Docker daemon
 
-Configure a Docker Hub pull mirror on the deployment host. The redis, db, prometheus, grafana, loki
-and log-collector images come from Docker Hub, and an anonymous Docker Hub pull can fail with `429 Too Many Requests`.
-Add this key to `/etc/docker/daemon.json` and keep the other keys:
+Give the deployment host this `/etc/docker/daemon.json` before the first `up`:
 
 ```json
-"registry-mirrors": ["https://mirror.gcr.io"]
+{
+  "log-driver": "json-file",
+  "log-opts": { "max-size": "10m", "max-file": "3" },
+  "registry-mirrors": ["https://mirror.gcr.io"]
+}
 ```
 
-Validate the file with `sudo dockerd --validate --config-file /etc/docker/daemon.json`. Then apply
-it with `sudo kill -HUP $(pidof dockerd)`. This option reloads without a daemon restart, thus the
-containers continue to run. `docker info` shows the mirror under `Registry Mirrors`. If the mirror
-does not hold an image, the daemon pulls it from Docker Hub.
+- **Log rotation.** Only the server sends its logs to the log collector; every other container
+  writes `json-file` logs with the options of the daemon. With no `log-opts`, these files grow with
+  no limit and fill the disk. The daemon applies a change of `log-driver` or `log-opts` only to a
+  container that it creates after a daemon restart (`sudo systemctl restart docker`). On a host that
+  already runs the cell, recreate the containers after the restart
+  (`scripts/cell.sh compose <region> up -d --force-recreate`).
+- **Pull mirror.** The redis, db, prometheus, grafana, loki and log-collector images come from Docker
+  Hub, and an anonymous Docker Hub pull can fail with `429 Too Many Requests`. If the mirror does not
+  hold an image, the daemon pulls it from Docker Hub. To add only the mirror on a running host, keep
+  the other keys and apply it with `sudo kill -HUP $(pidof dockerd)`: this key reloads without a
+  daemon restart, thus the containers continue to run. `docker info` shows the mirror under
+  `Registry Mirrors`.
+
+Validate the file with `sudo dockerd --validate --config-file /etc/docker/daemon.json` before each
+restart or reload.
 
 Services:
 
@@ -1536,8 +1549,17 @@ see "After a restore of the settings primary" in `server/README.md`.
 
 **Move a cell to another host.**
 
-1. On the new host: Docker, the Docker Hub mirror (see above), a checkout of the repository, the two
-   env files of the cell (copy them directly, never through the backup) and the images.
+1. On the new host: Docker with the `daemon.json` of "Host Docker daemon" (log rotation and the
+   mirror), a checkout of the repository, the two env files of the cell (copy them directly, never
+   through the backup) and the images.
+   The mail of the cell needs three host settings, so set them before the move:
+   - Port 25 out: the `mail` relay delivers to each MX over port 25 of the host, and many providers
+     block it by default. Ask the provider to open it, then check from the new host:
+     `nc -vz -w 5 <an MX of a mail provider> 25` connects.
+   - PTR: set the reverse DNS of the new address to the sender domain of the cell. Choose a provider
+     that lets you set the PTR.
+   - SPF: add the new address to the SPF record of the sender domain (`ip4:<old> ip4:<new>`), so that
+     the mail of both hosts passes during the switch. Remove the old address after the old host stops.
 2. For the intl cell, disable the Deploy workflow first, so that no merge runs `up` during the move.
 3. On the old host: `scripts/cell.sh backup <region> --stop-writers`. From here on the cell takes no
    write.
@@ -2051,8 +2073,11 @@ GitHub environment of the pool (`gh variable set <NAME> --env <region> --body <v
 
 **Checklist to provision a VPS from nothing:**
 
-1. Install Docker and Compose. Make the `deploy` user and the directory `/home/deploy/nexus`. Clone
-   the repository there.
+1. Install Docker and Compose, and write `/etc/docker/daemon.json` of "Host Docker daemon" (log
+   rotation and the mirror) before the first container starts. Make the `deploy` user and the
+   directory `/home/deploy/nexus`. Clone the repository there. Get port 25 out opened at the
+   provider, the PTR of the address set to the sender domain, and the SPF of the sender domain set
+   to the address (see "Move a cell to another host", step 1).
 2. Create the proxy network of the cell, `docker network create nexus-intl-proxy`, and join the host
    Caddy to it (refer to "The proxy network of a cell"). Make sure that Caddy imports
    `deploy/caddy/cell.caddy`.
