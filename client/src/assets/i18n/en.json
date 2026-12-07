@@ -28,7 +28,16 @@
   },
   "sidenav": {
     "adminPanel": "Admin panel",
+    "admin": {
+      "users": "Users",
+      "roles": "Roles",
+      "resources": "Resources",
+      "featureFlags": "Feature flags",
+      "billing": "Subscriptions"
+    },
     "billing": "Billing",
+    "billingPlans": "Plans",
+    "billingSettings": "My subscription",
     "profile": "Profile",
     "collapse": "Collapse",
     "expand": "Expand",

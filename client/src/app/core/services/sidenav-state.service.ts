@@ -1,13 +1,10 @@
-import {
-  computed,
-  effect,
-  inject,
-  Injectable,
-  signal,
-  type Signal
-} from '@angular/core';
+import { computed, effect, inject, Injectable, signal } from '@angular/core';
 import { AuthStore } from '@features/auth/store/auth.store';
 import { canAccessAdminPanel } from '@features/admin/utils/can-access-admin-panel';
+import { isAdminSectionOpen } from '@features/admin/utils/admin-sections';
+import { ADMIN_SECTIONS } from '@features/auth/casl/admin-panel-checks';
+import type { PermissionCheck } from '@features/auth/casl/app-ability';
+import { type NavRoot, visibleNavItems } from './nav-tree';
 import { FeatureFlagsStore } from '@features/feature-flags/store/feature-flags.store';
 import { BILLING_FLAG_KEY } from '@app/shared/constants';
 import { AppRouteSegmentEnum } from '../../app.route-segment.enum';
@@ -20,13 +17,6 @@ const WIDE_KEY = (userId: string) => `sidenav_wide_${userId}`;
 // so the drawer, the content offset and the rail itself share one definition.
 const NAV_WIDTH_NARROW = 'var(--nav-width-narrow)';
 const NAV_WIDTH_WIDE = 'var(--nav-width-wide)';
-
-export type NavLink = {
-  readonly route: string;
-  readonly labelKey: string;
-  readonly icon: string;
-  readonly visible: Signal<boolean>;
-};
 
 @Injectable({ providedIn: 'root' })
 export class SidenavStateService {
@@ -56,24 +46,46 @@ export class SidenavStateService {
 
   readonly #billingEnabled = this.#flagsStore.isEnabled(BILLING_FLAG_KEY);
 
-  readonly #navLinks: readonly NavLink[] = [
+  readonly #sectionAccess = {
+    hasPermissions: (check: PermissionCheck) =>
+      this.#authStore.hasPermissions(check),
+    isFlagEnabled: (key: string) => this.#flagsStore.isEnabled(key)()
+  };
+
+  readonly #navTree: readonly NavRoot[] = [
     {
       route: `/${AppRouteSegmentEnum.Admin}`,
       labelKey: 'sidenav.adminPanel',
       icon: 'admin_panel_settings',
-      visible: computed(() => canAccessAdminPanel(this.#authStore))
+      visible: computed(() => canAccessAdminPanel(this.#authStore)),
+      children: ADMIN_SECTIONS.map((section) => ({
+        route: `/${AppRouteSegmentEnum.Admin}/${section.segment}`,
+        labelKey: section.labelKey,
+        visible: computed(() =>
+          isAdminSectionOpen(section, this.#sectionAccess)
+        )
+      }))
     },
     {
       route: `/${AppRouteSegmentEnum.Billing}`,
       labelKey: 'sidenav.billing',
       icon: 'credit_card',
-      visible: this.#billingEnabled
+      visible: this.#billingEnabled,
+      children: [
+        {
+          route: `/${AppRouteSegmentEnum.Billing}/${AppRouteSegmentEnum.BillingPlans}`,
+          labelKey: 'sidenav.billingPlans'
+        },
+        {
+          route: `/${AppRouteSegmentEnum.Billing}/${AppRouteSegmentEnum.BillingSettings}`,
+          labelKey: 'sidenav.billingSettings'
+        }
+      ]
     }
   ];
 
-  readonly navLinks = computed(() =>
-    this.#navLinks.filter((link) => link.visible())
-  );
+  /** The links of the rail that the account may open, with their subpages. */
+  readonly navLinks = computed(() => visibleNavItems(this.#navTree));
 
   // Default post-login landing. Billing is a self-service entry, never the
   // implicit landing target — fall back to the first non-billing nav link

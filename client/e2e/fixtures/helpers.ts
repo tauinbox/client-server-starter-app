@@ -149,6 +149,24 @@ export async function chooseOption(
   await expect(panel).toHaveCount(0);
 }
 
+/**
+ * Opens a section of the admin panel through the sidenav: a hover on the
+ * "Admin panel" link of the narrow rail opens the flyout of its sections.
+ */
+export async function openAdminSection(
+  page: Page,
+  section: string
+): Promise<void> {
+  const adminLink = page.getByRole('link', { name: 'Admin panel' });
+
+  await adminLink.hover();
+  await expect(adminLink).toHaveAttribute('aria-expanded', 'true');
+  await page
+    .getByRole('group', { name: 'Admin panel' })
+    .getByRole('link', { name: section, exact: true })
+    .click();
+}
+
 /** The URL of a browser `/api` request, moved to the worker's mock server. */
 export function mockServerUrlOf(
   requestUrl: string,

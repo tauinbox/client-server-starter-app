@@ -291,11 +291,12 @@ management and theming.
 
 ### Admin Panel
 
-- **Role management.** `/admin` is a tabbed shell (`AdminPanelComponent`) with the tabs "Users",
-  "Roles" and "Resources". The role list has create, edit and delete dialogs.
+- **Role management.** The sections of `/admin` (users, roles, resources, feature flags,
+  subscriptions) are pages under "Admin panel" in the sidenav. The role list has create, edit and
+  delete dialogs.
   `RolePermissionsDialogComponent` assigns the permissions to a role with optional CASL conditions:
   ownership, fieldMatch, userAttr and custom.
-- **Resource management.** The "Manage Resources" tab is at `/admin/resources` and needs
+- **Resource management.** The resources section is at `/admin/resources` and needs
   `read:Permission`. The Resources table edits the display name, the description and the offered
   actions of each resource (`allowedActionNames`). An admin can offer fewer actions than the code
   checks, but never an action that the code does not check: the server answers 422
@@ -306,7 +307,7 @@ management and theming.
   creates, renames or deletes an action. The permission matrix shows each action through the client
   translation `rbacActions.<name>`. `npm run check:permissions` fails when a declared list, a check in
   the server, the client or the mock server, or a translation drifts apart.
-- **Billing console.** The "Billing" tab is at `/admin/billing`. It needs `search:Billing`, and the
+- **Billing console.** The "Subscriptions" section of the admin menu is at `/admin/billing`. It needs `search:Billing`, and the
   public `billing` flag hides it. A cancel needs `update:Billing` and a refund needs
   `refund:Billing`, so a role can cancel subscriptions without the right to return money. It shows read-only tables of the subscriptions and the invoices of
   each customer, as a table on a desktop and as cards on a handset.
@@ -787,7 +788,7 @@ the same permission both apply.
 
 ### Billing (self-service)
 
-- **Pricing page** (`/billing`). The plan tiers are cards, and the recommended tier is lifted with a
+- **Pricing page** (`/billing/plans`; `/billing` redirects to it). The plan tiers are cards, and the recommended tier is lifted with a
   raised elevation, a primary accent and a "Most popular" chip. The currency follows the resolved
   provider. The page is public, and "Choose" sends an anonymous visitor to the login page.
 - **Checkout.** "Choose" starts a hosted-checkout session on the resolved provider and redirects the
@@ -799,8 +800,8 @@ the same permission both apply.
   payment completes, the page polls as above. When the buyer closes the overlay, the page goes to
   `/billing/cancel`. Without `PADDLE_CLIENT_TOKEN` the page says that the payment form is not
   available. The Paddle payment-method change opens in the same way on `/billing/settings`.
-- **Billing settings** (`/billing/settings`). An authenticated user opens it from the "Manage
-  billing" link in the header of the pricing page. The page shows the current plan with a semantic status
+- **Billing settings** (`/billing/settings`). An authenticated user opens it from "My
+  subscription" in the sidenav, or from the "Manage billing" link in the header of the pricing page. The page shows the current plan with a semantic status
   chip, the change-plan dialog, and the cancel action. The cancel action opens a confirmation dialog.
   On a metered plan that dialog says that the system charges the usage of the period at the close of
   the period.
@@ -965,8 +966,9 @@ the same permission both apply.
   overlay automatically, through `BreakpointObserver`. The hamburger button in the toolbar opens the
   drawer.
 
-  The links come from a `NavLink` registry on `SidenavStateService`, which the app filters by
-  permission. The root route goes to the first available navigation link, or to `/profile` as the
+  The links come from a tree of up to three levels on `SidenavStateService` (a rail link, a page,
+  a tab of the page), which the app filters by permission. The narrow rail opens the pages of a
+  link in a panel on hover or keyboard focus; the wide rail and the drawer show the tree. The root route goes to the first available navigation link, or to `/profile` as the
   fallback, through `defaultRoute()`.
 - **A standard dialog system.** The `DialogSize` enum has the values `Confirm`, `Form` and `Wide`, and
   the `dialogSizeConfig()` helper applies them. Each dialog uses the responsive Material Design 3
@@ -2199,7 +2201,7 @@ puts a user in a billing state (Free; Pro or Business active; pay as you go with
 or 500; a Pro trial; Pro past due; Pro with a cancel at the period end) on YooKassa or
 Paddle. It also uses units from the credits, adds credits, runs the renewal clock (a charge that succeeds, or one
 that fails into dunning), sets the trial days of a paid plan, turns a provider on or off and resets
-the state. Sign in to the app in another tab, change the state on the page, then reload `/billing`.
+the state. Sign in to the app in another tab, change the state on the page, then reload `/billing/plans`.
 
 ## Architecture
 
@@ -2328,8 +2330,8 @@ activates the git hooks through the `prepare` script.
 |------|------|-------|--------|
 | Server unit tests | Jest | A `*.spec.ts` file beside its source file | 3613 tests pass |
 | Server E2E tests | Jest | A separate configuration in `test/` | 1159 tests. The database settings and the mail settings come from the environment first, and from `.env` for the rest. The mail suite skips until `SMTP_HOST` points at a sink, the Redis suites skip without `REDIS_URL`, and the full-Redis suite skips without `REDIS_FULL_URL`. With Postgres and a mail sink and no Redis (the main CI run), 1080 pass and 79 skip. CI then runs the Redis suites and the mail suite with Redis: 63 pass and none skip. The CI job `Server – Region topology` runs `region-topology.e2e-spec.ts` alone: 40 pass. The CI job `Pool – two nodes` runs `two-node.e2e-spec.ts` through Caddy against two compose nodes, with the log collector and Loki of the pool: 4 pass. The same job then stops the Postgres primary under load and promotes a streaming replica, and each request after the failover must answer 200 (`deploy/ci/postgres-failover.sh`). The nodes reach Redis through a sentinel; the job stops Redis under load, the sentinel promotes a replica, and the nodes must answer 200, run their rate limit scripts and subscribe to the bus on it (`deploy/ci/redis-failover.sh`). `production-boot.e2e-spec.ts` (main run), `two-node.e2e-spec.ts` (Redis run) and `region-topology.e2e-spec.ts` start processes of the built server, so `npm run build` comes first. `region-topology.e2e-spec.ts` creates its own databases and starts one pool of two nodes for each region. It skips without `E2E_SETTINGS_PORT`, the second Postgres of the settings primary, and without `SMTP_HOST` |
-| Client unit tests | Vitest | A `*.spec.ts` file beside its source file. The runner options are in `client/vitest-base.config.mjs` | 1929 tests pass |
-| Client E2E tests | Playwright | The `e2e/` directory. It uses the mock-server with 4 parallel workers | 380 tests |
+| Client unit tests | Vitest | A `*.spec.ts` file beside its source file. The runner options are in `client/vitest-base.config.mjs` | 1983 tests pass |
+| Client E2E tests | Playwright | The `e2e/` directory. It uses the mock-server with 4 parallel workers | 384 tests |
 | Mock server | Express | The `mock-server/` directory. It gives a full API simulation with RBAC support. The parity specs in `src/__tests__/` assert that its answers agree with the server | 1553 tests pass |
 
 ## CI/CD

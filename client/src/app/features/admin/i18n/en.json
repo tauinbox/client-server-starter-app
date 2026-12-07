@@ -1,11 +1,4 @@
 {
-  "panel": {
-    "manageUsers": "Users",
-    "manageRoles": "Roles",
-    "manageResources": "Resources",
-    "manageFeatureFlags": "Feature flags",
-    "manageBilling": "Billing"
-  },
   "featureFlags": {
     "title": "Feature flags",
     "empty": "No feature flags yet — click \"+ New flag\" to create one.",

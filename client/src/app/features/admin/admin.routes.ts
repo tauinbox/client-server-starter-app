@@ -10,6 +10,10 @@ import { FeatureFlagsAdminStore } from './store/feature-flags-admin.store';
 import { BillingInvoicesStore } from './store/billing-invoices.store';
 import { BillingSubscriptionsStore } from './store/billing-subscriptions.store';
 import { AuthStore } from '@features/auth/store/auth.store';
+import { FeatureFlagsStore } from '@features/feature-flags/store/feature-flags.store';
+import { AppRouteSegmentEnum } from '../../app.route-segment.enum';
+import { openAdminSections } from './utils/admin-sections';
+import { navExempt } from '@core/services/nav-tree';
 
 export const adminRoutes: Routes = [
   {
@@ -33,19 +37,13 @@ export const adminRoutes: Routes = [
         pathMatch: 'full',
         redirectTo: () => {
           const authStore = inject(AuthStore);
+          const flagsStore = inject(FeatureFlagsStore);
+          const [first] = openAdminSections({
+            hasPermissions: (check) => authStore.hasPermissions(check),
+            isFlagEnabled: (key) => flagsStore.isEnabled(key)()
+          });
 
-          if (authStore.hasPermissions({ action: 'search', subject: 'User' }))
-            return 'users';
-
-          if (authStore.hasPermissions({ action: 'read', subject: 'Role' }))
-            return 'roles';
-
-          if (
-            authStore.hasPermissions({ action: 'read', subject: 'Permission' })
-          )
-            return 'resources';
-
-          return 'feature-flags';
+          return first?.segment ?? `/${AppRouteSegmentEnum.Forbidden}`;
         }
       },
       {
@@ -54,6 +52,7 @@ export const adminRoutes: Routes = [
           ...userRoutes,
           {
             path: ':id/permissions',
+            data: navExempt('detail'),
             loadComponent: () =>
               import('@features/users/components/user-permissions/user-permissions.component').then(
                 (c) => c.UserPermissionsComponent

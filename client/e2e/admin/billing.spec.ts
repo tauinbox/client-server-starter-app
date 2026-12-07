@@ -1,4 +1,9 @@
-import { expect, loginViaApi, test } from '../fixtures/base.fixture';
+import {
+  expect,
+  loginViaApi,
+  openAdminSection,
+  test
+} from '../fixtures/base.fixture';
 
 // The admin billing console lists every customer's subscriptions and invoices
 // and exposes the two M1 mutations (cancel, refund). We seed an active
@@ -23,14 +28,9 @@ test.describe('Admin billing console', () => {
       planKey: 'pro'
     });
 
-    // The billing tab is visible in the admin nav (provider configured in mock).
-    await expect(
-      page
-        .getByRole('tab', { name: 'Billing' })
-        .or(page.getByRole('link', { name: 'Billing' }))
-    ).toBeVisible();
-
-    await page.goto('/admin/billing');
+    // The billing section is in the admin flyout (provider configured in mock).
+    await openAdminSection(page, 'Subscriptions');
+    await expect(page).toHaveURL(/\/admin\/billing$/);
 
     const subTable = page.locator('table').first();
     const invoiceTable = page.locator('table').nth(1);

@@ -86,7 +86,7 @@ export class BillingSettingsComponent implements OnInit {
   readonly #notify = inject(NotifyService);
   readonly #dialog = inject(AdaptiveDialogService);
 
-  protected readonly billingRoute = `/${AppRouteSegmentEnum.Billing}`;
+  protected readonly billingRoute = `/${AppRouteSegmentEnum.Billing}/${AppRouteSegmentEnum.BillingPlans}`;
   protected readonly isHandset = this.#layout.isHandset;
 
   /** Invoice history state, owned by the shared cursor-list feature. */

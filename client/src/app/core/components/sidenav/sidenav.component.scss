@@ -9,6 +9,9 @@ $toggle-btn-size: func.rem(24);
 // M3 navigation rail uses 56px indicator pill height, full width in narrow mode
 $indicator-height: func.rem(56);
 $indicator-radius: func.rem(28); // full pill
+$icon-size: func.rem(24);
+$child-height: func.rem(40);
+$child-radius: func.rem(20); // full pill
 
 :host {
   position: relative; // containing block for .toggle-btn
@@ -75,6 +78,116 @@ $indicator-radius: func.rem(28); // full pill
   gap: vars.$spacing-md;
   justify-content: flex-start;
   padding: 0 vars.$spacing-md;
+}
+
+// A subpage row: in a panel of the narrow rail, and in the tree of the wide
+// rail and the handset drawer, where a branch has a toggle beside its link.
+.nav-child-row {
+  display: flex;
+  align-items: center;
+  margin-bottom: vars.$spacing-xxs;
+}
+
+.nav-child {
+  position: relative; // required for matRipple
+  display: flex;
+  flex: 1;
+  gap: vars.$spacing-xs;
+  align-items: center;
+  justify-content: space-between;
+  min-width: 0;
+  height: $child-height;
+  padding: 0 vars.$spacing-md;
+  overflow: hidden; // required for matRipple
+  font-size: vars.$font-size-sm;
+  color: var(--mat-sys-on-surface-variant);
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+  border-radius: $child-radius;
+
+  &:hover {
+    color: var(--mat-sys-on-surface);
+    background-color: color-mix(
+      in srgb,
+      var(--mat-sys-on-surface) 8%,
+      transparent
+    );
+  }
+
+  &.active {
+    color: var(--mat-sys-on-secondary-container);
+    background-color: var(--mat-sys-secondary-container);
+  }
+}
+
+.nav-label,
+.nav-child-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nav-cascade-icon {
+  flex-shrink: 0;
+  width: func.rem(18);
+  height: func.rem(18);
+  font-size: func.rem(18);
+}
+
+.nav-toggle {
+  position: relative; // required for matRipple
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: $child-height;
+  height: $child-height;
+  padding: 0;
+  overflow: hidden; // required for matRipple
+  color: var(--mat-sys-on-surface-variant);
+  cursor: pointer;
+  background: none;
+  border: none;
+  border-radius: 50%;
+
+  &:hover {
+    background-color: color-mix(
+      in srgb,
+      var(--mat-sys-on-surface) 8%,
+      transparent
+    );
+  }
+}
+
+// In the tree, a page starts under the label of its rail link, and each
+// level below it moves one step further in.
+.nav-children .nav-child {
+  padding-left: calc(
+    #{vars.$spacing-md} * (var(--nav-depth) + 1) + #{$icon-size}
+  );
+}
+
+.nav-flyout {
+  min-width: func.rem(200);
+  padding: vars.$spacing-xs;
+  background-color: var(--mat-sys-surface-container);
+  border-radius: vars.$border-radius-lg;
+  box-shadow: var(--mat-sys-level2);
+
+  .nav-entry:last-child .nav-child-row {
+    margin-bottom: 0;
+  }
+}
+
+// The title names the panel: the M3 title style and a divider set it apart
+// from the links below it.
+.nav-flyout-title {
+  padding: vars.$spacing-xs vars.$spacing-md vars.$spacing-sm;
+  margin-bottom: vars.$spacing-xs;
+  font: var(--mat-sys-title-medium);
+  color: var(--mat-sys-on-surface);
+  border-bottom: func.rem(1) solid var(--mat-sys-outline-variant);
 }
 
 .nav-footer {

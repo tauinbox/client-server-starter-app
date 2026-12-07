@@ -298,7 +298,9 @@ export class PricingPageComponent implements OnInit {
   onChoose(planKey: string): void {
     if (!this.isAuthenticated()) {
       void this.#router.navigate([`/${AppRouteSegmentEnum.Login}`], {
-        queryParams: { returnUrl: `/${AppRouteSegmentEnum.Billing}` }
+        queryParams: {
+          returnUrl: `/${AppRouteSegmentEnum.Billing}/${AppRouteSegmentEnum.BillingPlans}`
+        }
       });
 
       return;

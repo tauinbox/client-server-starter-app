@@ -302,6 +302,7 @@ export {
   expectForbiddenRedirect,
   expectNoSnackbar,
   listResponse,
+  openAdminSection,
   openedDialog,
   recordApiCalls,
   routeApiToMockServer

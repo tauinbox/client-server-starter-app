@@ -100,6 +100,40 @@ test.describe('Keyboard navigation', () => {
     await expect(page).toHaveURL(/.*\/profile$/);
   });
 
+  test('sidenav: tab into the admin flyout, open a section, close with Escape', async ({
+    _mockServer,
+    page
+  }) => {
+    await loginViaApi(page, _mockServer.url, { roles: ['admin'] });
+
+    const adminLink = page.getByRole('link', { name: 'Admin panel' });
+
+    await adminLink.focus();
+    await expect(adminLink).toHaveAttribute('aria-expanded', 'true');
+
+    // The flyout follows its link in the tab order.
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('link', { name: 'Users' })).toBeFocused();
+    await page.keyboard.press('Tab');
+
+    const rolesLink = page.getByRole('link', { name: 'Roles', exact: true });
+
+    await expect(rolesLink).toBeFocused();
+
+    await page.keyboard.press('Escape');
+    await expect(adminLink).toBeFocused();
+    await expect(adminLink).toHaveAttribute('aria-expanded', 'false');
+    await expect(rolesLink).toBeHidden();
+
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Tab');
+    await expect(adminLink).toHaveAttribute('aria-expanded', 'true');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/admin\/roles$/);
+  });
+
   test('user edit: tab through form fields and save with Enter', async ({
     _mockServer,
     page

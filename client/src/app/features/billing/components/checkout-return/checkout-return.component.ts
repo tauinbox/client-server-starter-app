@@ -68,7 +68,7 @@ export class CheckoutReturnComponent implements OnInit {
   readonly #paddleCheckout = inject(PaddleCheckoutService);
 
   protected readonly settingsRoute = `/${AppRouteSegmentEnum.Billing}/${AppRouteSegmentEnum.BillingSettings}`;
-  protected readonly pricingRoute = `/${AppRouteSegmentEnum.Billing}`;
+  protected readonly pricingRoute = `/${AppRouteSegmentEnum.Billing}/${AppRouteSegmentEnum.BillingPlans}`;
   protected readonly cancelRoute = `/${AppRouteSegmentEnum.Billing}/${AppRouteSegmentEnum.BillingCancel}`;
 
   // 'paying' while the Paddle checkout is open, 'unavailable' if it cannot

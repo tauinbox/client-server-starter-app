@@ -76,7 +76,7 @@ test.describe('Billing', () => {
       .getByRole('button', { name: 'Choose' })
       .click();
 
-    await expect(page).toHaveURL(/\/login\?returnUrl=%2Fbilling/);
+    await expect(page).toHaveURL(/\/login\?returnUrl=%2Fbilling%2Fplans$/);
   });
 
   test('authenticated pricing shows the region control', async ({
@@ -413,7 +413,7 @@ test.describe('Billing', () => {
     );
     await expect(checkbox).not.toBeChecked();
     await expect(choosePro).toBeDisabled();
-    await expect(page).toHaveURL(/\/billing$/);
+    await expect(page).toHaveURL(/\/billing\/plans$/);
   });
 
   test('a subscriber is sent from the pricing page to the plan change in settings', async ({
@@ -781,7 +781,7 @@ test.describe('Billing', () => {
 
     // The top-up action lands on the pricing page's credit packs.
     await credits.getByRole('link', { name: 'Top up' }).click();
-    await expect(page).toHaveURL(/\/billing$/);
+    await expect(page).toHaveURL(/\/billing\/plans$/);
     const pack = page.locator('nxs-product-card', {
       hasText: '1000 credits'
     });

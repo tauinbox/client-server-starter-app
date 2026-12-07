@@ -47,7 +47,7 @@ export class CreditsCardComponent {
     initialValue: this.#transloco.getActiveLang()
   });
 
-  protected readonly billingRoute = `/${AppRouteSegmentEnum.Billing}`;
+  protected readonly billingRoute = `/${AppRouteSegmentEnum.Billing}/${AppRouteSegmentEnum.BillingPlans}`;
 
   readonly #units = computed(() => this.credits()?.balanceUnits ?? 0);
   protected readonly empty = computed(() => this.#units() === 0);

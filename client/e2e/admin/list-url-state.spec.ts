@@ -3,6 +3,7 @@ import {
   expect,
   listResponse,
   loginViaApi,
+  openAdminSection,
   test
 } from '../fixtures/base.fixture';
 
@@ -112,13 +113,13 @@ test.describe('List state in the URL', () => {
     ).toHaveAttribute('aria-sort', 'ascending');
   });
 
-  test('a tab switch leaves the params of the old list behind', async ({
+  test('a section switch leaves the params of the old list behind', async ({
     page
   }) => {
     await page.goto('/admin/feature-flags?flags.enabled=false');
     await expect(page.getByText('new-dashboard')).toBeVisible();
 
-    await page.getByRole('tab', { name: 'Roles' }).click();
+    await openAdminSection(page, 'Roles');
     await expect(page).toHaveURL(/\/admin\/roles$/);
 
     // The URL wins: back on the tab, an empty URL means no filters.
@@ -128,7 +129,7 @@ test.describe('List state in the URL', () => {
         !new URL(r.url()).searchParams.has('enabled')
     );
 
-    await page.getByRole('tab', { name: 'Feature flags' }).click();
+    await openAdminSection(page, 'Feature flags');
     await unfiltered;
     await expect(page).toHaveURL(/\/admin\/feature-flags$/);
   });
