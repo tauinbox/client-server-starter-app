@@ -114,7 +114,7 @@ async function bootstrap() {
   }
 
   // Read through ConfigService so the Joi-validated, coerced value is used
-  // (a malformed APPLICATION_PORT fails bootstrap; the default is 3000).
+  // (a malformed APPLICATION_PORT fails bootstrap; the schema holds the default).
   const port = app.get(ConfigService).getOrThrow<number>('APPLICATION_PORT');
 
   // Allow BullMQ workers (and other lifecycle hooks) to close cleanly on SIGTERM

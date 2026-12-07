@@ -4,6 +4,8 @@ import {
   APP_ENVIRONMENTS,
   CAPTCHA_PROVIDERS,
   DATA_REGIONS,
+  DEFAULT_APP_ENVIRONMENT,
+  DEFAULT_REQUEST_LOG_LEVEL,
   DEFAULT_SESSION_ABSOLUTE_MAX_MS,
   MIN_JWT_EXPIRATION_SECONDS,
   REGION_INTEGRATIONS,
@@ -22,10 +24,25 @@ import {
 } from '../billing/webhooks/billing-webhook-queue.constants';
 import { pemFromBase64 } from '../../common/utils/pem-setting';
 import {
+  DEFAULT_DB_POOL_CONNECTION_TIMEOUT_MS,
+  DEFAULT_DB_POOL_IDLE_TIMEOUT_MS,
   DEFAULT_DB_POOL_MAX,
   DEFAULT_SERVER_NODES,
   MIN_DB_POOL_MAX
 } from '../../pool-settings';
+import { DEFAULT_DB_PORT } from '../../postgres-hosts';
+
+// Each default is a named constant (server ESLint, no-restricted-syntax), and
+// a reader of a defaulted key has no fallback of its own: a second copy of a
+// value can drift from the schema, and production reads the schema.
+export const DEFAULT_APPLICATION_PORT = 3000;
+export const DEFAULT_JWT_ALGORITHM = 'HS256';
+export const DEFAULT_AUDIT_LOG_RETENTION_DAYS = 90;
+export const DEFAULT_PADDLE_ENVIRONMENT = 'sandbox';
+// 1 is "no VAT" in the receipt codes of 54-FZ.
+export const DEFAULT_YOOKASSA_VAT_CODE = 1;
+export const DEFAULT_SMTP_PORT = 587;
+export const DEFAULT_SMTP_FROM = 'noreply@example.com';
 
 const CAPTCHA_PROVIDER_ENV_KEYS: Record<CaptchaProvider, readonly string[]> = {
   turnstile: ['TURNSTILE_SITE_KEY', 'TURNSTILE_SECRET_KEY']
@@ -165,17 +182,20 @@ function refuseIncompleteCaptcha(
 // Joi also coerces values (e.g. numbers) and applies defaults, and
 // ConfigService.get() reads the coerced result before raw process.env.
 export const configValidationSchema = Joi.object({
-  APPLICATION_PORT: Joi.number().default(3000),
+  APPLICATION_PORT: Joi.number().default(DEFAULT_APPLICATION_PORT),
   ENVIRONMENT: Joi.string()
     .valid(...APP_ENVIRONMENTS)
-    .default('production'),
+    .default(DEFAULT_APP_ENVIRONMENT),
+  // Read once by RequestLoggingMiddleware: `warn` logs the refusals and the
+  // faults only, `error` the faults only, any other value each request.
+  REQUEST_LOG_LEVEL: Joi.string().empty('').default(DEFAULT_REQUEST_LOG_LEVEL),
   // No default: a cell that guessed its region could store the personal data
   // of one jurisdiction in the database of another.
   DATA_REGION: Joi.string()
     .valid(...DATA_REGIONS)
     .required(),
   DB_HOST: Joi.string().required(),
-  DB_PORT: Joi.number().default(5432),
+  DB_PORT: Joi.number().default(DEFAULT_DB_PORT),
   DB_NAME: Joi.string().required(),
   // The server logs in with the role of each data source. DB_USER and
   // DB_PASSWORD are the administrator login of the boot steps only: the
@@ -189,7 +209,9 @@ export const configValidationSchema = Joi.object({
   SETTINGS_DB_NAME: Joi.string().optional().allow(''),
   SETTINGS_DB_USER: Joi.string().optional().allow(''),
   SETTINGS_DB_PASSWORD: Joi.string().optional().allow(''),
-  JWT_ALGORITHM: Joi.string().valid('HS256', 'RS256').default('HS256'),
+  JWT_ALGORITHM: Joi.string()
+    .valid('HS256', 'RS256')
+    .default(DEFAULT_JWT_ALGORITHM),
   JWT_SECRET: Joi.string().when('JWT_ALGORITHM', {
     is: 'RS256',
     then: Joi.optional(),
@@ -252,7 +274,9 @@ export const configValidationSchema = Joi.object({
         ? Math.max(DEFAULT_SESSION_ABSOLUTE_MAX_MS, refreshWindowMs)
         : DEFAULT_SESSION_ABSOLUTE_MAX_MS;
     }),
-  AUDIT_LOG_RETENTION_DAYS: Joi.number().min(1).default(90),
+  AUDIT_LOG_RETENTION_DAYS: Joi.number()
+    .min(1)
+    .default(DEFAULT_AUDIT_LOG_RETENTION_DAYS),
   // Divided between the regional and the settings pool (splitPoolMax), each
   // with at least one connection.
   DB_POOL_MAX: Joi.number().min(MIN_DB_POOL_MAX).default(DEFAULT_DB_POOL_MAX),
@@ -260,8 +284,12 @@ export const configValidationSchema = Joi.object({
   // fit in max_connections (connection-budget.ts); the metric
   // server_nodes_expected carries it to the alert that a node is lost.
   SERVER_NODES: Joi.number().integer().min(1).default(DEFAULT_SERVER_NODES),
-  DB_POOL_IDLE_TIMEOUT: Joi.number().min(0).default(30000),
-  DB_POOL_CONNECTION_TIMEOUT: Joi.number().min(0).default(5000),
+  DB_POOL_IDLE_TIMEOUT: Joi.number()
+    .min(0)
+    .default(DEFAULT_DB_POOL_IDLE_TIMEOUT_MS),
+  DB_POOL_CONNECTION_TIMEOUT: Joi.number()
+    .min(0)
+    .default(DEFAULT_DB_POOL_CONNECTION_TIMEOUT_MS),
   TRUSTED_PROXIES: Joi.string().optional().allow(''),
   GEOIP_DB_PATH: Joi.string().optional().allow(''),
   // Empty: no captcha. The rule at the end of the schema requires the keys of
@@ -272,6 +300,10 @@ export const configValidationSchema = Joi.object({
     .optional(),
   TURNSTILE_SITE_KEY: Joi.string().optional().allow(''),
   TURNSTILE_SECRET_KEY: Joi.string().optional().allow(''),
+  // The deploy writes an empty value for a key that its environment does not
+  // set, so an empty value takes the default too.
+  SMTP_PORT: Joi.number().port().empty('').default(DEFAULT_SMTP_PORT),
+  SMTP_FROM: Joi.string().empty('').default(DEFAULT_SMTP_FROM),
   SMTP_SECURE: Joi.string().valid('true', 'false').optional().allow(''),
   // The region of the SMTP provider, declared by the operator, because the
   // host name does not tell it. Required when SMTP_HOST is set (rule at the
@@ -300,11 +332,14 @@ export const configValidationSchema = Joi.object({
   PADDLE_CLIENT_TOKEN: Joi.string().optional().allow(''),
   PADDLE_ENVIRONMENT: Joi.string()
     .valid('sandbox', 'production')
-    .default('sandbox'),
+    .default(DEFAULT_PADDLE_ENVIRONMENT),
   YOOKASSA_SHOP_ID: Joi.string().optional().allow(''),
   YOOKASSA_SECRET_KEY: Joi.string().optional().allow(''),
-  YOOKASSA_VAT_CODE: Joi.number().integer().min(1).max(6).default(1),
-  BILLING_DEFAULT_CURRENCY: Joi.string().valid('USD', 'RUB').default('USD'),
+  YOOKASSA_VAT_CODE: Joi.number()
+    .integer()
+    .min(1)
+    .max(6)
+    .default(DEFAULT_YOOKASSA_VAT_CODE),
   // Deadline for a single provider API call. Neither SDK sets a transport
   // timeout, so without this a stalled socket blocks the sequential renewal
   // scan for as long as the peer keeps it open. The maximum keeps a plan change

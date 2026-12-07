@@ -88,6 +88,32 @@ const isolatedConfigSyntax: RestrictedSyntax[] = [
   }
 ];
 
+// Production reads the defaults of configValidationSchema. A second copy of a
+// default at a read site is dead in the app (the schema already gave the key a
+// value) and runs only in a test, where it can drift from the schema unseen.
+const CONFIG_KEY =
+  "[arguments.0.type='Literal'][arguments.0.value=/^[A-Z][A-Z0-9_]+$/]";
+const CONFIG_FALLBACK_MESSAGE =
+  'Give the key its default in configValidationSchema, as a named constant, and read it with getOrThrow(). If an empty value has a meaning of its own, disable this line and give the reason.';
+const configFallbackSyntax: RestrictedSyntax[] = [
+  {
+    selector: `LogicalExpression[operator=/^(\\?\\?|\\|\\|)$/] > CallExpression.left[callee.property.name='get']${CONFIG_KEY}`,
+    message: CONFIG_FALLBACK_MESSAGE
+  },
+  {
+    selector: `CallExpression[callee.property.name='get']${CONFIG_KEY}[arguments.length=2]`,
+    message: CONFIG_FALLBACK_MESSAGE
+  }
+];
+// A named constant can be imported by a script or by the mock server; a bare
+// literal is copied instead.
+const schemaLiteralDefaultSyntax: RestrictedSyntax = {
+  selector:
+    "CallExpression[callee.property.name='default'] > Literal.arguments",
+  message:
+    'Name the default: export a constant from the file of its other readers, or declare it at the top of this file.'
+};
+
 // The search path of the settings role is a setting of the database, so a
 // restored database has none before the boot steps, and a pooled connection
 // keeps the path that it opened with. The log and its epoch have no entity.
@@ -177,7 +203,23 @@ export default defineConfig(
         ...restrictedSyntax,
         ...keylessExceptionSyntax,
         ...handBuiltErrorSyntax,
-        ...settingsSqlSyntax
+        ...settingsSqlSyntax,
+        ...configFallbackSyntax
+      ]
+    }
+  },
+  {
+    basePath: __dirname,
+    files: ['src/modules/core/config-validation.schema.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...restrictedSyntax,
+        ...keylessExceptionSyntax,
+        ...handBuiltErrorSyntax,
+        ...settingsSqlSyntax,
+        ...configFallbackSyntax,
+        schemaLiteralDefaultSyntax
       ]
     }
   },
@@ -190,7 +232,8 @@ export default defineConfig(
         'error',
         ...restrictedSyntax,
         ...keylessExceptionSyntax,
-        ...handBuiltErrorSyntax
+        ...handBuiltErrorSyntax,
+        ...configFallbackSyntax
       ]
     }
   },
@@ -203,7 +246,8 @@ export default defineConfig(
         ...restrictedSyntax,
         ...keylessExceptionSyntax,
         ...handBuiltErrorSyntax,
-        ...uncheckedUserLookupSyntax
+        ...uncheckedUserLookupSyntax,
+        ...configFallbackSyntax
       ]
     }
   },
@@ -218,7 +262,8 @@ export default defineConfig(
       'no-restricted-syntax': [
         'error',
         ...restrictedSyntax,
-        ...keylessExceptionSyntax
+        ...keylessExceptionSyntax,
+        ...configFallbackSyntax
       ]
     }
   },

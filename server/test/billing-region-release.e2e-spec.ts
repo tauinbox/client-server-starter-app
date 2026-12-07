@@ -33,6 +33,7 @@ import {
   holdBillingDbLock
 } from './billing-db-lock';
 import { repositoryProviders } from './repository-providers';
+import { isolatedConfig } from '../src/common/testing/isolated-config';
 
 // Skips without DB_HOST (bare local run); CI provides a migrated Postgres.
 const runWithInfra = process.env['DB_HOST'] ? describe : describe.skip;
@@ -111,7 +112,7 @@ runWithInfra('A region change releases an unpaid checkout (e2e)', () => {
         },
         {
           provide: ConfigService,
-          useValue: { get: () => 'http://localhost:4200' }
+          useValue: isolatedConfig({ CLIENT_URL: 'http://localhost:4200' })
         },
         { provide: EventEmitter2, useValue: { emit } },
         { provide: AuditService, useValue: { log: jest.fn() } }

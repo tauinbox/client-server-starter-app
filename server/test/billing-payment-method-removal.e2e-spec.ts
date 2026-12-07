@@ -39,6 +39,8 @@ import {
 } from './billing-db-lock';
 import { eventually } from './eventually';
 import { repositoryProviders } from './repository-providers';
+import { isolatedConfig } from '../src/common/testing/isolated-config';
+import { DEFAULT_YOOKASSA_VAT_CODE } from '../src/modules/core/config-validation.schema';
 
 // Skips without DB_HOST (bare local run); CI provides a migrated Postgres.
 const runWithInfra = process.env['DB_HOST'] ? describe : describe.skip;
@@ -106,7 +108,13 @@ runWithInfra('Removal of the saved card (e2e)', () => {
         { provide: BillingService, useValue: { getProviderById: jest.fn() } },
         { provide: CreditService, useValue: {} },
         { provide: BillingConsentService, useValue: {} },
-        { provide: ConfigService, useValue: { get: () => undefined } },
+        {
+          provide: ConfigService,
+          useValue: isolatedConfig({
+            CLIENT_URL: 'http://localhost:4200',
+            YOOKASSA_VAT_CODE: DEFAULT_YOOKASSA_VAT_CODE
+          })
+        },
         {
           provide: MetricsService,
           useValue: {

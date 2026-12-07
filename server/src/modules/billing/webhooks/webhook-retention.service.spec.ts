@@ -68,8 +68,17 @@ describe('WebhookRetentionService', () => {
     return repo;
   }
 
-  function build(env: Record<string, string> = {}): WebhookRetentionService {
-    return new WebhookRetentionService(makeRepo(), isolatedConfig(env));
+  // The values that the schema gives a server with no retention variables set.
+  function build(env: Record<string, number> = {}): WebhookRetentionService {
+    return new WebhookRetentionService(
+      makeRepo(),
+      isolatedConfig({
+        BILLING_WEBHOOK_RETENTION_DAYS: DEFAULT_WEBHOOK_RETENTION_DAYS,
+        BILLING_WEBHOOK_PAYLOAD_RETENTION_DAYS:
+          DEFAULT_WEBHOOK_PAYLOAD_RETENTION_DAYS,
+        ...env
+      })
+    );
   }
 
   beforeEach(() => {
@@ -112,8 +121,8 @@ describe('WebhookRetentionService', () => {
     const now = new Date('2026-08-10T00:00:00Z');
 
     service = build({
-      BILLING_WEBHOOK_RETENTION_DAYS: '30',
-      BILLING_WEBHOOK_PAYLOAD_RETENTION_DAYS: '2'
+      BILLING_WEBHOOK_RETENTION_DAYS: 30,
+      BILLING_WEBHOOK_PAYLOAD_RETENTION_DAYS: 2
     });
 
     await service.sweep(now);

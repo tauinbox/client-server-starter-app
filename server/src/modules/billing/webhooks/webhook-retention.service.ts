@@ -4,8 +4,6 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { WebhookEvent } from '../entities/webhook-event.entity';
 import {
-  DEFAULT_WEBHOOK_PAYLOAD_RETENTION_DAYS,
-  DEFAULT_WEBHOOK_RETENTION_DAYS,
   WEBHOOK_RETENTION_BATCH_SIZE,
   WEBHOOK_RETENTION_MAX_ROWS_PER_SWEEP
 } from './billing-webhook-queue.constants';
@@ -39,15 +37,10 @@ export class WebhookRetentionService {
     config: ConfigService
   ) {
     this.retentionMs =
-      Number(
-        config.get<string>('BILLING_WEBHOOK_RETENTION_DAYS') ??
-          DEFAULT_WEBHOOK_RETENTION_DAYS
-      ) * DAY_MS;
+      config.getOrThrow<number>('BILLING_WEBHOOK_RETENTION_DAYS') * DAY_MS;
     this.payloadRetentionMs =
-      Number(
-        config.get<string>('BILLING_WEBHOOK_PAYLOAD_RETENTION_DAYS') ??
-          DEFAULT_WEBHOOK_PAYLOAD_RETENTION_DAYS
-      ) * DAY_MS;
+      config.getOrThrow<number>('BILLING_WEBHOOK_PAYLOAD_RETENTION_DAYS') *
+      DAY_MS;
   }
 
   /** Redacts, then prunes, settled deliveries past their window. */

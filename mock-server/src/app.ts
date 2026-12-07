@@ -2,6 +2,7 @@ import { randomUUID } from 'crypto';
 import express from 'express';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
+import { DEFAULT_REQUEST_LOG_LEVEL } from '@app/shared/constants';
 import { redactSensitiveQuery } from '@app/shared/utils/redact-url';
 import { defaultInstance, runInInstance, type MockInstance } from './instance';
 import { registerRoutes } from './middleware';
@@ -78,7 +79,9 @@ export function createApp({
     }
 
     const start = Date.now();
-    const logLevel = (process.env['REQUEST_LOG_LEVEL'] || 'all').toLowerCase();
+    const logLevel = (
+      process.env['REQUEST_LOG_LEVEL'] || DEFAULT_REQUEST_LOG_LEVEL
+    ).toLowerCase();
 
     res.on('finish', () => {
       const { statusCode } = res;

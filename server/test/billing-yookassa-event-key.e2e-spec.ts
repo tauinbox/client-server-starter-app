@@ -28,6 +28,8 @@ import {
   holdBillingDbLock
 } from './billing-db-lock';
 import { repositoryProviders } from './repository-providers';
+import { isolatedConfig } from '../src/common/testing/isolated-config';
+import { DEFAULT_YOOKASSA_VAT_CODE } from '../src/modules/core/config-validation.schema';
 
 // Skips without DB_HOST (bare local run); CI provides a migrated Postgres.
 const runWithInfra = process.env['DB_HOST'] ? describe : describe.skip;
@@ -107,7 +109,12 @@ runWithInfra('YooKassa webhook dedup key (e2e)', () => {
         CreditService,
         YooKassaProvider,
         { provide: YOOKASSA_CLIENT, useValue: { getPayment } },
-        { provide: ConfigService, useValue: { get: () => '1' } },
+        {
+          provide: ConfigService,
+          useValue: isolatedConfig({
+            YOOKASSA_VAT_CODE: DEFAULT_YOOKASSA_VAT_CODE
+          })
+        },
         { provide: getDataSourceToken(), useValue: ds },
         ...repositoryProviders({ regional: ds, settings: settingsDs }, [
           User,

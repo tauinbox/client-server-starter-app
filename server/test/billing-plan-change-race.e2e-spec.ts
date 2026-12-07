@@ -5,6 +5,7 @@
 
 import { Test } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
+import { isolatedConfig } from '../src/common/testing/isolated-config';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { getDataSourceToken } from '@nestjs/typeorm';
 import { repositoryToken } from '../src/common/testing/repository-token';
@@ -270,7 +271,7 @@ runWithInfra('Plan change vs. concurrent subscription writes (e2e)', () => {
         },
         {
           provide: ConfigService,
-          useValue: { get: () => 'http://localhost:4200' }
+          useValue: isolatedConfig({ CLIENT_URL: 'http://localhost:4200' })
         },
         { provide: EventEmitter2, useValue: { emit: jest.fn() } },
         { provide: AuditService, useValue: { log: jest.fn() } }

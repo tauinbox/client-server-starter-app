@@ -10,8 +10,6 @@ import {
 import { ShutdownWaitService } from '../core/shutdown-wait.service';
 import { AuditLog } from './entities/audit-log.entity';
 
-const DEFAULT_RETENTION_DAYS = 90;
-
 @Injectable()
 export class AuditCleanupService {
   private readonly logger = new Logger(AuditCleanupService.name);
@@ -40,9 +38,9 @@ export class AuditCleanupService {
   }
 
   private async deleteExpiredEntries(): Promise<void> {
-    const retentionDays =
-      this.configService.get<number>('AUDIT_LOG_RETENTION_DAYS') ??
-      DEFAULT_RETENTION_DAYS;
+    const retentionDays = this.configService.getOrThrow<number>(
+      'AUDIT_LOG_RETENTION_DAYS'
+    );
 
     const cutoffDate = new Date();
 

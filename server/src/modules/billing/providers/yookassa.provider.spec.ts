@@ -1,6 +1,8 @@
 import { Test } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
 import { repositoryToken } from '../../../common/testing/repository-token';
+import { isolatedConfig } from '../../../common/testing/isolated-config';
+import { DEFAULT_YOOKASSA_VAT_CODE } from '../../core/config-validation.schema';
 import { Logger } from '@nestjs/common';
 import { expectApiRejection } from '../../../common/testing/api-error.expect';
 import type { ICreatePayment, ICreateRefund } from '@a2seven/yoo-checkout';
@@ -53,7 +55,7 @@ const USER_EMAIL = 'buyer@example.com';
 const SAVED_METHOD_REF = 'pm-token';
 
 async function build(
-  opts: { client?: YooMock | null; vatCode?: string } = {}
+  opts: { client?: YooMock | null; vatCode?: number | string } = {}
 ): Promise<{
   provider: YooKassaProvider;
   client: YooMock | null;
@@ -75,10 +77,9 @@ async function build(
       { provide: repositoryToken(PaymentMethod), useValue: paymentMethods },
       {
         provide: ConfigService,
-        useValue: {
-          get: (key: string) =>
-            key === 'YOOKASSA_VAT_CODE' ? (opts.vatCode ?? '1') : undefined
-        }
+        useValue: isolatedConfig({
+          YOOKASSA_VAT_CODE: opts.vatCode ?? DEFAULT_YOOKASSA_VAT_CODE
+        })
       }
     ]
   }).compile();

@@ -35,6 +35,7 @@ export class GeoIpService {
   private releaseTimer: NodeJS.Timeout | undefined;
 
   constructor(configService: ConfigService) {
+    // eslint-disable-next-line no-restricted-syntax -- an empty path means no database, not a default
     this.dbPath = configService.get<string>('GEOIP_DB_PATH') || undefined;
   }
 

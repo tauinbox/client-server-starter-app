@@ -2,23 +2,23 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { repositoryToken } from '../../common/testing/repository-token';
 import { ConfigService } from '@nestjs/config';
 import { Logger } from '@nestjs/common';
-import { DataSource } from 'typeorm';
+import { DataSource, FindOperator } from 'typeorm';
+import { isolatedConfig } from '../../common/testing/isolated-config';
 import { poolLockDataSource } from '../../common/testing/pool-lock.mock';
 import { ShutdownWaitService } from '../core/shutdown-wait.service';
 import { AuditCleanupService } from './audit-cleanup.service';
 import { AuditLog } from './entities/audit-log.entity';
 
+const RETENTION_DAYS = 30;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
 describe('AuditCleanupService', () => {
   let service: AuditCleanupService;
   let mockRepository: { delete: jest.Mock };
-  let mockConfigService: { get: jest.Mock };
 
   beforeEach(async () => {
     mockRepository = {
       delete: jest.fn().mockResolvedValue({ affected: 5 })
-    };
-    mockConfigService = {
-      get: jest.fn().mockReturnValue(90)
     };
 
     const module: TestingModule = await Test.createTestingModule({
@@ -30,7 +30,7 @@ describe('AuditCleanupService', () => {
         },
         {
           provide: ConfigService,
-          useValue: mockConfigService
+          useValue: isolatedConfig({ AUDIT_LOG_RETENTION_DAYS: RETENTION_DAYS })
         },
         { provide: DataSource, useValue: poolLockDataSource() },
         ShutdownWaitService
@@ -59,9 +59,25 @@ describe('AuditCleanupService', () => {
 
   describe('handleDailyAuditLogCleanup', () => {
     it('should delete entries older than the configured retention period', async () => {
+      const before = Date.now();
+
       await service.handleDailyAuditLogCleanup();
 
-      expect(mockRepository.delete).toHaveBeenCalledTimes(1);
+      const after = Date.now();
+      const [[{ createdAt }]] = mockRepository.delete.mock.calls as [
+        { createdAt: FindOperator<Date> }
+      ][];
+      const cutoff = createdAt.value.getTime();
+
+      expect(createdAt.type).toBe('lessThan');
+      // setDate moves the calendar day, so a DST change in the window of the
+      // host zone shifts the cutoff by up to one hour.
+      expect(cutoff).toBeGreaterThanOrEqual(
+        before - RETENTION_DAYS * DAY_MS - 3_600_000
+      );
+      expect(cutoff).toBeLessThanOrEqual(
+        after - RETENTION_DAYS * DAY_MS + 3_600_000
+      );
     });
 
     it('should log the number of removed entries', async () => {
@@ -71,14 +87,6 @@ describe('AuditCleanupService', () => {
 
       expect(logSpy).toHaveBeenCalledWith(expect.stringContaining('5'));
       logSpy.mockRestore();
-    });
-
-    it('should use default retention of 90 days when not configured', async () => {
-      mockConfigService.get.mockReturnValue(undefined);
-
-      await service.handleDailyAuditLogCleanup();
-
-      expect(mockRepository.delete).toHaveBeenCalled();
     });
 
     it('should log an error if delete fails', async () => {

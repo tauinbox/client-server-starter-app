@@ -5,6 +5,8 @@
 
 import { Test } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
+import { isolatedConfig } from '../src/common/testing/isolated-config';
+import { DEFAULT_YOOKASSA_VAT_CODE } from '../src/modules/core/config-validation.schema';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { getDataSourceToken } from '@nestjs/typeorm';
 import { repositoryToken } from '../src/common/testing/repository-token';
@@ -249,7 +251,12 @@ describe('YooKassa off-session charge reconcile (e2e)', () => {
         YooKassaProvider,
         FixedRating,
         { provide: YOOKASSA_CLIENT, useValue: yoo },
-        { provide: ConfigService, useValue: { get: () => '1' } },
+        {
+          provide: ConfigService,
+          useValue: isolatedConfig({
+            YOOKASSA_VAT_CODE: DEFAULT_YOOKASSA_VAT_CODE
+          })
+        },
         { provide: EventEmitter2, useValue: { emit } },
         {
           provide: CreditService,

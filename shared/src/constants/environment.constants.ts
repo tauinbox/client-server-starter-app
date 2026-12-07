@@ -13,6 +13,12 @@ export const APP_ENVIRONMENTS = [
 
 export type AppEnvironment = (typeof APP_ENVIRONMENTS)[number];
 
+/** The ENVIRONMENT of a server that does not set one. */
+export const DEFAULT_APP_ENVIRONMENT: AppEnvironment = 'production';
+
+/** The REQUEST_LOG_LEVEL of a server that does not set one: log each request. */
+export const DEFAULT_REQUEST_LOG_LEVEL = 'all';
+
 /**
  * Trims, lowercases and de-duplicates an environments list, preserving order.
  * Non-string entries pass through untouched so the caller's own type check

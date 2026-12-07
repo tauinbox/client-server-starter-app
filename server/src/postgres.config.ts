@@ -3,7 +3,11 @@ import { join } from 'node:path';
 import { DataSourceOptions, LoggerOptions } from 'typeorm';
 import { DEFAULT_REGIONAL_SCHEMA, SETTINGS_SCHEMA } from './database-roles';
 import { loadExportedClasses } from './load-exported-classes';
-import { databaseTarget, type DatabaseTarget } from './postgres-hosts';
+import {
+  databaseTarget,
+  DEFAULT_DB_PORT,
+  type DatabaseTarget
+} from './postgres-hosts';
 
 const ENTITY_FILE = /\.entity\.(ts|js)$/;
 const MIGRATION_FILE = /^\d+-[\w-]+\.(ts|js)$/;
@@ -12,8 +16,6 @@ type PostgresConnectionOptions = Extract<
   DataSourceOptions,
   { type: 'postgres' }
 >;
-
-const DEFAULT_PORT = 5432;
 
 const localConfig: Partial<PostgresConnectionOptions> = {
   username: '',
@@ -29,7 +31,7 @@ export const postgresConfig: () => PostgresConnectionOptions = () => ({
   type: 'postgres',
   ...databaseTarget(
     process.env['DB_HOST'] ?? '',
-    process.env['DB_PORT'] ? Number(process.env['DB_PORT']) : DEFAULT_PORT
+    process.env['DB_PORT'] ? Number(process.env['DB_PORT']) : DEFAULT_DB_PORT
   ),
   username: process.env['DB_USER'] || localConfig.username,
   password: process.env['DB_PASSWORD'] || localConfig.password,
@@ -81,7 +83,7 @@ export function settingsConnection(): ConnectionKeys {
   return {
     ...databaseTarget(
       read('HOST') ?? process.env['DB_HOST'] ?? '',
-      port ? Number(port) : (regional.port ?? DEFAULT_PORT)
+      port ? Number(port) : (regional.port ?? DEFAULT_DB_PORT)
     ),
     database: read('NAME') ?? regional.database,
     username: read('USER') ?? regional.username,

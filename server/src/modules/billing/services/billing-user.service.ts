@@ -867,9 +867,6 @@ export class BillingUserService {
   }
 
   private clientBaseUrl(): string {
-    const base =
-      this.config.get<string>('CLIENT_URL') ?? 'http://localhost:4200';
-
-    return base.replace(/\/$/, '');
+    return this.config.getOrThrow<string>('CLIENT_URL').replace(/\/$/, '');
   }
 }
