@@ -1,6 +1,7 @@
 import { DataSource } from 'typeorm';
 import type { EntityTarget, ObjectLiteral } from 'typeorm';
 import {
+  ALLOWED_AUDIT_LOG_SORT_COLUMNS,
   ALLOWED_FEATURE_FLAG_SORT_COLUMNS,
   ALLOWED_INVOICE_SORT_COLUMNS,
   ALLOWED_RESOURCE_SORT_COLUMNS,
@@ -15,6 +16,7 @@ import { FeatureFlag } from '../src/modules/feature-flags/entities/feature-flag.
 import { Invoice } from '../src/modules/billing/entities/invoice.entity';
 import { Subscription } from '../src/modules/billing/entities/subscription.entity';
 import { User } from '../src/modules/users/entities/user.entity';
+import { AuditLog } from '../src/modules/audit/entities/audit-log.entity';
 
 // Skips without DB_HOST (bare local run); CI provides a migrated Postgres.
 const runWithInfra = process.env['DB_HOST'] ? describe : describe.skip;
@@ -33,7 +35,8 @@ const SORTABLE_COLUMNS: ReadonlyArray<
   [Resource, ALLOWED_RESOURCE_SORT_COLUMNS],
   [FeatureFlag, ALLOWED_FEATURE_FLAG_SORT_COLUMNS],
   [Invoice, ALLOWED_INVOICE_SORT_COLUMNS],
-  [Subscription, ALLOWED_SUBSCRIPTION_SORT_COLUMNS]
+  [Subscription, ALLOWED_SUBSCRIPTION_SORT_COLUMNS],
+  [AuditLog, ALLOWED_AUDIT_LOG_SORT_COLUMNS]
 ];
 
 runWithInfra('timestamptz instant columns (e2e)', () => {
@@ -131,9 +134,9 @@ runWithInfra('timestamptz instant columns (e2e)', () => {
 
     expect(offenders).toEqual([]);
 
-    // Sanity floor: the six `createdAt` defaults plus
+    // Sanity floor: the seven `createdAt` defaults plus
     // `subscriptions.current_period_end`.
-    expect(checked).toBe(7);
+    expect(checked).toBe(8);
   });
 
   it('preserves an instant across a non-UTC session timezone', async () => {

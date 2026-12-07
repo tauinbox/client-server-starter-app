@@ -3,6 +3,7 @@
 
 // prettier-ignore
 export type KnownSubjects =
+  | 'AuditLog'
   | 'Billing'
   | 'FeatureFlag'
   | 'Permission'

@@ -1,4 +1,22 @@
 {
+  "auditLog": {
+    "title": "Audit log",
+    "empty": "No audit entries yet.",
+    "searchLabel": "Search by email, target, IP or request ID",
+    "filterAction": "Action",
+    "columnTime": "Time",
+    "columnAction": "Action",
+    "columnActor": "Actor",
+    "columnTarget": "Target",
+    "columnIp": "IP address",
+    "actorId": "Actor ID",
+    "requestId": "Request ID",
+    "system": "System",
+    "showDetails": "Show details",
+    "hideDetails": "Hide details",
+    "noDetails": "No details.",
+    "errorLoadFailed": "Failed to load the audit log"
+  },
   "featureFlags": {
     "title": "Feature flags",
     "empty": "No feature flags yet — click \"+ New flag\" to create one.",

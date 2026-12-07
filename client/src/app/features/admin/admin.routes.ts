@@ -9,6 +9,7 @@ import { ResourcesStore } from './store/resources.store';
 import { FeatureFlagsAdminStore } from './store/feature-flags-admin.store';
 import { BillingInvoicesStore } from './store/billing-invoices.store';
 import { BillingSubscriptionsStore } from './store/billing-subscriptions.store';
+import { AuditLogStore } from './store/audit-log.store';
 import { AuthStore } from '@features/auth/store/auth.store';
 import { FeatureFlagsStore } from '@features/feature-flags/store/feature-flags.store';
 import { AppRouteSegmentEnum } from '../../app.route-segment.enum';
@@ -92,6 +93,15 @@ export const adminRoutes: Routes = [
             (c) => c.BillingAdminListComponent
           ),
         canActivate: [permissionGuard('search', 'Billing')]
+      },
+      {
+        path: AppRouteSegmentEnum.AuditLog,
+        loadComponent: () =>
+          import('./components/audit-log/audit-log-list.component').then(
+            (c) => c.AuditLogListComponent
+          ),
+        providers: [AuditLogStore],
+        canActivate: [permissionGuard('search', 'AuditLog')]
       }
     ]
   }

@@ -33,7 +33,8 @@
       "roles": "Roles",
       "resources": "Resources",
       "featureFlags": "Feature flags",
-      "billing": "Subscriptions"
+      "billing": "Subscriptions",
+      "auditLog": "Audit log"
     },
     "billing": "Billing",
     "billingPlans": "Plans",

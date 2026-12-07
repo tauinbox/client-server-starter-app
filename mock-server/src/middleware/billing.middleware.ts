@@ -2,6 +2,7 @@ import { Router } from 'express';
 import type { Request, Response } from 'express';
 import { randomUUID } from 'crypto';
 import type {
+  AuditActionName,
   BillingProviderId,
   BillingRegion,
   BillingRegionResponse,
@@ -1514,7 +1515,7 @@ function auditAdminAction(
     targetId,
     details
   }: {
-    action: string;
+    action: AuditActionName;
     targetType: string;
     targetId: string;
     details: Record<string, unknown>;

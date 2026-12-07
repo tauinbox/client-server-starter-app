@@ -151,11 +151,16 @@ describe('SidenavStateService — nav-link source and defaultRoute', () => {
           route: '/admin/feature-flags',
           labelKey: 'sidenav.admin.featureFlags',
           children: []
+        },
+        {
+          route: '/admin/audit-log',
+          labelKey: 'sidenav.admin.auditLog',
+          children: []
         }
       ]);
 
       billingSignal.set(true);
-      expect(service.navLinks()[0].children.at(-1)).toEqual({
+      expect(service.navLinks()[0].children.at(-2)).toEqual({
         route: '/admin/billing',
         labelKey: 'sidenav.admin.billing',
         children: []

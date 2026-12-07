@@ -16,6 +16,11 @@ export type ListFilterValueMap = {
    * array is empty or holds the value. The value must be one of `values`.
    */
   scopeIncludes: string;
+  /**
+   * `?action=USER_LOGIN_SUCCESS` - an equality test on a column that holds one
+   * value of a closed list. The value must be one of `values`.
+   */
+  oneOf: string;
   /** `?mfaEnabled=true` - the nullable column is set (`false`: it is NULL). */
   isSet: boolean;
   /** `?isLocked=true` - the timestamp is later than now (`false`: it is not). */
@@ -28,7 +33,7 @@ export type ListFilterDefinition = {
   kind: ListFilterKind;
   /** Entity field that the filter reads. The param name when omitted. */
   field?: string;
-  /** The accepted values of a `scopeIncludes` filter. */
+  /** The accepted values of a `scopeIncludes` or `oneOf` filter. */
   values?: readonly string[];
 };
 

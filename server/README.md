@@ -500,6 +500,12 @@ the values reach the row without a DTO: `POST /auth/login` takes no body DTO (`L
 applies the address cap first, and this truncation is the second layer), and `req.ip` is resolved
 from a proxy header. The mock `logAudit` applies the same truncation.
 
+`audit-api.module.ts` holds `AuditApiModule`, the read API of the log: `AuditLogListService`
+(`applyList` over `AUDIT_LOG_LIST_QUERY`) and `controllers/audit-logs-admin.controller.ts`
+(`GET /admin/audit-logs`, resource `audit`, `search:AuditLog`). It is a module of its own because
+the controller needs `AuthModule` for `@Authorize`, and `AuthModule` writes its rows through the
+global `AuditModule`: a separate module keeps both edges one-way. `created_at` is `timestamptz(3)`, the precision of a keyset cursor.
+
 `../../common/utils/audit-context.util.ts` holds `extractAuditContext(req)`. It reads `req.ip` and
 `req.requestId`, which is the value `RequestIdMiddleware` validated. It never reads the raw
 `x-request-id` header, so the audit row, the response header and the log line always agree.
@@ -2182,7 +2188,7 @@ before the row that gave it, and pages then drop or repeat rows silently.
 | `permissions` | UUID PK. `resource_id` and `action_id` are unique together, and the two are FKs to `resources` and `actions` |
 | `role_permissions` | FK to `roles` and FK to `permissions`, plus an optional jsonb `conditions` column |
 | `user_roles` | Join table of `user_id` and `role_id`, with a composite PK |
-| `audit_logs` | UUID PK, `action` (enum), nullable `actorId`, nullable `actorEmail`, nullable `targetId`, nullable `targetType`, jsonb `details`, `ipAddress`, `requestId`, `createdAt` |
+| `audit_logs` | UUID PK, `action` (enum), nullable `actorId`, nullable `actorEmail`, nullable `targetId`, nullable `targetType`, jsonb `details`, `ipAddress`, `requestId`, `createdAt` (`timestamptz(3)`) |
 
 The billing tables are below. They are the foundation of the subscriptions, and the database always
 keeps money in minor units.
@@ -2867,6 +2873,12 @@ The base URL is `/api/v1`.
 | GET | `/unread-count` | Bearer | `{ unread }`, the number of the caller's unread notices |
 | POST | `/:id/read` | Bearer | Mark one notice of the caller as read (204); a notice of another user answers 404 `errors.notifications.notFound` |
 | GET | `/stream` | Bearer | The SSE stream. It pushes `session_invalidated`, `permissions_updated`, `user_crud_events`, `user_list_stale`, `feature_flags_updated` and `notification_created`. `user_crud_events` goes only to a client whose `users:search` covers the changed user; `user_list_stale` (a role rename or delete) goes to each client that may search users. One user can hold at most 10 open streams; the next one gets 429 |
+
+### Audit log (`/api/v1/admin/audit-logs`)
+
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| GET | `/` | `search:AuditLog` | The audit log of the region of the pool, newest first, cursor paginated (`AUDIT_LOG_LIST_QUERY`). Filters: `q` (actor email, target ID, IP or request ID), `action` (one value of `AuditAction`; any other value is a 400). The seed grants it to no role. `settingsOutcome` is not sent |
 
 ### Feature Flags (`/api/v1`)
 

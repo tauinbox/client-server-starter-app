@@ -33,13 +33,20 @@ function parseText(raw: string): string | undefined {
   return raw !== '' && raw.length <= MAX_LIST_FILTER_LENGTH ? raw : undefined;
 }
 
+function parseValueOf(
+  raw: string,
+  { values = [] }: ListFilterDefinition
+): string | undefined {
+  return values.includes(raw) ? raw : undefined;
+}
+
 const PARAM_PARSERS: { [K in ListFilterKind]: ParamParser<K> } = {
   boolean: parseBoolean,
   isSet: parseBoolean,
   inFuture: parseBoolean,
   contains: parseText,
-  scopeIncludes: (raw, { values = [] }) =>
-    values.includes(raw) ? raw : undefined,
+  scopeIncludes: parseValueOf,
+  oneOf: parseValueOf,
   uuidList: (raw) => {
     const ids = raw.split(',');
 

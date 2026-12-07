@@ -72,6 +72,17 @@ function booleanErrors(name: string, value: unknown): string[] {
     : [`${name} must be a boolean value`];
 }
 
+/** Mirrors `@IsIn(values)`. */
+function valueOfErrors(
+  name: string,
+  value: unknown,
+  { values = [] }: ListFilterDefinition
+): string[] {
+  return typeof value === 'string' && values.includes(value)
+    ? []
+    : [`${name} must be one of the following values: ${values.join(', ')}`];
+}
+
 function isSetValue(fieldValue: unknown): boolean {
   return fieldValue !== null && fieldValue !== undefined;
 }
@@ -96,14 +107,16 @@ const FILTER_KINDS: { [K in ListFilterKind]: FilterKindHandler<K> } = {
         new Date(String(fieldValue)).getTime() > Date.now()) === wanted
   },
   scopeIncludes: {
-    errors: (name, value, { values = [] }) =>
-      typeof value === 'string' && values.includes(value)
-        ? []
-        : [`${name} must be one of the following values: ${values.join(', ')}`],
+    errors: valueOfErrors,
     parse: String,
     matches: (fieldValue, wanted) =>
       Array.isArray(fieldValue) &&
       (fieldValue.length === 0 || fieldValue.includes(wanted))
+  },
+  oneOf: {
+    errors: valueOfErrors,
+    parse: String,
+    matches: (fieldValue, wanted) => fieldValue === wanted
   },
   contains: {
     errors: textErrors,

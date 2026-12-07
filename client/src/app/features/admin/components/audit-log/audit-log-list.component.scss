@@ -1,0 +1,100 @@
+@use '../../../../../styles/abstracts/variables' as vars;
+@use '../../../../../styles/abstracts/mixins' as mix;
+
+:host {
+  position: relative;
+  display: block;
+
+  @include mix.card-container;
+}
+
+.table-wrapper {
+  overflow-x: auto;
+}
+
+.audit-table {
+  width: 100%;
+
+  /* stylelint-disable selector-class-pattern */
+  td.mat-column-createdAt,
+  td.mat-column-action {
+    white-space: nowrap;
+  }
+  /* stylelint-enable selector-class-pattern */
+}
+
+.audit-action {
+  font-family: monospace;
+  font-weight: vars.$font-weight-medium;
+}
+
+.audit-id {
+  font-family: monospace;
+  color: var(--mat-sys-on-surface-variant);
+  overflow-wrap: anywhere;
+}
+
+.muted {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.audit-detail-row {
+  &.collapsed {
+    display: none;
+  }
+
+  td {
+    padding-block: vars.$spacing-sm;
+    background: var(--mat-sys-surface-container-low);
+  }
+}
+
+.audit-fields {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: vars.$spacing-xs vars.$spacing-md;
+  margin: 0 0 vars.$spacing-sm;
+
+  dt {
+    margin: 0;
+    font-weight: vars.$font-weight-medium;
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  dd {
+    margin: 0;
+  }
+}
+
+.audit-details {
+  padding: vars.$spacing-sm;
+  margin: 0;
+  overflow-x: auto;
+  font-size: vars.$font-size-sm;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  background: var(--mat-sys-surface-container);
+  border-radius: vars.$border-radius-sm;
+}
+
+.load-more-container {
+  display: flex;
+  justify-content: center;
+  padding: vars.$spacing-md 0;
+}
+
+// ── Handset card list ──────────────────────────────────────────────────────
+
+.audit-card-list {
+  display: flex;
+  flex-direction: column;
+  gap: vars.$spacing-sm;
+}
+
+.audit-card {
+  display: block;
+
+  .audit-action {
+    margin-bottom: vars.$spacing-sm;
+  }
+}

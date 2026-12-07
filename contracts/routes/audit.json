@@ -1,0 +1,17 @@
+{
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/audit-logs",
+      "expectedStatus": 401,
+      "policy": {
+        "access": "search:AuditLog",
+        "writes": null,
+        "stepUp": false,
+        "countFailuresOnlyWhenBody": false,
+        "skipMfaEnrolmentGate": false,
+        "throttle": null
+      }
+    }
+  ]
+}

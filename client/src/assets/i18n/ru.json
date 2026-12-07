@@ -33,7 +33,8 @@
       "roles": "Роли",
       "resources": "Ресурсы",
       "featureFlags": "Фича-флаги",
-      "billing": "Подписки"
+      "billing": "Подписки",
+      "auditLog": "Журнал аудита"
     },
     "billing": "Оплата",
     "billingPlans": "Тарифы",

@@ -1,5 +1,6 @@
 import { convertToParamMap, DefaultUrlSerializer } from '@angular/router';
 import {
+  AUDIT_LOG_LIST_QUERY,
   FEATURE_FLAG_LIST_QUERY,
   INVOICE_LIST_QUERY,
   MAX_LIST_FILTER_LENGTH,
@@ -88,6 +89,18 @@ describe('list URL state', () => {
 
       expect(read('production')).toEqual({ environment: 'production' });
       expect(read('moon')).toEqual({});
+    });
+
+    it('accepts an audit action only from the audit actions', () => {
+      const read = (action: string) =>
+        readListUrl(
+          convertToParamMap({ 'audit.action': action }),
+          'audit',
+          AUDIT_LOG_LIST_QUERY
+        ).filters;
+
+      expect(read('ROLE_CREATE')).toEqual({ action: 'ROLE_CREATE' });
+      expect(read('role_create')).toEqual({});
     });
 
     it('reads no search for a list without one', () => {

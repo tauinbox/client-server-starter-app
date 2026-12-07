@@ -3,8 +3,10 @@ import type {
   ListQuery,
   ListQuerySpec
 } from '../types/list-query.types';
+import { AuditAction } from '../enums/audit-action.enum';
 import { APP_ENVIRONMENTS } from './environment.constants';
 import {
+  ALLOWED_AUDIT_LOG_SORT_COLUMNS,
   ALLOWED_FEATURE_FLAG_SORT_COLUMNS,
   ALLOWED_INVOICE_SORT_COLUMNS,
   ALLOWED_RESOURCE_SORT_COLUMNS,
@@ -91,8 +93,17 @@ export const USER_NOTIFICATION_LIST_QUERY = {
   sort: ALLOWED_USER_NOTIFICATION_SORT_COLUMNS
 } as const satisfies ListQuerySpec;
 
+export const AUDIT_LOG_LIST_QUERY = {
+  search: ['actorEmail', 'targetId', 'ipAddress', 'requestId'],
+  filters: {
+    action: { kind: 'oneOf', values: Object.values(AuditAction) }
+  },
+  sort: ALLOWED_AUDIT_LOG_SORT_COLUMNS
+} as const satisfies ListQuerySpec;
+
 export type UserListQuery = ListQuery<typeof USER_LIST_QUERY>;
 export type UserListFilters = ListFilters<typeof USER_LIST_QUERY>;
 export type FeatureFlagListQuery = ListQuery<typeof FEATURE_FLAG_LIST_QUERY>;
 export type RoleListQuery = ListQuery<typeof ROLE_LIST_QUERY>;
 export type ResourceListQuery = ListQuery<typeof RESOURCE_LIST_QUERY>;
+export type AuditLogListQuery = ListQuery<typeof AUDIT_LOG_LIST_QUERY>;
