@@ -1,16 +1,11 @@
 import { generateKeyPairSync } from 'node:crypto';
 import {
-  DEFAULT_REQUEST_LOG_LEVEL,
   DEFAULT_SESSION_ABSOLUTE_MAX_MS,
   MIN_JWT_EXPIRATION_SECONDS
 } from '@app/shared/constants';
 import { MAX_BILLING_PROVIDER_TIMEOUT_MS } from '../billing/providers/provider-deadline';
 import { PLAN_CHANGE_LEASE_MS } from '../billing/renewals/renewal-queue.constants';
-import {
-  configValidationSchema,
-  DEFAULT_SMTP_FROM,
-  DEFAULT_SMTP_PORT
-} from './config-validation.schema';
+import { configValidationSchema } from './config-validation.schema';
 
 // Mirrors the validationOptions ConfigModule uses in core.module.ts.
 const options = { allowUnknown: true, abortEarly: false };
@@ -42,9 +37,9 @@ describe('configValidationSchema', () => {
     expect(value['APPLICATION_PORT']).toBe(3000);
     expect(value['YOOKASSA_VAT_CODE']).toBe(1);
     expect(value['JWT_ALGORITHM']).toBe('HS256');
-    expect(value['SMTP_PORT']).toBe(DEFAULT_SMTP_PORT);
-    expect(value['SMTP_FROM']).toBe(DEFAULT_SMTP_FROM);
-    expect(value['REQUEST_LOG_LEVEL']).toBe(DEFAULT_REQUEST_LOG_LEVEL);
+    expect(value['SMTP_PORT']).toBe(587);
+    expect(value['SMTP_FROM']).toBe('noreply@example.com');
+    expect(value['REQUEST_LOG_LEVEL']).toBe('all');
   });
 
   // The deploy writes an empty value for a key that its environment does not
@@ -56,9 +51,9 @@ describe('configValidationSchema', () => {
     ) as { error?: Error; value: Record<string, unknown> };
 
     expect(error).toBeUndefined();
-    expect(value['SMTP_PORT']).toBe(DEFAULT_SMTP_PORT);
-    expect(value['SMTP_FROM']).toBe(DEFAULT_SMTP_FROM);
-    expect(value['REQUEST_LOG_LEVEL']).toBe(DEFAULT_REQUEST_LOG_LEVEL);
+    expect(value['SMTP_PORT']).toBe(587);
+    expect(value['SMTP_FROM']).toBe('noreply@example.com');
+    expect(value['REQUEST_LOG_LEVEL']).toBe('all');
   });
 
   it('rejects an SMTP_PORT that is not a port', () => {
