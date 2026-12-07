@@ -22,7 +22,7 @@ type ListCase = {
   /** Seeds the rows and returns the number of rows the list must show. */
   seed(mock: MockServerApi): Promise<number>;
   rows(page: Page): Locator;
-}
+};
 
 const seededIds = (prefix: string): string[] =>
   Array.from({ length: SEEDED }, (_, i) => `${prefix}-${i}`);
