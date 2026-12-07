@@ -143,8 +143,9 @@ src/app/
 │   ├── admin/              # Admin panel: roles, resources and users
 │       ├── admin.routes.ts # Child routes below /admin. The router loads them on demand.
 │       ├── components/
-│       │   ├── admin-panel/             # AdminPanelComponent is the tabbed shell for Users,
-│       │   │                            # Roles and Resources. If the session loses the admin
+│       │   ├── admin-panel/             # AdminPanelComponent holds the outlet of the admin
+│       │   │                            # sections, which the sidenav opens (ADMIN_SECTIONS of
+│       │   │                            # features/auth/casl). If the session loses the admin
 │       │   │                            # permissions, an effect() sends the user to /forbidden.
 │       │   │                            # The effect calls the shared canAccessAdminPanel helper,
 │       │   │                            # which adminPanelGuard and the admin entry in

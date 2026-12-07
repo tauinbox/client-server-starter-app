@@ -27,8 +27,17 @@
     "notificationsUnread": "Уведомления, непрочитанных: {{count}}"
   },
   "sidenav": {
-    "adminPanel": "Панель администратора",
+    "adminPanel": "Админ-панель",
+    "admin": {
+      "users": "Пользователи",
+      "roles": "Роли",
+      "resources": "Ресурсы",
+      "featureFlags": "Фича-флаги",
+      "billing": "Подписки"
+    },
     "billing": "Оплата",
+    "billingPlans": "Тарифы",
+    "billingSettings": "Моя подписка",
     "profile": "Профиль",
     "collapse": "Свернуть",
     "expand": "Развернуть",

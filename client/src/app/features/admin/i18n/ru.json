@@ -1,11 +1,4 @@
 {
-  "panel": {
-    "manageUsers": "Пользователи",
-    "manageRoles": "Роли",
-    "manageResources": "Ресурсы",
-    "manageFeatureFlags": "Фича-флаги",
-    "manageBilling": "Биллинг"
-  },
   "featureFlags": {
     "title": "Фича-флаги",
     "empty": "Пока нет ни одного флага — нажмите «+ Новый флаг», чтобы создать.",

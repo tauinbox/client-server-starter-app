@@ -105,6 +105,63 @@ describe('SidenavStateService — nav-link source and defaultRoute', () => {
       });
     });
 
+    it('lists the plans page and the billing settings under the billing link', () => {
+      const service = setup();
+
+      billingSignal.set(true);
+      const [billing] = service.navLinks();
+
+      expect(billing.children).toEqual([
+        {
+          route: '/billing/plans',
+          labelKey: 'sidenav.billingPlans',
+          children: []
+        },
+        {
+          route: '/billing/settings',
+          labelKey: 'sidenav.billingSettings',
+          children: []
+        }
+      ]);
+    });
+
+    it('lists the admin sections that the account may open under the admin link', () => {
+      const service = setup();
+
+      adminAccessSignal.set(true);
+      const [admin] = service.navLinks();
+
+      expect(admin.children).toEqual([
+        {
+          route: '/admin/users',
+          labelKey: 'sidenav.admin.users',
+          children: []
+        },
+        {
+          route: '/admin/roles',
+          labelKey: 'sidenav.admin.roles',
+          children: []
+        },
+        {
+          route: '/admin/resources',
+          labelKey: 'sidenav.admin.resources',
+          children: []
+        },
+        {
+          route: '/admin/feature-flags',
+          labelKey: 'sidenav.admin.featureFlags',
+          children: []
+        }
+      ]);
+
+      billingSignal.set(true);
+      expect(service.navLinks()[0].children.at(-1)).toEqual({
+        route: '/admin/billing',
+        labelKey: 'sidenav.admin.billing',
+        children: []
+      });
+    });
+
     it('orders admin before billing when both are visible', () => {
       const service = setup();
 

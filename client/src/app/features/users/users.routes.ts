@@ -1,5 +1,6 @@
 import type { Routes } from '@angular/router';
 import { permissionGuard } from '@features/auth/guards/permission.guard';
+import { navExempt } from '@core/services/nav-tree';
 
 export const userRoutes: Routes = [
   {
@@ -12,6 +13,7 @@ export const userRoutes: Routes = [
   },
   {
     path: ':id',
+    data: navExempt('detail'),
     loadComponent: () =>
       import('./components/user-detail/user-detail.component').then(
         (c) => c.UserDetailComponent
@@ -20,6 +22,7 @@ export const userRoutes: Routes = [
   },
   {
     path: ':id/edit',
+    data: navExempt('detail'),
     loadComponent: () =>
       import('./components/user-edit/user-edit.component').then(
         (c) => c.UserEditComponent

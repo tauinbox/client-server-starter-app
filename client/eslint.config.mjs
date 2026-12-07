@@ -194,7 +194,20 @@ export default tseslint.config(
         }
       ],
       'import-x/no-cycle': 'error',
-      'no-restricted-syntax': ['error', ...restrictedSyntax]
+      'no-restricted-syntax': ['error', ...restrictedSyntax],
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: '@angular/material/tabs',
+              importNames: ['MatTabGroup', 'MatTab', 'MatTabsModule'],
+              message:
+                'A tab of a page is a child route: use MatTabNav and MatTabLink with routerLink, so a URL opens the tab (see core/services/nav-tree.ts).'
+            }
+          ]
+        }
+      ]
     }
   },
   {

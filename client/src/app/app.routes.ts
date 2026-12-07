@@ -4,6 +4,7 @@ import { authGuard } from '@features/auth/guards/auth.guard';
 import { guestGuard } from '@features/auth/guards/guest.guard';
 import { residenceGuard } from '@features/auth/guards/residence.guard';
 import { SidenavStateService } from '@core/services/sidenav-state.service';
+import { navExempt } from '@core/services/nav-tree';
 import { AuthStore } from '@features/auth/store/auth.store';
 import { legalDocumentGuard } from '@features/legal/guards/legal-document.guard';
 import { AppRouteSegmentEnum } from './app.route-segment.enum';
@@ -28,6 +29,7 @@ export const routes: Routes = [
   },
   {
     path: AppRouteSegmentEnum.Login,
+    data: navExempt('flow'),
     loadComponent: () =>
       import('./features/auth/components/login/login.component').then(
         (c) => c.LoginComponent
@@ -36,6 +38,7 @@ export const routes: Routes = [
   },
   {
     path: AppRouteSegmentEnum.Register,
+    data: navExempt('flow'),
     loadComponent: () =>
       import('./features/auth/components/register/register.component').then(
         (c) => c.RegisterComponent
@@ -44,6 +47,7 @@ export const routes: Routes = [
   },
   {
     path: AppRouteSegmentEnum.Profile,
+    data: navExempt('entry'),
     loadComponent: () =>
       import('./features/auth/components/profile/profile.component').then(
         (c) => c.ProfileComponent
@@ -52,6 +56,7 @@ export const routes: Routes = [
   },
   {
     path: AppRouteSegmentEnum.Residence,
+    data: navExempt('flow'),
     loadComponent: () =>
       import('./features/auth/components/residence/residence.component').then(
         (c) => c.ResidenceComponent
@@ -60,6 +65,7 @@ export const routes: Routes = [
   },
   {
     path: AppRouteSegmentEnum.Users,
+    data: navExempt('alias'),
     providers: [UsersStore],
     children: userRoutes
   },
@@ -75,6 +81,7 @@ export const routes: Routes = [
   },
   {
     path: AppRouteSegmentEnum.OAuthCallback,
+    data: navExempt('flow'),
     loadComponent: () =>
       import('./features/auth/components/oauth-callback/oauth-callback.component').then(
         (c) => c.OAuthCallbackComponent
@@ -82,7 +89,7 @@ export const routes: Routes = [
   },
   {
     path: AppRouteSegmentEnum.VerifyEmail,
-    data: { action: 'verifyEmail' },
+    data: { action: 'verifyEmail', ...navExempt('flow') },
     loadComponent: () =>
       import('./features/auth/components/mailed-token/mailed-token.component').then(
         (c) => c.MailedTokenComponent
@@ -90,7 +97,7 @@ export const routes: Routes = [
   },
   {
     path: AppRouteSegmentEnum.ConfirmEmailChange,
-    data: { action: 'confirmEmailChange' },
+    data: { action: 'confirmEmailChange', ...navExempt('flow') },
     loadComponent: () =>
       import('./features/auth/components/mailed-token/mailed-token.component').then(
         (c) => c.MailedTokenComponent
@@ -98,6 +105,7 @@ export const routes: Routes = [
   },
   {
     path: AppRouteSegmentEnum.ForgotPassword,
+    data: navExempt('flow'),
     loadComponent: () =>
       import('./features/auth/components/forgot-password/forgot-password.component').then(
         (c) => c.ForgotPasswordComponent
@@ -106,6 +114,7 @@ export const routes: Routes = [
   },
   {
     path: AppRouteSegmentEnum.ResetPassword,
+    data: navExempt('flow'),
     loadComponent: () =>
       import('./features/auth/components/reset-password/reset-password.component').then(
         (c) => c.ResetPasswordComponent
@@ -114,6 +123,7 @@ export const routes: Routes = [
   },
   {
     path: AppRouteSegmentEnum.Forbidden,
+    data: navExempt('fallback'),
     loadComponent: () =>
       import('./features/auth/components/forbidden/forbidden.component').then(
         (c) => c.ForbiddenComponent
@@ -121,6 +131,7 @@ export const routes: Routes = [
   },
   {
     path: `${AppRouteSegmentEnum.Legal}/:jurisdiction/:kind`,
+    data: navExempt('entry'),
     canMatch: [legalDocumentGuard],
     loadComponent: () =>
       import('./features/legal/components/legal-document/legal-document.component').then(
@@ -129,6 +140,7 @@ export const routes: Routes = [
   },
   {
     path: AppRouteSegmentEnum.Any,
+    data: navExempt('fallback'),
     loadComponent: () =>
       import('./core/components/page-not-found/page-not-found.component').then(
         (c) => c.PageNotFoundComponent

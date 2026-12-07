@@ -2,25 +2,198 @@
   <div class="nav-container" [class.wide]="sidenavState.isWide()">
     <nav class="nav-items">
       @for (link of sidenavState.navLinks(); track link.route) {
-        <a
-          class="nav-link"
-          matRipple
-          #rla="routerLinkActive"
-          routerLinkActive
-          [class.active]="rla.isActive"
-          [routerLink]="link.route"
-          [attr.aria-label]="t(link.labelKey)"
-          [attr.aria-current]="rla.isActive ? 'page' : null"
-          [matTooltip]="sidenavState.isWide() ? '' : t(link.labelKey)"
-          matTooltipPosition="after"
+        @let key = { depth: 0, route: link.route };
+        @let branch = link.children.length > 0;
+        @let hasFlyout = branch && !childrenInline();
+        <!-- The entry holds a link and its panels: it only collects their events. -->
+        <div
+          #entry
+          class="nav-entry"
+          role="presentation"
+          (mouseenter)="hasFlyout && pointerEnter(key, true)"
+          (mouseleave)="hasFlyout && pointerLeave()"
+          (focusout)="hasFlyout && focusOut($event, entry)"
+          (keydown.escape)="
+            escape($event, { depth: 0, route: link.route, link: linkEl })
+          "
         >
-          <mat-icon aria-hidden="true">{{ link.icon }}</mat-icon>
-          @if (sidenavState.isWide()) {
-            <span>{{ t(link.labelKey) }}</span>
+          <a
+            #linkEl
+            #origin="cdkOverlayOrigin"
+            cdkOverlayOrigin
+            class="nav-link"
+            matRipple
+            #rla="routerLinkActive"
+            routerLinkActive
+            [class.active]="rla.isActive"
+            [routerLink]="link.route"
+            [attr.aria-label]="t(link.labelKey)"
+            [attr.aria-current]="rla.isActive ? 'page' : null"
+            [attr.aria-expanded]="hasFlyout ? isOpen(key) : null"
+            [attr.aria-controls]="hasFlyout ? flyoutId(link.route) : null"
+            [matTooltip]="
+              sidenavState.isWide() || hasFlyout ? '' : t(link.labelKey)
+            "
+            matTooltipPosition="after"
+            (focus)="hasFlyout && focusIn(key, true)"
+          >
+            <mat-icon aria-hidden="true">{{ link.icon }}</mat-icon>
+            @if (sidenavState.isWide()) {
+              <span class="nav-label">{{ t(link.labelKey) }}</span>
+            }
+          </a>
+
+          @if (branch) {
+            @if (childrenInline()) {
+              <div
+                class="nav-children"
+                role="group"
+                [attr.aria-label]="t(link.labelKey)"
+              >
+                <ng-container
+                  *ngTemplateOutlet="
+                    subtree;
+                    context: { $implicit: link.children, depth: 1 }
+                  "
+                />
+              </div>
+            } @else {
+              <ng-template
+                cdkConnectedOverlay
+                [cdkConnectedOverlayOrigin]="origin"
+                [cdkConnectedOverlayOpen]="isOpen(key)"
+                [cdkConnectedOverlayPositions]="flyoutPositions"
+                cdkConnectedOverlayUsePopover="inline"
+                (overlayOutsideClick)="closeFlyouts()"
+              >
+                <div
+                  class="nav-flyout"
+                  [id]="flyoutId(link.route)"
+                  role="group"
+                  [attr.aria-label]="t(link.labelKey)"
+                >
+                  <div class="nav-flyout-title" aria-hidden="true">
+                    {{ t(link.labelKey) }}
+                  </div>
+                  <ng-container
+                    *ngTemplateOutlet="
+                      subtree;
+                      context: { $implicit: link.children, depth: 1 }
+                    "
+                  />
+                </div>
+              </ng-template>
+            }
           }
-        </a>
+        </div>
       }
     </nav>
+
+    <!-- The pages of a rail link (depth 1) and the tabs of a page (depth 2). -->
+    <ng-template #subtree let-items let-depth="depth">
+      @for (item of items; track item.route) {
+        @let key = { depth: depth, route: item.route };
+        @let branch = item.children.length > 0;
+        @let cascade = branch && !childrenInline();
+        <div
+          class="nav-entry"
+          role="presentation"
+          (mouseenter)="!childrenInline() && pointerEnter(key, branch)"
+          (keydown.escape)="
+            escape($event, { depth: depth, route: item.route, link: childEl })
+          "
+        >
+          <div class="nav-child-row" [style.--nav-depth]="depth">
+            <a
+              #childEl
+              #childOrigin="cdkOverlayOrigin"
+              cdkOverlayOrigin
+              class="nav-child"
+              matRipple
+              #childRla="routerLinkActive"
+              routerLinkActive
+              [class.active]="childRla.isActive"
+              [routerLink]="item.route"
+              [attr.aria-current]="childRla.isActive ? 'page' : null"
+              [attr.aria-expanded]="cascade ? isOpen(key) : null"
+              [attr.aria-controls]="cascade ? flyoutId(item.route) : null"
+              (focus)="!childrenInline() && focusIn(key, branch)"
+              (click)="closeFlyouts()"
+            >
+              <span class="nav-child-label">{{ t(item.labelKey) }}</span>
+              @if (cascade) {
+                <mat-icon class="nav-cascade-icon" aria-hidden="true"
+                  >chevron_right</mat-icon
+                >
+              }
+            </a>
+            @if (branch && childrenInline()) {
+              <button
+                type="button"
+                class="nav-toggle"
+                matRipple
+                [attr.aria-expanded]="isExpanded(item.route)"
+                [attr.aria-label]="
+                  t(
+                    isExpanded(item.route)
+                      ? 'sidenav.collapse'
+                      : 'sidenav.expand'
+                  ) +
+                  ': ' +
+                  t(item.labelKey)
+                "
+                (click)="toggle(item.route)"
+              >
+                <mat-icon aria-hidden="true">{{
+                  isExpanded(item.route) ? 'expand_less' : 'expand_more'
+                }}</mat-icon>
+              </button>
+            }
+          </div>
+
+          @if (branch) {
+            @if (childrenInline()) {
+              @if (isExpanded(item.route)) {
+                <div
+                  class="nav-children"
+                  role="group"
+                  [attr.aria-label]="t(item.labelKey)"
+                >
+                  <ng-container
+                    *ngTemplateOutlet="
+                      subtree;
+                      context: { $implicit: item.children, depth: depth + 1 }
+                    "
+                  />
+                </div>
+              }
+            } @else {
+              <ng-template
+                cdkConnectedOverlay
+                [cdkConnectedOverlayOrigin]="childOrigin"
+                [cdkConnectedOverlayOpen]="isOpen(key)"
+                [cdkConnectedOverlayPositions]="flyoutPositions"
+                cdkConnectedOverlayUsePopover="inline"
+              >
+                <div
+                  class="nav-flyout"
+                  [id]="flyoutId(item.route)"
+                  role="group"
+                  [attr.aria-label]="t(item.labelKey)"
+                >
+                  <ng-container
+                    *ngTemplateOutlet="
+                      subtree;
+                      context: { $implicit: item.children, depth: depth + 1 }
+                    "
+                  />
+                </div>
+              </ng-template>
+            }
+          }
+        </div>
+      }
+    </ng-template>
 
     <div class="nav-footer">
       <a

@@ -464,7 +464,9 @@ describe('PricingPageComponent', () => {
     fixture.componentInstance.onChoose('pro');
     expect(router.navigate).toHaveBeenCalledWith(
       ['/login'],
-      expect.objectContaining({ queryParams: { returnUrl: '/billing' } })
+      expect.objectContaining({
+        queryParams: { returnUrl: '/billing/plans' }
+      })
     );
     expect(storeMock.checkout).not.toHaveBeenCalled();
   });
