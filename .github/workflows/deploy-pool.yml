@@ -101,7 +101,7 @@ jobs:
           # The default of 10 m would end the script before the job limit
           # above: the worst case of the deploy and its rollback is longer.
           command_timeout: 22m
-          envs: DEPLOY_SHA,OWNER,POOL_REGION,SERVER_NODES,SAME_SHA_ROLLBACK_TAG,GRAFANA_ADMIN_PASSWORD,ALERT_DELIVERY,ALERT_WEBHOOK_URL,JWT_PRIVATE_KEY,JWT_PUBLIC_KEY,DB_PASSWORD,DB_REGIONAL_PASSWORD,DB_SETTINGS_PASSWORD,GOOGLE_CLIENT_SECRET,FACEBOOK_CLIENT_SECRET,VK_CLIENT_SECRET,ADMIN_PASSWORD,MFA_ENCRYPTION_KEY,MFA_REQUIRED_FOR_ADMINS,SMTP_FROM,SMTP_DKIM_SELECTOR,SMTP_DKIM_PRIVATE_KEY,TURNSTILE_SITE_KEY,TURNSTILE_SECRET_KEY,PADDLE_API_KEY,PADDLE_WEBHOOK_SECRET,PADDLE_CLIENT_TOKEN,YOOKASSA_SHOP_ID,YOOKASSA_SECRET_KEY,GH_FETCH_TOKEN
+          envs: DEPLOY_SHA,OWNER,POOL_REGION,SERVER_NODES,SAME_SHA_ROLLBACK_TAG,GRAFANA_ADMIN_PASSWORD,ALERT_DELIVERY,ALERT_WEBHOOK_URL,CLIENT_URL,DB_NAME,DB_USER,ADMIN_EMAIL,GOOGLE_CLIENT_ID,FACEBOOK_CLIENT_ID,VK_CLIENT_ID,JWT_PRIVATE_KEY,JWT_PUBLIC_KEY,DB_PASSWORD,DB_REGIONAL_PASSWORD,DB_SETTINGS_PASSWORD,GOOGLE_CLIENT_SECRET,FACEBOOK_CLIENT_SECRET,VK_CLIENT_SECRET,ADMIN_PASSWORD,MFA_ENCRYPTION_KEY,MFA_REQUIRED_FOR_ADMINS,SMTP_FROM,SMTP_DKIM_SELECTOR,SMTP_DKIM_PRIVATE_KEY,TURNSTILE_SITE_KEY,TURNSTILE_SECRET_KEY,PADDLE_API_KEY,PADDLE_WEBHOOK_SECRET,PADDLE_CLIENT_TOKEN,YOOKASSA_SHOP_ID,YOOKASSA_SECRET_KEY,GH_FETCH_TOKEN
           script: |
             set -euo pipefail
             cd /home/deploy/nexus
@@ -199,14 +199,14 @@ jobs:
               exit 1
             fi
 
-            # Sync managed credentials (SMTP, JWT keys, DB_PASSWORD, OAuth, etc.)
-            # from GitHub Secrets into the two env files of the pool.
-            # Source of truth is the secrets, so a from-scratch rebuild restores
-            # them; each key is written only when its secret is non-empty, so this
-            # is a safe no-op for any secret not yet populated. See the script.
-            # Before any write, it refuses an alert delivery that would lose
-            # the alerts: an empty or container-name webhook of a pool whose
-            # ALERT_DELIVERY is not `none`.
+            # Write the two env files of the pool from its secrets, the
+            # variables of its environment and the production constants of
+            # the script, so a host rebuilt from nothing gets them back. A
+            # secret is written only when it is non-empty. See the script.
+            # Before any write, it refuses an empty required variable, and an
+            # alert delivery that would lose the alerts: an empty or
+            # container-name webhook of a pool whose ALERT_DELIVERY is not
+            # `none`.
             bash scripts/sync-prod-env.sh
 
             # The daily backup of the cell runs from the crontab of the deploy
@@ -352,6 +352,16 @@ jobs:
           # posts the alerts to ALERT_WEBHOOK_URL, `none` delivers no alert.
           ALERT_DELIVERY: ${{ vars.ALERT_DELIVERY }}
           ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
+          # The config of the pool that is not a secret: the variables of its
+          # environment. sync-prod-env.sh refuses an empty CLIENT_URL, DB_NAME
+          # or DB_USER, and removes the key of another empty one.
+          CLIENT_URL: ${{ vars.CLIENT_URL }}
+          DB_NAME: ${{ vars.DB_NAME }}
+          DB_USER: ${{ vars.DB_USER }}
+          ADMIN_EMAIL: ${{ vars.ADMIN_EMAIL }}
+          GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
+          FACEBOOK_CLIENT_ID: ${{ vars.FACEBOOK_CLIENT_ID }}
+          VK_CLIENT_ID: ${{ vars.VK_CLIENT_ID }}
           JWT_PRIVATE_KEY: ${{ secrets.JWT_PRIVATE_KEY }}
           JWT_PUBLIC_KEY: ${{ secrets.JWT_PUBLIC_KEY }}
           DB_PASSWORD: ${{ secrets.DB_PASSWORD }}

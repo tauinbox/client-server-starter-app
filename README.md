@@ -1454,12 +1454,14 @@ step. The IDs are the invariants of `doc/architecture.md`, section 12.8.1.
    volume of the cell: `docker network create nexus-<region>-proxy` and
    `docker volume create nexus-<region>_postgres_data_18`.
 9. Copy `cells/.env.example` to `cells/<region>/.env` and `server/.env.example` to
-   `cells/<region>/server/.env` (`chmod 600`). Fill in the hand-maintained keys, and the keys of
-   `cells/<region>/.env` with the values of the environment secrets. Make no root `.env` and no
-   `server/.env`: a deploy of the home pool that reaches this host by mistake then refuses it.
-10. In `cells/<region>/server/.env`: `CLIENT_URL` is the SPA origin, `CORS_ORIGINS` is empty (the
-    server refuses it), `SETTINGS_PRIMARY_URL` has `sslmode=verify-full`, `SETTINGS_DB_*` names an
-    empty database, and `SMTP_FROM` is an address of the sender domain of this cell.
+   `cells/<region>/server/.env` (`chmod 600`). Set the variables of the variable inventory in the
+   environment of the region; the deploy writes them. Fill in the keys of `cells/<region>/.env`
+   with the values of the environment secrets. Make no root `.env` and no `server/.env`: a deploy of
+   the home pool that reaches this host by mistake then refuses it.
+10. The variable `CLIENT_URL` of the region is the SPA origin. In `cells/<region>/server/.env`:
+    `CORS_ORIGINS` is empty (the server refuses it), `SETTINGS_PRIMARY_URL` has `sslmode=verify-full`,
+    and `SETTINGS_DB_*` names an empty database. The secret `SMTP_FROM` is an address of the sender
+    domain of this cell.
     `docker-compose.yml` points the server at the `mail` relay of the cell and sets `SMTP_REGION`
     to the region of the cell. Give the host of the cell the DNS records of that domain (SPF with
     the IP of the host, an A record and a matching PTR, DKIM, DMARC).
@@ -1966,10 +1968,22 @@ In this section, a pool other than the home pool has `cells/<region>/server/.env
 Thus the env files on disk are a **derived artifact**. A rebuild of the VPS from nothing restores the
 credentials, and it does not drop the email, authentication or DB access silently.
 
-The script writes a key **only when its secret is not empty**. An unset secret leaves the value on
-disk unchanged. Thus it is safe to add a key before a person fills its secret. The script never
-touches a key that is not in its list, for example `JWT_MIN_IAT`, `JWT_ALGORITHM` and the non-secret
-configuration.
+The script writes a secret **only when it is not empty**. An unset secret leaves the value on disk
+unchanged. Thus it is safe to add a key before a person fills its secret.
+
+The script also writes the configuration that is not a secret, so no key of the two env files is
+written by hand:
+
+- the variables of the environment of the pool (refer to the variable inventory below);
+- the production configuration of every pool, as constants of the script: `REQUEST_LOG_LEVEL=warn`,
+  `DB_LOGGING`, `DB_SLOW_QUERY_THRESHOLD`, `JWT_ALGORITHM=RS256`, `JWT_EXPIRATION` and
+  `JWT_REFRESH_EXPIRATION`;
+- `SERVER_IMAGE` and `CLIENT_IMAGE` in the root `.env`, from the owner of the images.
+
+It removes the keys of `DEFAULT_KEYS` in the script (`APPLICATION_PORT`, `DB_PORT`, the DB pool
+settings and others): the server default or `docker-compose.yml` gives their value. It does not
+touch `JWT_MIN_IAT` (`rotate-keys.yml`), `PROXY_SUBNET` (`scripts/pool.sh`), `CORS_ORIGINS` and the
+`SETTINGS_*` keys of a cell.
 
 **How `scripts/sync-prod-env.sh` operates.** The deploy workflow exports the managed keys as
 environment variables, from `${{ secrets.* }}`. Then it runs the script from the checkout root on the
@@ -1990,9 +2004,8 @@ things:
 The script targets `server/.env` for each managed key. It also mirrors `DB_PASSWORD` into the root
 `.env` file, which the `db` postgres service reads. Then it sets the mode of the two files to `600`.
 
-The script touches only the keys in its own list. It keeps each other line of `server/.env` byte for
-byte, including the non-secret configuration, `JWT_MIN_IAT` and each comment. The header comment of
-the script is the authoritative reference for the key list.
+The script keeps each other line of `server/.env` byte for byte, including `JWT_MIN_IAT` and each
+comment. The header comment of the script is the authoritative reference for the key list.
 
 **Secret inventory:**
 
@@ -2022,10 +2035,19 @@ the script is the authoritative reference for the key list.
 > volume, and the application then cannot connect. Keep the secret equal to the live password. To
 > rotate it truly, change it inside postgres too.
 
-**Hand-maintained values, which are not secrets.** Set these directly in the VPS file `server/.env`.
-They are the non-secret configuration: `CLIENT_URL`, `CORS_ORIGINS`, the OAuth
-client **IDs** such as `GOOGLE_CLIENT_ID`, `ADMIN_EMAIL`, `JWT_ALGORITHM`, `JWT_MIN_IAT` (which
-`rotate-keys.yml` sets), `BILLING_DEFAULT_CURRENCY`, and the DB pool and logging settings.
+**Variable inventory.** The configuration of a pool that is not a secret is a variable of the
+GitHub environment of the pool (`gh variable set <NAME> --env <region> --body <value>`).
+`deploy-pool.yml` forwards it, and `scripts/sync-prod-env.sh` writes it.
+
+| GitHub variable | Injected into | Notes |
+|---|---|---|
+| `CLIENT_URL` | `server/.env` | The origin and path of the SPA, for the links in the mail and the OAuth redirects. **An empty value stops the deploy** before any write |
+| `DB_NAME`, `DB_USER` | `server/.env` and root `.env` | The database and the administrator login of the pool, for the server and the `db` service. They must be equal to the values of the postgres volume. **An empty value stops the deploy** before any write |
+| `ADMIN_EMAIL` | `server/.env` | The email of the initial administrator. An empty value removes the key, and the boot then creates no administrator |
+| `GOOGLE_CLIENT_ID`, `FACEBOOK_CLIENT_ID`, `VK_CLIENT_ID` | `server/.env` | The OAuth client IDs of the pool (public values). An empty value removes the key |
+| `ALERT_DELIVERY` | - (read by the script) | `webhook` (or unset) or `none`. Refer to "A pool with no receiver" |
+
+`CORS_ORIGINS` stays unset in production: Caddy serves the client and the API from one origin.
 
 **Checklist to provision a VPS from nothing:**
 
@@ -2034,12 +2056,9 @@ client **IDs** such as `GOOGLE_CLIENT_ID`, `ADMIN_EMAIL`, `JWT_ALGORITHM`, `JWT_
 2. Create the proxy network of the cell, `docker network create nexus-intl-proxy`, and join the host
    Caddy to it (refer to "The proxy network of a cell"). Make sure that Caddy imports
    `deploy/caddy/cell.caddy`.
-3. Fill each GitHub secret in the inventory above.
-4. Make `server/.env` from `server/.env.example`. Fill the **hand-maintained** non-secret keys. Leave
-   the secret-managed keys empty, because the deploy injects them.
-5. Make the root `.env` from `.env.example`, with `DB_NAME`, `DB_USER` and the image names. Leave
-   `DB_PASSWORD` empty, because the deploy injects it.
-6. Start `deploy.yml` with `workflow_dispatch`. The sync script fills the secret-managed keys. The
+3. Fill each GitHub secret and each GitHub variable in the two inventories above.
+4. Make an empty `server/.env` and an empty root `.env` (`chmod 600`). The deploy writes every key.
+5. Start `deploy.yml` with `workflow_dispatch`. The sync script fills the two env files. The
    stack starts, and `/api/health/ready` reports `database/settingsDatabase/redis/smtp: up`.
 
 ---
