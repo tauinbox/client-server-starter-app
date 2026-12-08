@@ -62,6 +62,9 @@ test.describe('Sidenav tree', () => {
       );
 
     expect(routes.length).toBeGreaterThanOrEqual(7);
+    // Each route is a full load of the app, about 3 s on four busy workers;
+    // one fixed budget for the loop ran out at the eleventh route.
+    test.setTimeout(30_000 + routes.length * 10_000);
 
     for (const route of routes) {
       await page.goto(route);
