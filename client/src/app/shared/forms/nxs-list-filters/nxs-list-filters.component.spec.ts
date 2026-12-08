@@ -283,6 +283,13 @@ describe('NxsListFiltersComponent', () => {
 
       expect(fit.panelWidth).toBeNull();
       expect(plain.panelWidth).toBe('auto');
+      expect(
+        fixture.debugElement
+          .queryAll(By.css('.filter-fields > mat-form-field'))
+          .map(({ nativeElement }) =>
+            (nativeElement as HTMLElement).classList.contains('fit-options')
+          )
+      ).toEqual([true, false]);
     });
   });
 

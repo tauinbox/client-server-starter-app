@@ -8,7 +8,11 @@
 
     @for (select of selects(); track select.control.key) {
       @let control = select.control;
-      <mat-form-field appearance="outline" subscriptSizing="dynamic">
+      <mat-form-field
+        appearance="outline"
+        subscriptSizing="dynamic"
+        [class.fit-options]="control.fitOptions"
+      >
         <mat-label>{{ t(control.label) }}</mat-label>
         <mat-select
           [value]="selectedIndex(control)"
