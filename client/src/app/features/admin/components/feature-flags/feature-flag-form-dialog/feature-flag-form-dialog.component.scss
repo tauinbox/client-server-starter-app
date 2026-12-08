@@ -1,5 +1,5 @@
-@use '../../../../../../styles/abstracts/functions' as func;
-@use '../../../../../../styles/abstracts/variables' as vars;
+@use 'abstracts/functions' as func;
+@use 'abstracts/variables' as vars;
 
 .form-grid {
   display: flex;
@@ -43,7 +43,7 @@
   color: var(--mat-sys-on-surface-variant);
   text-align: center;
   border: func.rem(1) dashed var(--mat-sys-outline-variant);
-  border-radius: func.rem(8);
+  border-radius: vars.$border-radius-md;
 }
 
 .rules-list {

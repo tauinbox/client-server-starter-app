@@ -9,7 +9,7 @@
     gap: vars.$spacing-xs;
     align-items: center;
     margin-bottom: vars.$spacing-sm;
-    font-weight: 500;
+    font-weight: vars.$font-weight-medium;
   }
 
   .two-factor-note {
@@ -27,7 +27,7 @@
     // A scanner needs dark modules on a light ground in both themes.
     // stylelint-disable-next-line color-no-hex
     background-color: #fff;
-    border-radius: func.rem(4);
+    border-radius: vars.$border-radius-sm;
   }
 
   .two-factor-secret {

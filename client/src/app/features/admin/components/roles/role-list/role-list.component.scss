@@ -30,7 +30,7 @@ mat-card-header {
 .roles-table {
   width: 100%;
 
-  @media (max-width: vars.$breakpoint-xs) {
+  @media (width < vars.$width-small) {
     /* stylelint-disable selector-class-pattern */
     .mat-column-description,
     .mat-column-createdAt {

@@ -18,7 +18,7 @@ const clampLevel = (level: number): number =>
  * localStorage, applied through an `effect`.
  *
  * Density is switched at runtime via the `data-ui-density` attribute on
- * `<html>`, whose levels are pre-generated in `styles/themes/_density.scss`
+ * `<html>`, whose levels are pre-generated in `styles/theme/_density.scss`
  * (Material density is otherwise a build-time mixin). Overall size is left to
  * the browser's own zoom — this preference only controls layout compactness.
  */

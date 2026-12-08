@@ -1,0 +1,13 @@
+@use '@angular/material' as mat;
+
+// Levels of DENSITY_MIN/MAX (display-preferences.service.ts). Not
+// mat.all-component-densities: with a number it gives M2 sizes.
+@for $level from 1 through 5 {
+  :root[data-ui-density='#{$level}'] {
+    @include mat.theme(
+      (
+        density: -1 * $level
+      )
+    );
+  }
+}

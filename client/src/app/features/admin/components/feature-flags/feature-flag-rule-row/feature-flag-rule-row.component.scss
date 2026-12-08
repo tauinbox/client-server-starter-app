@@ -1,5 +1,5 @@
-@use '../../../../../../styles/abstracts/functions' as func;
-@use '../../../../../../styles/abstracts/variables' as vars;
+@use 'abstracts/functions' as func;
+@use 'abstracts/variables' as vars;
 
 :host {
   display: block;
@@ -13,7 +13,7 @@
   background: var(--mat-sys-surface-container);
   border: func.rem(1) solid var(--mat-sys-outline-variant);
   border-left-width: func.rem(4);
-  border-radius: func.rem(8);
+  border-radius: vars.$border-radius-md;
 
   &[data-effect='include'] {
     border-left-color: var(--mat-sys-tertiary);

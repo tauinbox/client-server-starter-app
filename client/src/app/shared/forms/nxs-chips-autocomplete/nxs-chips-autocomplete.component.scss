@@ -1,11 +1,11 @@
-@use '../../../../styles/abstracts/variables' as vars;
+@use 'abstracts/variables' as vars;
 
 :host {
   display: block;
   margin-bottom: vars.$space-form-row-gap;
 }
 
-.full-width {
+mat-form-field {
   width: 100%;
 }
 

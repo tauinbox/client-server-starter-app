@@ -34,7 +34,7 @@
   letter-spacing: func.rem(1);
   user-select: none;
   background: var(--mat-sys-primary);
-  border-radius: vars.$border-radius-circle;
+  border-radius: vars.$border-radius-full;
 }
 
 .profile-name {
@@ -72,7 +72,7 @@
   gap: vars.$spacing-lg;
   align-items: start;
 
-  @media (max-width: vars.$breakpoint-sm) {
+  @media (width < vars.$width-medium) {
     grid-template-columns: 1fr;
   }
 }
@@ -88,11 +88,6 @@
 
 form {
   margin-top: vars.$spacing-md;
-}
-
-.full-width {
-  display: block;
-  width: 100%;
 }
 
 .error-message {
@@ -116,7 +111,7 @@ form {
   padding: vars.$spacing-md;
   color: var(--mat-sys-on-secondary-container);
   background: var(--mat-sys-secondary-container);
-  border-radius: func.rem(8);
+  border-radius: vars.$border-radius-md;
 
   mat-icon {
     flex-shrink: 0;
@@ -125,7 +120,7 @@ form {
 
 .mfa-required-title {
   margin: 0 0 vars.$spacing-xs;
-  font-weight: 500;
+  font-weight: vars.$font-weight-medium;
 }
 
 .mfa-required-text {
@@ -139,7 +134,7 @@ form {
   font-size: vars.$font-size-sm;
   color: var(--mat-sys-on-surface-variant);
   background: var(--mat-sys-surface-container-low);
-  border-radius: func.rem(4);
+  border-radius: vars.$border-radius-sm;
 }
 
 .provider-removal {

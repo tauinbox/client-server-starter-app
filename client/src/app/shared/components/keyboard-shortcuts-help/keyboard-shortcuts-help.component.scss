@@ -30,7 +30,7 @@
   font-size: vars.$font-size-sm;
   white-space: nowrap;
   border: func.rem(1) solid currentcolor;
-  border-radius: func.rem(4);
+  border-radius: vars.$border-radius-sm;
   opacity: 0.85;
 }
 

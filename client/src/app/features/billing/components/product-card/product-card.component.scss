@@ -1,5 +1,5 @@
-@use '../../../../../styles/abstracts/functions' as func;
-@use '../../../../../styles/abstracts/variables' as vars;
+@use 'abstracts/functions' as func;
+@use 'abstracts/variables' as vars;
 
 :host {
   display: block;
@@ -99,7 +99,7 @@
 
 // Below tablet-portrait the ticket stacks: stub moves under the info with the
 // dashed rule rotated to horizontal.
-@media (max-width: vars.$breakpoint-xs) {
+@media (width < vars.$width-small) {
   .product-body {
     flex-wrap: wrap;
   }

@@ -1,10 +1,6 @@
 <ng-container *transloco="let t; scope: 'auth'">
   @let country = field()();
-  <mat-form-field
-    appearance="outline"
-    class="full-width"
-    subscriptSizing="dynamic"
-  >
+  <mat-form-field appearance="outline" subscriptSizing="dynamic">
     <mat-label>{{ t('auth.register.residenceCountry') }}</mat-label>
     <mat-icon matPrefix aria-hidden="true">public</mat-icon>
     <mat-select [formField]="field()">

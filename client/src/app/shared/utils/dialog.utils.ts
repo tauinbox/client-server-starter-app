@@ -5,7 +5,7 @@ import { rem } from './css.utils';
  * Standard dialog size presets.
  *
  * Keep in sync with the size comments in
- * `client/src/styles/components/_dialogs.scss`.
+ * `client/src/styles/material/_dialogs.scss`.
  */
 export enum DialogSize {
   /** Yes/no confirmations and simple alerts. maxWidth 400px */

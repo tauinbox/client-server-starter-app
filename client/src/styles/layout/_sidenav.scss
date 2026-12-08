@@ -1,5 +1,4 @@
 @use 'abstracts/variables' as vars;
-@use 'abstracts/mixins' as mix;
 @use 'abstracts/functions' as func;
 
 // Sidenav widths are published as custom properties because the drawer width and
@@ -8,23 +7,6 @@
 :root {
   --nav-width-narrow: #{vars.$nav-width-narrow};
   --nav-width-wide: #{vars.$nav-width-wide};
-
-  // The browser draws scrollbars, autofill and native controls in this scheme.
-  // On an element below the root only, every other scrollbar (a select panel,
-  // a menu, the page) stays light in the dark theme.
-  color-scheme: var(--app-color-scheme);
-}
-
-.container {
-  // The mixin's display:flex + justify-content:center was designed for centering small
-  // child elements (cards, forms). As the main page wrapper we need children to
-  // stretch to full width instead. Switching to column direction with align-items:stretch
-  // (flex default) achieves this: children fill the container width automatically,
-  // and the container itself stays centered via margin:0 auto from the mixin.
-  flex-direction: column;
-  justify-content: flex-start;
-
-  @include mix.centered-container;
 }
 
 // The sidenav toggle button uses position:absolute and overhangs the drawer's right
@@ -48,5 +30,5 @@ mat-sidenav.mat-drawer {
 // the ~15px layout shift when navigating between pages that do and do not overflow.
 mat-sidenav-content {
   scrollbar-gutter: stable;
-  transition: margin-left 300ms ease;
+  transition: margin-left vars.$transition-medium ease;
 }

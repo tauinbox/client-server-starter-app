@@ -149,7 +149,7 @@ $child-radius: func.rem(20); // full pill
   cursor: pointer;
   background: none;
   border: none;
-  border-radius: 50%;
+  border-radius: vars.$border-radius-full;
 
   &:hover {
     background-color: color-mix(
@@ -209,7 +209,7 @@ $child-radius: func.rem(20); // full pill
   position: absolute;
   bottom: $footer-height - $toggle-btn-size * 0.5; // = 2.75rem
   left: calc(var(--nav-width-narrow) - #{$toggle-btn-size} * 0.5); // = 3.25rem
-  z-index: 10;
+  z-index: vars.$z-index-sidenav-toggle;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -224,7 +224,7 @@ $child-radius: func.rem(20); // full pill
     var(--mat-sys-surface-container)
   );
   border: func.rem(1) solid var(--mat-sys-outline-variant);
-  border-radius: 50%;
+  border-radius: vars.$border-radius-full;
   transition: left vars.$transition-medium ease;
 
   mat-icon {

@@ -26,19 +26,37 @@
     "property-disallowed-list": [
       ["/^--mat-dialog-/"],
       {
-        "message": "Set --mat-dialog-* tokens only in src/styles/components/_dialogs.scss (use an opt-in panelClass)"
+        "message": "Set --mat-dialog-* tokens only in src/styles/material/_dialogs.scss (use an opt-in panelClass)"
       }
     ],
     "color-no-hex": [
       true,
       {
-        "message": "Use a theme token (var(--mat-sys-*) or var(--app-*)); colour literals live in src/styles/themes/ only"
+        "message": "Use a theme token (var(--mat-sys-*) or var(--app-*)); colour literals live in src/styles/theme/ only"
       }
     ],
     "color-named": [
       "never",
       {
-        "message": "Use a theme token (var(--mat-sys-*) or var(--app-*)); colour literals live in src/styles/themes/ only"
+        "message": "Use a theme token (var(--mat-sys-*) or var(--app-*)); colour literals live in src/styles/theme/ only"
+      }
+    ],
+    "declaration-property-unit-disallowed-list": [
+      {
+        "/^(transition|animation)(-duration)?$/": ["ms", "s"]
+      },
+      {
+        "message": "Use a duration variable (vars.$transition-fast, -medium or -slow) instead of a literal"
+      }
+    ],
+    "declaration-property-value-disallowed-list": [
+      {
+        "border-radius": ["/rem\\(/", "/%/", "/^[1-9]/"],
+        "font-weight": ["/^\\d+$/", "bold", "bolder", "lighter"],
+        "z-index": ["/^([3-9]|\\d{2,})$/"]
+      },
+      {
+        "message": "Use a scale variable: vars.$border-radius-*, vars.$font-weight-* or vars.$z-index-* (a z-index below 3 stays local)"
       }
     ],
     "order/order": [
@@ -56,7 +74,7 @@
       }
     },
     {
-      "files": ["src/styles/themes/**/*.scss"],
+      "files": ["src/styles/theme/**/*.scss"],
       "rules": {
         "color-no-hex": null,
         "color-named": null

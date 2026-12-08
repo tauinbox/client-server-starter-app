@@ -1,5 +1,5 @@
-@use '../../../../../styles/abstracts/functions' as func;
-@use '../../../../../styles/abstracts/variables' as vars;
+@use 'abstracts/functions' as func;
+@use 'abstracts/variables' as vars;
 
 :host {
   display: flex;
@@ -28,7 +28,7 @@
     border-top: func.rem(4) solid var(--mat-sys-primary);
     transform: translateY(func.rem(-8));
 
-    @media (max-width: vars.$breakpoint-xs) {
+    @media (width < vars.$width-small) {
       transform: none;
     }
   }

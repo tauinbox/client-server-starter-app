@@ -13,7 +13,7 @@ import { LocalStorageService } from './local-storage.service';
 
 const WIDE_KEY = (userId: string) => `sidenav_wide_${userId}`;
 
-// Widths come from the custom properties published in styles/layout/_common.scss
+// Widths come from the custom properties published in styles/layout/_sidenav.scss
 // so the drawer, the content offset and the rail itself share one definition.
 const NAV_WIDTH_NARROW = 'var(--nav-width-narrow)';
 const NAV_WIDTH_WIDE = 'var(--nav-width-wide)';

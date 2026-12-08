@@ -778,7 +778,7 @@ A select option can name a `group`: adjacent options of one group show under one
 heading. A select with `fitOptions` sizes its panel by the longest option, not by the field, and
 takes two grid tracks, as the search does. A literal option can break after each `_` (`<wbr>`).
 Each `mat-select` panel stops 16px before the right edge of the viewport (`MAT_SELECT_CONFIG` in
-`app.config.ts`, class `nxs-select-overlay` in `styles/components/_forms.scss`). The action filter of the audit log uses both: `auditActionOptions` (`audit-action-groups.ts`) puts each
+`app.config.ts`, class `app-select-overlay` in `styles/material/_select.scss`). The action filter of the audit log uses both: `auditActionOptions` (`audit-action-groups.ts`) puts each
 `AuditAction` in a group through a `Record`, so a new action does not compile until it has one.
 
 #### Other services
@@ -1088,21 +1088,33 @@ The state and the HTTP calls are in `features/admin/{store,services}`:
 ## Styling
 
 - **Angular Material** and the Angular CDK supply the UI components.
-- The **SCSS architecture** has themes, utilities and component styles.
-- The **light and dark themes** use the Material M3 system tokens (`--mat-sys-*`) and the semantic
-  tokens of the app (`--app-*` for success, info, warning, text-tertiary, color-scheme and the
-  header colours). `:root` applies `--app-color-scheme`, so scrollbars, autofill and native
-  controls follow the theme. A text colour on a `--mat-sys-primary` ground is
-  `--mat-sys-on-primary`, never a fixed white.
+- The **SCSS architecture** has the abstracts, the base styles, the theme, the app shell and the
+  Material overrides (the tree below).
+- **One theme** (`styles/theme/_theme.scss`) serves light and dark: `mat.theme` with
+  `theme-type: color-scheme` emits each Material M3 system token (`--mat-sys-*`) once as a
+  `light-dark()` value, and the semantic tokens of the app (`--app-*` for success, info, warning
+  and the header colours) use `light-dark()` too. The `color-scheme` property of `:root` picks the
+  scheme: `light dark` (the system scheme) until `ThemeService` sets `data-theme` on `<html>`, so a
+  dark system shows no light flash before the app starts. Scrollbars, autofill and native controls
+  follow it. A text colour on a `--mat-sys-primary` ground is `--mat-sys-on-primary`, never a
+  fixed white.
+- **Typography** comes from the M3 type scale of `mat.theme`: the body font, the heading sizes and
+  the `$font-size-*` variables are `--mat-sys-*` tokens. `npm run check:styles` refuses a literal
+  text size; a glyph box of an icon or an avatar may keep `func.rem()`.
+- **Stylelint** rejects a literal duration in `transition` and `animation`
+  (`declaration-property-unit-disallowed-list`). Use `$transition-fast`, `-medium` or `-slow`.
 - **Stylelint** rejects a colour literal (`color-no-hex`, `color-named`) outside
-  `src/styles/themes/`. Use a `--mat-sys-*` or `--app-*` token. The light ground of the
+  `src/styles/theme/`. Use a `--mat-sys-*` or `--app-*` token. The light ground of the
   two-factor QR code is the one exception, with a disable comment.
 - **Stylelint** applies the recess property order. A `unit-disallowed-list` rule rejects a `px` unit.
   A breakpoint media feature is the exception.
 - **Stylelint** rejects `!important` (`declaration-no-important`). Override Angular Material with a
   CSS variable, a `mat.<component>-overrides()` mixin, or matched specificity. The reduced-motion
-  block in `styles/base/_reset.scss` and `styles/utilities/_visibility.scss` are the exceptions.
-- **Stylelint** rejects a `--mat-dialog-*` token outside `styles/components/_dialogs.scss`
+  block in `styles/base/_reset.scss` is the exception.
+- **Stylelint** rejects a literal border radius, font weight and app z-index
+  (`declaration-property-value-disallowed-list`). Use `$border-radius-*` (the M3 shape scale),
+  `$font-weight-*` and `$z-index-*`; a z-index of 1 or 2 inside one component stays local.
+- **Stylelint** rejects a `--mat-dialog-*` token outside `styles/material/_dialogs.scss`
   (`property-disallowed-list`). A dialog that needs other tokens gets an opt-in panelClass there,
   for example `app-dialog-tall` or `app-dialog-flush-content`.
 - **Stylelint** rejects a state or attribute selector on a bare `a` or `button` (`a:hover`,
@@ -1113,23 +1125,35 @@ The state and the HTTP calls are in `features/admin/{store,services}`:
 ```
 src/styles/
 ├── abstracts/        # Variables, functions, mixins
-├── base/             # Reset, typography, animations
-├── themes/           # Light and dark Material themes, plus the CSS variables
-├── layout/           # Containers, grids
-├── components/       # Cards, forms, loading, tables.
-│                     # _dialogs.scss holds the global dialog overrides.
-│                     # _buttons.scss holds .app-btn-danger, the destructive utility, and
-│                     # .app-btn-loading, the spinner and label row of the loading branch of a
-│                     # button.
-│                     # _chips.scss holds .app-chip-danger, the destructive utility.
-└── utilities/        # Flex, spacing, text and visibility helpers
+├── base/             # Reset, typography
+├── theme/            # One Material theme for light and dark, the CSS variables, density
+├── layout/           # The sidenav shell; .spacer, the flex filler of toolbars and card headers
+└── material/         # Overrides of Material components and their app- variants:
+                      # card overrides; the select overlay in _select.scss.
+                      # _dialogs.scss holds the global dialog overrides.
+                      # _buttons.scss holds .app-btn-danger, the destructive utility, and
+                      # .app-btn-loading, the spinner and label row of the loading branch of a
+                      # button.
+                      # _chips.scss holds .app-chip-danger, the destructive utility.
 ```
+
+A style of one component stays in its component SCSS, and a mixin with one user goes into that
+user.
+
+`npm run check:styles` (part of `npm run lint`) keeps this layer small. It refuses a global class
+that no template uses, a global class without the `app-` prefix (a short list in the script keeps
+its reason), a class built by `&__` or by interpolation (no search finds its uses), a relative
+`@use` of a partial of `src/styles` (load it through `includePaths`: `@use 'abstracts/variables' as
+vars`), a `min-width` or `max-width` media query, a literal text size, and a `@use` whose namespace
+is never read.
 
 Each size value uses `func.rem(N)`, which converts pixels to rem. Never write a `px` or `rem` literal.
 Stylelint applies this rule with `unit-disallowed-list`. There are three narrow exceptions: the
-`rem()` helper itself, the `$breakpoint-*` definitions, and the `env(safe-area-inset-bottom, 0px)`
+`rem()` helper itself, the `$width-*` breakpoints, and the `env(safe-area-inset-bottom, 0px)`
 fallback. A breakpoint stays in `px`, because a browser and Angular Material evaluate a media query
-in `px`.
+in `px`. Each `$width-*` is the first width of a CDK `Breakpoints` class (`$width-small: 600px`), and
+a query uses the range form: `(width < vars.$width-small)` is the handset. So a SCSS query and a
+`BreakpointObserver` query agree at a fractional width.
 
 The global dialog styles are in `_dialogs.scss`. That file holds the title padding, the `::before`
 reset and the correction for bug #26352. It also holds two panel classes that a dialog can select.
@@ -1145,8 +1169,10 @@ sizes.
 semantic tokens. Thus you can tune the scale in one place. The primitives stay available for a
 non-semantic value.
 
-**Runtime density.** `themes/_density.scss` makes the `[data-ui-density="1..5"]` classes in advance.
-Each class contains `@include mat.all-component-densities(-N)`. Thus you can change the compactness
+**Runtime density.** `theme/_density.scss` makes the `[data-ui-density="1..5"]` classes in advance.
+Each class contains `@include mat.theme((density: -N))`, which emits only the M3 density tokens
+(`mat.all-component-densities` with a number gives the M2 sizes: a 32px button at level 1, not 36px;
+`e2e/visual/density.spec.ts` checks the M3 heights). Thus you can change the compactness
 of the layout at run time. `DisplayPreferencesService` sets the attribute on `<html>` from the
 "Interface density" preference of the user. Without these classes, the Material density is a
 build-time mixin only.
@@ -1339,7 +1365,7 @@ resolves to `--mat-sys-error`. `e2e/visual/sidenav-width.spec.ts` asserts that t
 and the content offset resolve to the `--nav-width-*` custom properties. An undeclared token collapses
 the layout silently.
 
-**Coverage.** The suite has 394 Playwright tests. They cover auth, users, admin, billing, a11y,
+**Coverage.** The suite has 399 Playwright tests. They cover auth, users, admin, billing, a11y,
 keyboard and visual. There are also 1994 Vitest unit tests. They cover login, register and profile.
 The profile tests include the self-service email change, which shares one submit with the name edit
 and the password edit. An account created through a provider holds no password. When it carries an

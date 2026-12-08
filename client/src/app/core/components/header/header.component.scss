@@ -1,17 +1,16 @@
-@use 'abstracts/functions' as func;
 @use 'abstracts/variables' as vars;
 
 :host {
   position: sticky;
   top: 0;
-  z-index: 100;
+  z-index: vars.$z-index-header;
   display: block;
 }
 
 // Hide brand text on handset widths so toolbar items (lang + theme +
 // auth controls) fit within 320px without overflow.
 .app-brand {
-  @media (max-width: vars.$breakpoint-xs) {
+  @media (width < vars.$width-small) {
     display: none;
   }
 }
@@ -35,15 +34,6 @@ mat-toolbar {
 }
 
 .active {
-  font-weight: bold;
+  font-weight: vars.$font-weight-bold;
   text-decoration: underline;
-}
-
-.mat-mdc-menu-item {
-  display: flex;
-  align-items: center;
-}
-
-.mat-mdc-menu-item .mat-icon {
-  margin-right: func.rem(8);
 }

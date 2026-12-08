@@ -1,6 +1,5 @@
-@use '../abstracts/variables' as vars;
-@use '../abstracts/functions' as func;
-@use '../abstracts/mixins' as mix;
+@use 'abstracts/variables' as vars;
+@use 'abstracts/functions' as func;
 
 // M3 card-header has padding: 16px 16px 0 (no bottom) and card-content has
 // padding: 0 16px (no top), so the title sits flush against content.
@@ -27,25 +26,9 @@
 // little space for table columns. Halve it at the xs breakpoint so tables fit
 // without horizontal overflow. Uses parent selector to win over Material's
 // same-specificity rule when component styles are injected after the global bundle.
-@media (max-width: vars.$breakpoint-xs) {
+@media (width < vars.$width-small) {
   .mat-mdc-card .mat-mdc-card-content {
     padding-right: vars.$spacing-xs;
     padding-left: vars.$spacing-xs;
-  }
-}
-
-.app-card {
-  &__container {
-    @include mix.card-container;
-  }
-
-  &__title-row {
-    display: flex;
-    align-items: center;
-    width: 100%;
-  }
-
-  &__content {
-    padding: vars.$spacing-md;
   }
 }

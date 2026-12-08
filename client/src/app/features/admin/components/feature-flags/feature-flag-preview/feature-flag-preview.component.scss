@@ -1,4 +1,4 @@
-@use '../../../../../../styles/abstracts/variables' as vars;
+@use 'abstracts/variables' as vars;
 
 :host {
   display: block;
@@ -21,7 +21,7 @@
   column-gap: vars.$spacing-md;
   align-items: start;
 
-  @media (max-width: vars.$breakpoint-xs) {
+  @media (width < vars.$width-small) {
     grid-template-columns: 1fr;
   }
 }

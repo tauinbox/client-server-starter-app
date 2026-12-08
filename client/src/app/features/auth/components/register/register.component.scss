@@ -28,7 +28,12 @@
 
     p {
       margin: 0;
-      font-size: vars.$font-size-sm;
+
+      @include mix.card-actions-note;
+    }
+
+    nxs-legal-links {
+      width: 100%;
     }
   }
 

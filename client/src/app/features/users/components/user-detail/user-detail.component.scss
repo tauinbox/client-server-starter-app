@@ -36,7 +36,7 @@
     width: func.rem(80);
     height: func.rem(80);
     background-color: var(--mat-sys-outline-variant);
-    border-radius: vars.$border-radius-circle;
+    border-radius: vars.$border-radius-full;
 
     mat-icon {
       width: func.rem(48);
@@ -59,12 +59,24 @@
   }
 
   .detail-item {
-    @include mix.detail-item;
+    display: flex;
+    margin-bottom: vars.$space-form-row-gap;
   }
 
-  // mat-divider host has its own margin: 0 with attribute-encapsulation
-  // specificity that beats `.my-4`. Set it explicitly so the divider keeps
-  // its breathing room.
+  .detail-label {
+    min-width: func.rem(150);
+    font-weight: vars.$font-weight-medium;
+
+    // 0.6 lands the label on 4.39:1 against the card surface, just under the
+    // 4.5:1 WCAG AA floor; 0.7 clears it with margin in both themes.
+    opacity: 0.7;
+  }
+
+  .detail-value {
+    word-break: break-all;
+    overflow-wrap: break-word;
+  }
+
   mat-divider {
     margin-block: vars.$spacing-md;
   }

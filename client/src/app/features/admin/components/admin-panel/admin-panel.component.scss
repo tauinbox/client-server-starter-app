@@ -6,7 +6,7 @@
   height: 100%;
   padding: vars.$spacing-md;
 
-  @media (max-width: vars.$breakpoint-xs) {
+  @media (width < vars.$width-small) {
     padding: vars.$spacing-xs;
   }
 }
