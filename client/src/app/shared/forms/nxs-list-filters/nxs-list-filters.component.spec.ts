@@ -291,6 +291,34 @@ describe('NxsListFiltersComponent', () => {
           )
       ).toEqual([true, false]);
     });
+
+    it('lets a literal code break only after an underscore, with its text unchanged', async () => {
+      await render({}, [
+        {
+          kind: 'select',
+          key: 'tag',
+          label: 'common.name',
+          allLabel: 'common.all',
+          options: [{ value: 'a_b', label: 'MFA_CODES_USED', literal: true }]
+        }
+      ]);
+      const [select] = fixture.debugElement
+        .queryAll(By.directive(MatSelect))
+        .map(({ componentInstance }) => componentInstance as MatSelect);
+
+      select.open();
+      fixture.detectChanges();
+      const option = document.querySelector<HTMLElement>(
+        'mat-option:not([value=""]) .mdc-list-item__primary-text'
+      )!;
+
+      expect(option.textContent).toBe('MFA_CODES_USED');
+      expect(
+        [...option.childNodes]
+          .filter(({ nodeType }) => nodeType !== Node.COMMENT_NODE)
+          .map((node) => node.textContent || node.nodeName)
+      ).toEqual(['MFA_', 'WBR', 'CODES_', 'WBR', 'USED', 'WBR']);
+    });
   });
 
   describe('checkboxes', () => {

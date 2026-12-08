@@ -26,18 +26,32 @@
             @if (group.label) {
               <mat-optgroup [label]="t(group.label)">
                 @for (item of group.items; track item.index) {
-                  <mat-option [value]="'' + item.index">{{
-                    item.option.literal
-                      ? item.option.label
-                      : t(item.option.label)
-                  }}</mat-option>
+                  <mat-option [value]="'' + item.index">
+                    @if (item.parts) {
+                      <!-- A text node here would keep the line break as a
+                           space; whitespace between elements is dropped. -->
+                      @for (part of item.parts; track $index) {
+                        <span>{{ part }}</span
+                        ><wbr />
+                      }
+                    } @else {
+                      {{ t(item.option.label) }}
+                    }
+                  </mat-option>
                 }
               </mat-optgroup>
             } @else {
               @for (item of group.items; track item.index) {
-                <mat-option [value]="'' + item.index">{{
-                  item.option.literal ? item.option.label : t(item.option.label)
-                }}</mat-option>
+                <mat-option [value]="'' + item.index">
+                  @if (item.parts) {
+                    @for (part of item.parts; track $index) {
+                      <span>{{ part }}</span
+                      ><wbr />
+                    }
+                  } @else {
+                    {{ t(item.option.label) }}
+                  }
+                </mat-option>
               }
             }
           }
