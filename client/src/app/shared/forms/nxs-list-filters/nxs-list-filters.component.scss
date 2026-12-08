@@ -27,7 +27,7 @@
   }
 
   // Below two tracks a span of two would add an implicit column and overflow.
-  @media (max-width: vars.$breakpoint-xs) {
+  @media (width < vars.$width-small) {
     grid-template-columns: 1fr;
 
     > nxs-form-field,

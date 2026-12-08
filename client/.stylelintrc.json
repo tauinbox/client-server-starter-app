@@ -41,6 +41,14 @@
         "message": "Use a theme token (var(--mat-sys-*) or var(--app-*)); colour literals live in src/styles/themes/ only"
       }
     ],
+    "declaration-property-unit-disallowed-list": [
+      {
+        "/^(transition|animation)(-duration)?$/": ["ms", "s"]
+      },
+      {
+        "message": "Use a duration variable (vars.$transition-fast, -medium or -slow) instead of a literal"
+      }
+    ],
     "order/order": [
       "custom-properties",
       "declarations",

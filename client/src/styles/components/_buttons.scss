@@ -1,4 +1,4 @@
-@use '../abstracts/variables' as vars;
+@use 'abstracts/variables' as vars;
 
 // Wrapper for a button's loading branch (spinner + label). Needed because
 // Material projects non-icon content into the inline .mdc-button__label span,

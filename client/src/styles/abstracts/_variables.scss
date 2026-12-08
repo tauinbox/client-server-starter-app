@@ -1,4 +1,4 @@
-@use '../abstracts/functions' as func;
+@use 'abstracts/functions' as func;
 
 // Spacing — primitive scale (raw sizes)
 $spacing-unit: func.rem(4);
@@ -18,13 +18,14 @@ $space-component-gap: $spacing-xs; // 8px — gap between adjacent items inside 
 $space-form-row-gap: $spacing-sm; // 12px — vertical separation between form rows / fields
 $space-section-gap: $spacing-md; // 16px — separation between blocks / sections within a page
 
-// Typography
-$font-family-base: roboto, 'Helvetica Neue', sans-serif;
-$font-size-base: func.rem(16); // 1rem
-$font-size-sm: func.rem(14); // 0.875rem
-$font-size-lg: func.rem(18); // 1.125rem
-$font-size-xl: func.rem(24); // 1.5rem
-$font-size-xxl: func.rem(32); // 2rem
+// The M3 type scale of mat.theme: CSS variables, so never in SCSS math.
+$font-size-xxs: var(--mat-sys-label-small-size); // 11px
+$font-size-xs: var(--mat-sys-body-small-size); // 12px
+$font-size-sm: var(--mat-sys-body-medium-size); // 14px
+$font-size-base: var(--mat-sys-body-large-size); // 16px
+$font-size-lg: var(--mat-sys-title-large-size); // 22px
+$font-size-xl: var(--mat-sys-headline-small-size); // 24px
+$font-size-xxl: var(--mat-sys-headline-large-size); // 32px
 
 // Font weights
 $font-weight-light: 300;
@@ -38,22 +39,13 @@ $border-radius-md: func.rem(8); // 0.5rem
 $border-radius-lg: func.rem(16); // 1rem
 $border-radius-circle: 50%;
 
-// Z-index
-$z-index-dropdown: 1000;
-$z-index-sticky: 1020;
-$z-index-fixed: 1030;
-$z-index-modal-backdrop: 1040;
-$z-index-modal: 1050;
-$z-index-popover: 1060;
-$z-index-tooltip: 1070;
-
-// Breakpoints stay in px - Angular Material and browsers evaluate media
-// queries in px, so rem here would shift with the user's root font size.
+// The first width of each CDK Breakpoints class, so SCSS and BreakpointObserver
+// agree at a fractional width. Px, because rem would follow the root font size.
 /* stylelint-disable unit-disallowed-list */
-$breakpoint-xs: 599px;
-$breakpoint-sm: 959px;
-$breakpoint-md: 1279px;
-$breakpoint-lg: 1919px;
+$width-small: 600px;
+$width-medium: 960px;
+$width-large: 1280px;
+$width-xlarge: 1920px;
 /* stylelint-enable unit-disallowed-list */
 
 // Layout

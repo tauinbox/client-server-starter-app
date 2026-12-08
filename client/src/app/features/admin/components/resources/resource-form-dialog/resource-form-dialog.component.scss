@@ -33,7 +33,7 @@ form {
 
   &__hint {
     margin: 0;
-    font-size: func.rem(13);
+    font-size: vars.$font-size-xs;
     color: var(--mat-sys-on-surface-variant);
   }
 }

@@ -1,5 +1,5 @@
-@use '../abstracts/functions' as func;
-@use '../abstracts/variables' as vars;
+@use 'abstracts/functions' as func;
+@use 'abstracts/variables' as vars;
 
 *,
 *::before,
@@ -7,49 +7,28 @@
   box-sizing: border-box;
 }
 
-// Remove default margin and padding
+// Headings, paragraphs, lists and blockquotes get their whole box in
+// _typography.scss.
 html,
 body,
-h1,
-h2,
-h3,
-h4,
-h5,
-h6,
-p,
-ul,
-ol,
 li,
 figure,
 figcaption,
-blockquote,
 dl,
 dd {
   padding: 0;
   margin: 0;
 }
 
-// Set core body defaults
 body {
   min-height: 100dvh;
-  scroll-behavior: smooth;
-  line-height: 1.5;
-  text-rendering: optimizespeed;
 }
 
-// Remove list styles on ul, ol elements
-ul,
-ol {
-  list-style: none;
-}
-
-// Make images easier to work with
 img {
   display: block;
   max-width: 100%;
 }
 
-// Inherit fonts for inputs and buttons
 input,
 button,
 textarea,
@@ -57,16 +36,14 @@ select {
   font: inherit;
 }
 
-// Remove default fieldset styles
 fieldset {
   padding: 0;
   margin: 0;
   border: 0;
 }
 
-// Remove animations for people who've turned them off
 // !important is required: the user preference must beat every component rule.
-/* stylelint-disable declaration-no-important */
+/* stylelint-disable declaration-no-important, declaration-property-unit-disallowed-list */
 @media (prefers-reduced-motion: reduce) {
   * {
     scroll-behavior: auto !important;
@@ -75,15 +52,13 @@ fieldset {
     animation-iteration-count: 1 !important;
   }
 }
-/* stylelint-enable declaration-no-important */
+/* stylelint-enable declaration-no-important, declaration-property-unit-disallowed-list */
 
-// Standardize focus styles
 :focus-visible {
   outline: func.rem(2) solid var(--mat-sys-primary);
   outline-offset: func.rem(2);
 }
 
-// Make sure textarea only resizes vertically by default
 textarea {
   resize: vertical;
 }
@@ -107,7 +82,8 @@ textarea {
   }
 }
 
-// Remove Chrome's autofill background color
+// Chrome paints autofilled fields in its own colour; a transition that never
+// ends keeps the theme colour.
 input:-webkit-autofill,
 input:-webkit-autofill:hover,
 input:-webkit-autofill:focus,
@@ -117,5 +93,6 @@ textarea:-webkit-autofill:focus,
 select:-webkit-autofill,
 select:-webkit-autofill:hover,
 select:-webkit-autofill:focus {
+  /* stylelint-disable-next-line declaration-property-unit-disallowed-list */
   transition: background-color 5000s ease-in-out 0s;
 }

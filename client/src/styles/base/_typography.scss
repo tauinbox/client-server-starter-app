@@ -1,8 +1,8 @@
 @use '@fontsource/roboto/300' as roboto-300;
 @use '@fontsource/roboto/400' as roboto-400;
 @use '@fontsource/roboto/500' as roboto-500;
-@use '../abstracts/variables' as vars;
-@use '../abstracts/functions' as func;
+@use 'abstracts/variables' as vars;
+@use 'abstracts/functions' as func;
 
 // Not the package face: its font-display: swap shows the ligature name as text
 // until the font loads. Block hides the text for that time instead.
@@ -32,9 +32,11 @@
   -webkit-font-smoothing: antialiased;
 }
 
-// Base font settings
+// The family and sizes come from the M3 type scale of mat.theme. The line
+// height stays unitless: the token one is in rem and would be inherited as a
+// fixed length by smaller text.
 body {
-  font-family: vars.$font-family-base;
+  font-family: var(--mat-sys-body-large-font);
   font-size: vars.$font-size-base;
   font-weight: vars.$font-weight-regular;
   line-height: 1.5;
@@ -42,57 +44,57 @@ body {
   background-color: var(--mat-sys-background);
 }
 
-// Headings
 h1,
 h2,
 h3,
 h4,
 h5,
 h6 {
-  margin-bottom: vars.$spacing-sm;
+  padding: 0;
+  margin: 0 0 vars.$spacing-sm;
   font-weight: vars.$font-weight-medium;
   line-height: 1.2;
 }
 
 h1 {
-  font-size: func.rem(28);
+  font-size: var(--mat-sys-headline-medium-size);
 
-  @media (min-width: vars.$breakpoint-xs) {
-    font-size: func.rem(32);
+  @media (width >= vars.$width-small) {
+    font-size: var(--mat-sys-headline-large-size);
   }
 }
 
 h2 {
-  font-size: func.rem(24);
+  font-size: var(--mat-sys-headline-small-size);
 
-  @media (min-width: vars.$breakpoint-xs) {
-    font-size: func.rem(28);
+  @media (width >= vars.$width-small) {
+    font-size: var(--mat-sys-headline-medium-size);
   }
 }
 
 h3 {
-  font-size: func.rem(20);
+  font-size: var(--mat-sys-title-large-size);
 
-  @media (min-width: vars.$breakpoint-xs) {
-    font-size: func.rem(24);
+  @media (width >= vars.$width-small) {
+    font-size: var(--mat-sys-headline-small-size);
   }
 }
 
 h4 {
-  font-size: func.rem(18);
+  font-size: var(--mat-sys-title-large-size);
 }
 
 h5 {
-  font-size: func.rem(16);
+  font-size: var(--mat-sys-title-medium-size);
 }
 
 h6 {
-  font-size: func.rem(14);
+  font-size: var(--mat-sys-title-small-size);
 }
 
-// Paragraphs
 p {
-  margin-bottom: vars.$spacing-sm;
+  padding: 0;
+  margin: 0 0 vars.$spacing-sm;
 }
 
 // Links — underline by default for WCAG link-in-text-block compliance
@@ -109,11 +111,10 @@ p {
   text-decoration: none;
 }
 
-// Lists
 ul,
 ol {
-  padding-left: vars.$spacing-md;
-  margin-bottom: vars.$spacing-sm;
+  padding: 0 0 0 vars.$spacing-md;
+  margin: 0 0 vars.$spacing-sm;
 }
 
 ul {
@@ -133,7 +134,7 @@ small {
 code,
 pre {
   font-family: 'Courier New', Courier, monospace;
-  font-size: func.rem(14);
+  font-size: vars.$font-size-sm;
   background-color: var(--mat-sys-outline-variant);
   border-radius: vars.$border-radius-sm;
 }
@@ -155,8 +156,8 @@ pre {
 
 // Blockquote
 blockquote {
-  padding-left: vars.$spacing-md;
-  margin-bottom: vars.$spacing-md;
+  padding: 0 0 0 vars.$spacing-md;
+  margin: 0 0 vars.$spacing-md;
   font-style: italic;
   border-left: func.rem(4) solid var(--mat-sys-outline-variant);
 }

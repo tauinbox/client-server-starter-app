@@ -1,6 +1,6 @@
-@use '../../../../../styles/abstracts/functions' as func;
-@use '../../../../../styles/abstracts/variables' as vars;
-@use '../../../../../styles/abstracts/mixins' as mix;
+@use 'abstracts/functions' as func;
+@use 'abstracts/variables' as vars;
+@use 'abstracts/mixins' as mix;
 
 :host {
   display: block;
@@ -37,7 +37,7 @@
   align-items: start;
   margin-bottom: vars.$spacing-lg;
 
-  @media (max-width: vars.$breakpoint-sm) {
+  @media (width < vars.$width-medium) {
     grid-template-columns: 1fr;
   }
 }

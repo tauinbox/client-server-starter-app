@@ -1,5 +1,5 @@
-@use '../../../../../../styles/abstracts/functions' as func;
-@use '../../../../../../styles/abstracts/variables' as vars;
+@use 'abstracts/functions' as func;
+@use 'abstracts/variables' as vars;
 
 :host {
   display: block;

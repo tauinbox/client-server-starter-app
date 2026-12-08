@@ -12,6 +12,16 @@
   overflow: hidden;
 }
 
+// A column, so each page stretches to the full width of the wrapper.
+.main-content {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: vars.$container-max-width;
+  padding: vars.$spacing-md;
+  margin: 0 auto;
+}
+
 .app-footer {
   padding: vars.$spacing-md;
 }

@@ -72,7 +72,7 @@
   gap: vars.$spacing-lg;
   align-items: start;
 
-  @media (max-width: vars.$breakpoint-sm) {
+  @media (width < vars.$width-medium) {
     grid-template-columns: 1fr;
   }
 }

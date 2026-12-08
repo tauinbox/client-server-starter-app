@@ -83,7 +83,7 @@ export const appConfig: ApplicationConfig = {
     },
     {
       provide: MAT_SELECT_CONFIG,
-      useValue: { overlayPanelClass: 'nxs-select-overlay' }
+      useValue: { overlayPanelClass: 'app-select-overlay' }
     },
     {
       provide: MAT_TOOLTIP_DEFAULT_OPTIONS,

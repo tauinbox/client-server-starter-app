@@ -74,7 +74,7 @@
     display: inline-block;
     padding: func.rem(2) func.rem(8);
     margin-inline-start: vars.$spacing-xs;
-    font-size: func.rem(12);
+    font-size: vars.$font-size-xs;
     font-weight: 500;
     vertical-align: middle;
     color: var(--mat-sys-on-primary-container);
@@ -106,7 +106,7 @@
 
   .sessions-attribution {
     margin-block: 0 vars.$spacing-md;
-    font-size: func.rem(12);
+    font-size: vars.$font-size-xs;
     color: var(--mat-sys-on-surface-variant);
 
     a {

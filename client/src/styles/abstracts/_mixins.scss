@@ -11,12 +11,6 @@
   margin: 0 auto;
 }
 
-// Full width form field
-@mixin form-field-full-width {
-  width: 100%;
-  margin-bottom: vars.$space-form-row-gap;
-}
-
 // Form actions container (usually for submit buttons).
 // `flex-wrap` + inline-control `gap` keep adjacent buttons from fusing
 // at narrow viewports (e.g. user-edit's three-button row at 375px wide).
@@ -125,6 +119,8 @@
 
   h1 {
     margin-bottom: 0;
+
+    // check-styles: display size of the error code, above the type scale
     font-size: func.rem(72);
   }
 

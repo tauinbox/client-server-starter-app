@@ -1,6 +1,6 @@
-@use '../../../../../styles/abstracts/functions' as func;
-@use '../../../../../styles/abstracts/variables' as vars;
-@use '../../../../../styles/abstracts/mixins' as mix;
+@use 'abstracts/functions' as func;
+@use 'abstracts/variables' as vars;
+@use 'abstracts/mixins' as mix;
 
 :host {
   display: block;
@@ -58,7 +58,7 @@
   grid-template-columns: 1fr 2fr;
   gap: vars.$spacing-md vars.$spacing-lg;
 
-  @media (max-width: vars.$breakpoint-sm) {
+  @media (width < vars.$width-medium) {
     grid-template-rows: none;
     grid-template-columns: 1fr;
     gap: vars.$spacing-xl;
@@ -74,7 +74,7 @@
     flex: 1;
   }
 
-  @media (max-width: vars.$breakpoint-sm) {
+  @media (width < vars.$width-medium) {
     grid-row: auto;
   }
 }
@@ -85,7 +85,7 @@
   grid-row: 1 / span 2;
   grid-column: 2;
 
-  @media (max-width: vars.$breakpoint-sm) {
+  @media (width < vars.$width-medium) {
     display: flex;
     flex-direction: column;
     grid-row: auto;
@@ -114,7 +114,7 @@
   gap: vars.$spacing-lg;
   align-items: stretch;
 
-  @media (max-width: vars.$breakpoint-sm) {
+  @media (width < vars.$width-medium) {
     grid-template-columns: 1fr;
     gap: vars.$spacing-xl;
   }
@@ -215,7 +215,7 @@
   gap: vars.$spacing-lg;
   align-items: start;
 
-  @media (max-width: vars.$breakpoint-sm) {
+  @media (width < vars.$width-medium) {
     grid-template-columns: 1fr;
   }
 }

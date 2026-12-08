@@ -1,5 +1,7 @@
+@use 'abstracts/variables' as vars;
+
 button {
-  transition: transform 0.3s ease;
+  transition: transform vars.$transition-medium ease;
 }
 
 button:hover {

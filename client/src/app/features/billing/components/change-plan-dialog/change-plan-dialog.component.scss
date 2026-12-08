@@ -1,5 +1,5 @@
-@use '../../../../../styles/abstracts/functions' as func;
-@use '../../../../../styles/abstracts/variables' as vars;
+@use 'abstracts/functions' as func;
+@use 'abstracts/variables' as vars;
 
 .plan-transition {
   display: flex;
@@ -51,8 +51,8 @@
   border: func.rem(1) solid var(--mat-sys-outline-variant);
   border-radius: vars.$border-radius-md;
   transition:
-    border-color 0.15s ease,
-    background-color 0.15s ease;
+    border-color vars.$transition-fast ease,
+    background-color vars.$transition-fast ease;
 
   &:hover {
     background: var(--mat-sys-surface-container-low);

@@ -1,5 +1,5 @@
-@use '../abstracts/variables' as vars;
-@use '../abstracts/functions' as func;
+@use 'abstracts/variables' as vars;
+@use 'abstracts/functions' as func;
 
 // The single owner of --mat-dialog-* tokens; stylelint bans them elsewhere.
 /* stylelint-disable property-disallowed-list */
@@ -73,7 +73,7 @@
 // (rich admin dialogs with embedded editors — feature-flag form-dialog, etc).
 // Uses 100dvh (dynamic viewport height) so the iOS soft keyboard does not
 // cover the focused input — chip-grid / textarea inputs stay reachable.
-@media (max-width: vars.$breakpoint-xs) {
+@media (width < vars.$width-small) {
   .app-dialog-fullscreen-mobile .mat-mdc-dialog-container {
     width: 100vw;
     max-width: none;

@@ -42,13 +42,24 @@
 
 // Cap at 65vh so the panel scrolls before the dialog overflows the viewport.
 // Title (~3.5rem) + actions (~3.5rem) + content padding (~0.75rem) ≈ 7.75rem.
-$panel-max-height: calc(65vh - #{func.rem(124)});
-
-.permissions-panel {
-  max-height: $panel-max-height;
+.permissions-panel,
+.conditions-panel {
+  max-height: calc(65vh - #{func.rem(124)});
   padding: vars.$spacing-sm vars.$spacing-md;
   overflow-y: auto;
+}
+
+.permissions-panel {
   border-right: func.rem(1) solid var(--mat-sys-outline-variant);
+}
+
+// Muted small text: the hint under the title, the "no condition" note of a
+// row and the hint beside a checkbox.
+.conditions-hint,
+.no-condition,
+.checkbox-hint {
+  font-size: vars.$font-size-xs;
+  color: var(--mat-sys-on-surface-variant);
 }
 
 .panel-notice {
@@ -98,7 +109,7 @@ $panel-max-height: calc(65vh - #{func.rem(124)});
     height: func.rem(20);
     min-height: unset;
     padding: 0 vars.$spacing-xs;
-    font-size: func.rem(11);
+    font-size: vars.$font-size-xxs;
     line-height: func.rem(20);
     cursor: default;
 
@@ -117,12 +128,6 @@ mat-divider {
 }
 
 // ── Right: Conditions Panel ────────────────────────────────────────────────
-
-.conditions-panel {
-  max-height: $panel-max-height;
-  padding: vars.$spacing-sm vars.$spacing-md;
-  overflow-y: auto;
-}
 
 .conditions-empty {
   display: flex;
@@ -170,8 +175,6 @@ mat-divider {
 
 .conditions-hint {
   margin: 0;
-  font-size: func.rem(12);
-  color: var(--mat-sys-on-surface-variant);
 }
 
 // ── Condition rows ─────────────────────────────────────────────────────────
@@ -208,7 +211,7 @@ mat-divider {
   .perm-label {
     flex: 1;
     font-family: monospace;
-    font-size: func.rem(13);
+    font-size: vars.$font-size-sm;
 
     .perm-resource {
       color: var(--mat-sys-on-surface-variant);
@@ -221,15 +224,13 @@ mat-divider {
 
   .no-condition {
     margin-left: vars.$spacing-sm;
-    font-size: func.rem(12);
     font-style: italic;
-    color: var(--mat-sys-on-surface-variant);
   }
 
   .inline-chip {
     height: func.rem(22);
     min-height: unset;
-    font-size: func.rem(11);
+    font-size: vars.$font-size-xxs;
   }
 
   &.has-condition {
@@ -267,9 +268,7 @@ mat-divider {
 
   .checkbox-hint {
     margin-left: vars.$spacing-xs;
-    font-size: func.rem(12);
     font-weight: vars.$font-weight-regular;
-    color: var(--mat-sys-on-surface-variant);
   }
 }
 
@@ -284,12 +283,12 @@ mat-divider {
 
 .json-textarea {
   font-family: 'Courier New', Courier, monospace;
-  font-size: func.rem(13);
+  font-size: vars.$font-size-sm;
   line-height: 1.4;
 }
 
 .custom-error {
   display: block;
   margin-top: vars.$spacing-xxs;
-  font-size: func.rem(12);
+  font-size: vars.$font-size-xs;
 }
