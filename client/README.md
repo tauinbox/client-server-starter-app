@@ -1247,8 +1247,7 @@ The fixtures in `e2e/fixtures/` are modular:
 
 - `base.fixture.ts` holds the `_mockServer` (MockServerApi) fixture and the `_workerMockServer`
   fixture. It also re-exports each other module.
-- `jwt.utils.ts` holds the JWT utilities: `base64url`, `createMockJwt`, `createExpiredJwt` and
-  `createValidJwt`.
+- `jwt.utils.ts` holds `createValidJwt`, which makes a JWT that does not expire.
 - `mock-data.ts` holds the `MockUser` type, `defaultUser`, and the re-exported factories
   `createMockUser` and `createOAuthAccount`.
 - `helpers.ts` holds `loginViaApi()`, `loginViaUiKeepSse()`, `expectAuthRedirect()`,
