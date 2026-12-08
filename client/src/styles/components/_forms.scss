@@ -22,3 +22,13 @@
     @include mix.button-with-spinner;
   }
 }
+
+// Two classes: the CDK loads its `.cdk-overlay-pane { max-width: 100% }` at
+// run time, after the global styles, so one class loses by source order.
+.cdk-overlay-pane.nxs-select-overlay {
+  max-width: calc(100% - #{vars.$spacing-md});
+
+  .mat-mdc-option {
+    overflow-wrap: anywhere;
+  }
+}

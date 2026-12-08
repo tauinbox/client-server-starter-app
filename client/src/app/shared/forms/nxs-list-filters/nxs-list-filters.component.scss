@@ -7,14 +7,15 @@
 
 // The number of filters differs per list, so the tracks are not counted:
 // auto-fill makes as many as the width holds and the selects wrap onto the
-// next row. The search box takes two tracks.
+// next row. The search box and a select with long options take two tracks.
 .filter-fields {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(func.rem(180), 1fr));
   column-gap: vars.$spacing-md; // NxsFormFieldComponent host margin owns row rhythm
   align-items: start;
 
-  > nxs-form-field {
+  > nxs-form-field,
+  > mat-form-field.fit-options {
     grid-column: span 2;
   }
 
@@ -29,7 +30,8 @@
   @media (max-width: vars.$breakpoint-xs) {
     grid-template-columns: 1fr;
 
-    > nxs-form-field {
+    > nxs-form-field,
+    > mat-form-field.fit-options {
       grid-column: auto;
     }
   }

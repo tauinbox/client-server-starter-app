@@ -775,8 +775,10 @@ limit of 255 characters (`MAX_LIST_FILTER_LENGTH`). The search endpoint answers 
 a 400, thus the bar does not send it and the field shows the error.
 
 A select option can name a `group`: adjacent options of one group show under one `mat-optgroup`
-heading. A select with `fitOptions` sizes its panel by the longest option, not by the field. The
-action filter of the audit log uses both: `auditActionOptions` (`audit-action-groups.ts`) puts each
+heading. A select with `fitOptions` sizes its panel by the longest option, not by the field, and
+takes two grid tracks, as the search does. A literal option can break after each `_` (`<wbr>`).
+Each `mat-select` panel stops 16px before the right edge of the viewport (`MAT_SELECT_CONFIG` in
+`app.config.ts`, class `nxs-select-overlay` in `styles/components/_forms.scss`). The action filter of the audit log uses both: `auditActionOptions` (`audit-action-groups.ts`) puts each
 `AuditAction` in a group through a `Record`, so a new action does not compile until it has one.
 
 #### Other services
@@ -1337,8 +1339,8 @@ resolves to `--mat-sys-error`. `e2e/visual/sidenav-width.spec.ts` asserts that t
 and the content offset resolve to the `--nav-width-*` custom properties. An undeclared token collapses
 the layout silently.
 
-**Coverage.** The suite has 393 Playwright tests. They cover auth, users, admin, billing, a11y,
-keyboard and visual. There are also 1993 Vitest unit tests. They cover login, register and profile.
+**Coverage.** The suite has 394 Playwright tests. They cover auth, users, admin, billing, a11y,
+keyboard and visual. There are also 1994 Vitest unit tests. They cover login, register and profile.
 The profile tests include the self-service email change, which shares one submit with the name edit
 and the password edit. An account created through a provider holds no password. When it carries an
 authenticator, the profile form, the providers card and the sessions card ask for a code instead, and

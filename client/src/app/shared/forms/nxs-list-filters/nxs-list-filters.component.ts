@@ -30,7 +30,12 @@ export type ListFilterOption<V> = {
 
 type ListFilterOptionGroup<V> = {
   label: string | undefined;
-  items: { option: ListFilterOption<V>; index: number }[];
+  items: {
+    option: ListFilterOption<V>;
+    index: number;
+    /** A literal label cut after each `_`, so a code breaks between words. */
+    parts: string[] | null;
+  }[];
 };
 
 type FilterKey<F> = Exclude<keyof F, 'q'> & string;
@@ -182,11 +187,16 @@ function groupOptions<V>(
 
   for (const [index, option] of options.entries()) {
     const last = groups.at(-1);
+    const item = {
+      option,
+      index,
+      parts: option.literal ? option.label.split(/(?<=_)/) : null
+    };
 
     if (last && last.label === option.group) {
-      last.items.push({ option, index });
+      last.items.push(item);
     } else {
-      groups.push({ label: option.group, items: [{ option, index }] });
+      groups.push({ label: option.group, items: [item] });
     }
   }
 

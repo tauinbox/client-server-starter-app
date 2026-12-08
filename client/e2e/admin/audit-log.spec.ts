@@ -43,6 +43,33 @@ test.describe('Audit log', () => {
     await expect(page).toHaveURL(/audit\.action=USER_DELETE/);
   });
 
+  test('keeps the action panel and its longest option inside a narrow viewport', async ({
+    _mockServer,
+    page
+  }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await loginViaApi(page, _mockServer.url, { roles: ['admin'] });
+    await page.goto(
+      '/admin/audit-log?audit.action=MFA_RECOVERY_CODES_REGENERATED'
+    );
+    await page.getByRole('combobox', { name: 'Action' }).click();
+
+    const option = page.getByRole('option', {
+      name: 'MFA_RECOVERY_CODES_REGENERATED'
+    });
+
+    await expect(option).toBeVisible();
+
+    const fit = await option.evaluate((el) => ({
+      panelRight: el.closest('.mat-mdc-select-panel')!.getBoundingClientRect()
+        .right,
+      overflow: el.scrollWidth - el.clientWidth
+    }));
+
+    expect(fit.panelRight).toBeLessThanOrEqual(320 - 16);
+    expect(fit.overflow).toBeLessThanOrEqual(0);
+  });
+
   test('is not in the menu of an account without search:AuditLog', async ({
     _mockServer,
     page
