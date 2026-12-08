@@ -96,7 +96,7 @@ textarea {
   z-index: 9999;
   padding: func.rem(8) func.rem(16);
   font-size: vars.$font-size-base;
-  color: #fff;
+  color: var(--mat-sys-on-primary);
   text-decoration: none;
   background: var(--mat-sys-primary);
   border-radius: vars.$border-radius-sm;

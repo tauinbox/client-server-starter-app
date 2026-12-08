@@ -6,18 +6,36 @@
       prefixIcon="search"
     />
 
-    @for (control of selects(); track control.key) {
+    @for (select of selects(); track select.control.key) {
+      @let control = select.control;
       <mat-form-field appearance="outline" subscriptSizing="dynamic">
         <mat-label>{{ t(control.label) }}</mat-label>
         <mat-select
           [value]="selectedIndex(control)"
+          [panelWidth]="control.fitOptions ? null : 'auto'"
           (selectionChange)="onSelect(control, $event.value)"
         >
           <mat-option value="">{{ t(control.allLabel) }}</mat-option>
-          @for (option of control.options; track $index) {
-            <mat-option [value]="'' + $index">{{
-              option.literal ? option.label : t(option.label)
-            }}</mat-option>
+          @for (group of select.groups; track $index) {
+            <!-- mat-select finds its options by a content query, so they
+                 cannot come from a template declared outside it. -->
+            @if (group.label) {
+              <mat-optgroup [label]="t(group.label)">
+                @for (item of group.items; track item.index) {
+                  <mat-option [value]="'' + item.index">{{
+                    item.option.literal
+                      ? item.option.label
+                      : t(item.option.label)
+                  }}</mat-option>
+                }
+              </mat-optgroup>
+            } @else {
+              @for (item of group.items; track item.index) {
+                <mat-option [value]="'' + item.index">{{
+                  item.option.literal ? item.option.label : t(item.option.label)
+                }}</mat-option>
+              }
+            }
           }
         </mat-select>
       </mat-form-field>

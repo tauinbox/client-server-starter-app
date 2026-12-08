@@ -8,6 +8,11 @@
 :root {
   --nav-width-narrow: #{vars.$nav-width-narrow};
   --nav-width-wide: #{vars.$nav-width-wide};
+
+  // The browser draws scrollbars, autofill and native controls in this scheme.
+  // On an element below the root only, every other scrollbar (a select panel,
+  // a menu, the page) stays light in the dark theme.
+  color-scheme: var(--app-color-scheme);
 }
 
 .container {

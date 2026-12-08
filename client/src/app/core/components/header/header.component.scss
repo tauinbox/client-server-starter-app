@@ -21,15 +21,17 @@
 // toolbar component actually reads (confirmed from toolbar.mjs source).
 // Material also auto-cascades --mat-toolbar-container-text-color into
 // mat-button label and outlined-button label colors for mat-unthemed buttons.
+// The theme files set --app-header-*: the light primary is a deep tone, the
+// dark one is a pale tone that would glare over a dark page.
 mat-toolbar {
-  --mat-toolbar-container-background-color: var(--mat-sys-primary);
-  --mat-toolbar-container-text-color: var(--mat-sys-on-primary);
+  --mat-toolbar-container-background-color: var(--app-header-background);
+  --mat-toolbar-container-text-color: var(--app-header-foreground);
 
   // Icon buttons (language switcher, theme toggle) don't receive the automatic
   // toolbar text-color override — set explicitly.
-  --mdc-icon-button-icon-color: var(--mat-sys-on-primary);
-  --mat-icon-button-icon-color: var(--mat-sys-on-primary);
-  --mat-icon-button-state-layer-color: var(--mat-sys-on-primary);
+  --mdc-icon-button-icon-color: var(--app-header-foreground);
+  --mat-icon-button-icon-color: var(--app-header-foreground);
+  --mat-icon-button-state-layer-color: var(--app-header-foreground);
 }
 
 .active {

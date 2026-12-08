@@ -7,18 +7,14 @@
     @include mix.table-container;
   }
 
-  .mat-column-id {
-    max-width: func.rem(80);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
+  // With overflow hidden, the baseline of an inline-block is its bottom edge,
+  // which lifts the text above the other cells of the row.
   .truncate-text {
     display: inline-block;
     max-width: func.rem(60);
     overflow: hidden;
     text-overflow: ellipsis;
+    vertical-align: bottom;
     white-space: nowrap;
   }
 

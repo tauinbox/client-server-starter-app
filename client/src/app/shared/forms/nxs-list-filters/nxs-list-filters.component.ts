@@ -12,7 +12,7 @@ import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { form, maxLength } from '@angular/forms/signals';
 import { debounceTime, distinctUntilChanged, filter, map } from 'rxjs';
 import { MatFormField, MatLabel } from '@angular/material/form-field';
-import { MatOption, MatSelect } from '@angular/material/select';
+import { MatOptgroup, MatOption, MatSelect } from '@angular/material/select';
 import { MatCheckbox } from '@angular/material/checkbox';
 import { TranslocoDirective } from '@jsverse/transloco';
 import { MAX_LIST_FILTER_LENGTH } from '@app/shared/constants';
@@ -24,6 +24,13 @@ export type ListFilterOption<V> = {
   /** Transloco key, or the text itself when `literal` (data, such as a role name). */
   label: string;
   literal?: boolean;
+  /** Transloco key of the group heading; options of one group are adjacent. */
+  group?: string;
+};
+
+type ListFilterOptionGroup<V> = {
+  label: string | undefined;
+  items: { option: ListFilterOption<V>; index: number }[];
 };
 
 type FilterKey<F> = Exclude<keyof F, 'q'> & string;
@@ -36,6 +43,8 @@ export type ListFilterSelect<F> = {
     label: string;
     allLabel: string;
     options: readonly ListFilterOption<NonNullable<F[K]>>[];
+    /** The panel grows to the longest option instead of the field width. */
+    fitOptions?: boolean;
   };
 }[FilterKey<F>];
 
@@ -61,6 +70,7 @@ export type ListFilterControl<F> = ListFilterSelect<F> | ListFilterCheckbox<F>;
     MatLabel,
     MatSelect,
     MatOption,
+    MatOptgroup,
     MatCheckbox,
     TranslocoDirective,
     NxsFormFieldComponent
@@ -86,9 +96,11 @@ export class NxsListFiltersComponent<F extends { q?: string }> {
   });
 
   readonly selects = computed(() =>
-    this.controls().filter(
-      (control): control is ListFilterSelect<F> => control.kind === 'select'
-    )
+    this.controls()
+      .filter(
+        (control): control is ListFilterSelect<F> => control.kind === 'select'
+      )
+      .map((control) => ({ control, groups: groupOptions(control.options) }))
   );
 
   readonly checkboxes = computed(() =>
@@ -160,4 +172,23 @@ export class NxsListFiltersComponent<F extends { q?: string }> {
 
     this.valueChange.emit({ ...current, [key]: next });
   }
+}
+
+/** Splits the options into runs of one group; an option index stays its position in `options`. */
+function groupOptions<V>(
+  options: readonly ListFilterOption<V>[]
+): ListFilterOptionGroup<V>[] {
+  const groups: ListFilterOptionGroup<V>[] = [];
+
+  for (const [index, option] of options.entries()) {
+    const last = groups.at(-1);
+
+    if (last && last.label === option.group) {
+      last.items.push({ option, index });
+    } else {
+      groups.push({ label: option.group, items: [{ option, index }] });
+    }
+  }
+
+  return groups;
 }
