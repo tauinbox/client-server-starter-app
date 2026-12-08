@@ -158,8 +158,6 @@ export { expect };
 
 export { createValidJwt } from './jwt.utils';
 
-// Re-export seed/mock data types and constants
-export type { MockUser } from './mock-data';
 export { defaultUser } from './mock-data';
 
 export {

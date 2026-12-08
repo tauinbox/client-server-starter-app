@@ -193,16 +193,13 @@ export async function openAdminSection(
 }
 
 /** The URL of a browser `/api` request, moved to the worker's mock server. */
-export function mockServerUrlOf(
-  requestUrl: string,
-  mockServerUrl: string
-): string {
+function mockServerUrlOf(requestUrl: string, mockServerUrl: string): string {
   const { port } = new URL(mockServerUrl);
 
   return requestUrl.replace(/localhost:\d+/, `localhost:${port}`);
 }
 
-export type RecordedApiCall<T> = {
+type RecordedApiCall<T> = {
   method: string;
   status: number;
   requestBody: unknown;
