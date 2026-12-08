@@ -1,7 +1,11 @@
 import type { BrowserContext, Page } from '@playwright/test';
 import { HOME_DATA_REGION, REGIONS } from '@app/shared/constants';
 import type { UserResponse } from '@app/shared/types';
-import { chooseOption, markOAuthRoundTripStarted } from '../fixtures/helpers';
+import {
+  chooseOption,
+  controlCall,
+  markOAuthRoundTripStarted
+} from '../fixtures/helpers';
 import type { MockUser } from '../fixtures/mock-data';
 import {
   expect,
@@ -12,21 +16,6 @@ import {
 } from '../fixtures/regions.fixture';
 
 const COUNTRY_NAMES = new Intl.DisplayNames(['en'], { type: 'region' });
-
-async function control<T>(
-  { url }: { url: string },
-  { path, body }: { path: string; body: unknown }
-): Promise<T> {
-  const res = await fetch(`${url}/__control/${path}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body)
-  });
-
-  expect(res.ok).toBe(true);
-
-  return (await res.json()) as T;
-}
 
 /** Records the origin of each request of the page to `path`. */
 function recordOrigins(page: Page, path: string): string[] {
@@ -95,8 +84,8 @@ test.describe('An OAuth sign-in that a region host with its own API started', ()
       } satisfies Partial<MockUser>;
 
       exchanges.length = 0;
-      await control(mock, { path: 'users', body: [user] });
-      const { token } = await control<{ token: string }>(mock, {
+      await controlCall(mock.url, { path: 'users', body: [user] });
+      const { token } = await controlCall<{ token: string }>(mock.url, {
         path: 'oauth-data',
         body: { userId: user.id }
       });
@@ -140,10 +129,10 @@ test.describe('An OAuth sign-in that a region host with its own API started', ()
       await replicateRegionStatus(url, { region, isPublic: true });
       const [country] = REGIONS[region].countries;
       const email = `oauth-new-${region}@example.com`;
-      const { token, signupToken } = await control<{
+      const { token, signupToken } = await controlCall<{
         token: string;
         signupToken: string;
-      }>(mock, {
+      }>(url, {
         path: 'oauth-signup',
         body: { email, name: 'New Provider User' }
       });
@@ -164,10 +153,7 @@ test.describe('An OAuth sign-in that a region host with its own API started', ()
       await expect(page).toHaveURL(/\/profile$/);
       expect(signups).toEqual([apiOrigin]);
 
-      const state = await fetch(`${url}/__control/state`);
-      const { users } = (await state.json()) as { users: UserResponse[] };
-
-      expect(users.map((user) => user.email)).toContain(email);
+      expect(await emailsOf(url)).toContain(email);
 
       await page.evaluate(() => localStorage.clear());
       await context.clearCookies();
@@ -176,8 +162,9 @@ test.describe('An OAuth sign-in that a region host with its own API started', ()
 });
 
 async function emailsOf(url: string): Promise<string[]> {
-  const state = await fetch(`${url}/__control/state`);
-  const { users } = (await state.json()) as { users: UserResponse[] };
+  const { users } = await controlCall<{ users: UserResponse[] }>(url, {
+    path: 'state'
+  });
 
   return users.map((user) => user.email);
 }
@@ -209,8 +196,8 @@ test.describe('An OAuth sign-up with a country of another region than the round 
       await replicateRegionStatus(url, { region, isPublic: true });
 
       // The round trip of /login starts on the home host.
-      const home = await control<{ token: string; signupToken: string }>(
-        { url: _mockServer.url },
+      const home = await controlCall<{ token: string; signupToken: string }>(
+        _mockServer.url,
         { path: 'oauth-signup', body: profile }
       );
 
@@ -234,8 +221,8 @@ test.describe('An OAuth sign-up with a country of another region than the round 
 
       // The provider returns to the host of the region, which holds the
       // profile in its own cookies.
-      const moved = await control<{ token: string; signupToken: string }>(
-        mock,
+      const moved = await controlCall<{ token: string; signupToken: string }>(
+        mock.url,
         { path: 'oauth-signup', body: profile }
       );
 

@@ -1,5 +1,5 @@
 import { randomUUID } from 'crypto';
-import { Router } from 'express';
+import { Router, type RequestHandler } from 'express';
 import { isDataRegion } from '@app/shared/constants';
 import {
   addOAuthAccounts,
@@ -14,9 +14,8 @@ import {
 } from './state';
 import type { StateSnapshot } from './control.types';
 import type {
+  MockAuditLog,
   MockIssuedToken,
-  MockPermission,
-  MockRole,
   MockRolePermission,
   MockSubscription,
   MockUser,
@@ -158,6 +157,20 @@ router.post('/users', (req, res) => {
   }
 
   res.json({ message: `Added/updated ${users.length} user(s)` });
+});
+
+// POST /__control/audit-logs - append audit rows
+router.post('/audit-logs', (req, res) => {
+  const entries: MockAuditLog[] = req.body;
+
+  if (!Array.isArray(entries)) {
+    res.status(400).json({ message: 'Body must be an array of audit rows' });
+
+    return;
+  }
+
+  getState().auditLogs.push(...entries);
+  res.json({ message: `Added ${entries.length} audit row(s)` });
 });
 
 // GET /__control/tokens — get all verification and reset tokens (for E2E)
@@ -397,43 +410,52 @@ router.post('/region-registry', (req, res) => {
   res.json({ region, public: isPublic });
 });
 
-// POST /__control/roles — add or override roles
-router.post('/roles', (req, res) => {
-  const roles: MockRole[] = req.body;
+// Adds the rows of the body to a map of the state, or replaces the rows with
+// the same id.
+function seedRowsById<T extends { id: string }>(
+  label: string,
+  select: (state: State) => Map<string, T>
+): RequestHandler {
+  return (req, res) => {
+    const { body } = req;
 
-  if (!Array.isArray(roles)) {
-    res.status(400).json({ message: 'Body must be an array of roles' });
+    if (!Array.isArray(body)) {
+      res.status(400).json({ message: `Body must be an array of ${label}s` });
 
-    return;
-  }
+      return;
+    }
 
-  const state = getState();
+    const rows: T[] = body;
+    const map = select(getState());
 
-  for (const role of roles) {
-    state.roles.set(role.id, role);
-  }
+    for (const row of rows) {
+      map.set(row.id, row);
+    }
 
-  res.json({ message: `Added/updated ${roles.length} role(s)` });
-});
+    res.json({ message: `Added/updated ${rows.length} ${label}(s)` });
+  };
+}
 
-// POST /__control/permissions — add or override permissions
-router.post('/permissions', (req, res) => {
-  const permissions: MockPermission[] = req.body;
-
-  if (!Array.isArray(permissions)) {
-    res.status(400).json({ message: 'Body must be an array of permissions' });
-
-    return;
-  }
-
-  const state = getState();
-
-  for (const permission of permissions) {
-    state.permissions.set(permission.id, permission);
-  }
-
-  res.json({ message: `Added/updated ${permissions.length} permission(s)` });
-});
+router.post(
+  '/roles',
+  seedRowsById('role', (state) => state.roles)
+);
+router.post(
+  '/permissions',
+  seedRowsById('permission', (state) => state.permissions)
+);
+router.post(
+  '/resources',
+  seedRowsById('resource', (state) => state.resources)
+);
+router.post(
+  '/feature-flags',
+  seedRowsById('feature flag', (state) => state.featureFlags)
+);
+router.post(
+  '/notifications',
+  seedRowsById('notification', (state) => state.userNotifications)
+);
 
 // POST /__control/role-permissions — replace all role-permission assignments
 router.post('/role-permissions', (req, res) => {

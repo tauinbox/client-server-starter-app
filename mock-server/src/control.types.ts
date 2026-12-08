@@ -6,10 +6,14 @@ import type {
   SubscriptionStatus
 } from '@app/shared/types';
 import type {
+  MockAuditLog,
+  MockFeatureFlag,
   MockPermission,
+  MockResource,
   MockRole,
   MockRolePermission,
   MockUser,
+  MockUserNotification,
   OAuthAccount,
   State
 } from './types';
@@ -37,12 +41,20 @@ export type ControlApi = {
   expireToken(token: string): Promise<void>;
   seedUsers(users: MockUser[]): Promise<void>;
   seedOAuthAccounts(userId: string, accounts: OAuthAccount[]): Promise<void>;
+  // Appends audit rows as they are given, so a test controls their number,
+  // actions and times without driving each audited flow.
+  seedAuditLogs(entries: MockAuditLog[]): Promise<void>;
   // Adds values to the mock breach corpus, so a set-password route refuses
   // them the way the server refuses a value the public range API lists.
   seedBreachedPasswords(passwords: string[]): Promise<void>;
   seedRoles(roles: MockRole[]): Promise<void>;
   seedPermissions(permissions: MockPermission[]): Promise<void>;
   seedRolePermissions(rolePermissions: MockRolePermission[]): Promise<void>;
+  // Add or replace rows by id, so a test controls the number of rows of a
+  // list without driving the flow that writes each one.
+  seedResources(resources: MockResource[]): Promise<void>;
+  seedFeatureFlags(flags: MockFeatureFlag[]): Promise<void>;
+  seedNotifications(notifications: MockUserNotification[]): Promise<void>;
   // Sets user.tokenRevokedAt = now so existing access tokens fail authentication
   // on the next call. Refresh tokens stay valid — interceptor can recover.
   invalidateAccessTokens(userId: string): Promise<void>;

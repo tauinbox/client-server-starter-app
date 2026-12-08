@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { REGIONS, type DataRegion } from '@app/shared/constants';
 import { chooseOption } from '../fixtures/base.fixture';
-import { stubTurnstile } from '../fixtures/helpers';
+import { controlCall, stubTurnstile } from '../fixtures/helpers';
 import type { MockUser } from '../fixtures/mock-data';
 import { expect, setPublic, test } from '../fixtures/regions.fixture';
 
@@ -9,9 +9,12 @@ const PASSWORD = 'Quartz-Meadow-77';
 const COUNTRY_NAMES = new Intl.DisplayNames(['en'], { type: 'region' });
 
 async function usersOf(url: string): Promise<Pick<MockUser, 'email'>[]> {
-  const res = await fetch(`${url}/__control/state`);
+  const { users } = await controlCall<{ users: Pick<MockUser, 'email'>[] }>(
+    url,
+    { path: 'state' }
+  );
 
-  return ((await res.json()) as { users: Pick<MockUser, 'email'>[] }).users;
+  return users;
 }
 
 async function fillResident(
@@ -134,10 +137,9 @@ test.describe('A registration with a country of a region whose API has its own h
       configReads.length = 0;
       await setPublic(_mockServer.url, { region, isPublic: true });
       // A taken address keeps the form on screen after each attempt.
-      await fetch(`${url}/__control/users`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify([
+      await controlCall(url, {
+        path: 'users',
+        body: [
           {
             id: `taken-${region}`,
             email,
@@ -153,14 +155,10 @@ test.describe('A registration with a country of a region whose API has its own h
             createdAt: '2025-01-01T00:00:00.000Z',
             updatedAt: '2025-01-01T00:00:00.000Z'
           } satisfies Partial<MockUser>
-        ])
+        ]
       });
       // Only the pool of the region asks for a captcha.
-      await fetch(`${url}/__control/captcha`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ enabled: true })
-      });
+      await controlCall(url, { path: 'captcha', body: { enabled: true } });
 
       await fillResident(page, { region, email });
 

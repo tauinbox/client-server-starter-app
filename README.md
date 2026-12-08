@@ -2301,20 +2301,21 @@ commit. It applies auto-fix linting to the staged files only:
 
 | Glob | Linter |
 |------|--------|
-| `client/{src,e2e}/**/*.ts` | Prettier + ESLint (angular-eslint) |
-| `client/src/**/*.html` | Prettier + ESLint (angular-eslint templates) |
-| `client/src/**/*.scss` | Prettier + Stylelint |
-| `server/{src,test}/**/*.ts`, `server/scripts/**/*.{ts,mjs}` | Prettier + ESLint (@typescript-eslint) |
-| `scripts/*.mjs` | Prettier + ESLint (the server config, as `npm run lint:scripts`) |
-| `mock-server/src/**/*.ts` | Prettier + ESLint (@typescript-eslint) |
+| `client/{src,e2e}/**/*.ts` | ESLint (angular-eslint), then Prettier |
+| `client/src/**/*.html` | ESLint (angular-eslint templates), then Prettier |
+| `client/src/**/*.scss` | Stylelint, then Prettier |
+| `server/{src,test}/**/*.ts`, `server/scripts/**/*.{ts,mjs}` | ESLint (@typescript-eslint), then Prettier |
+| `scripts/*.mjs` | ESLint (the server config, as `npm run lint:scripts`), then Prettier |
+| `mock-server/src/**/*.ts` | ESLint (@typescript-eslint), then Prettier |
 | `client/{*.{ts,mjs},scripts/*.mjs}` | Prettier |
 | `server/*.ts` | Prettier |
 | `mock-server/*.ts` | Prettier |
-| `shared/src/**/*.ts` | Prettier + ESLint (`server/eslint.shared.config.ts`) |
+| `shared/src/**/*.ts` | ESLint (`server/eslint.shared.config.ts`), then Prettier |
 | `{.lintstagedrc.mjs,eslint.base.config.mjs,eslint.base.config.d.mts}` | Prettier |
 
 `scripts/check-lint-staged.mjs` (CI) fails when a file that a lint or format gate reads matches no
-glob of this table with the same tool, or when ESLint gives it other rules from the repository root
+glob of this table with the same tool, when an entry runs a linter fix after Prettier (the fix
+would stay unformatted), or when ESLint gives it other rules from the repository root
 (where the hook runs) than from its workspace. A config block with a relative `files` or `ignores`
 pattern therefore has `basePath`.
 
@@ -2332,7 +2333,7 @@ activates the git hooks through the `prepare` script.
 | Server unit tests | Jest | A `*.spec.ts` file beside its source file | 3615 tests pass |
 | Server E2E tests | Jest | A separate configuration in `test/` | 1167 tests. The database settings and the mail settings come from the environment first, and from `.env` for the rest. The mail suite skips until `SMTP_HOST` points at a sink, the Redis suites skip without `REDIS_URL`, and the full-Redis suite skips without `REDIS_FULL_URL`. With Postgres and a mail sink and no Redis (the main CI run), 1080 pass and 79 skip. CI then runs the Redis suites and the mail suite with Redis: 63 pass and none skip. The CI job `Server – Region topology` runs `region-topology.e2e-spec.ts` alone: 40 pass. The CI job `Pool – two nodes` runs `two-node.e2e-spec.ts` through Caddy against two compose nodes, with the log collector and Loki of the pool: 4 pass. The same job then stops the Postgres primary under load and promotes a streaming replica, and each request after the failover must answer 200 (`deploy/ci/postgres-failover.sh`). The nodes reach Redis through a sentinel; the job stops Redis under load, the sentinel promotes a replica, and the nodes must answer 200, run their rate limit scripts and subscribe to the bus on it (`deploy/ci/redis-failover.sh`). `production-boot.e2e-spec.ts` (main run), `two-node.e2e-spec.ts` (Redis run) and `region-topology.e2e-spec.ts` start processes of the built server, so `npm run build` comes first. `region-topology.e2e-spec.ts` creates its own databases and starts one pool of two nodes for each region. It skips without `E2E_SETTINGS_PORT`, the second Postgres of the settings primary, and without `SMTP_HOST` |
 | Client unit tests | Vitest | A `*.spec.ts` file beside its source file. The runner options are in `client/vitest-base.config.mjs` | 1989 tests pass |
-| Client E2E tests | Playwright | The `e2e/` directory. It uses the mock-server with 4 parallel workers | 386 tests |
+| Client E2E tests | Playwright | The `e2e/` directory. It uses the mock-server with 4 parallel workers | 393 tests |
 | Mock server | Express | The `mock-server/` directory. It gives a full API simulation with RBAC support. The parity specs in `src/__tests__/` assert that its answers agree with the server | 1560 tests pass |
 
 ## CI/CD

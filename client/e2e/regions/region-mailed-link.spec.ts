@@ -1,4 +1,5 @@
 import { REGIONS } from '@app/shared/constants';
+import { controlCall } from '../fixtures/helpers';
 import type { MockUser } from '../fixtures/mock-data';
 import { expect, test, type RegionMock } from '../fixtures/regions.fixture';
 
@@ -41,20 +42,14 @@ async function mailedToken(
     updatedAt: '2025-01-01T00:00:00.000Z'
   } satisfies Partial<MockUser>;
 
-  await fetch(`${url}/__control/users`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify([user])
-  });
+  await controlCall(url, { path: 'users', body: [user] });
   await fetch(`${url}/api/v1/auth/${mailRoute}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email: user.email })
   });
 
-  const map = (await (
-    await fetch(`${url}/__control/tokens`)
-  ).json()) as TokenMap;
+  const map = await controlCall<TokenMap>(url, { path: 'tokens' });
   const entry = Object.entries(map[tokens]).find(([, id]) => id === user.id);
 
   expect(entry, `a ${tokens} entry for ${user.id}`).toBeTruthy();

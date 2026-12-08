@@ -9,6 +9,31 @@ import {
   untrackRequest
 } from './pending-requests';
 
+/**
+ * Calls a `/__control` route of the mock server at `url`: POST with a body,
+ * GET without one. A refused call fails the test here, not later on data
+ * that the call never wrote.
+ */
+export async function controlCall<T>(
+  url: string,
+  { path, body }: { path: string; body?: unknown }
+): Promise<T> {
+  const method = body === undefined ? 'GET' : 'POST';
+  const res = await fetch(`${url}/__control/${path}`, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body)
+  });
+
+  if (!res.ok) {
+    throw new Error(
+      `${method} /__control/${path} answered ${res.status}: ${await res.text()}`
+    );
+  }
+
+  return res.json();
+}
+
 const TURNSTILE_SCRIPT_URL =
   'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
 
@@ -280,11 +305,7 @@ async function seedLoginUser(
     updatedAt: overrides.updatedAt ?? '2025-01-01T00:00:00.000Z'
   };
 
-  await fetch(`${mockServerUrl}/__control/users`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify([user])
-  });
+  await controlCall(mockServerUrl, { path: 'users', body: [user] });
 
   return { email, password, name: user.name };
 }
