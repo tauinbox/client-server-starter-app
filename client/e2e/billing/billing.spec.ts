@@ -4,11 +4,18 @@ import { test, expect, loginViaApi } from '../fixtures/base.fixture';
 const USER_ID = '200';
 const MOCK_CHECKOUT_URL = /\/api\/__mock-checkout\//;
 
-// The mock sends the browser to its own hosted-checkout page; Pay settles the
-// session the way the provider webhook would and returns to the client.
+// Pay returns to a new app load, whose bootstrap rotates the refresh token:
+// a navigation before that answer loses the new cookie and ends the session.
 async function payOnMockCheckout(page: Page) {
   await expect(page).toHaveURL(MOCK_CHECKOUT_URL);
+  const restored = page.waitForResponse(
+    (response) =>
+      response.url().endsWith('/api/v1/auth/refresh-token') &&
+      response.request().method() === 'POST'
+  );
+
   await page.getByRole('button', { name: 'Pay' }).click();
+  expect((await restored).status()).toBe(200);
 }
 
 type SnackbarCounter = Window & { snackbarsOpened?: number };
