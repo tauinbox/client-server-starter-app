@@ -19,7 +19,7 @@
  * Exit code 1 if violations found. `--self-test` runs the cases below.
  */
 
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -28,9 +28,7 @@ const THIRD_PARTY = /^(mat-|mdc-|cdk-|material-icons$)/;
 
 // Unprefixed global classes that stay, with the reason.
 const UNPREFIXED = new Map([
-  ['spacer', 'a flex filler in card headers and toolbars, used in 7 places'],
-  ['full-width', 'a width utility on form controls, used in 10 places'],
-  ['text-center', 'a text alignment utility, used in 3 places'],
+  ['spacer', 'the flex filler of Material toolbars and card headers'],
   ['skip-link', 'the skip link of index.html, named by its role'],
   ['form-error', 'the inline error of a dialog that saves by itself'],
   ['create-fab', 'a class of the create-button component that a card reads']
@@ -42,8 +40,21 @@ const INTERPOLATION = '\u0000interpolation\u0000';
 // variable, so the old notation is refused here.
 const MIN_MAX_WIDTH_QUERY = /@media[^{]*\((?:min|max)-width\s*:[^{]*/g;
 
-const RELATIVE_STYLES_USE =
-  /@(?:use|forward)\s+'((?:\.\.?\/)+(?:[\w-]+\/)*(?:abstracts|base|themes|layout|components|utilities)\/[^']*)'/g;
+// Read from the disk, so a renamed folder of src/styles stays covered.
+const STYLE_DIRS = readdirSync(
+  resolve(dirname(fileURLToPath(import.meta.url)), '..', 'src', 'styles'),
+  { withFileTypes: true }
+)
+  .filter((entry) => entry.isDirectory())
+  .map(({ name }) => name);
+
+const RELATIVE_STYLES_USE = new RegExp(
+  String.raw`@(?:use|forward)\s+'((?:\.\.?\/)+(?:[\w-]+\/)*(?:${STYLE_DIRS.join('|')})\/[^']*)'`,
+  'g'
+);
+
+// A package (`@fontsource/...`) may be loaded only for the CSS it emits.
+const USE_WITH_NAMESPACE = /@use\s+'([^'@][^']*)'\s+as\s+([\w-]+)\s*;/g;
 
 function stripComments(css) {
   return css.replaceAll(/\/\*[\s\S]*?\*\//g, '').replaceAll(/\/\/[^\n]*/g, '');
@@ -175,6 +186,7 @@ export function analyse({ styles, sources, scss }) {
   const relativeUses = [];
   const widthQueries = [];
   const textSizes = [];
+  const unusedUses = [];
 
   for (const [path, css] of Object.entries(styles)) {
     const result = definedClasses(css);
@@ -201,6 +213,11 @@ export function analyse({ styles, sources, scss }) {
     for (const found of literalTextSizes(css)) {
       textSizes.push(`${path}:${found}`);
     }
+    for (const [, target, namespace] of css.matchAll(USE_WITH_NAMESPACE)) {
+      if (!css.includes(`${namespace}.`)) {
+        unusedUses.push(`${path}: '${target}' as ${namespace}`);
+      }
+    }
   }
 
   return {
@@ -209,7 +226,8 @@ export function analyse({ styles, sources, scss }) {
     unsupported,
     relativeUses,
     widthQueries,
-    textSizes
+    textSizes,
+    unusedUses
   };
 }
 
@@ -411,6 +429,33 @@ function selfTest() {
       []
     ],
     [
+      'a @use whose namespace is never read is refused',
+      analyse({
+        styles: {},
+        sources: [],
+        scss: { a: "@use 'abstracts/mixins' as mix;\n.x { color: red; }" }
+      }).unusedUses,
+      ["a: 'abstracts/mixins' as mix"]
+    ],
+    [
+      'a @use whose namespace is read passes',
+      analyse({
+        styles: {},
+        sources: [],
+        scss: { a: "@use 'abstracts/mixins' as mix;\n.x { @include mix.m; }" }
+      }).unusedUses,
+      []
+    ],
+    [
+      'a package @use loaded for its CSS passes',
+      analyse({
+        styles: {},
+        sources: [],
+        scss: { a: "@use '@fontsource/roboto/400' as roboto-400;" }
+      }).unusedUses,
+      []
+    ],
+    [
       'a sibling @use of a component partial passes',
       analyse({
         styles: {},
@@ -472,7 +517,8 @@ function main() {
     unsupported,
     relativeUses,
     widthQueries,
-    textSizes
+    textSizes,
+    unusedUses
   } = analyse({ styles, sources, scss });
   const groups = [
     [
@@ -494,6 +540,10 @@ function main() {
     [
       widthQueries,
       'A media query uses min-width or max-width. Use the range form with a $width-* variable: (width < vars.$width-small) or (width >= vars.$width-small).'
+    ],
+    [
+      unusedUses,
+      'A file loads a module with @use and never reads its namespace. Delete the @use.'
     ],
     [
       textSizes,

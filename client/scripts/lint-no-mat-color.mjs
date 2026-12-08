@@ -1,14 +1,14 @@
 /**
  * Unconditional ban on the M2 `color="primary|accent|warn"` attribute in
  * Angular Material templates. The project uses an M3 theme (`mat.theme(...)`
- * in `styles/themes/_light.scss`) where this attribute is a silent no-op.
+ * in `styles/theme/_theme.scss`) where this attribute is a silent no-op.
  *
  * Use one of:
  *   - drop the attribute (primary is the default in M3)
  *   - apply class="app-btn-danger" for destructive buttons
  *   - apply class="app-chip-danger" for destructive chips
  *
- * See `styles/components/_buttons.scss` and `_chips.scss`.
+ * See `styles/material/_buttons.scss` and `_chips.scss`.
  */
 
 import { readFileSync } from 'node:fs';

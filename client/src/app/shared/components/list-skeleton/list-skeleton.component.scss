@@ -53,7 +53,7 @@
   &.sk-chip {
     flex: 0 1 func.rem(64);
     height: func.rem(22);
-    border-radius: func.rem(11);
+    border-radius: vars.$border-radius-full;
   }
 
   &.sk-actions {

@@ -68,7 +68,7 @@ textarea {
   position: absolute;
   top: func.rem(-40);
   left: func.rem(8);
-  z-index: 9999;
+  z-index: vars.$z-index-skip-link;
   padding: func.rem(8) func.rem(16);
   font-size: vars.$font-size-base;
   color: var(--mat-sys-on-primary);

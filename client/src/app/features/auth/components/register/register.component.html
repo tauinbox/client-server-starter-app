@@ -67,17 +67,13 @@
     </mat-card-content>
 
     <mat-card-actions>
-      <p class="text-center full-width">
+      <p>
         {{ t('auth.register.haveAccount') }}
         <a [routerLink]="'/' + appRouteSegmentEnum.Login">{{
           t('auth.register.login')
         }}</a>
       </p>
-      <nxs-legal-links
-        class="full-width"
-        [kinds]="legalKinds"
-        intro="legal.introRegister"
-      />
+      <nxs-legal-links [kinds]="legalKinds" intro="legal.introRegister" />
     </mat-card-actions>
   </mat-card>
 </div>

@@ -58,6 +58,7 @@
 .conditions-hint,
 .no-condition,
 .checkbox-hint {
+  margin: 0;
   font-size: vars.$font-size-xs;
   color: var(--mat-sys-on-surface-variant);
 }
@@ -173,10 +174,6 @@ mat-divider {
   }
 }
 
-.conditions-hint {
-  margin: 0;
-}
-
 // ── Condition rows ─────────────────────────────────────────────────────────
 
 .condition-row {
@@ -282,7 +279,7 @@ mat-divider {
 }
 
 .json-textarea {
-  font-family: 'Courier New', Courier, monospace;
+  font-family: monospace;
   font-size: vars.$font-size-sm;
   line-height: 1.4;
 }

@@ -28,16 +28,21 @@ $font-size-xl: var(--mat-sys-headline-small-size); // 24px
 $font-size-xxl: var(--mat-sys-headline-large-size); // 32px
 
 // Font weights
-$font-weight-light: 300;
 $font-weight-regular: 400;
 $font-weight-medium: 500;
 $font-weight-bold: 700;
 
-// Border radius
-$border-radius-sm: func.rem(4); // 0.25rem
-$border-radius-md: func.rem(8); // 0.5rem
-$border-radius-lg: func.rem(16); // 1rem
-$border-radius-circle: 50%;
+// The M3 shape scale of mat.theme: CSS variables, so never in SCSS math.
+$border-radius-sm: var(--mat-sys-corner-extra-small); // 4px
+$border-radius-md: var(--mat-sys-corner-small); // 8px
+$border-radius-lg: var(--mat-sys-corner-large); // 16px
+$border-radius-full: var(--mat-sys-corner-full); // a pill or a circle
+
+// Stacking order of the app layers. CDK overlays start at 1000.
+$z-index-fab: 5;
+$z-index-sidenav-toggle: 10;
+$z-index-header: 100;
+$z-index-skip-link: 9999;
 
 // The first width of each CDK Breakpoints class, so SCSS and BreakpointObserver
 // agree at a fractional width. Px, because rem would follow the root font size.

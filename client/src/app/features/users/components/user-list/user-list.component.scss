@@ -10,9 +10,6 @@
     @include mix.card-container;
   }
 
-  // mat-divider host has its own margin: 0 with attribute-encapsulation
-  // specificity that beats `.my-4`. Set it explicitly here so the divider
-  // between filter and table keeps its breathing room.
   mat-divider {
     margin-block: vars.$spacing-md;
   }
@@ -25,7 +22,7 @@
     margin-bottom: vars.$space-section-gap;
     color: var(--mat-sys-on-secondary-container);
     background: var(--mat-sys-secondary-container);
-    border-radius: func.rem(8);
+    border-radius: vars.$border-radius-md;
 
     mat-icon {
       flex-shrink: 0;
