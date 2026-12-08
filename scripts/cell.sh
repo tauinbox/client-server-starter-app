@@ -500,6 +500,9 @@ self_test() {
   set_env_value JWT_MIN_IAT 9 "$env_file"
   expect pass "set_env_value appends to a file with no final newline" \
     test "$(cat "$env_file")" = "$(printf '%s\n' A=1 JWT_MIN_IAT=9)"
+  printf '%s\n' K=first "K='last'" > "$env_file"
+  expect pass "env_value reads the last value of a key, quotes removed" \
+    test "$(env_value K "$env_file")" = last
 
   # The secrets that a deploy writes must reach the env files that the
   # containers of the cell read, whatever the shell held before.
