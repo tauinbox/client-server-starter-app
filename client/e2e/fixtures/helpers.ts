@@ -192,6 +192,18 @@ export async function openAdminSection(
     .click();
 }
 
+/**
+ * Pauses the installed clock one second after the time of the page and returns
+ * that time. The page clock is not the clock of the test process.
+ */
+export async function pauseClockSoon(page: Page): Promise<number> {
+  const pausedAt = (await page.evaluate(() => Date.now())) + 1000;
+
+  await page.clock.pauseAt(pausedAt);
+
+  return pausedAt;
+}
+
 /** The URL of a browser `/api` request, moved to the worker's mock server. */
 function mockServerUrlOf(requestUrl: string, mockServerUrl: string): string {
   const { port } = new URL(mockServerUrl);

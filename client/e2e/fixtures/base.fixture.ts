@@ -171,6 +171,7 @@ export {
   listResponse,
   openAdminSection,
   openedDialog,
+  pauseClockSoon,
   recordApiCalls,
   routeApiToMockServer
 } from './helpers';

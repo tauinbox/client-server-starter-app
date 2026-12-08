@@ -4,6 +4,7 @@ import {
   expect,
   listResponse,
   loginViaApi,
+  pauseClockSoon,
   test
 } from '../fixtures/base.fixture';
 import { mockId } from '../fixtures/ids';
@@ -71,7 +72,7 @@ test.describe('Inline user search (User management page)', () => {
 
     await expect(searchBox).toBeVisible();
     // A paused clock makes the burst independent of the real time between keys.
-    await page.clock.pauseAt(Date.now() + 1000);
+    await pauseClockSoon(page);
 
     const response = listResponse(page, SEARCH_PATH, { q: 'admin@' });
 

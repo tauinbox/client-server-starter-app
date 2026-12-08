@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import {
   expect,
   loginViaApi,
+  pauseClockSoon,
   routeApiToMockServer,
   test
 } from '../fixtures/base.fixture';
@@ -76,8 +77,9 @@ test.describe('Idle timeout', () => {
     // A suspended tab: the time moves and no timer runs. The clock stays paused
     // until the logout is on the wire, so only the visibility check can be the
     // trigger.
-    await page.clock.pauseAt(Date.now() + 1000);
-    await page.clock.setSystemTime(Date.now() + 31 * 60 * 1000);
+    const pausedAt = await pauseClockSoon(page);
+
+    await page.clock.setSystemTime(pausedAt + 31 * 60 * 1000);
 
     const logout = page.waitForRequest(/\/api\/v1\/auth\/logout$/);
 
