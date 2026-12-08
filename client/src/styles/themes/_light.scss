@@ -11,6 +11,8 @@
   --app-success: #2e7d32;
   --app-info: #0277bd;
   --app-warning: #e65100;
+  --app-header-background: var(--mat-sys-primary);
+  --app-header-foreground: var(--mat-sys-on-primary);
 
   // Sidenav uses a slightly elevated surface so it stands out from page content
   --mat-sidenav-container-background-color: var(--mat-sys-surface-container);

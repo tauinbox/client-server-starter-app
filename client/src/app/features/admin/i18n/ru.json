@@ -4,6 +4,16 @@
     "empty": "Пока нет записей аудита.",
     "searchLabel": "Поиск по email, объекту, IP или ID запроса",
     "filterAction": "Действие",
+    "actionGroup": {
+      "signIn": "Вход и сессии",
+      "account": "Учётная запись",
+      "mfa": "Двухфакторная аутентификация",
+      "users": "Управление пользователями",
+      "access": "Роли и права",
+      "featureFlags": "Фича-флаги",
+      "billing": "Оплата",
+      "system": "Система"
+    },
     "columnTime": "Время",
     "columnAction": "Действие",
     "columnActor": "Кто",

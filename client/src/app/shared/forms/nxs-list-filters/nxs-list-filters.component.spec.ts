@@ -5,6 +5,8 @@ import { provideNoopMaterialAnimations } from '../../../../test-utils/material-a
 import { MAX_LIST_FILTER_LENGTH } from '@app/shared/constants';
 import { LIST_SEARCH_DEBOUNCE_MS } from '@shared/utils/pagination.utils';
 import { TranslocoTestingModuleWithLangs } from '../../../../test-utils/transloco-testing';
+import { By } from '@angular/platform-browser';
+import { MatSelect } from '@angular/material/select';
 import {
   NxsListFiltersComponent,
   type ListFilterControl
@@ -44,14 +46,14 @@ const CONTROLS: readonly ListFilterControl<TestQuery>[] = [
   template: `
     <nxs-list-filters
       [value]="value()"
-      [controls]="controls"
+      [controls]="controls()"
       (valueChange)="onChange($event)"
     />
   `
 })
 class TestHostComponent {
   readonly value = signal<TestQuery>({});
-  readonly controls = CONTROLS;
+  readonly controls = signal<readonly ListFilterControl<TestQuery>[]>(CONTROLS);
   readonly changes: TestQuery[] = [];
   readonly filters = viewChild.required(NxsListFiltersComponent<TestQuery>);
 
@@ -65,10 +67,14 @@ describe('NxsListFiltersComponent', () => {
   let fixture: ComponentFixture<TestHostComponent>;
   let host: TestHostComponent;
 
-  async function render(initial: TestQuery = {}): Promise<void> {
+  async function render(
+    initial: TestQuery = {},
+    controls: readonly ListFilterControl<TestQuery>[] = CONTROLS
+  ): Promise<void> {
     fixture = TestBed.createComponent(TestHostComponent);
     host = fixture.componentInstance;
     host.value.set(initial);
+    host.controls.set(controls);
     fixture.detectChanges();
     await fixture.whenStable();
   }
@@ -181,10 +187,17 @@ describe('NxsListFiltersComponent', () => {
     });
   });
 
+  function selectControls() {
+    return host
+      .filters()
+      .selects()
+      .map(({ control }) => control);
+  }
+
   describe('selects', () => {
     it('emits the typed option value at once and keeps the other filters', async () => {
       await render({ q: 'beta' });
-      const [enabled] = host.filters().selects();
+      const [enabled] = selectControls();
 
       host.filters().onSelect(enabled, '1');
 
@@ -193,7 +206,7 @@ describe('NxsListFiltersComponent', () => {
 
     it('clears the filter on the "all" option', async () => {
       await render({ enabled: true });
-      const [enabled] = host.filters().selects();
+      const [enabled] = selectControls();
 
       host.filters().onSelect(enabled, '');
 
@@ -202,7 +215,7 @@ describe('NxsListFiltersComponent', () => {
 
     it('shows the option of the current value, and "all" when unset', async () => {
       await render({ enabled: false });
-      const [enabled, tag] = host.filters().selects();
+      const [enabled, tag] = selectControls();
 
       expect(host.filters().selectedIndex(enabled)).toBe('1');
       expect(host.filters().selectedIndex(tag)).toBe('');
@@ -211,10 +224,65 @@ describe('NxsListFiltersComponent', () => {
     it('renders a literal option label as is', async () => {
       await render();
 
-      expect(host.filters().selects()[1].options[0]).toMatchObject({
+      expect(selectControls()[1].options[0]).toMatchObject({
         label: 'beta',
         literal: true
       });
+    });
+
+    it('puts adjacent options of one group under one heading and keeps each option index', async () => {
+      await render({}, [
+        {
+          kind: 'select',
+          key: 'tag',
+          label: 'common.name',
+          allLabel: 'common.all',
+          options: [
+            { value: 'a', label: 'a', literal: true, group: 'common.yes' },
+            { value: 'b', label: 'b', literal: true, group: 'common.yes' },
+            { value: 'c', label: 'c', literal: true, group: 'common.no' },
+            { value: 'd', label: 'd', literal: true }
+          ]
+        }
+      ]);
+      const [{ groups }] = host.filters().selects();
+
+      expect(
+        groups.map(({ label, items }) => [
+          label,
+          items.map(({ option, index }) => [option.value, index])
+        ])
+      ).toEqual([
+        [
+          'common.yes',
+          [
+            ['a', 0],
+            ['b', 1]
+          ]
+        ],
+        ['common.no', [['c', 2]]],
+        [undefined, [['d', 3]]]
+      ]);
+    });
+
+    it('sizes the panel by the options only when the control asks for it', async () => {
+      await render({}, [
+        {
+          kind: 'select',
+          key: 'tag',
+          label: 'common.name',
+          allLabel: 'common.all',
+          options: [{ value: 'beta', label: 'beta', literal: true }],
+          fitOptions: true
+        },
+        CONTROLS[1]
+      ]);
+      const [fit, plain] = fixture.debugElement
+        .queryAll(By.directive(MatSelect))
+        .map(({ componentInstance }) => componentInstance as MatSelect);
+
+      expect(fit.panelWidth).toBeNull();
+      expect(plain.panelWidth).toBe('auto');
     });
   });
 
@@ -236,7 +304,7 @@ describe('NxsListFiltersComponent', () => {
 
   it('emits nothing when a control does not change the value', async () => {
     await render({ enabled: true });
-    const [enabled] = host.filters().selects();
+    const [enabled] = selectControls();
 
     host.filters().onSelect(enabled, '0');
 

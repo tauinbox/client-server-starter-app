@@ -29,6 +29,18 @@
         "message": "Set --mat-dialog-* tokens only in src/styles/components/_dialogs.scss (use an opt-in panelClass)"
       }
     ],
+    "color-no-hex": [
+      true,
+      {
+        "message": "Use a theme token (var(--mat-sys-*) or var(--app-*)); colour literals live in src/styles/themes/ only"
+      }
+    ],
+    "color-named": [
+      "never",
+      {
+        "message": "Use a theme token (var(--mat-sys-*) or var(--app-*)); colour literals live in src/styles/themes/ only"
+      }
+    ],
     "order/order": [
       "custom-properties",
       "declarations",
@@ -41,6 +53,13 @@
       "files": ["src/styles/**/*.scss"],
       "rules": {
         "nxs/element-state-in-where": true
+      }
+    },
+    {
+      "files": ["src/styles/themes/**/*.scss"],
+      "rules": {
+        "color-no-hex": null,
+        "color-named": null
       }
     }
   ]

@@ -49,6 +49,7 @@ import {
 } from '@shared/forms/nxs-list-filters/nxs-list-filters.component';
 import { LayoutService } from '@core/services/layout.service';
 import { AuditLogStore } from '../../store/audit-log.store';
+import { auditActionOptions } from './audit-action-groups';
 
 /**
  * The audit log of the pool that serves the page, newest first. A row opens
@@ -109,9 +110,8 @@ export class AuditLogListComponent {
       key: 'action',
       label: 'admin.auditLog.filterAction',
       allLabel: 'common.all',
-      options: AUDIT_LOG_LIST_QUERY.filters.action.values
-        .toSorted()
-        .map((action) => ({ value: action, label: action, literal: true }))
+      options: auditActionOptions(AUDIT_LOG_LIST_QUERY.filters.action.values),
+      fitOptions: true
     }
   ];
 

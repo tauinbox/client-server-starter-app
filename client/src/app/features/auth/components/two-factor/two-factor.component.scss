@@ -23,6 +23,9 @@
     width: func.rem(180);
     height: func.rem(180);
     margin-bottom: vars.$spacing-sm;
+
+    // A scanner needs dark modules on a light ground in both themes.
+    // stylelint-disable-next-line color-no-hex
     background-color: #fff;
     border-radius: func.rem(4);
   }

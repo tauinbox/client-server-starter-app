@@ -4,6 +4,16 @@
     "empty": "No audit entries yet.",
     "searchLabel": "Search by email, target, IP or request ID",
     "filterAction": "Action",
+    "actionGroup": {
+      "signIn": "Sign-in and sessions",
+      "account": "Account",
+      "mfa": "Two-factor authentication",
+      "users": "User management",
+      "access": "Roles and permissions",
+      "featureFlags": "Feature flags",
+      "billing": "Billing",
+      "system": "System"
+    },
     "columnTime": "Time",
     "columnAction": "Action",
     "columnActor": "Actor",

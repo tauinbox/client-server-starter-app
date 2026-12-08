@@ -774,6 +774,11 @@ Email, Two-factor, Lock and Sign-in, and the Include deleted checkbox. Each chan
 limit of 255 characters (`MAX_LIST_FILTER_LENGTH`). The search endpoint answers a longer filter with
 a 400, thus the bar does not send it and the field shows the error.
 
+A select option can name a `group`: adjacent options of one group show under one `mat-optgroup`
+heading. A select with `fitOptions` sizes its panel by the longest option, not by the field. The
+action filter of the audit log uses both: `auditActionOptions` (`audit-action-groups.ts`) puts each
+`AuditAction` in a group through a `Record`, so a new action does not compile until it has one.
+
 #### Other services
 
 - **ThemeService** has the `theme` signal with the value `'light'` or `'dark'`. It detects the
@@ -1083,7 +1088,13 @@ The state and the HTTP calls are in `features/admin/{store,services}`:
 - **Angular Material** and the Angular CDK supply the UI components.
 - The **SCSS architecture** has themes, utilities and component styles.
 - The **light and dark themes** use the Material M3 system tokens (`--mat-sys-*`) and the semantic
-  tokens of the app (`--app-*` for success, info, warning, text-tertiary and color-scheme).
+  tokens of the app (`--app-*` for success, info, warning, text-tertiary, color-scheme and the
+  header colours). `:root` applies `--app-color-scheme`, so scrollbars, autofill and native
+  controls follow the theme. A text colour on a `--mat-sys-primary` ground is
+  `--mat-sys-on-primary`, never a fixed white.
+- **Stylelint** rejects a colour literal (`color-no-hex`, `color-named`) outside
+  `src/styles/themes/`. Use a `--mat-sys-*` or `--app-*` token. The light ground of the
+  two-factor QR code is the one exception, with a disable comment.
 - **Stylelint** applies the recess property order. A `unit-disallowed-list` rule rejects a `px` unit.
   A breakpoint media feature is the exception.
 - **Stylelint** rejects `!important` (`declaration-no-important`). Override Angular Material with a
@@ -1327,7 +1338,7 @@ and the content offset resolve to the `--nav-width-*` custom properties. An unde
 the layout silently.
 
 **Coverage.** The suite has 393 Playwright tests. They cover auth, users, admin, billing, a11y,
-keyboard and visual. There are also 1989 Vitest unit tests. They cover login, register and profile.
+keyboard and visual. There are also 1993 Vitest unit tests. They cover login, register and profile.
 The profile tests include the self-service email change, which shares one submit with the name edit
 and the password edit. An account created through a provider holds no password. When it carries an
 authenticator, the profile form, the providers card and the sessions card ask for a code instead, and
