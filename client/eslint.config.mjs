@@ -1,4 +1,5 @@
 // @ts-check
+import path from 'node:path';
 import eslint from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import angular from 'angular-eslint';
@@ -221,6 +222,21 @@ export default tseslint.config(
         'error',
         ...restrictedSyntax,
         errorKeyLiteralSyntax
+      ]
+    }
+  },
+  {
+    // The specs import the fixtures; no other tool sees an export that
+    // no spec imports.
+    basePath: import.meta.dirname,
+    files: ['e2e/fixtures/**/*.ts'],
+    rules: {
+      'import-x/no-unused-modules': [
+        'error',
+        {
+          unusedExports: true,
+          src: [path.join(import.meta.dirname, 'e2e')]
+        }
       ]
     }
   },

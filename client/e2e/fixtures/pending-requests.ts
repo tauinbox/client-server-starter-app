@@ -8,7 +8,7 @@ type TrackedRequest = {
   routedAt: number | null;
 };
 
-export type PendingRequestReport = {
+type PendingRequestReport = {
   method: string;
   path: string;
   ageMs: number;

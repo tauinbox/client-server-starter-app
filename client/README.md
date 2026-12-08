@@ -1243,12 +1243,12 @@ Each seed id is a UUID. This agrees with the `ParseUUIDPipe` that the server put
 parameter. To address a seed row, use `mockId('user-1')` (`e2e/fixtures/ids.ts`) and not a literal
 id. The mock answers a malformed id with a 400, and the server does the same.
 
-The fixtures in `e2e/fixtures/` are modular:
+The fixtures in `e2e/fixtures/` are modular. The lint refuses an export of a fixture that no
+e2e file imports (`import-x/no-unused-modules`):
 
 - `base.fixture.ts` holds the `_mockServer` (MockServerApi) fixture and the `_workerMockServer`
   fixture. It also re-exports each other module.
-- `jwt.utils.ts` holds the JWT utilities: `base64url`, `createMockJwt`, `createExpiredJwt` and
-  `createValidJwt`.
+- `jwt.utils.ts` holds `createValidJwt`, which makes a JWT that does not expire.
 - `mock-data.ts` holds the `MockUser` type, `defaultUser`, and the re-exported factories
   `createMockUser` and `createOAuthAccount`.
 - `helpers.ts` holds `loginViaApi()`, `loginViaUiKeepSse()`, `expectAuthRedirect()`,

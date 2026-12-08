@@ -156,16 +156,8 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
 
 export { expect };
 
-// Re-export jwt utils for session-restore tests that need them
-export {
-  base64url,
-  createExpiredJwt,
-  createMockJwt,
-  createValidJwt
-} from './jwt.utils';
+export { createValidJwt } from './jwt.utils';
 
-// Re-export seed/mock data types and constants
-export type { MockUser } from './mock-data';
 export { defaultUser } from './mock-data';
 
 export {
@@ -179,6 +171,7 @@ export {
   listResponse,
   openAdminSection,
   openedDialog,
+  pauseClockSoon,
   recordApiCalls,
   routeApiToMockServer
 } from './helpers';
