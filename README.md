@@ -5,9 +5,12 @@ client and a **NestJS 12** server, and it uses PostgreSQL through TypeORM and Re
 authentication with OAuth and two-factor sign-in, role- and attribute-based access control,
 subscription billing (YooKassa, Paddle) with credits and webhooks, feature flags, an audit log,
 real-time notifications over SSE, and data residency by region: each region keeps the personal data
-of its users in its own database (today Russia and an international region), and a new region is one
-more entry of the region list. Each change
-passes the CI jobs of `.github/workflows/ci.yml` before it goes into `master`.
+of its users in its own database (today Russia and an international region). In code, a region is a
+member of the `DataRegion` union and an entry of `REGIONS`
+(`shared/src/constants/data-region.constants.ts`); step 1 of "Start a new region" in
+[Data-region cells](#data-region-cells) lists the other places that a new region needs, and the
+steps after it open the region. Each change passes the CI jobs of `.github/workflows/ci.yml` before
+it goes into `master`.
 
 ## Tech Stack
 
@@ -1440,8 +1443,13 @@ step. The IDs are the invariants of `doc/architecture.md`, section 12.8.1.
 
 *Before the host.*
 
-1. The region has an entry of `REGIONS` (`shared/src/constants/data-region.constants.ts`) with an
-   `apiSubdomain`, and `npm run check:regions` (from `server/`) passes.
+1. The region is a member of `DataRegion` and has an entry of `REGIONS`
+   (`shared/src/constants/data-region.constants.ts`) with an `apiSubdomain`. Each
+   `Record<DataRegion, ...>` has an entry for it (`npm run typecheck` of each workspace fails
+   without one): the label key of the sign-in region toggle in `sign-in-region.component.ts` needs
+   its text in the `signInRegion` block of `client/src/app/features/auth/i18n/en.json` and
+   `ru.json`. The `connect-src` of the CSP in `client/nginx.conf` allows the API host of the region.
+   `npm run check:regions` (from `server/`) passes.
 2. The SPA is on a static host that only CI deploys and that no pool controls (MR-32). This host does
    not exist yet, and no second region opens before it does. When a CDN serves the SPA, the API of the
    home region has a host of its own first (MR-02).
