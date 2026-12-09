@@ -45,6 +45,7 @@
     "check:error-status": "ts-node -r tsconfig-paths/register scripts/check-error-status.ts",
     "check:race": "ts-node scripts/check-race.ts",
     "check:regex-modifiers": "ts-node scripts/check-regex-modifiers.ts",
+    "check:jsdoc-placement": "ts-node scripts/check-jsdoc-placement.ts",
     "check:session-sql": "ts-node scripts/check-session-sql.ts",
     "check:regions": "ts-node -r tsconfig-paths/register scripts/check-regions.ts",
     "check:duplicate-functions": "ts-node scripts/check-duplicate-functions.ts",

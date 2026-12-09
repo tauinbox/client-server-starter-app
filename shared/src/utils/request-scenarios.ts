@@ -138,11 +138,8 @@ export const STATE_FIXTURES = [
   'dead-letter-webhook-event',
   /** An unread `invoice_paid` notice of the actor; `$notificationId`. */
   'notification',
-  /*
-   * The account states below change the actor after the fixtures before them
-   * in `state`. Put them after the fixtures that sign the actor in, for
-   * example `refresh-cookie`, `oauth-data` and `mfa-challenge`.
-   */
+  // The account states below change the actor: put them in `state` after the
+  // fixtures that sign the actor in (`refresh-cookie`, `oauth-data`, `mfa-challenge`).
   /** The actor is deactivated. */
   'deactivated-actor',
   /** The actor is soft-deleted, and its sessions are not yet revoked. */
@@ -377,10 +374,7 @@ function placeholdersIn(value: unknown): string[] {
   return [];
 }
 
-/*
- * The schema of a scenario, built with the checks of `contract-schema.ts`:
- * one check for each field of each scenario type.
- */
+// The schema of a scenario: one check of `contract-schema.ts` for each field of each scenario type.
 
 const ERROR_KEYS = Object.keys(ERROR_STATUS);
 const AUDIT_ACTIONS = Object.values(AuditAction);

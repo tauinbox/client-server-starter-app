@@ -18,7 +18,7 @@ import { catalogDigest, describeSchema } from './schema-catalog';
 // Runs only when DB_HOST is set: CI provides Postgres.
 const runWithInfra = process.env['DB_HOST'] ? describe : describe.skip;
 
-/*
+/**
  * The digest of the catalog of a database that the 92 migrations of the
  * frozen history built (`describeSchema` on `pg_dump`-checked Postgres 18,
  * 2026-11-25). The files of that history are gone, so this is the record of

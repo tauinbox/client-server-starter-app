@@ -77,9 +77,10 @@ if (licence.includes('*/')) {
 }
 
 const body = [...entries].map((e) => `  ${JSON.stringify(e)},`).join('\n');
+const licenceLines = licence.split('\n').map((l) => (l ? ` * ${l}` : ' *'));
 const out =
   `${header.join('\n')}\n` +
-  `/*\n${licence}\n*/\n` +
+  `/*!\n${licenceLines.join('\n')}\n */\n` +
   `export const COMMON_PASSWORDS: ReadonlySet<string> = new Set([\n${body}\n]);\n`;
 
 const target = join(

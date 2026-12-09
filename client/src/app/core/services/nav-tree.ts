@@ -1,6 +1,6 @@
 import type { Signal } from '@angular/core';
 
-/*
+/**
  * The sidenav is a tree of at most three levels: a top link, a page and a tab
  * of that page. The types stop at the third level, so a fourth does not
  * compile. Every node is a route, so a link to a page or to a tab of it opens

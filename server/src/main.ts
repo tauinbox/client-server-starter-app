@@ -46,12 +46,6 @@ async function bootstrap() {
     redisUrl: process.env['REDIS_URL']
   });
 
-  /*
-   Example: getting instances to pass as dependencies into class constructors (when needed)
-   const reflector = app.get(Reflector);
-   const featureService = app.get(FeatureService);
-   */
-
   app.useGlobalPipes(new ApiValidationPipe());
 
   const env = process.env['ENVIRONMENT'];

@@ -54,7 +54,7 @@ async function send(
   return { status: res.status, body: (await res.json()) as ErrorBody };
 }
 
-/*
+/**
  * Every address field on the server carries `@Transform(normalizeEmail)`,
  * `@IsEmail()` and `@MaxLength(255)` with no `@IsOptional()`. Both validators
  * run on every body, so a value that fails both produces two messages. Driving

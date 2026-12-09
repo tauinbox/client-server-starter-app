@@ -87,6 +87,9 @@ const blankLineRules = {
 export default {
   ...es2025Rules,
   ...blankLineRules,
+  // An implementation note is `//`; a JSDoc block documents a declaration
+  // (`npm run check:jsdoc-placement` in server/).
+  '@stylistic/multiline-comment-style': ['error', 'separate-lines'],
   'object-shorthand': ['error', 'always'],
   // Declarations only: the assignment form `({ x } = obj);` reads worse than
   // `x = obj.x`.
