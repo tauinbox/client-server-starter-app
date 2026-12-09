@@ -1,4 +1,4 @@
-import type { DataSource } from 'typeorm';
+import { ADVISORY_LOCK_KEYS, holdAdvisoryLock } from './advisory-lock';
 
 /**
  * The real-PostgreSQL billing suites share one database, and jest runs suites
@@ -8,7 +8,6 @@ import type { DataSource } from 'typeorm';
  * (`lifecycleOwner: 'self'`) subscription or runs the scan holds this lock
  * from its seed to its cleanup; the other e2e suites stay parallel.
  */
-const BILLING_DB_LOCK_KEY = 482_190_001;
 
 /**
  * A suite waits for the others that hold the lock, which run for under 40 s
@@ -17,20 +16,7 @@ const BILLING_DB_LOCK_KEY = 482_190_001;
  */
 export const BILLING_DB_LOCK_TIMEOUT_MS = 180_000;
 
-/**
- * Takes the lock on a connection of its own, which the suite keeps until the
- * returned function releases it. Call the release before `ds.destroy()`.
- */
-export async function holdBillingDbLock(
-  ds: DataSource
-): Promise<() => Promise<void>> {
-  const runner = ds.createQueryRunner();
-
-  await runner.connect();
-  await runner.query('SELECT pg_advisory_lock($1)', [BILLING_DB_LOCK_KEY]);
-
-  return async () => {
-    await runner.query('SELECT pg_advisory_unlock($1)', [BILLING_DB_LOCK_KEY]);
-    await runner.release();
-  };
+/** Takes the lock in the database of the tree, until the release. */
+export function holdBillingDbLock(): Promise<() => Promise<void>> {
+  return holdAdvisoryLock(ADVISORY_LOCK_KEYS.billingDb);
 }

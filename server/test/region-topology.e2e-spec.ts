@@ -198,8 +198,11 @@ runWithRedis('the regions topology (e2e)', () => {
   }, 600000);
 
   afterAll(async () => {
-    await topology?.stop();
-    await release?.();
+    try {
+      await topology?.stop();
+    } finally {
+      await release?.();
+    }
   }, 60000);
 
   afterEach(() => {

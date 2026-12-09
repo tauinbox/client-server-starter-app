@@ -64,7 +64,7 @@ runWithInfra('Plan change vs. concurrent subscription writes (e2e)', () => {
   beforeAll(async () => {
     ds = await openAdminDataSource('regional');
     settingsDs = await openAdminDataSource('settings');
-    releaseDbLock = await holdBillingDbLock(ds);
+    releaseDbLock = await holdBillingDbLock();
   }, BILLING_DB_LOCK_TIMEOUT_MS);
 
   afterEach(async () => {

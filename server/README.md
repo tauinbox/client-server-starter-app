@@ -3106,11 +3106,19 @@ or unmigrated is reported one time, by name, and not one time for each suite.
 **Billing suites on the real database.** Jest runs the suites in parallel workers on one database.
 `RenewalService.runDueRenewals` charges every due self-managed subscription in the table, thus a
 scan in one suite charged a row that another suite had seeded. Each suite that writes a
-self-managed (`lifecycleOwner: 'self'`) subscription or runs the scan calls `holdBillingDbLock(ds)`
+self-managed (`lifecycleOwner: 'self'`) subscription or runs the scan calls `holdBillingDbLock()`
 from `test/billing-db-lock.ts` in its `beforeAll`, with `BILLING_DB_LOCK_TIMEOUT_MS` as the hook
-timeout, and releases it in `afterAll` before `ds.destroy()`. The lock is a Postgres advisory lock,
-thus those suites run one at a time and each other suite stays parallel. A new suite of that kind
-must take the lock too.
+timeout, and releases it in `afterAll`. The lock is a Postgres advisory lock on an administrator
+connection of its own, thus those suites run one at a time and each other suite stays parallel. A
+new suite of that kind must take the lock too.
+
+**Suites on a container that every work tree shares.** `region-topology.e2e-spec.ts` (the settings
+primary on port 5433) and `redis-full.e2e-spec.ts` (the full Redis on port 6380) each hold a lock
+in the database `postgres` for their whole run (`holdSharedContainerLock` of
+`test/shared-container-lock.ts`), so the same suite started in a second work tree waits. Every
+session advisory lock of the e2e suites goes through `holdAdvisoryLock` of `test/advisory-lock.ts`,
+which keeps the connection out of the pool: the pool closes an idle connection, and its lock, after
+10 s. A new lock takes a new key in `ADVISORY_LOCK_KEYS`.
 
 **Mail settings.** The run resolves `SMTP_HOST`, `SMTP_PORT` and `MAILPIT_URL` in the same way.
 `test/email-delivery.e2e-spec.ts` and `test/region-topology.e2e-spec.ts` run only when `SMTP_HOST` has

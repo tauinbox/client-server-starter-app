@@ -100,7 +100,7 @@ runWithInfra('Plan change vs. the renewal scan across the anchor (e2e)', () => {
   beforeAll(async () => {
     ds = await openAdminDataSource('regional');
     settingsDs = await openAdminDataSource('settings');
-    releaseDbLock = await holdBillingDbLock(ds);
+    releaseDbLock = await holdBillingDbLock();
     const plans = settingsDs.getRepository(Plan);
 
     // A run that stopped before its afterAll left these rows.

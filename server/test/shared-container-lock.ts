@@ -1,5 +1,8 @@
-import { DataSource } from 'typeorm';
-import { adminOptions } from './admin-data-source';
+import {
+  ADVISORY_LOCK_KEYS,
+  type AdvisoryLockKey,
+  holdAdvisoryLock
+} from './advisory-lock';
 
 /**
  * A container of `docker-compose.yml` that every working tree of the
@@ -9,9 +12,9 @@ import { adminOptions } from './admin-data-source';
  */
 export type SharedContainer = 'settings-primary' | 'redis-full';
 
-export const SHARED_CONTAINER_LOCK_KEYS: Record<SharedContainer, number> = {
-  'settings-primary': 482_190_003,
-  'redis-full': 482_190_004
+const SHARED_CONTAINER_LOCK_KEYS: Record<SharedContainer, AdvisoryLockKey> = {
+  'settings-primary': ADVISORY_LOCK_KEYS.settingsPrimary,
+  'redis-full': ADVISORY_LOCK_KEYS.redisFull
 };
 
 /**
@@ -20,39 +23,11 @@ export const SHARED_CONTAINER_LOCK_KEYS: Record<SharedContainer, number> = {
  */
 export const SHARED_LOCK_DATABASE = 'postgres';
 
-/**
- * Takes the lock of `container` on a connection of its own to the database
- * `postgres`, and keeps it until the returned function closes that
- * connection. The query runner keeps the connection out of the pool, which
- * closes an idle connection and its session lock after 10 s. A killed run
- * closes its connection, so Postgres frees the lock.
- */
-export async function holdSharedContainerLock(
+/** Takes the lock of `container` across every tree, until the release. */
+export function holdSharedContainerLock(
   container: SharedContainer
 ): Promise<() => Promise<void>> {
-  const ds = new DataSource({
-    ...adminOptions('regional'),
-    database: SHARED_LOCK_DATABASE,
-    entities: []
+  return holdAdvisoryLock(SHARED_CONTAINER_LOCK_KEYS[container], {
+    database: SHARED_LOCK_DATABASE
   });
-
-  await ds.initialize();
-
-  const runner = ds.createQueryRunner();
-  const release = async () => {
-    await runner.release();
-    await ds.destroy();
-  };
-
-  try {
-    await runner.connect();
-    await runner.query('SELECT pg_advisory_lock($1)', [
-      SHARED_CONTAINER_LOCK_KEYS[container]
-    ]);
-  } catch (error) {
-    await release();
-    throw error;
-  }
-
-  return release;
 }

@@ -139,12 +139,15 @@ runWithRedis('a full Redis under noeviction (real Redis)', () => {
   }, 120000);
 
   afterAll(async () => {
-    await redis.flushall();
-    await redis.config('SET', 'maxmemory', maxmemory);
-    redis.disconnect();
-    await queue.close();
-    await app.close();
-    await release?.();
+    try {
+      await redis.flushall();
+      await redis.config('SET', 'maxmemory', maxmemory);
+      redis.disconnect();
+      await queue.close();
+      await app.close();
+    } finally {
+      await release?.();
+    }
   });
 
   it('refuses writes once full', () => {
