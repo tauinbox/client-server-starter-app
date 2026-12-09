@@ -159,6 +159,8 @@ export class FeatureFlagPreviewComponent implements OnInit, OnDestroy {
   }
 
   run(): void {
+    if (this.loading()) return;
+
     const ctx = this.useRawJson()
       ? (this.#parseJsonObject(this.rawJson()) as PreviewFlagContext | null)
       : this.#buildStructuredContext();

@@ -8,7 +8,8 @@ import {
 } from '@angular/common/http/testing';
 import { REGION_CONFIG_API_V1 } from '@core/services/region-config.service';
 import { ActivatedRoute } from '@angular/router';
-import { of, throwError } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
+import { submit as submitForm } from '@angular/forms/signals';
 import { HttpErrorResponse } from '@angular/common/http';
 import { provideNoopMaterialAnimations } from '../../../../../test-utils/material-animations';
 import { TranslocoTestingModuleWithLangs } from '../../../../../test-utils/transloco-testing';
@@ -259,7 +260,7 @@ describe('LoginComponent', () => {
         email: 'test@example.com',
         password: 'Password1'
       });
-      component.onSubmit();
+      await submitForm(component.loginForm);
       await fixture.whenStable();
       fixture.detectChanges();
     }
@@ -492,9 +493,9 @@ describe('LoginComponent', () => {
     });
   });
 
-  describe('onSubmit', () => {
-    it('should not call login when form is invalid', () => {
-      component.onSubmit();
+  describe('submit', () => {
+    it('should not call login when form is invalid', async () => {
+      await submitForm(component.loginForm);
       expect(authServiceMock.login).not.toHaveBeenCalled();
     });
 
@@ -508,7 +509,7 @@ describe('LoginComponent', () => {
       });
       await fixture.whenStable();
 
-      component.onSubmit();
+      await submitForm(component.loginForm);
 
       expect(authServiceMock.login).toHaveBeenCalledWith({
         email: 'test@example.com',
@@ -516,9 +517,8 @@ describe('LoginComponent', () => {
       });
     });
 
-    it('should set loading to true during login', async () => {
-      authServiceMock.login.mockReturnValue(of(mockAuthResponse));
-      vi.spyOn(router, 'navigateByUrl');
+    it('sends one login request when the form is submitted again while it runs', async () => {
+      authServiceMock.login.mockReturnValue(NEVER);
 
       component.loginModel.set({
         email: 'test@example.com',
@@ -526,10 +526,32 @@ describe('LoginComponent', () => {
       });
       await fixture.whenStable();
 
-      component.onSubmit();
+      const formEl: HTMLFormElement =
+        fixture.nativeElement.querySelector('form');
 
-      // After success, loading is set back to false
-      expect(component['loading']()).toBe(false);
+      formEl.dispatchEvent(new Event('submit', { cancelable: true }));
+      formEl.dispatchEvent(new Event('submit', { cancelable: true }));
+
+      expect(authServiceMock.login).toHaveBeenCalledTimes(1);
+      expect(component.loginForm().submitting()).toBe(true);
+    });
+
+    it('keeps the form submitting until the next page opens', async () => {
+      authServiceMock.login.mockReturnValue(of(mockAuthResponse));
+      vi.spyOn(router, 'navigateByUrl').mockReturnValue(
+        Promise.withResolvers<boolean>().promise
+      );
+
+      component.loginModel.set({
+        email: 'test@example.com',
+        password: 'password123'
+      });
+      await fixture.whenStable();
+
+      void submitForm(component.loginForm);
+      await fixture.whenStable();
+
+      expect(component.loginForm().submitting()).toBe(true);
     });
 
     it('should navigate to returnUrl on success', async () => {
@@ -541,7 +563,7 @@ describe('LoginComponent', () => {
         password: 'password123'
       });
       await fixture.whenStable();
-      component.onSubmit();
+      await submitForm(component.loginForm);
 
       expect(router.navigateByUrl).toHaveBeenCalledWith('/');
     });
@@ -579,7 +601,7 @@ describe('LoginComponent', () => {
         password: 'password123'
       });
       await newFixture.whenStable();
-      newComponent.onSubmit();
+      await submitForm(newComponent.loginForm);
 
       return newRouter;
     };
@@ -623,12 +645,12 @@ describe('LoginComponent', () => {
         password: 'wrongpassword'
       });
       await fixture.whenStable();
-      component.onSubmit();
+      await submitForm(component.loginForm);
 
       expect(component['error']()).toBe(
         'Login failed. Please check your credentials.'
       );
-      expect(component['loading']()).toBe(false);
+      expect(component.loginForm().submitting()).toBe(false);
     });
 
     it('should translate error from errorKey on login failure', async () => {
@@ -647,10 +669,10 @@ describe('LoginComponent', () => {
         password: 'wrongpassword'
       });
       await fixture.whenStable();
-      component.onSubmit();
+      await submitForm(component.loginForm);
 
       expect(component['error']()).toBe('Invalid credentials');
-      expect(component['loading']()).toBe(false);
+      expect(component.loginForm().submitting()).toBe(false);
     });
 
     it('detects an unverified email from the shared errorKey alone', async () => {
@@ -669,7 +691,7 @@ describe('LoginComponent', () => {
         password: 'password123'
       });
       await fixture.whenStable();
-      component.onSubmit();
+      await submitForm(component.loginForm);
 
       expect(component['emailNotVerified']()).toBe(true);
       expect(component['error']()).toBe(
@@ -690,7 +712,7 @@ describe('LoginComponent', () => {
         password: 'password123'
       });
       await fixture.whenStable();
-      component.onSubmit();
+      await submitForm(component.loginForm);
 
       expect(component['error']()).toBe(
         'Login failed. Please check your credentials.'
@@ -710,7 +732,7 @@ describe('LoginComponent', () => {
       );
       // Faked only from here: whenStable() above needs the real scheduler.
       vi.useFakeTimers();
-      component.onSubmit();
+      await submitForm(component.loginForm);
       // The zoneless scheduler renders from a zero-delay timer; let it run so
       // that only a countdown timer stays in the count.
       await vi.advanceTimersByTimeAsync(0);

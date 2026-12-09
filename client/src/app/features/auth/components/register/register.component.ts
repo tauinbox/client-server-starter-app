@@ -15,6 +15,7 @@ import {
 import {
   email as emailValidator,
   form,
+  FormRoot,
   maxLength,
   minLength,
   required
@@ -27,8 +28,8 @@ import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
 import type { HttpErrorResponse } from '@angular/common/http';
 import { AppRouteSegmentEnum } from '../../../../app.route-segment.enum';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { map, switchMap } from 'rxjs';
+import { concatMap, map, switchMap } from 'rxjs';
+import { submitRequest } from '@shared/utils/submit-request.utils';
 import { SignInRegionService } from '../../services/sign-in-region.service';
 import { PasswordToggleComponent } from '@shared/components/password-toggle/password-toggle.component';
 import { PasswordStrengthComponent } from '@shared/components/password-strength/password-strength.component';
@@ -65,6 +66,7 @@ type RegisterData = {
     MatProgressSpinner,
     MatCardActions,
     RouterLink,
+    FormRoot,
     NxsFormFieldComponent,
     PasswordToggleComponent,
     PasswordStrengthComponent,
@@ -85,7 +87,6 @@ export class RegisterComponent {
   readonly #regionConfig = inject(RegionConfigService);
   readonly #signInRegion = inject(SignInRegionService);
 
-  protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly captchaRequired = signal(false);
   protected readonly captchaToken = signal<string | null>(null);
@@ -102,21 +103,25 @@ export class RegisterComponent {
     residenceCountry: presetResidenceCountry(navigator.languages)
   });
 
-  readonly registerForm = form(this.registerModel, (path) => {
-    required(path.residenceCountry, {
-      message: 'auth.register.residenceCountryRequired'
-    });
-    required(path.email, { message: 'auth.register.emailRequired' });
-    emailValidator(path.email, { message: 'auth.register.emailInvalid' });
-    requiredNotBlank(path.name, { message: 'auth.register.nameRequired' });
-    required(path.password, { message: 'auth.register.passwordRequired' });
-    minLength(path.password, MIN_PASSWORD_LENGTH, {
-      message: 'auth.register.passwordMinLength'
-    });
-    maxLength(path.password, MAX_PASSWORD_LENGTH, {
-      message: 'auth.register.passwordMaxLength'
-    });
-  });
+  readonly registerForm = form(
+    this.registerModel,
+    (path) => {
+      required(path.residenceCountry, {
+        message: 'auth.register.residenceCountryRequired'
+      });
+      required(path.email, { message: 'auth.register.emailRequired' });
+      emailValidator(path.email, { message: 'auth.register.emailInvalid' });
+      requiredNotBlank(path.name, { message: 'auth.register.nameRequired' });
+      required(path.password, { message: 'auth.register.passwordRequired' });
+      minLength(path.password, MIN_PASSWORD_LENGTH, {
+        message: 'auth.register.passwordMinLength'
+      });
+      maxLength(path.password, MAX_PASSWORD_LENGTH, {
+        message: 'auth.register.passwordMaxLength'
+      });
+    },
+    { submission: { action: () => this.#register() } }
+  );
 
   protected onCaptchaToken(token: string | null): void {
     this.captchaToken.set(token);
@@ -127,24 +132,23 @@ export class RegisterComponent {
   }
 
   protected canSubmit(): boolean {
-    if (this.registerForm().invalid() || this.loading()) return false;
+    if (this.registerForm().invalid()) return false;
 
     if (this.captchaRequired() && !this.captchaToken()) return false;
 
     return true;
   }
 
-  onSubmit(): void {
+  #register(): Promise<undefined> {
     const { residenceCountry, ...fields } = this.registerModel();
 
-    if (!this.canSubmit() || !residenceCountry) return;
+    if (!this.canSubmit() || !residenceCountry)
+      return Promise.resolve(undefined);
 
-    this.loading.set(true);
     this.error.set(null);
 
-    this.#regionConfig
-      .registrationRegion(residenceCountry)
-      .pipe(
+    return submitRequest(
+      this.#regionConfig.registrationRegion(residenceCountry).pipe(
         switchMap((region) => {
           // A token is good only for the pool that asked for it. A country of
           // another region drops it, and that pool asks again if it must.
@@ -161,20 +165,19 @@ export class RegisterComponent {
             )
             .pipe(map(() => region));
         }),
-        takeUntilDestroyed(this.#destroyRef)
-      )
-      .subscribe({
-        next: (region) => {
+        concatMap((region) => {
           // The sign-in after the verification goes to the pool that holds
           // the new account.
           this.#signInRegion.remember(region);
-          this.loading.set(false);
-          void this.#router.navigate([`/${AppRouteSegmentEnum.Login}`], {
+
+          return this.#router.navigate([`/${AppRouteSegmentEnum.Login}`], {
             queryParams: { registered: 'pending-verification' }
           });
-        },
+        })
+      ),
+      this.#destroyRef,
+      {
         error: (err: HttpErrorResponse) => {
-          this.loading.set(false);
           const errorKey = err.error?.errorKey as string | undefined;
 
           if (
@@ -202,6 +205,7 @@ export class RegisterComponent {
             );
           }
         }
-      });
+      }
+    );
   }
 }

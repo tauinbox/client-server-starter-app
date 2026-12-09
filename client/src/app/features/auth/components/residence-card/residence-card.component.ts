@@ -11,7 +11,9 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import type { HttpErrorResponse } from '@angular/common/http';
-import { form, required } from '@angular/forms/signals';
+import { form, required, submit } from '@angular/forms/signals';
+import { finalize, type Observable, type Observer } from 'rxjs';
+import { submitRequest } from '@shared/utils/submit-request.utils';
 import {
   MatCard,
   MatCardContent,
@@ -102,18 +104,28 @@ export class ResidenceCardComponent {
   });
 
   protected readonly editing = signal(false);
-  protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
 
   readonly countryModel = signal<{ residenceCountry: CountryCode | '' }>({
     residenceCountry: ''
   });
 
-  readonly countryForm = form(this.countryModel, (path) => {
-    required(path.residenceCountry, {
-      message: 'auth.register.residenceCountryRequired'
-    });
-  });
+  readonly countryForm = form(
+    this.countryModel,
+    (path) => {
+      required(path.residenceCountry, {
+        message: 'auth.register.residenceCountryRequired'
+      });
+    },
+    { submission: { action: () => this.#save() } }
+  );
+
+  /** The change that a provider round trip confirmed, sent on return. */
+  readonly #resuming = signal(false);
+
+  protected readonly busy = computed(
+    () => this.countryForm().submitting() || this.#resuming()
+  );
 
   readonly #stepUpFactor = computed(() => stepUpFactorOf(this.user()));
 
@@ -140,7 +152,6 @@ export class ResidenceCardComponent {
 
   protected readonly saveBlocked = computed(
     () =>
-      this.busy() ||
       this.countryForm().invalid() ||
       (this.factor() !== 'provider' && this.#stepUp.invalid())
   );
@@ -155,7 +166,13 @@ export class ResidenceCardComponent {
       if (!country || this.#resumed) return;
 
       this.#resumed = true;
-      this.#change(country, {});
+      this.#resuming.set(true);
+      this.#change(country, {})
+        .pipe(
+          takeUntilDestroyed(this.#destroyRef),
+          finalize(() => this.#resuming.set(false))
+        )
+        .subscribe(this.#changeObserver);
     });
   }
 
@@ -177,7 +194,7 @@ export class ResidenceCardComponent {
   save(): void {
     const { residenceCountry } = this.countryModel();
 
-    if (this.saveBlocked() || !residenceCountry) return;
+    if (this.busy() || this.saveBlocked() || !residenceCountry) return;
 
     if (this.factor() === 'provider') {
       this.reauthRequested.emit(residenceCountry);
@@ -185,34 +202,45 @@ export class ResidenceCardComponent {
       return;
     }
 
-    this.#change(residenceCountry, this.#stepUp.request());
+    void submit(this.countryForm);
   }
 
-  #change(country: CountryCode, factors: StepUpFactorsRequest): void {
-    this.busy.set(true);
+  #save(): Promise<undefined> {
+    const { residenceCountry } = this.countryModel();
+
+    if (!residenceCountry) return Promise.resolve(undefined);
+
+    return submitRequest(
+      this.#change(residenceCountry, this.#stepUp.request()),
+      this.#destroyRef,
+      this.#changeObserver
+    );
+  }
+
+  #change(
+    country: CountryCode,
+    factors: StepUpFactorsRequest
+  ): Observable<UserResponse> {
     this.error.set(null);
 
-    this.#authService
-      .changeResidence(country, factors)
-      .pipe(takeUntilDestroyed(this.#destroyRef))
-      .subscribe({
-        next: (user) => {
-          this.busy.set(false);
-          this.cancel();
-          this.userUpdated.emit(user);
-          this.#notify.success('auth.residenceCard.successChanged');
-        },
-        error: (err: HttpErrorResponse) => {
-          this.busy.set(false);
-          this.editing.set(true);
-          this.error.set(
-            parseHttpErrorMessage(
-              err,
-              this.#transloco,
-              'auth.residenceCard.errorChangeFailed'
-            )
-          );
-        }
-      });
+    return this.#authService.changeResidence(country, factors);
   }
+
+  readonly #changeObserver: Partial<Observer<UserResponse>> = {
+    next: (user) => {
+      this.cancel();
+      this.userUpdated.emit(user);
+      this.#notify.success('auth.residenceCard.successChanged');
+    },
+    error: (err: HttpErrorResponse) => {
+      this.editing.set(true);
+      this.error.set(
+        parseHttpErrorMessage(
+          err,
+          this.#transloco,
+          'auth.residenceCard.errorChangeFailed'
+        )
+      );
+    }
+  };
 }

@@ -21,7 +21,16 @@ import { MatIcon } from '@angular/material/icon';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { HttpErrorResponse } from '@angular/common/http';
+import {
+  concatMap,
+  finalize,
+  map,
+  NEVER,
+  type Observable,
+  type Observer
+} from 'rxjs';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
+import { submitRequest } from '@shared/utils/submit-request.utils';
 import { OAUTH_PROVIDER_FLAGS, STEP_UP_OPERATION } from '@app/shared/constants';
 import { NxsFormFieldComponent } from '@shared/forms/nxs-form-field/nxs-form-field.component';
 import { PasswordToggleComponent } from '@shared/components/password-toggle/password-toggle.component';
@@ -141,8 +150,11 @@ export class LinkedProvidersComponent {
   readonly codeModel = this.#stepUp.codeModel;
   readonly codeForm = this.#stepUp.codeForm;
 
-  protected readonly stepUpBlocked = computed(
-    () => this.#stepUp.invalid() || this.busy()
+  protected readonly stepUpBlocked = this.#stepUp.invalid;
+
+  /** A request of the card, or of the page for the card, is out. */
+  protected readonly working = computed(
+    () => this.busy() || this.#stepUp.submitting()
   );
 
   /** A resumed round trip sends one request, however often the input emits. */
@@ -159,11 +171,18 @@ export class LinkedProvidersComponent {
       // The proof the trip earned is in place, so a link can start at the
       // provider the user picked before leaving, and an unlink needs no second
       // trip.
-      if (change.operation === STEP_UP_OPERATION.OAUTH_LINK) {
-        this.#startLink(change.provider);
-      } else {
-        this.#unlink(change.provider);
-      }
+      const request$ =
+        change.operation === STEP_UP_OPERATION.OAUTH_LINK
+          ? this.#startLink(change.provider)
+          : this.#unlink(change.provider);
+
+      this.busy.set(true);
+      request$
+        .pipe(
+          takeUntilDestroyed(this.#destroyRef),
+          finalize(() => this.busy.set(false))
+        )
+        .subscribe(this.#observer(change.operation));
     });
   }
 
@@ -224,15 +243,22 @@ export class LinkedProvidersComponent {
   protected confirmStepUp(): void {
     const prompt = this.stepUpPrompt();
 
-    if (!prompt || this.stepUpBlocked()) return;
+    if (!prompt || this.busy()) return;
 
-    if (prompt.mode === 'link') {
-      this.#startLink(prompt.provider, this.#stepUp.request());
+    void this.#stepUp.submit(() => {
+      const stepUp = this.#stepUp.request();
+      const isLink = prompt.mode === 'link';
 
-      return;
-    }
-
-    this.#unlink(prompt.provider, this.#stepUp.request());
+      return submitRequest(
+        isLink
+          ? this.#startLink(prompt.provider, stepUp)
+          : this.#unlink(prompt.provider, stepUp),
+        this.#destroyRef,
+        this.#observer(
+          isLink ? STEP_UP_OPERATION.OAUTH_LINK : STEP_UP_OPERATION.OAUTH_UNLINK
+        )
+      );
+    });
   }
 
   protected cancelStepUp(): void {
@@ -249,42 +275,50 @@ export class LinkedProvidersComponent {
     this.#stepUp.reset();
   }
 
-  #startLink(provider: OAuthProvider, stepUp?: StepUpFactorsRequest): void {
-    this.busy.set(true);
-    this.#authService
-      .initOAuthLink(stepUp)
-      .pipe(takeUntilDestroyed(this.#destroyRef))
-      .subscribe({
-        next: () => {
-          this.#closeStepUpPrompt();
-          this.#authService.startOAuth(provider, { returnUrl: '/profile' });
-        },
-        error: (err: HttpErrorResponse) => {
-          this.busy.set(false);
-          this.#notify.error(err, 'auth.profile.errorInitiateLinkFailed');
-        }
-      });
+  /** It never completes: the page leaves for the provider. */
+  #startLink(
+    provider: OAuthProvider,
+    stepUp?: StepUpFactorsRequest
+  ): Observable<never> {
+    return this.#authService.initOAuthLink(stepUp).pipe(
+      concatMap(() => {
+        this.#closeStepUpPrompt();
+        this.#authService.startOAuth(provider, { returnUrl: '/profile' });
+
+        return NEVER;
+      })
+    );
   }
 
-  #unlink(provider: OAuthProvider, stepUp?: StepUpFactorsRequest): void {
-    this.busy.set(true);
-    this.#authService
-      .unlinkOAuthAccount(provider, stepUp)
-      .pipe(takeUntilDestroyed(this.#destroyRef))
-      .subscribe({
-        next: () => {
-          this.busy.set(false);
-          this.#closeStepUpPrompt();
-          this.unlinked.emit(provider);
-          this.#notify.success('auth.profile.oauthDisconnected', {
-            provider: this.#providerLabel(provider)
-          });
-        },
-        error: (err: HttpErrorResponse) => {
-          this.busy.set(false);
-          this.#notify.error(err, 'auth.profile.errorDisconnectFailed');
-        }
-      });
+  #unlink(
+    provider: OAuthProvider,
+    stepUp?: StepUpFactorsRequest
+  ): Observable<OAuthProvider> {
+    return this.#authService.unlinkOAuthAccount(provider, stepUp).pipe(
+      map(() => {
+        this.#closeStepUpPrompt();
+        this.unlinked.emit(provider);
+        this.#notify.success('auth.profile.oauthDisconnected', {
+          provider: this.#providerLabel(provider)
+        });
+
+        return provider;
+      })
+    );
+  }
+
+  #observer(
+    operation: ProviderChange['operation']
+  ): Partial<Observer<unknown>> {
+    return {
+      error: (err: HttpErrorResponse) =>
+        this.#notify.error(
+          err,
+          operation === STEP_UP_OPERATION.OAUTH_LINK
+            ? 'auth.profile.errorInitiateLinkFailed'
+            : 'auth.profile.errorDisconnectFailed'
+        )
+    };
   }
 
   #providerLabel(provider: OAuthProvider): string {

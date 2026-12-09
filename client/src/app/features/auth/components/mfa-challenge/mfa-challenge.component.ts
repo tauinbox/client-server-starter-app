@@ -7,11 +7,11 @@ import {
   output,
   signal
 } from '@angular/core';
-import { form, required } from '@angular/forms/signals';
+import { form, FormRoot, required } from '@angular/forms/signals';
 import { MatButton } from '@angular/material/button';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import type { HttpErrorResponse } from '@angular/common/http';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { submitRequest } from '@shared/utils/submit-request.utils';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { NxsFormFieldComponent } from '@shared/forms/nxs-form-field/nxs-form-field.component';
 import { parseHttpErrorMessage } from '@shared/utils/http-error.utils';
@@ -31,6 +31,7 @@ import type { MfaRequiredResponse } from '../../models/auth.types';
 @Component({
   selector: 'nxs-mfa-challenge',
   imports: [
+    FormRoot,
     NxsFormFieldComponent,
     MatButton,
     MatProgressSpinner,
@@ -59,19 +60,19 @@ export class MfaChallengeComponent {
    */
   readonly expired = output<string>();
 
-  protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly usingRecoveryCode = signal(false);
 
   readonly codeModel = signal<{ code: string }>({ code: '' });
-  readonly codeForm = form(this.codeModel, (path) => {
-    required(path.code, { message: 'auth.login.mfaCodeRequired' });
-  });
+  readonly codeForm = form(
+    this.codeModel,
+    (path) => {
+      required(path.code, { message: 'auth.login.mfaCodeRequired' });
+    },
+    { submission: { action: () => this.#verify() } }
+  );
 
-  onSubmit(): void {
-    if (this.codeForm().invalid()) return;
-
-    this.loading.set(true);
+  #verify(): Promise<undefined> {
     this.error.set(null);
 
     const { mfaToken } = this.challenge();
@@ -80,15 +81,9 @@ export class MfaChallengeComponent {
       ? this.#authService.verifyMfaRecoveryCode(mfaToken, code)
       : this.#authService.verifyMfa(mfaToken, code);
 
-    request$.pipe(takeUntilDestroyed(this.#destroyRef)).subscribe({
-      next: () => {
-        this.loading.set(false);
-        this.verified.emit();
-      },
-      error: (err: HttpErrorResponse) => {
-        this.loading.set(false);
-        this.#handleError(err);
-      }
+    return submitRequest(request$, this.#destroyRef, {
+      next: () => this.verified.emit(),
+      error: (err: HttpErrorResponse) => this.#handleError(err)
     });
   }
 

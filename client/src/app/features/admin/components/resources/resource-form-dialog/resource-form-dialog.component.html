@@ -75,10 +75,11 @@
   </mat-dialog-content>
 
   <mat-dialog-actions align="end">
+    @let saving = resourceForm().submitting();
     <button
       matButton="text"
       type="button"
-      [disabled]="isLoading()"
+      [disabled]="saving"
       (click)="cancel()"
     >
       {{ t('common.cancel') }}
@@ -86,17 +87,14 @@
     <button
       matButton="filled"
       type="button"
-      [disabled]="resourceForm().invalid() || !isDirty || isLoading()"
+      [disabled]="!saving && (resourceForm().invalid() || !isDirty)"
+      [showProgress]="saving"
+      [attr.aria-label]="saving ? t('common.save') : null"
+      [attr.aria-busy]="saving"
       (click)="submit()"
     >
-      @if (isLoading()) {
-        <span class="app-btn-loading">
-          <mat-spinner [attr.aria-label]="t('common.loading')" diameter="18" />
-          {{ t('common.save') }}
-        </span>
-      } @else {
-        {{ t('common.save') }}
-      }
+      <mat-spinner progressIndicator aria-hidden="true" diameter="18" />
+      {{ t('common.save') }}
     </button>
   </mat-dialog-actions>
 </ng-container>

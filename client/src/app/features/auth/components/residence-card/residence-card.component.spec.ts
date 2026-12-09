@@ -1,7 +1,7 @@
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
-import { of, throwError } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
 import { ErrorKeys } from '@app/shared/constants';
 import type { UserResponse } from '@app/shared/types';
 import { NotifyService } from '@core/services/notify.service';
@@ -125,6 +125,23 @@ describe('ResidenceCardComponent', () => {
     expect(notifyMock.success).toHaveBeenCalledWith(
       'auth.residenceCard.successChanged'
     );
+  });
+
+  it('sends one change when Save is pressed again while it runs', async () => {
+    await setUp({});
+    authServiceMock.changeResidence.mockReturnValue(NEVER);
+    await chooseAndSave('FR', () =>
+      component.passwordModel.set({ currentPassword: 'Lantern-Orchard-47' })
+    );
+    await fixture.whenStable();
+    const save = button('Save');
+
+    save?.click();
+    await fixture.whenStable();
+
+    expect(authServiceMock.changeResidence).toHaveBeenCalledTimes(1);
+    expect(save?.disabled).toBe(false);
+    expect(save?.getAttribute('aria-busy')).toBe('true');
   });
 
   it('sends a code for an account with no password and an authenticator', async () => {

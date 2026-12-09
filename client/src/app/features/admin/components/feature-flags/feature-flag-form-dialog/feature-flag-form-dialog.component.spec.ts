@@ -411,16 +411,24 @@ describe('FeatureFlagFormDialogComponent', () => {
     cmp.model.set({ key: 'new-dashboard', description: '' });
     cmp.submit();
     cmp.submit();
-    fixture.detectChanges();
+    await fixture.whenStable();
 
     expect(createSpy).toHaveBeenCalledTimes(1);
-    const buttons = (fixture.nativeElement as HTMLElement).querySelectorAll(
-      'mat-dialog-actions button'
+    const host = fixture.nativeElement as HTMLElement;
+    const cancel = host.querySelector<HTMLButtonElement>(
+      'mat-dialog-actions button[matButton="text"]'
+    );
+    const save = host.querySelector<HTMLButtonElement>(
+      'mat-dialog-actions button[matButton="filled"]'
     );
 
-    expect(Array.from(buttons).every((b) => b.hasAttribute('disabled'))).toBe(
-      true
-    );
+    expect(cancel?.disabled).toBe(true);
+    // The busy button keeps its focus and shows the Material progress state.
+    expect(save?.disabled).toBe(false);
+    expect(save?.getAttribute('aria-busy')).toBe('true');
+    expect(
+      save?.classList.contains('mat-mdc-button-progress-indicator-shown')
+    ).toBe(true);
   });
 
   it.each(BILLING_PROVIDER_FLAGS.map((p) => p.enabledFlagKey))(

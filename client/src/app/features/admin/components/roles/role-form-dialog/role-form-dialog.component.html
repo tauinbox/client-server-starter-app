@@ -29,34 +29,29 @@
   </mat-dialog-content>
 
   <mat-dialog-actions align="end">
+    @let saving = roleForm().submitting();
     <button
       matButton="text"
       type="button"
-      [disabled]="isLoading()"
+      [disabled]="saving"
       (click)="cancel()"
     >
       {{ t('common.cancel') }}
     </button>
     @if (!isSystemRole) {
+      @let submitLabel =
+        isEdit ? t('common.save') : t('admin.roleForm.createButton');
       <button
         matButton="filled"
         type="button"
-        [disabled]="roleForm().invalid() || !formChanged || isLoading()"
+        [disabled]="!saving && (roleForm().invalid() || !formChanged)"
+        [showProgress]="saving"
+        [attr.aria-label]="saving ? submitLabel : null"
+        [attr.aria-busy]="saving"
         (click)="submit()"
       >
-        @let submitLabel =
-          isEdit ? t('common.save') : t('admin.roleForm.createButton');
-        @if (isLoading()) {
-          <span class="app-btn-loading">
-            <mat-spinner
-              [attr.aria-label]="t('common.loading')"
-              diameter="18"
-            />
-            {{ submitLabel }}
-          </span>
-        } @else {
-          {{ submitLabel }}
-        }
+        <mat-spinner progressIndicator aria-hidden="true" diameter="18" />
+        {{ submitLabel }}
       </button>
     }
   </mat-dialog-actions>

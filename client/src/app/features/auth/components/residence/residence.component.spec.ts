@@ -12,6 +12,7 @@ import {
   Router
 } from '@angular/router';
 import { of, throwError } from 'rxjs';
+import { submit as submitForm } from '@angular/forms/signals';
 import { ErrorKeys } from '@app/shared/constants';
 import { provideNoopMaterialAnimations } from '../../../../../test-utils/material-animations';
 import { TranslocoTestingModuleWithLangs } from '../../../../../test-utils/transloco-testing';
@@ -76,9 +77,23 @@ describe('ResidenceComponent', () => {
   async function submit(country: 'DE' | 'RU' | ''): Promise<void> {
     component.residenceModel.set({ residenceCountry: country });
     await fixture.whenStable();
-    component.onSubmit();
+    await submitForm(component.residenceForm);
     fixture.detectChanges();
   }
+
+  it('keeps the form submitting until the next page opens', async () => {
+    await setUp('/billing');
+    authServiceMock.declareResidence.mockReturnValue(of({}));
+    navigateByUrl.mockReturnValue(new Promise<boolean>(() => undefined));
+    component.residenceModel.set({ residenceCountry: 'DE' });
+    await fixture.whenStable();
+
+    void submitForm(component.residenceForm);
+    await fixture.whenStable();
+
+    expect(navigateByUrl).toHaveBeenCalled();
+    expect(component.residenceForm().submitting()).toBe(true);
+  });
 
   it('sends nothing until a country is chosen', async () => {
     await setUp('/billing');
@@ -117,7 +132,7 @@ describe('ResidenceComponent', () => {
     expect(component['error']()).toBe(
       'Accounts for this country are not available yet.'
     );
-    expect(component['loading']()).toBe(false);
+    expect(component.residenceForm().submitting()).toBe(false);
     expect(navigateByUrl).not.toHaveBeenCalled();
   });
 

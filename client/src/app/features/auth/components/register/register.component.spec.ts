@@ -8,6 +8,7 @@ import {
 } from '@angular/common/http/testing';
 import { of, throwError } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
+import { submit as submitForm } from '@angular/forms/signals';
 import { provideNoopMaterialAnimations } from '../../../../../test-utils/material-animations';
 import { TranslocoTestingModuleWithLangs } from '../../../../../test-utils/transloco-testing';
 import {
@@ -58,6 +59,8 @@ describe('RegisterComponent', () => {
   });
 
   afterEach(() => httpTesting.verify());
+
+  const send = (): Promise<boolean> => submitForm(component.registerForm);
 
   /** Answers the registry read that a country of a non-home region makes first. */
   function flushPublicRegions(publicRegions: DataRegion[]): void {
@@ -249,7 +252,7 @@ describe('RegisterComponent', () => {
     });
   });
 
-  describe('onSubmit', () => {
+  describe('submit', () => {
     const validForm = {
       email: 'test@example.com',
       name: 'Test User',
@@ -257,8 +260,8 @@ describe('RegisterComponent', () => {
       residenceCountry: 'DE' as const
     };
 
-    it('should not call register when form is invalid', () => {
-      component.onSubmit();
+    it('should not call register when form is invalid', async () => {
+      await send();
       expect(authServiceMock.register).not.toHaveBeenCalled();
     });
 
@@ -268,7 +271,7 @@ describe('RegisterComponent', () => {
 
       component.registerModel.set(validForm);
       await fixture.whenStable();
-      component.onSubmit();
+      await send();
 
       expect(authServiceMock.register).toHaveBeenCalledWith(validForm, {
         captchaToken: null,
@@ -282,7 +285,7 @@ describe('RegisterComponent', () => {
 
       component.registerModel.set({ ...validForm, residenceCountry: 'RU' });
       await fixture.whenStable();
-      component.onSubmit();
+      void send();
       flushPublicRegions(['intl', 'ru']);
 
       expect(authServiceMock.register).toHaveBeenCalledWith(
@@ -299,7 +302,7 @@ describe('RegisterComponent', () => {
 
       component.registerModel.set({ ...validForm, residenceCountry: 'RU' });
       await fixture.whenStable();
-      component.onSubmit();
+      void send();
       flushPublicRegions(['intl', 'ru']);
 
       expect(localStorage.getItem(SIGN_IN_REGION_KEY)).toBeNull();
@@ -311,12 +314,12 @@ describe('RegisterComponent', () => {
 
       component.registerModel.set(validForm);
       await fixture.whenStable();
-      component.onSubmit();
+      await send();
 
       expect(router.navigate).toHaveBeenCalledWith(['/login'], {
         queryParams: { registered: 'pending-verification' }
       });
-      expect(component['loading']()).toBe(false);
+      expect(component.registerForm().submitting()).toBe(false);
     });
 
     it('should show "email exists" error on a taken address', async () => {
@@ -329,10 +332,10 @@ describe('RegisterComponent', () => {
 
       component.registerModel.set(validForm);
       await fixture.whenStable();
-      component.onSubmit();
+      await send();
 
       expect(component['error']()).toBe('User with this email already exists.');
-      expect(component['loading']()).toBe(false);
+      expect(component.registerForm().submitting()).toBe(false);
     });
 
     it('says a region with no site is not served', async () => {
@@ -351,7 +354,7 @@ describe('RegisterComponent', () => {
 
       component.registerModel.set({ ...validForm, residenceCountry: 'RU' });
       await fixture.whenStable();
-      component.onSubmit();
+      void send();
       flushPublicRegions(['intl']);
 
       expect(authServiceMock.register).toHaveBeenCalledWith(
@@ -379,7 +382,7 @@ describe('RegisterComponent', () => {
 
       component.registerModel.set({ ...validForm, residenceCountry: 'RU' });
       await fixture.whenStable();
-      component.onSubmit();
+      void send();
       flushPublicRegions(['intl']);
 
       expect(component['error']()).toBe(
@@ -397,7 +400,7 @@ describe('RegisterComponent', () => {
 
       component.registerModel.set(validForm);
       await fixture.whenStable();
-      component.onSubmit();
+      await send();
 
       expect(component['error']()).toBe(
         'Registration failed. Please try again.'
@@ -417,7 +420,7 @@ describe('RegisterComponent', () => {
 
       component.registerModel.set(validForm);
       await fixture.whenStable();
-      component.onSubmit();
+      await send();
 
       expect(component['error']()).toBe('Internal server error');
     });
@@ -436,7 +439,7 @@ describe('RegisterComponent', () => {
 
       component.registerModel.set(validForm);
       await fixture.whenStable();
-      component.onSubmit();
+      await send();
 
       expect(component['error']()).toBe(
         'Registration failed. Please try again.'
@@ -453,7 +456,7 @@ describe('RegisterComponent', () => {
 
       component.registerModel.set(validForm);
       await fixture.whenStable();
-      component.onSubmit();
+      await send();
 
       expect(component['error']()).toBe(
         'Registration failed. Please try again.'
@@ -482,7 +485,7 @@ describe('RegisterComponent', () => {
 
       component.registerModel.set(validForm);
       await fixture.whenStable();
-      component.onSubmit();
+      await send();
 
       expect(component['captchaRequired']()).toBe(true);
       expect(component['captchaToken']()).toBeNull();
@@ -508,13 +511,13 @@ describe('RegisterComponent', () => {
 
       component.registerModel.set(validForm);
       await fixture.whenStable();
-      component.onSubmit();
+      await send();
 
       // Simulate widget callback firing
       component['onCaptchaToken']('turnstile-token');
       expect(component['canSubmit']()).toBe(true);
 
-      component.onSubmit();
+      await send();
       expect(authServiceMock.register).toHaveBeenLastCalledWith(validForm, {
         captchaToken: 'turnstile-token',
         region: HOME_DATA_REGION
@@ -538,7 +541,7 @@ describe('RegisterComponent', () => {
 
       component.registerModel.set(validForm);
       await fixture.whenStable();
-      component.onSubmit();
+      await send();
       component['onCaptchaToken']('home-token');
 
       component.registerModel.set({ ...validForm, residenceCountry: 'RU' });
@@ -548,7 +551,7 @@ describe('RegisterComponent', () => {
       httpTesting
         .expectOne(AuthApiEnum.CaptchaConfig)
         .flush({ enabled: false, provider: null, siteKey: null });
-      component.onSubmit();
+      void send();
       httpTesting
         .expectOne(REGION_CONFIG_API_V1)
         .flush({ region: 'intl', publicRegions: ['intl', 'ru'] });
@@ -576,7 +579,7 @@ describe('RegisterComponent', () => {
       await fixture.whenStable();
       component['captchaRequired'].set(true);
       component['captchaToken'].set('stale-token');
-      component.onSubmit();
+      await send();
 
       expect(component['captchaRequired']()).toBe(true);
       expect(component['captchaToken']()).toBeNull();
@@ -598,7 +601,7 @@ describe('RegisterComponent', () => {
 
       component.registerModel.set(validForm);
       await fixture.whenStable();
-      component.onSubmit();
+      await send();
 
       expect(component['error']()).toBe(
         'Please complete the CAPTCHA challenge to continue.'
@@ -623,7 +626,7 @@ describe('RegisterComponent', () => {
 
       component.registerModel.set(validForm);
       await fixture.whenStable();
-      component.onSubmit();
+      await send();
 
       component['onCaptchaToken'](null);
 

@@ -6,13 +6,14 @@ import {
   inject,
   signal
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { HttpErrorResponse } from '@angular/common/http';
 import {
   form,
   maxLength,
-  readonly as readonlyField
+  readonly as readonlyField,
+  submit as submitForm
 } from '@angular/forms/signals';
+import { submitRequest } from '@shared/utils/submit-request.utils';
 import { MatButtonModule } from '@angular/material/button';
 import {
   MatDialogModule,
@@ -64,7 +65,6 @@ export class RoleFormDialogComponent implements OnInit, OnDestroy {
   #cleanupSave: (() => void) | null = null;
 
   protected readonly isEdit = !!this.data.role;
-  protected readonly isLoading = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
 
   readonly roleModel = signal<RoleFormData>({
@@ -72,16 +72,20 @@ export class RoleFormDialogComponent implements OnInit, OnDestroy {
     description: this.data.role?.description ?? ''
   });
 
-  readonly roleForm = form(this.roleModel, (path) => {
-    requiredNotBlank(path.name);
-    maxLength(path.name, 50);
-    maxLength(path.description, 255);
+  readonly roleForm = form(
+    this.roleModel,
+    (path) => {
+      requiredNotBlank(path.name);
+      maxLength(path.name, 50);
+      maxLength(path.description, 255);
 
-    if (this.isSystemRole) {
-      readonlyField(path.name);
-      readonlyField(path.description);
-    }
-  });
+      if (this.isSystemRole) {
+        readonlyField(path.name);
+        readonlyField(path.description);
+      }
+    },
+    { submission: { action: () => this.#save() } }
+  );
 
   protected readonly isSystemRole = this.data.role?.isSystem ?? false;
 
@@ -110,14 +114,12 @@ export class RoleFormDialogComponent implements OnInit, OnDestroy {
   }
 
   submit(): void {
-    if (
-      this.isSystemRole ||
-      this.roleForm().invalid() ||
-      !this.formChanged ||
-      this.isLoading()
-    )
-      return;
+    if (this.isSystemRole || !this.formChanged) return;
 
+    void submitForm(this.roleForm);
+  }
+
+  #save(): Promise<undefined> {
     const { name, description } = this.roleModel();
     const dto = {
       name: name.trim(),
@@ -128,12 +130,11 @@ export class RoleFormDialogComponent implements OnInit, OnDestroy {
       ? this.#rolesStore.updateRole(role.id, dto)
       : this.#rolesStore.createRole(dto);
 
-    this.isLoading.set(true);
     this.errorMessage.set(null);
-    save$.pipe(takeUntilDestroyed(this.#destroyRef)).subscribe({
+
+    return submitRequest(save$, this.#destroyRef, {
       next: (saved) => this.#dialogRef.close(saved),
       error: (err: HttpErrorResponse) => {
-        this.isLoading.set(false);
         this.errorMessage.set(
           parseHttpErrorMessage(
             err,

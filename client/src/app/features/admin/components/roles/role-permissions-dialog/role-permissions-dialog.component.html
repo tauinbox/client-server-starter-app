@@ -381,17 +381,14 @@
       <button
         matButton="filled"
         type="button"
-        [disabled]="!canSave()"
+        [disabled]="!canSave() && !saving()"
+        [showProgress]="saving()"
+        [attr.aria-label]="saving() ? t('common.save') : null"
+        [attr.aria-busy]="saving()"
         (click)="save()"
       >
-        @if (saving()) {
-          <mat-spinner
-            [attr.aria-label]="t('common.loading')"
-            diameter="20"
-          ></mat-spinner>
-        } @else {
-          {{ t('common.save') }}
-        }
+        <mat-spinner progressIndicator aria-hidden="true" diameter="20" />
+        {{ t('common.save') }}
       </button>
     }
   </mat-dialog-actions>

@@ -42,7 +42,7 @@
       } @else {
         <nxs-sign-in-region />
 
-        <form (submit)="$event.preventDefault(); onSubmit()">
+        <form [formRoot]="loginForm">
           <nxs-form-field
             [field]="loginForm.email"
             label="auth.login.email"
@@ -98,47 +98,42 @@
                 <button
                   matButton="text"
                   type="button"
-                  [disabled]="!canResend()"
+                  [disabled]="!canResend() && !resendingVerification()"
+                  [showProgress]="resendingVerification()"
+                  [attr.aria-label]="
+                    resendingVerification() ? t('auth.login.sending') : null
+                  "
+                  [attr.aria-busy]="resendingVerification()"
                   (click)="resendVerification()"
                 >
-                  @if (resendingVerification()) {
-                    <span class="app-btn-loading">
-                      <mat-spinner
-                        [attr.aria-label]="t('common.loading')"
-                        diameter="16"
-                      ></mat-spinner>
-                      {{ t('auth.login.sending') }}
-                    </span>
-                  } @else {
-                    {{ t('auth.login.resendVerificationEmail') }}
-                  }
+                  <mat-spinner
+                    progressIndicator
+                    aria-hidden="true"
+                    diameter="16"
+                  />
+                  {{ t('auth.login.resendVerificationEmail') }}
                 </button>
               }
             </div>
           }
 
           <div class="form-actions">
+            @let loggingIn = loginForm().submitting();
             <button
               matButton="filled"
               type="submit"
               [disabled]="
-                loginForm().invalid() ||
-                loading() ||
-                lockoutSeconds() > 0 ||
-                regionPending()
+                !loggingIn &&
+                (loginForm().invalid() ||
+                  lockoutSeconds() > 0 ||
+                  regionPending())
               "
+              [showProgress]="loggingIn"
+              [attr.aria-label]="loggingIn ? t('auth.login.loggingIn') : null"
+              [attr.aria-busy]="loggingIn"
             >
-              @if (loading()) {
-                <span class="app-btn-loading">
-                  <mat-spinner
-                    [attr.aria-label]="t('common.loading')"
-                    diameter="24"
-                  ></mat-spinner>
-                  {{ t('auth.login.loggingIn') }}
-                </span>
-              } @else {
-                {{ t('auth.login.title') }}
-              }
+              <mat-spinner progressIndicator aria-hidden="true" diameter="24" />
+              {{ t('auth.login.title') }}
             </button>
           </div>
 

@@ -158,26 +158,27 @@
                   }
 
                   <div class="form-actions">
+                    @let saving =
+                      profileForm().submitting() || resumingEmailChange();
                     <button
                       matButton="filled"
                       type="submit"
                       [disabled]="
-                        profileForm().invalid() ||
-                        saving() ||
-                        !profileForm().dirty()
+                        !saving &&
+                        (profileForm().invalid() || !profileForm().dirty())
                       "
+                      [showProgress]="saving"
+                      [attr.aria-label]="
+                        saving ? t('auth.profile.saving') : null
+                      "
+                      [attr.aria-busy]="saving"
                     >
-                      @if (saving()) {
-                        <span class="app-btn-loading">
-                          <mat-spinner
-                            [attr.aria-label]="t('common.loading')"
-                            diameter="24"
-                          ></mat-spinner>
-                          {{ t('auth.profile.saving') }}
-                        </span>
-                      } @else {
-                        {{ t('common.save') }}
-                      }
+                      <mat-spinner
+                        progressIndicator
+                        aria-hidden="true"
+                        diameter="24"
+                      />
+                      {{ t('common.save') }}
                     </button>
                   </div>
                 </form>

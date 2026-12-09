@@ -2,7 +2,7 @@ import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideNoopMaterialAnimations } from '../../../../../test-utils/material-animations';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { of, throwError } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { ErrorKeys } from '@app/shared/constants';
@@ -76,7 +76,7 @@ describe('MfaResetDialogComponent', () => {
   it('asks for the password of the caller and sends only that', () => {
     createComponent('password');
     expect(input('input[autocomplete="current-password"]')).toBeTruthy();
-    expect(component['canSubmit']()).toBe(false);
+    expect(component['invalid']()).toBe(true);
 
     component.passwordModel.set({ currentPassword: 'Admin-Secret-1' });
     component.submit();
@@ -110,11 +110,30 @@ describe('MfaResetDialogComponent', () => {
 
     component.submit();
 
-    expect(component['canSubmit']()).toBe(false);
+    expect(component['invalid']()).toBe(true);
     expect(usersStoreMock.resetMfa).not.toHaveBeenCalled();
   });
 
-  it('stays open and shows the refusal of the server', () => {
+  it('sends one reset when Reset is pressed again while it runs', async () => {
+    usersStoreMock.resetMfa.mockReturnValue(NEVER);
+    createComponent('password');
+    component.passwordModel.set({ currentPassword: 'Admin-Secret-1' });
+    await fixture.whenStable();
+    const resetBtn: HTMLButtonElement = fixture.nativeElement.querySelector(
+      'button.app-btn-danger'
+    );
+
+    resetBtn.click();
+    await fixture.whenStable();
+    resetBtn.click();
+    await fixture.whenStable();
+
+    expect(usersStoreMock.resetMfa).toHaveBeenCalledTimes(1);
+    expect(resetBtn.disabled).toBe(false);
+    expect(resetBtn.getAttribute('aria-busy')).toBe('true');
+  });
+
+  it('stays open and shows the refusal of the server', async () => {
     usersStoreMock.resetMfa.mockReturnValue(
       throwError(
         () =>
@@ -134,6 +153,7 @@ describe('MfaResetDialogComponent', () => {
 
     expect(dialogRefMock.close).not.toHaveBeenCalled();
     expect(component['errorMessage']()).toBeTruthy();
-    expect(component['isLoading']()).toBe(false);
+    await fixture.whenStable();
+    expect(component['resetting']()).toBe(false);
   });
 });

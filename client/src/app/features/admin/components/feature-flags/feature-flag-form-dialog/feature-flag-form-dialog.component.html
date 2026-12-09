@@ -103,30 +103,28 @@
   </mat-dialog-content>
 
   <mat-dialog-actions align="end">
+    @let saving = flagForm().submitting();
     <button
       matButton="text"
       type="button"
-      [disabled]="isLoading()"
+      [disabled]="saving"
       (click)="cancel()"
     >
       {{ t('common.cancel') }}
     </button>
+    @let submitLabel =
+      isEdit ? t('common.save') : t('admin.featureFlagForm.createButton');
     <button
       matButton="filled"
       type="button"
-      [disabled]="flagForm().invalid() || hasRuleErrors() || isLoading()"
+      [disabled]="!saving && (flagForm().invalid() || hasRuleErrors())"
+      [showProgress]="saving"
+      [attr.aria-label]="saving ? submitLabel : null"
+      [attr.aria-busy]="saving"
       (click)="submit()"
     >
-      @let submitLabel =
-        isEdit ? t('common.save') : t('admin.featureFlagForm.createButton');
-      @if (isLoading()) {
-        <span class="app-btn-loading">
-          <mat-spinner [attr.aria-label]="t('common.loading')" diameter="18" />
-          {{ submitLabel }}
-        </span>
-      } @else {
-        {{ submitLabel }}
-      }
+      <mat-spinner progressIndicator aria-hidden="true" diameter="18" />
+      {{ submitLabel }}
     </button>
   </mat-dialog-actions>
 </ng-container>

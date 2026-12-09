@@ -1,7 +1,8 @@
 <ng-container *transloco="let t; scope: 'auth'">
   <p class="intro">{{ t('auth.oauthResidence.intro') }}</p>
 
-  <form (submit)="$event.preventDefault(); onSubmit()">
+  @let creating = residenceForm().submitting();
+  <form [formRoot]="residenceForm">
     <nxs-residence-country-field [field]="residenceForm.residenceCountry" />
 
     @if (error()) {
@@ -11,18 +12,16 @@
     }
 
     <div class="form-actions">
-      <button matButton="filled" type="submit" [disabled]="!canSubmit()">
-        @if (loading()) {
-          <span class="app-btn-loading">
-            <mat-spinner
-              [attr.aria-label]="t('common.loading')"
-              diameter="24"
-            ></mat-spinner>
-            {{ t('auth.oauthResidence.creating') }}
-          </span>
-        } @else {
-          {{ t('auth.oauthResidence.submit') }}
-        }
+      <button
+        matButton="filled"
+        type="submit"
+        [disabled]="!creating && residenceForm().invalid()"
+        [showProgress]="creating"
+        [attr.aria-label]="creating ? t('auth.oauthResidence.creating') : null"
+        [attr.aria-busy]="creating"
+      >
+        <mat-spinner progressIndicator aria-hidden="true" diameter="24" />
+        {{ t('auth.oauthResidence.submit') }}
       </button>
     </div>
 
@@ -30,7 +29,7 @@
       <button
         matButton="text"
         type="button"
-        [disabled]="loading()"
+        [disabled]="creating"
         (click)="cancelled.emit()"
       >
         {{ t('common.cancel') }}

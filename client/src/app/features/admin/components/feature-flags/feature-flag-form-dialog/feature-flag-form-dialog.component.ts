@@ -16,8 +16,10 @@ import {
   minLength,
   pattern,
   readonly,
-  required
+  required,
+  submit as submitForm
 } from '@angular/forms/signals';
+import { submitRequest } from '@shared/utils/submit-request.utils';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckbox } from '@angular/material/checkbox';
 import {
@@ -115,7 +117,6 @@ export class FeatureFlagFormDialogComponent implements OnInit, OnDestroy {
   #cleanupSave: (() => void) | null = null;
 
   protected readonly isEdit = !!this.data.flag;
-  protected readonly isLoading = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
 
   private readonly formErrorEl = viewChild('formError', { read: ElementRef });
@@ -186,14 +187,18 @@ export class FeatureFlagFormDialogComponent implements OnInit, OnDestroy {
     environments: this.environments().map((c) => c.value)
   }));
 
-  readonly flagForm = form(this.model, (path) => {
-    required(path.key);
-    minLength(path.key, FEATURE_FLAG_KEY_MIN_LENGTH);
-    maxLength(path.key, FEATURE_FLAG_KEY_MAX_LENGTH);
-    pattern(path.key, FEATURE_FLAG_KEY_PATTERN);
-    readonly(path.key, () => this.isEdit);
-    maxLength(path.description, FEATURE_FLAG_DESCRIPTION_MAX_LENGTH);
-  });
+  readonly flagForm = form(
+    this.model,
+    (path) => {
+      required(path.key);
+      minLength(path.key, FEATURE_FLAG_KEY_MIN_LENGTH);
+      maxLength(path.key, FEATURE_FLAG_KEY_MAX_LENGTH);
+      pattern(path.key, FEATURE_FLAG_KEY_PATTERN);
+      readonly(path.key, () => this.isEdit);
+      maxLength(path.description, FEATURE_FLAG_DESCRIPTION_MAX_LENGTH);
+    },
+    { submission: { action: () => this.#save() } }
+  );
 
   ngOnInit(): void {
     this.#flagsAdmin
@@ -263,8 +268,16 @@ export class FeatureFlagFormDialogComponent implements OnInit, OnDestroy {
     this.rules.set(next);
   }
 
+  /**
+   * The confirmation opens before the form submits, so the form shows no
+   * progress while the dialog waits for the user.
+   */
   submit(): void {
-    if (this.flagForm().invalid() || this.hasRuleErrors() || this.isLoading())
+    if (
+      this.flagForm().invalid() ||
+      this.hasRuleErrors() ||
+      this.flagForm().submitting()
+    )
       return;
 
     if (this.enabled() && !hasIncludeRule(this.rules())) {
@@ -275,19 +288,19 @@ export class FeatureFlagFormDialogComponent implements OnInit, OnDestroy {
       )
         .pipe(takeUntilDestroyed(this.#destroyRef))
         .subscribe((confirmed) => {
-          if (confirmed) this.#save();
+          if (confirmed) void submitForm(this.flagForm);
         });
 
       return;
     }
 
-    this.#save();
+    void submitForm(this.flagForm);
   }
 
   // `key` goes to create only, because the server rejects a key on update.
   // `rules` is sent only when the rule set changed, so an unchanged set is not
   // rewritten.
-  #save(): void {
+  #save(): Promise<undefined> {
     const formData = this.model();
     const flag: UpdateFeatureFlag = {
       description: formData.description.trim() || null,
@@ -308,12 +321,11 @@ export class FeatureFlagFormDialogComponent implements OnInit, OnDestroy {
       ? this.#store.updateFlag(existing.id, flag, existing.version)
       : this.#store.createFlag({ key: formData.key.trim(), ...flag });
 
-    this.isLoading.set(true);
     this.errorMessage.set(null);
-    save$.pipe(takeUntilDestroyed(this.#destroyRef)).subscribe({
+
+    return submitRequest(save$, this.#destroyRef, {
       next: (saved) => this.#dialogRef.close(saved),
       error: (err: HttpErrorResponse) => {
-        this.isLoading.set(false);
         this.errorMessage.set(
           parseHttpErrorMessage(
             err,

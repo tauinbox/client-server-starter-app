@@ -114,7 +114,7 @@
                 [value]="selectedRoleIds()"
                 multiple
                 (selectionChange)="onRolesChange($event.value)"
-                [disabled]="saving()"
+                [disabled]="busy()"
               >
                 @for (role of availableRoles(); track role.id) {
                   <mat-option
@@ -175,7 +175,7 @@
                   matButton="text"
                   type="button"
                   (click)="unlockAccount()"
-                  [disabled]="saving()"
+                  [disabled]="busy()"
                 >
                   {{ t('users.edit.unlock') }}
                 </button>
@@ -185,7 +185,7 @@
                   matButton="text"
                   type="button"
                   (click)="openMfaReset()"
-                  [disabled]="saving()"
+                  [disabled]="busy()"
                 >
                   {{ t('users.edit.resetMfa') }}
                 </button>
@@ -195,7 +195,7 @@
                   matButton="text"
                   type="button"
                   (click)="confirmRevokeSessions()"
-                  [disabled]="saving()"
+                  [disabled]="busy()"
                 >
                   {{ t('users.edit.revokeSessions') }}
                 </button>
@@ -232,18 +232,16 @@
               {{ t('common.cancel') }}
             </button>
 
-            <button matButton="filled" type="submit">
-              @if (saving()) {
-                <span class="app-btn-loading">
-                  <mat-spinner
-                    [attr.aria-label]="t('common.loading')"
-                    diameter="24"
-                  ></mat-spinner>
-                  {{ t('users.edit.saving') }}
-                </span>
-              } @else {
-                {{ t('common.save') }}
-              }
+            @let saving = userForm().submitting();
+            <button
+              matButton="filled"
+              type="submit"
+              [showProgress]="saving"
+              [attr.aria-label]="saving ? t('users.edit.saving') : null"
+              [attr.aria-busy]="saving"
+            >
+              <mat-spinner progressIndicator aria-hidden="true" diameter="24" />
+              {{ t('common.save') }}
             </button>
           </div>
         </form>

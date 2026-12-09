@@ -17,6 +17,7 @@ import {
 import {
   email as emailValidator,
   form,
+  FormRoot,
   required
 } from '@angular/forms/signals';
 import { NxsFormFieldComponent } from '@shared/forms/nxs-form-field/nxs-form-field.component';
@@ -25,8 +26,8 @@ import { MatButton } from '@angular/material/button';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
+import { submitRequest } from '@shared/utils/submit-request.utils';
 import { CaptchaWidgetComponent } from '@shared/components/captcha-widget/captcha-widget.component';
 import { SignInRegionComponent } from '../sign-in-region/sign-in-region.component';
 import { SignInRegionService } from '../../services/sign-in-region.service';
@@ -50,6 +51,7 @@ type ForgotPasswordData = {
     MatButton,
     MatProgressSpinner,
     RouterLink,
+    FormRoot,
     NxsFormFieldComponent,
     CaptchaWidgetComponent,
     SignInRegionComponent,
@@ -67,7 +69,6 @@ export class ForgotPasswordComponent {
   readonly successHeading =
     viewChild<ElementRef<HTMLElement>>('successHeading');
 
-  protected readonly loading = signal(false);
   protected readonly success = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly captchaRequired = signal(false);
@@ -75,10 +76,16 @@ export class ForgotPasswordComponent {
   protected readonly regionPending = inject(SignInRegionService).pending;
 
   readonly forgotPasswordModel = signal<ForgotPasswordData>({ email: '' });
-  readonly forgotPasswordForm = form(this.forgotPasswordModel, (path) => {
-    required(path.email, { message: 'auth.forgotPassword.emailRequired' });
-    emailValidator(path.email, { message: 'auth.forgotPassword.emailInvalid' });
-  });
+  readonly forgotPasswordForm = form(
+    this.forgotPasswordModel,
+    (path) => {
+      required(path.email, { message: 'auth.forgotPassword.emailRequired' });
+      emailValidator(path.email, {
+        message: 'auth.forgotPassword.emailInvalid'
+      });
+    },
+    { submission: { action: () => this.#send() } }
+  );
 
   protected onCaptchaToken(token: string | null): void {
     this.captchaToken.set(token);
@@ -89,30 +96,30 @@ export class ForgotPasswordComponent {
   }
 
   protected canSubmit(): boolean {
-    if (this.forgotPasswordForm().invalid() || this.loading()) return false;
+    if (this.forgotPasswordForm().invalid()) return false;
 
     if (this.captchaRequired() && !this.captchaToken()) return false;
 
     return true;
   }
 
-  onSubmit(): void {
-    if (!this.canSubmit()) return;
+  #send(): Promise<undefined> {
+    if (!this.canSubmit()) return Promise.resolve(undefined);
 
-    this.loading.set(true);
     this.error.set(null);
 
-    this.#authService
-      .forgotPassword(this.forgotPasswordModel().email, this.captchaToken())
-      .pipe(takeUntilDestroyed(this.#destroyRef))
-      .subscribe({
+    return submitRequest(
+      this.#authService.forgotPassword(
+        this.forgotPasswordModel().email,
+        this.captchaToken()
+      ),
+      this.#destroyRef,
+      {
         next: () => {
-          this.loading.set(false);
           this.success.set(true);
           setTimeout(() => this.successHeading()?.nativeElement.focus());
         },
         error: (err: HttpErrorResponse) => {
-          this.loading.set(false);
           const errorKey = err.error?.errorKey as string | undefined;
 
           if (
@@ -134,6 +141,7 @@ export class ForgotPasswordComponent {
             )
           );
         }
-      });
+      }
+    );
   }
 }

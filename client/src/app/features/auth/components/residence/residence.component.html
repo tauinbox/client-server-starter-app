@@ -7,7 +7,8 @@
     <mat-card-content>
       <p class="intro">{{ t('auth.residence.intro') }}</p>
 
-      <form (submit)="$event.preventDefault(); onSubmit()">
+      @let saving = residenceForm().submitting();
+      <form [formRoot]="residenceForm">
         <nxs-residence-country-field [field]="residenceForm.residenceCountry" />
 
         @if (error()) {
@@ -17,18 +18,16 @@
         }
 
         <div class="form-actions">
-          <button matButton="filled" type="submit" [disabled]="!canSubmit()">
-            @if (loading()) {
-              <span class="app-btn-loading">
-                <mat-spinner
-                  [attr.aria-label]="t('common.loading')"
-                  diameter="24"
-                ></mat-spinner>
-                {{ t('auth.residence.saving') }}
-              </span>
-            } @else {
-              {{ t('auth.residence.submit') }}
-            }
+          <button
+            matButton="filled"
+            type="submit"
+            [disabled]="!saving && residenceForm().invalid()"
+            [showProgress]="saving"
+            [attr.aria-label]="saving ? t('auth.residence.saving') : null"
+            [attr.aria-busy]="saving"
+          >
+            <mat-spinner progressIndicator aria-hidden="true" diameter="24" />
+            {{ t('auth.residence.submit') }}
           </button>
         </div>
       </form>
@@ -39,7 +38,7 @@
         matButton="text"
         type="button"
         class="sign-out-button"
-        [disabled]="loading()"
+        [disabled]="residenceForm().submitting()"
         (click)="onSignOut()"
       >
         {{ t('auth.residence.signOut') }}

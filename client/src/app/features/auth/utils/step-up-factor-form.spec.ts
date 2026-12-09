@@ -71,6 +71,37 @@ describe('createStepUpFactorForm', () => {
     expect(stepUp.request()).toEqual({ code: '123456' });
   });
 
+  it('runs one action at a time on the field of the current factor', async () => {
+    const { factor, stepUp } = create('code');
+    const pending = Promise.withResolvers<undefined>();
+    const action = vi.fn(() => pending.promise);
+
+    stepUp.codeModel.set({ code: '123456' });
+    const first = stepUp.submit(action);
+
+    expect(stepUp.submitting()).toBe(true);
+    expect(stepUp.codeForm().submitting()).toBe(true);
+    expect(await stepUp.submit(action)).toBe(false);
+    expect(action).toHaveBeenCalledOnce();
+
+    pending.resolve(undefined);
+    expect(await first).toBe(true);
+    expect(stepUp.submitting()).toBe(false);
+
+    factor.set('password');
+    expect(await stepUp.submit(action)).toBe(false);
+    expect(action).toHaveBeenCalledOnce();
+  });
+
+  it('runs nothing for none', async () => {
+    const { stepUp } = create('none');
+    const action = vi.fn(() => Promise.resolve(undefined));
+
+    expect(await stepUp.submit(action)).toBe(false);
+    expect(action).not.toHaveBeenCalled();
+    expect(stepUp.submitting()).toBe(false);
+  });
+
   it('clears both values and the touched state on reset', () => {
     const { stepUp } = create('password');
 

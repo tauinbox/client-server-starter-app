@@ -83,18 +83,15 @@
     <button
       matButton="filled"
       type="button"
-      [disabled]="loading()"
+      [showProgress]="loading()"
+      [attr.aria-label]="
+        loading() ? t('admin.featureFlagPreview.runButton') : null
+      "
+      [attr.aria-busy]="loading()"
       (click)="run()"
     >
-      @if (loading()) {
-        <mat-spinner
-          [attr.aria-label]="t('common.loading')"
-          class="run-indicator"
-          diameter="18"
-        />
-      } @else {
-        <mat-icon>play_arrow</mat-icon>
-      }
+      <mat-icon>play_arrow</mat-icon>
+      <mat-spinner progressIndicator aria-hidden="true" diameter="18" />
       {{ t('admin.featureFlagPreview.runButton') }}
     </button>
   </div>

@@ -161,24 +161,18 @@
             <button
               matButton="filled"
               type="button"
-              [disabled]="stepUpBlocked()"
+              [disabled]="stepUpBlocked() && !busy()"
+              [showProgress]="busy()"
+              [attr.aria-label]="busy() ? t('auth.sessions.working') : null"
+              [attr.aria-busy]="busy()"
               (click)="confirm()"
             >
-              @if (busy()) {
-                <span class="app-btn-loading">
-                  <mat-spinner
-                    [attr.aria-label]="t('common.loading')"
-                    diameter="20"
-                  ></mat-spinner>
-                  {{ t('auth.sessions.working') }}
-                </span>
-              } @else {
-                {{
-                  target.scope === 'one'
-                    ? t('auth.sessions.end')
-                    : t('auth.sessions.endOthers')
-                }}
-              }
+              <mat-spinner progressIndicator aria-hidden="true" diameter="20" />
+              {{
+                target.scope === 'one'
+                  ? t('auth.sessions.end')
+                  : t('auth.sessions.endOthers')
+              }}
             </button>
             <button matButton="text" type="button" (click)="cancel()">
               {{ t('auth.sessions.cancel') }}

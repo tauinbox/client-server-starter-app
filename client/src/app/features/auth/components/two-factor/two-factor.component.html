@@ -29,20 +29,14 @@
             <button
               matButton="filled"
               type="button"
-              [disabled]="passwordForm().invalid() || busy()"
+              [disabled]="!busy() && passwordForm().invalid()"
+              [showProgress]="busy()"
+              [attr.aria-label]="busy() ? t('auth.twoFactor.working') : null"
+              [attr.aria-busy]="busy()"
               (click)="requestSecret()"
             >
-              @if (busy()) {
-                <span class="app-btn-loading">
-                  <mat-spinner
-                    [attr.aria-label]="t('common.loading')"
-                    diameter="20"
-                  ></mat-spinner>
-                  {{ t('auth.twoFactor.working') }}
-                </span>
-              } @else {
-                {{ t('auth.twoFactor.continue') }}
-              }
+              <mat-spinner progressIndicator aria-hidden="true" diameter="20" />
+              {{ t('auth.twoFactor.continue') }}
             </button>
             <button matButton="text" type="button" (click)="cancel()">
               {{ t('auth.twoFactor.cancel') }}
@@ -79,20 +73,14 @@
             <button
               matButton="filled"
               type="button"
-              [disabled]="codeForm().invalid() || busy()"
+              [disabled]="!busy() && codeForm().invalid()"
+              [showProgress]="busy()"
+              [attr.aria-label]="busy() ? t('auth.twoFactor.working') : null"
+              [attr.aria-busy]="busy()"
               (click)="confirmCode()"
             >
-              @if (busy()) {
-                <span class="app-btn-loading">
-                  <mat-spinner
-                    [attr.aria-label]="t('common.loading')"
-                    diameter="20"
-                  ></mat-spinner>
-                  {{ t('auth.twoFactor.working') }}
-                </span>
-              } @else {
-                {{ t('auth.twoFactor.turnOn') }}
-              }
+              <mat-spinner progressIndicator aria-hidden="true" diameter="20" />
+              {{ t('auth.twoFactor.turnOn') }}
             </button>
             <button matButton="text" type="button" (click)="cancel()">
               {{ t('auth.twoFactor.cancel') }}
@@ -159,20 +147,14 @@
             <button
               matButton="filled"
               type="button"
-              [disabled]="stepUpBlocked()"
+              [disabled]="stepUpBlocked() && !busy()"
+              [showProgress]="busy()"
+              [attr.aria-label]="busy() ? t('auth.twoFactor.working') : null"
+              [attr.aria-busy]="busy()"
               (click)="disable()"
             >
-              @if (busy()) {
-                <span class="app-btn-loading">
-                  <mat-spinner
-                    [attr.aria-label]="t('common.loading')"
-                    diameter="20"
-                  ></mat-spinner>
-                  {{ t('auth.twoFactor.working') }}
-                </span>
-              } @else {
-                {{ t('auth.twoFactor.turnOff') }}
-              }
+              <mat-spinner progressIndicator aria-hidden="true" diameter="20" />
+              {{ t('auth.twoFactor.turnOff') }}
             </button>
             <button matButton="text" type="button" (click)="cancel()">
               {{ t('auth.twoFactor.cancel') }}
@@ -213,20 +195,14 @@
             <button
               matButton="filled"
               type="button"
-              [disabled]="stepUpBlocked()"
+              [disabled]="stepUpBlocked() && !busy()"
+              [showProgress]="busy()"
+              [attr.aria-label]="busy() ? t('auth.twoFactor.working') : null"
+              [attr.aria-busy]="busy()"
               (click)="regenerateCodes()"
             >
-              @if (busy()) {
-                <span class="app-btn-loading">
-                  <mat-spinner
-                    [attr.aria-label]="t('common.loading')"
-                    diameter="20"
-                  ></mat-spinner>
-                  {{ t('auth.twoFactor.working') }}
-                </span>
-              } @else {
-                {{ t('auth.twoFactor.regenerate') }}
-              }
+              <mat-spinner progressIndicator aria-hidden="true" diameter="20" />
+              {{ t('auth.twoFactor.regenerate') }}
             </button>
             <button matButton="text" type="button" (click)="cancel()">
               {{ t('auth.twoFactor.cancel') }}

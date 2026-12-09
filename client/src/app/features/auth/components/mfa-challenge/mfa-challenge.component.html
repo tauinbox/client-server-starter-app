@@ -1,7 +1,4 @@
-<form
-  *transloco="let t; scope: 'auth'"
-  (submit)="$event.preventDefault(); onSubmit()"
->
+<form *transloco="let t; scope: 'auth'" [formRoot]="codeForm">
   <p class="mfa-hint">
     {{
       usingRecoveryCode()
@@ -25,22 +22,17 @@
   }
 
   <div class="form-actions">
+    @let verifying = codeForm().submitting();
     <button
       matButton="filled"
       type="submit"
-      [disabled]="codeForm().invalid() || loading()"
+      [disabled]="!verifying && codeForm().invalid()"
+      [showProgress]="verifying"
+      [attr.aria-label]="verifying ? t('auth.login.loggingIn') : null"
+      [attr.aria-busy]="verifying"
     >
-      @if (loading()) {
-        <span class="app-btn-loading">
-          <mat-spinner
-            [attr.aria-label]="t('common.loading')"
-            diameter="24"
-          ></mat-spinner>
-          {{ t('auth.login.loggingIn') }}
-        </span>
-      } @else {
-        {{ t('auth.login.mfaVerify') }}
-      }
+      <mat-spinner progressIndicator aria-hidden="true" diameter="24" />
+      {{ t('auth.login.mfaVerify') }}
     </button>
   </div>
 
