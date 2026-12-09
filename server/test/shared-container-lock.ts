@@ -23,7 +23,9 @@ export const SHARED_LOCK_DATABASE = 'postgres';
 /**
  * Takes the lock of `container` on a connection of its own to the database
  * `postgres`, and keeps it until the returned function closes that
- * connection. A killed run closes its connection, so Postgres frees the lock.
+ * connection. The query runner keeps the connection out of the pool, which
+ * closes an idle connection and its session lock after 10 s. A killed run
+ * closes its connection, so Postgres frees the lock.
  */
 export async function holdSharedContainerLock(
   container: SharedContainer
@@ -36,14 +38,21 @@ export async function holdSharedContainerLock(
 
   await ds.initialize();
 
+  const runner = ds.createQueryRunner();
+  const release = async () => {
+    await runner.release();
+    await ds.destroy();
+  };
+
   try {
-    await ds.query('SELECT pg_advisory_lock($1)', [
+    await runner.connect();
+    await runner.query('SELECT pg_advisory_lock($1)', [
       SHARED_CONTAINER_LOCK_KEYS[container]
     ]);
   } catch (error) {
-    await ds.destroy();
+    await release();
     throw error;
   }
 
-  return () => ds.destroy();
+  return release;
 }
