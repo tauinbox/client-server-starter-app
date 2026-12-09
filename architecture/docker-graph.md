@@ -276,6 +276,11 @@ flowchart LR
   reg_ghcr_io__OWNER__nexus_client[("registry ghcr.io/#lt;OWNER#gt;/nexus-client")]
   build_push_12 -->|"tag sha-#lt;COMMIT_HASH#gt;"| reg_ghcr_io__OWNER__nexus_client
   build_push_12 -->|"tag latest"| reg_ghcr_io__OWNER__nexus_client
+  subgraph job_monitoring_watch_schedule["job Monitoring watcher schedule"]
+    direction TB
+    monitoring_watch_schedule_0["Check the state and the last scheduled run"]
+  end
+  job_build_push -->|"needs"| job_monitoring_watch_schedule
   subgraph job_pools["job Pools<br/>./.github/workflows/deploy-pools.yml"]
     direction TB
     pools_0["actions/checkout@v6"]

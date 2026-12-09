@@ -1017,7 +1017,7 @@ fullstack-starter-app/
 │   ├── rebuild.yml         # Weekly rebuild and push of the images
 │   ├── rotate-keys.yml     # Manual JWT key rotation
 │   ├── security-watch.yml  # Daily dependency advisory scan on master
-│   ├── monitoring-watch.yml # Check of Grafana and Prometheus on the host every 15 min
+│   ├── monitoring-watch.yml # Check of Grafana and Prometheus on the host (cron every 15 min)
 │   └── edge-patch-cleanup.yml # Quarterly check and cleanup of the CVE patches
 ├── shared/                 # Shared types and constants (no build step)
 │   ├── tsconfig.json       # Minimal config for IDE support
@@ -1625,7 +1625,7 @@ cases in the same change. The check does not cover `noDataState`, which is a Gra
 **The watch of the monitoring.** Every rule runs in Grafana, so a Grafana that hangs, a Prometheus
 that stops or a lost host sends no alert, and Docker does not restart a container that hangs. The
 deploy checks the monitoring only at a deploy (`pool.sh health`). Between deploys,
-`.github/workflows/monitoring-watch.yml` logs in to the host every 15 min and runs
+`.github/workflows/monitoring-watch.yml` (cron every 15 min) logs in to the host and runs
 `scripts/monitoring-check.sh` for each cell of the host. The check fails when Grafana does not answer
 `/api/health`, when Prometheus does not answer `/-/healthy`, or when an alert rule has no evaluation
 in the last 5 min (Grafana answers `/api/health` with a hung evaluator), and when Grafana lists
@@ -1647,6 +1647,11 @@ The job reads `VPS_HOST`, `VPS_USER` and `VPS_HOST_KEY` as the deploy does, so i
 of the repository secrets. A pool on another host is not watched until the workflow gets a job for
 it. GitHub runs a schedule late at high load and can drop a run; the daily `security-watch.yml`
 starts 8 to 10 hours after its cron time on this repository (measured 2026-11-18 to 2026-12-06).
+The scheduled runs of the watch came 9.5 to 12.2 hours apart (measured 2026-12-07 to 2026-12-09).
+GitHub also disables a schedule with no signal (60 days with no activity in a public repository).
+So the job "Monitoring watcher schedule" of `deploy.yml` fails the deploy run when the workflow is
+not active or its last scheduled run is older than 26 hours; the deploy jobs do not wait for it.
+Enable the workflow again in the Actions tab.
 
 Each pool compares the plans and products of its settings with the last ones that it saw, every
 10 seconds, and records each change in `audit_logs` of its own database

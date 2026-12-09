@@ -150,6 +150,44 @@ jobs:
           docker push ghcr.io/${{ env.OWNER }}/nexus-client:sha-${{ env.COMMIT_HASH }}
           docker push ghcr.io/${{ env.OWNER }}/nexus-client:latest
 
+  # GitHub can disable a scheduled workflow (60 days with no activity in a
+  # public repository, a suspended actor) and then stops it with no signal.
+  # A red run of this job is the notice. No deploy job needs it.
+  # The scheduled runs of the watcher came 9.5 to 12.2 h apart on
+  # 2026-12-07 to 2026-12-09, on a cron of 15 min, so the limit is 26 h.
+  monitoring-watch-schedule:
+    name: Monitoring watcher schedule
+    needs: build-push
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    timeout-minutes: 5
+    steps:
+      - name: Check the state and the last scheduled run
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LIMIT_HOURS: 26
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY/actions/workflows/monitoring-watch.yml"
+          state=$(gh api "$api" --jq .state)
+          if [ "$state" != active ]; then
+            echo "::error::monitoring-watch.yml is $state, not active: enable it in the Actions tab"
+            exit 1
+          fi
+          last=$(gh api "$api/runs?event=schedule&per_page=1" --jq '.workflow_runs[0].created_at // empty')
+          if [ -z "$last" ]; then
+            echo "::error::monitoring-watch.yml has no scheduled run"
+            exit 1
+          fi
+          age=$(( $(date -u +%s) - $(date -u -d "$last" +%s) ))
+          echo "Last scheduled run: $last ($((age / 3600)) h ago, limit $LIMIT_HOURS h)"
+          if [ "$age" -gt $((LIMIT_HOURS * 3600)) ]; then
+            echo "::error::the last scheduled run of monitoring-watch.yml is older than $LIMIT_HOURS h"
+            exit 1
+          fi
+
   pools:
     name: Pools
     needs: build-push
