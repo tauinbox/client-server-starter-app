@@ -1,7 +1,6 @@
-import { readFileSync } from 'fs';
 import { join } from 'path';
-import * as dotenv from 'dotenv';
 import Redis from 'ioredis';
+import { parseEnvFile } from './db-e2e-config';
 
 /**
  * Logical database the e2e run is confined to. Throttler counters, cache
@@ -23,19 +22,27 @@ export function readRedisUrl(
   env: NodeJS.ProcessEnv = process.env,
   envFilePath = join(__dirname, '..', '.env')
 ): string | undefined {
-  if ('REDIS_URL' in env) {
-    return env['REDIS_URL'] || undefined;
-  }
+  const url =
+    'REDIS_URL' in env
+      ? env['REDIS_URL']
+      : parseEnvFile(envFilePath)['REDIS_URL'];
 
-  try {
-    return dotenv.parse(readFileSync(envFilePath))['REDIS_URL'] || undefined;
-  } catch {
-    return undefined;
-  }
+  return url || undefined;
 }
 
-export function readE2eRedisDb(env: NodeJS.ProcessEnv = process.env): number {
-  const raw = env['E2E_REDIS_DB'];
+/**
+ * Resolves the database index with the same precedence as `readRedisUrl` and
+ * `resolveE2eEnv`: an explicit (even empty) value in the environment wins,
+ * then `.env`.
+ */
+export function readE2eRedisDb(
+  env: NodeJS.ProcessEnv = process.env,
+  envFilePath = join(__dirname, '..', '.env')
+): number {
+  const raw =
+    'E2E_REDIS_DB' in env
+      ? env['E2E_REDIS_DB']
+      : parseEnvFile(envFilePath)['E2E_REDIS_DB'];
 
   if (raw === undefined || raw === '') {
     return DEFAULT_E2E_REDIS_DB;

@@ -114,7 +114,7 @@ function describeConnectionError(error: unknown): string {
   return String(error);
 }
 
-function parseEnvFile(path: string): Record<string, string> {
+export function parseEnvFile(path: string): Record<string, string> {
   try {
     return dotenv.parse(readFileSync(path));
   } catch {
