@@ -61,22 +61,41 @@ describe('e2e Redis isolation', () => {
   });
 
   describe('readE2eRedisDb', () => {
+    const noEnvFile = join(tmpdir(), 'missing-e2e-env');
+    const envFile = writeEnvFile('E2E_REDIS_DB=7\n');
+
     it('defaults to the dedicated database', () => {
-      expect(readE2eRedisDb({})).toBe(DEFAULT_E2E_REDIS_DB);
-      expect(readE2eRedisDb({ E2E_REDIS_DB: '' })).toBe(DEFAULT_E2E_REDIS_DB);
+      expect(readE2eRedisDb({}, noEnvFile)).toBe(DEFAULT_E2E_REDIS_DB);
+      expect(readE2eRedisDb({ E2E_REDIS_DB: '' }, noEnvFile)).toBe(
+        DEFAULT_E2E_REDIS_DB
+      );
     });
 
     it('honours an override', () => {
-      expect(readE2eRedisDb({ E2E_REDIS_DB: '7' })).toBe(7);
+      expect(readE2eRedisDb({ E2E_REDIS_DB: '7' }, noEnvFile)).toBe(7);
+    });
+
+    it('falls back to the .env file when the environment has no value', () => {
+      expect(readE2eRedisDb({}, envFile)).toBe(7);
+    });
+
+    it('prefers an explicit environment value, even an empty one', () => {
+      expect(readE2eRedisDb({ E2E_REDIS_DB: '9' }, envFile)).toBe(9);
+      expect(readE2eRedisDb({ E2E_REDIS_DB: '' }, envFile)).toBe(
+        DEFAULT_E2E_REDIS_DB
+      );
     });
 
     it('refuses to target the shared dev database', () => {
-      expect(() => readE2eRedisDb({ E2E_REDIS_DB: '0' })).toThrow(
+      expect(() => readE2eRedisDb({ E2E_REDIS_DB: '0' }, noEnvFile)).toThrow(
         /integer >= 1/
       );
-      expect(() => readE2eRedisDb({ E2E_REDIS_DB: 'default' })).toThrow(
-        /integer >= 1/
-      );
+      expect(() =>
+        readE2eRedisDb({ E2E_REDIS_DB: 'default' }, noEnvFile)
+      ).toThrow(/integer >= 1/);
+      expect(() =>
+        readE2eRedisDb({}, writeEnvFile('E2E_REDIS_DB=0\n'))
+      ).toThrow(/integer >= 1/);
     });
   });
 

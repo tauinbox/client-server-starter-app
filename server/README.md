@@ -3132,8 +3132,10 @@ keeps the refund of a successful login. A suite that asserts on the rate limitin
 storage.
 
 **Redis isolation.** When a Redis URL is configured, from the environment or from `.env`, the run
-uses a dedicated logical database. That is `E2E_REDIS_DB`, with the default `15`. The run clears that
-database before the first test and after the last test.
+uses a dedicated logical database. That is `E2E_REDIS_DB`, with the default `15`. The run reads it, as
+it reads `REDIS_URL`, from the environment or from `.env`; a value in the environment wins, also an empty
+one. Two runs at the same time on one Redis need two different values. The run clears that database
+before the first test and after the last test.
 
 Without that isolation, a throttler counter from one run outlives it, because the window of the login
 throttler is `LOCKOUT_DURATION_MS`. A later run then gets a `429` where it expects a `401`.

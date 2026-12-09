@@ -23,19 +23,37 @@ export function readRedisUrl(
   env: NodeJS.ProcessEnv = process.env,
   envFilePath = join(__dirname, '..', '.env')
 ): string | undefined {
-  if ('REDIS_URL' in env) {
-    return env['REDIS_URL'] || undefined;
-  }
+  const url =
+    'REDIS_URL' in env
+      ? env['REDIS_URL']
+      : readEnvFileValue(envFilePath, 'REDIS_URL');
 
+  return url || undefined;
+}
+
+function readEnvFileValue(
+  envFilePath: string,
+  key: string
+): string | undefined {
   try {
-    return dotenv.parse(readFileSync(envFilePath))['REDIS_URL'] || undefined;
+    return dotenv.parse(readFileSync(envFilePath))[key];
   } catch {
     return undefined;
   }
 }
 
-export function readE2eRedisDb(env: NodeJS.ProcessEnv = process.env): number {
-  const raw = env['E2E_REDIS_DB'];
+/**
+ * Resolves the database index with the same precedence as `readRedisUrl`: an
+ * explicit (even empty) value in the environment wins, then `.env`.
+ */
+export function readE2eRedisDb(
+  env: NodeJS.ProcessEnv = process.env,
+  envFilePath = join(__dirname, '..', '.env')
+): number {
+  const raw =
+    'E2E_REDIS_DB' in env
+      ? env['E2E_REDIS_DB']
+      : readEnvFileValue(envFilePath, 'E2E_REDIS_DB');
 
   if (raw === undefined || raw === '') {
     return DEFAULT_E2E_REDIS_DB;
