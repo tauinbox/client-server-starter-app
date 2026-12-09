@@ -5,9 +5,11 @@ client and a **NestJS 12** server, and it uses PostgreSQL through TypeORM and Re
 authentication with OAuth and two-factor sign-in, role- and attribute-based access control,
 subscription billing (YooKassa, Paddle) with credits and webhooks, feature flags, an audit log,
 real-time notifications over SSE, and data residency by region: each region keeps the personal data
-of its users in its own database (today Russia and an international region), and a new region is one
-more entry of the region list. Each change
-passes the CI jobs of `.github/workflows/ci.yml` before it goes into `master`.
+of its users in its own database (today Russia and an international region). In code, a new region
+is a member of the `DataRegion` union and an entry of `REGIONS`
+(`shared/src/constants/data-region.constants.ts`); "Start a new region" in
+[Data-region cells](#data-region-cells) gives the steps that open it. Each change passes the CI jobs
+of `.github/workflows/ci.yml` before it goes into `master`.
 
 ## Tech Stack
 
