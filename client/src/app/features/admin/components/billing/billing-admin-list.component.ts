@@ -15,6 +15,7 @@ import {
   MatCardTitle
 } from '@angular/material/card';
 import { MatIconButton } from '@angular/material/button';
+import { MatChip } from '@angular/material/chips';
 import { MatIcon } from '@angular/material/icon';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { MatTooltip } from '@angular/material/tooltip';
@@ -42,7 +43,10 @@ import { renewalAnchor } from '@app/shared/utils/billing-rules';
 import { LayoutService } from '@core/services/layout.service';
 import { AuthStore } from '@features/auth/store/auth.store';
 import { AdaptiveDialogService } from '@shared/services/adaptive-dialog.service';
-import { formatMoney } from '@features/billing/utils/billing-format';
+import {
+  formatMoney,
+  statusChipTone
+} from '@features/billing/utils/billing-format';
 import { InfiniteScrollDirective } from '@shared/directives/infinite-scroll.directive';
 import {
   ListSkeletonComponent,
@@ -73,6 +77,7 @@ import { BillingSubscriptionsStore } from '../../store/billing-subscriptions.sto
     MatIcon,
     MatProgressSpinner,
     MatTooltip,
+    MatChip,
     MatMenu,
     MatMenuItem,
     MatMenuTrigger,
@@ -195,10 +200,7 @@ export class BillingAdminListComponent implements OnInit {
     return formatMoney(invoice.amountMinor, invoice.currency, this.#lang());
   }
 
-  // CSS-safe status class (enum values like `past_due` → `status-past-due`).
-  statusClass(status: string): string {
-    return `status-${status.replaceAll('_', '-')}`;
-  }
+  protected readonly statusChipTone = statusChipTone;
 
   renewsOn(subscription: SubscriptionResponse): string {
     return renewalAnchor(subscription);

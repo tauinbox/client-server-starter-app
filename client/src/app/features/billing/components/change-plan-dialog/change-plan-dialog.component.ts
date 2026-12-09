@@ -14,7 +14,9 @@ import {
   MatDialogModule,
   MatDialogRef
 } from '@angular/material/dialog';
+import { MatChip } from '@angular/material/chips';
 import { MatIcon } from '@angular/material/icon';
+import { MatRadioButton, MatRadioGroup } from '@angular/material/radio';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
@@ -72,7 +74,10 @@ const PLUS = '+ ';
     LocalizedDatePipe,
     MatDialogModule,
     MatButtonModule,
+    MatChip,
     MatIcon,
+    MatRadioButton,
+    MatRadioGroup,
     MatProgressSpinner,
     TranslocoDirective,
     CatalogTextPipe
@@ -215,6 +220,12 @@ export class ChangePlanDialogComponent {
           this.previewLoading.set(false);
         }
       });
+  }
+
+  retry(): void {
+    const planKey = this.selectedKey();
+
+    if (planKey) this.select(planKey);
   }
 
   confirm(): void {

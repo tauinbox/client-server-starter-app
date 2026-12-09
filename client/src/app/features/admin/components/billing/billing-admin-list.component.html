@@ -23,9 +23,12 @@
                 <span class="mono" [matTooltip]="sub.customerId">{{
                   sub.customerId | slice: 0 : 8
                 }}</span>
-                <span class="status-chip" [class]="statusClass(sub.status)">{{
-                  t('admin.billing.status.' + sub.status)
-                }}</span>
+                @let subTone = statusChipTone(sub.status);
+                <mat-chip
+                  [highlighted]="subTone === 'positive'"
+                  [class.app-chip-danger]="subTone === 'negative'"
+                  >{{ t('admin.billing.status.' + sub.status) }}</mat-chip
+                >
               </div>
               <dl class="record-card-fields">
                 <dt>{{ t('admin.billing.colPlan') }}</dt>
@@ -117,9 +120,12 @@
                 {{ t('admin.billing.colStatus') }}
               </th>
               <td mat-cell *matCellDef="let sub">
-                <span class="status-chip" [class]="statusClass(sub.status)">{{
-                  t('admin.billing.status.' + sub.status)
-                }}</span>
+                @let subTone = statusChipTone(sub.status);
+                <mat-chip
+                  [highlighted]="subTone === 'positive'"
+                  [class.app-chip-danger]="subTone === 'negative'"
+                  >{{ t('admin.billing.status.' + sub.status) }}</mat-chip
+                >
               </td>
             </ng-container>
 
@@ -214,9 +220,12 @@
                 <span class="mono" [matTooltip]="inv.providerInvoiceRef">{{
                   inv.providerInvoiceRef | slice: 0 : 12
                 }}</span>
-                <span class="status-chip" [class]="statusClass(inv.status)">{{
-                  t('admin.billing.status.' + inv.status)
-                }}</span>
+                @let invTone = statusChipTone(inv.status);
+                <mat-chip
+                  [highlighted]="invTone === 'positive'"
+                  [class.app-chip-danger]="invTone === 'negative'"
+                  >{{ t('admin.billing.status.' + inv.status) }}</mat-chip
+                >
               </div>
               <dl class="record-card-fields">
                 <dt>{{ t('admin.billing.colCustomer') }}</dt>
@@ -283,9 +292,12 @@
                 {{ t('admin.billing.colStatus') }}
               </th>
               <td mat-cell *matCellDef="let inv">
-                <span class="status-chip" [class]="statusClass(inv.status)">{{
-                  t('admin.billing.status.' + inv.status)
-                }}</span>
+                @let invTone = statusChipTone(inv.status);
+                <mat-chip
+                  [highlighted]="invTone === 'positive'"
+                  [class.app-chip-danger]="invTone === 'negative'"
+                  >{{ t('admin.billing.status.' + inv.status) }}</mat-chip
+                >
               </td>
             </ng-container>
 

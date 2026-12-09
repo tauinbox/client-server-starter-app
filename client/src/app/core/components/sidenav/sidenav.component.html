@@ -131,7 +131,7 @@
               <button
                 type="button"
                 class="nav-toggle"
-                matRipple
+                matIconButton
                 [attr.aria-expanded]="isExpanded(item.route)"
                 [attr.aria-label]="
                   t(
@@ -218,8 +218,9 @@
 
   <button
     class="toggle-btn"
+    type="button"
     [class.wide]="sidenavState.isWide()"
-    matRipple
+    matIconButton
     (click)="sidenavState.toggleWide()"
     [attr.aria-label]="
       sidenavState.isWide() ? t('sidenav.collapse') : t('sidenav.expand')

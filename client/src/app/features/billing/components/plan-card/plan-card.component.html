@@ -1,18 +1,10 @@
 <mat-card
   *transloco="let t; scope: 'billing'"
   class="plan-card"
-  [class.featured]="featured()"
   [attr.aria-current]="current() ? 'true' : null"
   [appearance]="featured() ? 'raised' : 'outlined'"
   tabindex="0"
 >
-  @if (featured()) {
-    <span class="popular-chip">
-      <mat-icon aria-hidden="true">star</mat-icon>
-      {{ t('billing.pricing.mostPopular') }}
-    </span>
-  }
-
   <mat-card-content class="plan-body">
     <h2 class="plan-name">{{ plan() | catalogText: 'plans' : 'name' }}</h2>
 
@@ -71,4 +63,11 @@
       }
     </div>
   </mat-card-content>
+
+  @if (featured()) {
+    <mat-chip class="popular-chip" highlighted>
+      <mat-icon matChipAvatar aria-hidden="true">star</mat-icon>
+      {{ t('billing.pricing.mostPopular') }}
+    </mat-chip>
+  }
 </mat-card>

@@ -190,11 +190,28 @@ describe('RolePermissionsDialogComponent', () => {
       );
     });
 
+    it('opens the condition editor in an expansion panel that states its state', () => {
+      const { fixture } = setup([makeRolePermItem('perm-a')]);
+      const host = fixture.nativeElement as HTMLElement;
+      const header = host.querySelector(
+        'mat-expansion-panel-header'
+      ) as HTMLElement;
+
+      expect(header.getAttribute('aria-expanded')).toBe('false');
+      expect(host.querySelector('.condition-editor')).toBeNull();
+
+      header.click();
+      fixture.detectChanges();
+
+      expect(header.getAttribute('aria-expanded')).toBe('true');
+      expect(host.querySelector('.condition-editor')).not.toBeNull();
+    });
+
     it('renders the AND/OR condition builder under Custom on a conditional action', async () => {
       const { fixture } = setup([makeRolePermItem('perm-a')]);
       const host = fixture.nativeElement as HTMLElement;
 
-      (host.querySelector('.condition-toggle') as HTMLButtonElement).click();
+      (host.querySelector('mat-expansion-panel-header') as HTMLElement).click();
       fixture.detectChanges();
       const custom = Array.from(
         host.querySelectorAll('.condition-editor mat-checkbox')
@@ -219,7 +236,7 @@ describe('RolePermissionsDialogComponent', () => {
       const { fixture } = setup([makeRolePermItem('perm-a')]);
       const host = fixture.nativeElement as HTMLElement;
 
-      (host.querySelector('.condition-toggle') as HTMLButtonElement).click();
+      (host.querySelector('mat-expansion-panel-header') as HTMLElement).click();
       fixture.detectChanges();
 
       expect(host.querySelector('.condition-editor')?.textContent).toContain(
@@ -242,7 +259,7 @@ describe('RolePermissionsDialogComponent', () => {
       );
       const host = fixture.nativeElement as HTMLElement;
 
-      (host.querySelector('.condition-toggle') as HTMLButtonElement).click();
+      (host.querySelector('mat-expansion-panel-header') as HTMLElement).click();
       fixture.detectChanges();
 
       expect(host.querySelector('nxs-condition-builder')).toBeNull();

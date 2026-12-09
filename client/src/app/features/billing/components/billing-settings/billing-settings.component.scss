@@ -205,8 +205,3 @@
     }
   }
 }
-
-// Semantic status pills (design §21). Tinted background derived from the
-// semantic token so they read in light and dark. Shared with the admin billing
-// list via the mixin.
-@include mix.billing-status-chips;

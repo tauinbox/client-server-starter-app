@@ -1,4 +1,3 @@
-@use 'abstracts/variables' as vars;
 @use 'abstracts/functions' as func;
 
 :host {
@@ -28,11 +27,6 @@
     white-space: nowrap;
   }
   /* stylelint-enable selector-class-pattern */
-
-  mat-chip {
-    min-height: func.rem(24);
-    font-size: vars.$font-size-sm;
-  }
 
   // Keep the primary role chip and the "+N" overflow chip on a single row so
   // the cell height stays uniform no matter how many roles a user has.

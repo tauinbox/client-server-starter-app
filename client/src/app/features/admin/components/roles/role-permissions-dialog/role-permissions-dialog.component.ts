@@ -25,6 +25,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatSlideToggleModule } from '@angular/material/slide-toggle';
 import { MatChipsModule } from '@angular/material/chips';
 import { MatTooltipModule } from '@angular/material/tooltip';
+import { MatExpansionModule } from '@angular/material/expansion';
 import { MatIconModule } from '@angular/material/icon';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import type {
@@ -85,6 +86,7 @@ const JSON_EDITOR_SEEDS: Record<JsonObjectEditor, string> = {
     MatInputModule,
     MatSlideToggleModule,
     MatChipsModule,
+    MatExpansionModule,
     MatTooltipModule,
     MatIconModule,
     TranslocoDirective,
@@ -346,13 +348,13 @@ export class RolePermissionsDialogComponent implements OnInit {
     this.conditionsMap.set(map);
   }
 
-  toggleExpand(permissionId: string): void {
+  setExpanded(permissionId: string, expanded: boolean): void {
     const next = new Set(this.expandedIds());
 
-    if (next.has(permissionId)) {
-      next.delete(permissionId);
-    } else {
+    if (expanded) {
       next.add(permissionId);
+    } else {
+      next.delete(permissionId);
     }
 
     this.expandedIds.set(next);

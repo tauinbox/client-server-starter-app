@@ -21,6 +21,7 @@ import {
   CdkOverlayOrigin,
   type ConnectedPosition
 } from '@angular/cdk/overlay';
+import { MatIconButton } from '@angular/material/button';
 import { MatRippleModule } from '@angular/material/core';
 import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
@@ -71,6 +72,7 @@ function pathOf(url: string): string {
     CdkConnectedOverlay,
     CdkOverlayOrigin,
     MatRippleModule,
+    MatIconButton,
     MatIconModule,
     MatTooltipModule,
     TranslocoDirective

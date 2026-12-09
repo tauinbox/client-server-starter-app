@@ -224,8 +224,8 @@ src/app/
 │       │                                      # confirmation; period-end only for a paid row
 │       │                                      # with no scheduled cancel) and a refund action (a
 │       │                                      # confirmation; only for a paid invoice with an
-│       │                                      # amount above zero). The status-chip mixin is shared
-│       │                                      # with the billing settings page.
+│       │                                      # amount above zero). A status is a mat-chip; its
+│       │                                      # tone comes from statusChipTone() of billing-format.
 │       ├── services/       # RoleService reads /api/v1/roles for role administration only. To
 │       │                   # read the catalog, use the core RoleCatalogService.
 │       │                   # RbacAdminService reads /api/v1/rbac/*.
@@ -1188,6 +1188,19 @@ For a destructive action, apply `class="app-btn-danger"` to a `matButton` or a `
 `<mat-chip>`, apply `class="app-chip-danger"`. The two classes use tokens (`var(--mat-sys-error)` and
 `var(--mat-sys-error-container)`). Thus they obey the light theme and the dark theme automatically.
 
+**Plain Material components.** A status, a badge or a label on a card is a `<mat-chip>`: `highlighted`
+for a positive state, `app-chip-danger` for a negative state, and the plain chip for a neutral state
+(`statusChipTone()` in `features/billing/utils/billing-format.ts` gives the tone of a billing status).
+Never write a pill from a `<span>`. A section that opens and closes is a `mat-expansion-panel`, which
+sets `aria-expanded` itself. A component stylesheet does not set a size (`height`, `font-size`,
+`line-height`, `padding`, `border-radius`) on a Material component or on a class that its template puts
+on one (a `mat-*` element, or an element with `matButton`, `matIconButton`, `mat-menu-item` or
+`matInput`), and does not set an `--mdc-*` property, which Material 22 does not read. A size that the
+design needs goes through a `--mat-*` token. `check:material-overrides`
+(`scripts/check-material-overrides.mjs`, part of `npm run lint`, with `--self-test`) enforces this; the
+glyph box of a `mat-icon` is exempt. A pill drawn from a `<span>` is a review finding: no check can tell
+it from a notice or an avatar by its styles.
+
 **Accessibility (WCAG 2.1 AA).** `app.component.html` shows a skip link at the top. The link uses the
 `common.skipToContent` translation and points to `id="main"` on `<main role="main">`. This satisfies
 WCAG 2.4.1 *Bypass Blocks*. Each navigation link in the sidenav has an `aria-label` and an
@@ -1379,8 +1392,8 @@ resolves to `--mat-sys-error`. `e2e/visual/sidenav-width.spec.ts` asserts that t
 and the content offset resolve to the `--nav-width-*` custom properties. An undeclared token collapses
 the layout silently.
 
-**Coverage.** The suite has 399 Playwright tests. They cover auth, users, admin, billing, a11y,
-keyboard and visual. There are also 1994 Vitest unit tests. They cover login, register and profile.
+**Coverage.** The suite has 401 Playwright tests. They cover auth, users, admin, billing, a11y,
+keyboard and visual. There are also 2023 Vitest unit tests. They cover login, register and profile.
 The profile tests include the self-service email change, which shares one submit with the name edit
 and the password edit. An account created through a provider holds no password. When it carries an
 authenticator, the profile form, the providers card and the sessions card ask for a code instead, and
