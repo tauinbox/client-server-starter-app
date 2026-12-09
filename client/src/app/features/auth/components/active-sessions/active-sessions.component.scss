@@ -71,15 +71,8 @@
   }
 
   .sessions-badge {
-    display: inline-block;
-    padding: func.rem(2) func.rem(8);
     margin-inline-start: vars.$spacing-xs;
-    font-size: vars.$font-size-xs;
-    font-weight: vars.$font-weight-medium;
     vertical-align: middle;
-    color: var(--mat-sys-on-primary-container);
-    background-color: var(--mat-sys-primary-container);
-    border-radius: vars.$border-radius-full;
   }
 
   .sessions-meta {

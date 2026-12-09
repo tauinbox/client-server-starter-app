@@ -54,9 +54,9 @@
                   {{ t('auth.sessions.unknownDevice') }}
                 }
                 @if (session.current) {
-                  <span class="sessions-badge">{{
+                  <mat-chip class="sessions-badge" highlighted>{{
                     t('auth.sessions.thisDevice')
-                  }}</span>
+                  }}</mat-chip>
                 }
               </p>
               @if (session.ipAddress) {

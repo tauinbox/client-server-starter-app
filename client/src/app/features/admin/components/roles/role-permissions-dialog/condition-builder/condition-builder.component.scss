@@ -13,13 +13,6 @@
   margin-bottom: vars.$spacing-sm;
 }
 
-.logic-toggle,
-.builder-toolbar mat-button-toggle-group {
-  --mat-button-toggle-height: #{func.rem(28)};
-
-  font-size: vars.$font-size-xs;
-}
-
 // ── Visual builder ──────────────────────────────────────────────────────────
 
 .builder-visual {
@@ -51,15 +44,6 @@
   display: flex;
   gap: vars.$spacing-xs;
   align-items: center;
-
-  button {
-    --mdc-icon-button-state-layer-size: #{func.rem(28)};
-    --mdc-icon-button-icon-size: #{func.rem(18)};
-
-    width: func.rem(28);
-    height: func.rem(28);
-    padding: 0;
-  }
 }
 
 .empty-hint {
@@ -90,25 +74,9 @@
   flex: 2;
 }
 
-.field-input,
-.operator-select,
-.value-input {
-  // Compact form fields
-  --mat-form-field-container-height: #{func.rem(36)};
-  --mat-form-field-container-vertical-padding: #{func.rem(6)};
-
-  font-size: vars.$font-size-sm;
-}
-
 .remove-btn {
-  --mdc-icon-button-state-layer-size: #{func.rem(28)};
-  --mdc-icon-button-icon-size: #{func.rem(18)};
-
   flex-shrink: 0;
-  width: func.rem(28);
-  height: func.rem(28);
-  padding: 0;
-  margin-top: func.rem(4);
+  margin-top: vars.$spacing-xs;
 }
 
 // ── Nested group wrapper ────────────────────────────────────────────────────
@@ -118,16 +86,10 @@
 }
 
 .remove-group-btn {
-  --mdc-icon-button-state-layer-size: #{func.rem(22)};
-  --mdc-icon-button-icon-size: #{func.rem(14)};
-
   position: absolute;
-  top: func.rem(-2);
-  right: func.rem(-2);
+  top: 0;
+  right: 0;
   z-index: 1;
-  width: func.rem(22);
-  height: func.rem(22);
-  padding: 0;
 }
 
 // ── JSON preview ────────────────────────────────────────────────────────────

@@ -7,7 +7,6 @@
   gap: vars.$space-section-gap;
 
   @include mix.card-container;
-  @include mix.billing-status-chips;
 }
 
 .loading-container {

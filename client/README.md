@@ -224,8 +224,8 @@ src/app/
 │       │                                      # confirmation; period-end only for a paid row
 │       │                                      # with no scheduled cancel) and a refund action (a
 │       │                                      # confirmation; only for a paid invoice with an
-│       │                                      # amount above zero). The status-chip mixin is shared
-│       │                                      # with the billing settings page.
+│       │                                      # amount above zero). A status is a mat-chip; its
+│       │                                      # tone comes from statusChipTone() of billing-format.
 │       ├── services/       # RoleService reads /api/v1/roles for role administration only. To
 │       │                   # read the catalog, use the core RoleCatalogService.
 │       │                   # RbacAdminService reads /api/v1/rbac/*.
@@ -1187,6 +1187,17 @@ build-time mixin only.
 For a destructive action, apply `class="app-btn-danger"` to a `matButton` or a `matIconButton`. For a
 `<mat-chip>`, apply `class="app-chip-danger"`. The two classes use tokens (`var(--mat-sys-error)` and
 `var(--mat-sys-error-container)`). Thus they obey the light theme and the dark theme automatically.
+
+**Plain Material components.** A status, a badge or a label on a card is a `<mat-chip>`: `highlighted`
+for a positive state, `app-chip-danger` for a negative state, and the plain chip for a neutral state
+(`statusChipTone()` in `features/billing/utils/billing-format.ts` gives the tone of a billing status).
+Never write a pill from a `<span>`. A section that opens and closes is a `mat-expansion-panel`, which
+sets `aria-expanded` itself. A component stylesheet does not set a size (`height`, `font-size`,
+`line-height`, `padding`, `border-radius`) on a Material component or on a class that its template puts
+on one, and does not set an `--mdc-*` property, which Material 22 does not read. A size that the design
+needs goes through a `--mat-*` token. `check:material-overrides`
+(`scripts/check-material-overrides.mjs`, part of `npm run lint`, with `--self-test`) enforces this; the
+glyph box of a `mat-icon` is exempt.
 
 **Accessibility (WCAG 2.1 AA).** `app.component.html` shows a skip link at the top. The link uses the
 `common.skipToContent` translation and points to `id="main"` on `<main role="main">`. This satisfies

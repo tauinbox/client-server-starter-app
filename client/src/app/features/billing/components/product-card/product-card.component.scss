@@ -5,27 +5,15 @@
   display: block;
 }
 
-.product-card {
-  border-radius: vars.$border-radius-lg;
-  transition:
-    transform vars.$transition-fast ease,
-    box-shadow vars.$transition-fast ease;
-
-  &:focus-visible {
-    outline: func.rem(2) solid var(--mat-sys-primary);
-    outline-offset: func.rem(2);
-  }
-
-  &:hover {
-    transform: translateY(func.rem(-2));
-  }
+.product-card:focus-visible {
+  outline: func.rem(2) solid var(--mat-sys-primary);
+  outline-offset: func.rem(2);
 }
 
 .product-body {
   display: flex;
   gap: vars.$spacing-md;
   align-items: center;
-  padding: vars.$spacing-md vars.$spacing-lg;
 }
 
 // Leading tonal icon square — the card's anchor point.

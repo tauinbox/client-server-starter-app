@@ -20,12 +20,14 @@
               <span class="plan-name">{{
                 plan | catalogText: 'plans' : 'name'
               }}</span>
-              <span
-                class="status-chip"
-                [class]="statusClass(store.subscription()!.status)"
+              @let subStatus = store.subscription()!.status;
+              @let subTone = statusChipTone(subStatus);
+              <mat-chip
+                [highlighted]="subTone === 'positive'"
+                [class.app-chip-danger]="subTone === 'negative'"
               >
-                {{ t('billing.status.' + store.subscription()!.status) }}
-              </span>
+                {{ t('billing.status.' + subStatus) }}
+              </mat-chip>
             </div>
 
             <p class="plan-meta">
@@ -186,10 +188,13 @@
                   <span class="amount">{{ invoiceAmount(invoice) }}</span>
                 </div>
                 <div class="invoice-card-row">
-                  <span
-                    class="status-chip"
-                    [class]="statusClass(invoice.status)"
-                    >{{ t('billing.invoiceStatus.' + invoice.status) }}</span
+                  @let cardTone = statusChipTone(invoice.status);
+                  <mat-chip
+                    [highlighted]="cardTone === 'positive'"
+                    [class.app-chip-danger]="cardTone === 'negative'"
+                    >{{
+                      t('billing.invoiceStatus.' + invoice.status)
+                    }}</mat-chip
                   >
                   @if (invoice.receiptRef) {
                     <a
@@ -226,10 +231,13 @@
                     }}
                   </td>
                   <td>
-                    <span
-                      class="status-chip"
-                      [class]="'status-' + invoice.status"
-                      >{{ t('billing.invoiceStatus.' + invoice.status) }}</span
+                    @let rowTone = statusChipTone(invoice.status);
+                    <mat-chip
+                      [highlighted]="rowTone === 'positive'"
+                      [class.app-chip-danger]="rowTone === 'negative'"
+                      >{{
+                        t('billing.invoiceStatus.' + invoice.status)
+                      }}</mat-chip
                     >
                   </td>
                   <td class="num amount">{{ invoiceAmount(invoice) }}</td>

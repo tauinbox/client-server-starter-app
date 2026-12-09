@@ -53,10 +53,8 @@
   border-right: func.rem(1) solid var(--mat-sys-outline-variant);
 }
 
-// Muted small text: the hint under the title, the "no condition" note of a
-// row and the hint beside a checkbox.
+// Muted small text: the hint under the title and the hint beside a checkbox.
 .conditions-hint,
-.no-condition,
 .checkbox-hint {
   margin: 0;
   font-size: vars.$font-size-xs;
@@ -103,24 +101,6 @@
 
   mat-checkbox {
     text-transform: capitalize;
-  }
-
-  .condition-chip,
-  .deny-chip {
-    height: func.rem(20);
-    min-height: unset;
-    padding: 0 vars.$spacing-xs;
-    font-size: vars.$font-size-xxs;
-    line-height: func.rem(20);
-    cursor: default;
-
-    .chip-icon {
-      width: func.rem(12);
-      height: func.rem(12);
-      margin-right: func.rem(2);
-      font-size: func.rem(12);
-      vertical-align: middle;
-    }
   }
 }
 
@@ -174,77 +154,16 @@ mat-divider {
   }
 }
 
-// ── Condition rows ─────────────────────────────────────────────────────────
+// ── Condition panels ───────────────────────────────────────────────────────
 
-.condition-row {
-  margin-bottom: vars.$spacing-xs;
-  overflow: hidden;
-  border: func.rem(1) solid var(--mat-sys-outline-variant);
-  border-radius: vars.$border-radius-md;
-}
-
-.condition-toggle {
-  // mat-button's state layer uses --mat-sys-corner-full (pill shape) by default,
-  // which leaves visible gaps at the edges when the button fills a container with
-  // a different border-radius. Set it to 0 so the state layer is rectangular and
-  // the parent .condition-row (overflow:hidden + border-radius-md) handles rounding.
-  --mat-button-text-container-shape: 0;
-
-  display: flex;
-  flex-wrap: wrap;
-  gap: vars.$spacing-xs;
-  align-items: center;
-  justify-content: flex-start;
-  width: 100%;
-  height: auto;
-  padding: vars.$spacing-xs vars.$spacing-sm;
-  text-align: left;
-
-  mat-icon {
-    flex-shrink: 0;
-    color: var(--mat-sys-on-surface-variant);
-  }
-
-  .perm-label {
-    flex: 1;
-    font-family: monospace;
-    font-size: vars.$font-size-sm;
-
-    .perm-resource {
-      color: var(--mat-sys-on-surface-variant);
-    }
-
-    .perm-action {
-      font-weight: vars.$font-weight-bold;
-    }
-  }
-
-  .no-condition {
-    margin-left: vars.$spacing-sm;
-    font-style: italic;
-  }
-
-  .inline-chip {
-    height: func.rem(22);
-    min-height: unset;
-    font-size: vars.$font-size-xxs;
-  }
-
-  &.has-condition {
-    background-color: color-mix(
-      in srgb,
-      var(--mat-sys-primary) 5%,
-      transparent
-    );
-  }
+.perm-label {
+  font-family: monospace;
 }
 
 .condition-editor {
   display: flex;
   flex-direction: column;
   gap: vars.$spacing-md;
-  padding: vars.$spacing-sm vars.$spacing-md vars.$spacing-md;
-  border-top: func.rem(1) solid var(--mat-sys-outline-variant);
 }
 
 .condition-effect {
@@ -287,5 +206,4 @@ mat-divider {
 .custom-error {
   display: block;
   margin-top: vars.$spacing-xxs;
-  font-size: vars.$font-size-xs;
 }

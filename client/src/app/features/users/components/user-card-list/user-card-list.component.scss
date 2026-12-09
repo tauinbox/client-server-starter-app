@@ -77,11 +77,6 @@
     white-space: nowrap;
   }
 
-  mat-chip {
-    min-height: func.rem(24);
-    font-size: vars.$font-size-sm;
-  }
-
   .role-chips {
     display: flex;
     flex-wrap: wrap;

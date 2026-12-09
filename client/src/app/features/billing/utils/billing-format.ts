@@ -2,11 +2,41 @@ import { geoDefault, geoFromLocale } from '@app/shared/utils/billing-rules';
 import { minorUnitScale } from '@app/shared/utils/money';
 import type {
   BillingProviderId,
+  InvoiceStatus,
   PlanPrice,
   PlanResponse,
   ProductPrice,
-  ProductResponse
+  ProductResponse,
+  SubscriptionStatus
 } from '@app/shared/types';
+
+/** How a status chip shows a subscription or invoice status. */
+export type StatusChipTone = 'positive' | 'negative' | 'neutral';
+
+const STATUS_CHIP_TONES: Record<
+  SubscriptionStatus | InvoiceStatus,
+  StatusChipTone
+> = {
+  active: 'positive',
+  paid: 'positive',
+  past_due: 'negative',
+  failed: 'negative',
+  trialing: 'neutral',
+  pending: 'neutral',
+  incomplete: 'neutral',
+  canceled: 'neutral',
+  refunded: 'neutral'
+};
+
+/**
+ * The tone of the `mat-chip` of a status: a positive status is a highlighted
+ * chip, a negative one an `app-chip-danger` chip, the others a plain chip.
+ */
+export function statusChipTone(
+  status: SubscriptionStatus | InvoiceStatus
+): StatusChipTone {
+  return STATUS_CHIP_TONES[status];
+}
 
 /**
  * Format an integer minor-unit amount as a localized currency string. Money is

@@ -7,6 +7,7 @@ import {
 } from '@angular/core';
 import { MatCard, MatCardContent } from '@angular/material/card';
 import { MatButton } from '@angular/material/button';
+import { MatChip, MatChipAvatar } from '@angular/material/chips';
 import { MatIcon } from '@angular/material/icon';
 import { TranslocoDirective } from '@jsverse/transloco';
 import type { PlanResponse } from '@app/shared/types';
@@ -25,6 +26,8 @@ import { CatalogTextPipe } from '../../pipes/catalog-text.pipe';
     MatCard,
     MatCardContent,
     MatButton,
+    MatChip,
+    MatChipAvatar,
     MatIcon,
     TranslocoDirective,
     CatalogTextPipe

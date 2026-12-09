@@ -11,50 +11,19 @@
   position: relative;
   display: flex;
   width: 100%;
-  padding: vars.$spacing-lg;
   overflow: visible;
-  border-radius: vars.$border-radius-lg;
-  transition:
-    transform vars.$transition-fast ease,
-    box-shadow vars.$transition-fast ease;
 
   &:focus-visible {
     outline: func.rem(2) solid var(--mat-sys-primary);
     outline-offset: func.rem(2);
   }
-
-  // Featured tier: lifted with a primary-color top accent (design §21).
-  &.featured {
-    border-top: func.rem(4) solid var(--mat-sys-primary);
-    transform: translateY(func.rem(-8));
-
-    @media (width < vars.$width-small) {
-      transform: none;
-    }
-  }
 }
 
 .popular-chip {
   position: absolute;
-  inset-block-start: func.rem(-14);
+  inset-block-start: func.rem(-16);
   inset-inline-start: 50%;
-  display: inline-flex;
-  gap: vars.$spacing-xxs;
-  align-items: center;
-  padding: vars.$spacing-xxs vars.$spacing-sm;
-  font-size: vars.$font-size-sm;
-  font-weight: vars.$font-weight-medium;
-  color: var(--mat-sys-on-primary);
-  white-space: nowrap;
-  background: var(--mat-sys-primary);
-  border-radius: vars.$border-radius-lg;
   transform: translateX(-50%);
-
-  mat-icon {
-    width: func.rem(16);
-    height: func.rem(16);
-    font-size: func.rem(16);
-  }
 }
 
 .plan-body {
@@ -62,7 +31,6 @@
   flex: 1;
   flex-direction: column;
   width: 100%;
-  padding: 0;
 }
 
 .plan-name {

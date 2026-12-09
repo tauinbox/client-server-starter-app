@@ -16,6 +16,7 @@ import {
   MatCardTitle
 } from '@angular/material/card';
 import { MatButton } from '@angular/material/button';
+import { MatChip } from '@angular/material/chips';
 import { MatIcon } from '@angular/material/icon';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
@@ -62,6 +63,7 @@ type StepUpFactor = 'password' | 'code' | 'provider';
     MatCardTitle,
     MatCardContent,
     MatButton,
+    MatChip,
     MatIcon,
     MatProgressSpinner,
     NxsFormFieldComponent,

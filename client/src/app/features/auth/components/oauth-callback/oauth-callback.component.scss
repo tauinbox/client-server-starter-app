@@ -10,10 +10,6 @@
     @include mix.centered-container(vars.$card-width-sm);
   }
 
-  mat-card-header {
-    padding-bottom: vars.$spacing-md;
-  }
-
   .oauth-callback-progress {
     display: flex;
     flex-direction: column;

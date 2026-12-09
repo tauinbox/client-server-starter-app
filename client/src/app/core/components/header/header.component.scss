@@ -28,7 +28,6 @@ mat-toolbar {
 
   // Icon buttons (language switcher, theme toggle) don't receive the automatic
   // toolbar text-color override — set explicitly.
-  --mdc-icon-button-icon-color: var(--app-header-foreground);
   --mat-icon-button-icon-color: var(--app-header-foreground);
   --mat-icon-button-state-layer-color: var(--app-header-foreground);
 }

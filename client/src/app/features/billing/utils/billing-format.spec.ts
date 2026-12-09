@@ -12,7 +12,8 @@ import {
   parseAmountToMinor,
   planPriceFor,
   productPriceFor,
-  resolveDisplayProvider
+  resolveDisplayProvider,
+  statusChipTone
 } from './billing-format';
 
 function makePlan(prices: PlanResponse['prices']): PlanResponse {
@@ -55,6 +56,22 @@ function creditPack(
 }
 
 describe('billing-format', () => {
+  describe('statusChipTone', () => {
+    it.each([
+      ['active', 'positive'],
+      ['paid', 'positive'],
+      ['past_due', 'negative'],
+      ['failed', 'negative'],
+      ['trialing', 'neutral'],
+      ['pending', 'neutral'],
+      ['incomplete', 'neutral'],
+      ['canceled', 'neutral'],
+      ['refunded', 'neutral']
+    ] as const)('gives %s the %s tone', (status, tone) => {
+      expect(statusChipTone(status)).toBe(tone);
+    });
+  });
+
   describe('lowestUnitPrice and formatUnitPrice', () => {
     // The seeded packs: 500 for 5.00, 1000 for 9.00, 5000 for 40.00.
     const packs = [

@@ -5,17 +5,9 @@
   display: block;
 }
 
-// Tertiary top accent: kin to the featured plan's primary accent, but its own
-// hue — a supporting gesture, not a competing tier.
-.donation-card {
-  border-top: func.rem(4) solid var(--mat-sys-tertiary);
-  border-radius: vars.$border-radius-lg;
-}
-
 .donation-body {
   display: flex;
   flex-direction: column;
-  padding: vars.$spacing-lg;
 }
 
 .donation-header {

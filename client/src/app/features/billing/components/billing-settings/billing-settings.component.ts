@@ -11,6 +11,7 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatCard, MatCardContent } from '@angular/material/card';
 import { MatButton } from '@angular/material/button';
 import { MatDialog } from '@angular/material/dialog';
+import { MatChip } from '@angular/material/chips';
 import { MatIcon } from '@angular/material/icon';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
@@ -39,7 +40,11 @@ import {
 } from '../../services/paddle-checkout.service';
 import { BillingStore } from '../../store/billing.store';
 import { EntitlementsStore } from '../../store/entitlements.store';
-import { formatMoney, planPriceFor } from '../../utils/billing-format';
+import {
+  formatMoney,
+  planPriceFor,
+  statusChipTone
+} from '../../utils/billing-format';
 import type {
   ChangePlanDialogData,
   ChangePlanDialogResult
@@ -57,6 +62,7 @@ import { UsageMeterComponent } from '../usage-meter/usage-meter.component';
     MatCard,
     MatCardContent,
     MatButton,
+    MatChip,
     MatIcon,
     MatProgressSpinner,
     TranslocoDirective,
@@ -193,10 +199,7 @@ export class BillingSettingsComponent implements OnInit {
     return formatMoney(invoice.amountMinor, invoice.currency, this.#lang());
   }
 
-  // CSS-safe status class (enum values like `past_due` → `status-past-due`).
-  statusClass(status: string): string {
-    return `status-${status.replaceAll('_', '-')}`;
-  }
+  protected readonly statusChipTone = statusChipTone;
 
   onChangePlan(): void {
     const subscription = this.store.subscription();
