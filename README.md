@@ -1,8 +1,13 @@
 # Fullstack Starter App
 
-A full-stack TypeScript monorepo. It has an **Angular 22** client and a **NestJS 12** server, and it
-uses PostgreSQL through TypeORM. It gives a production-ready foundation with authentication, user
-management and theming.
+A full-stack TypeScript SaaS platform that is deployed to production. It has an **Angular 22**
+client and a **NestJS 12** server, and it uses PostgreSQL through TypeORM and Redis. It has
+authentication with OAuth and two-factor sign-in, role- and attribute-based access control,
+subscription billing (YooKassa, Paddle) with credits and webhooks, feature flags, an audit log,
+real-time notifications over SSE, and data residency by region: each region keeps the personal data
+of its users in its own database (today Russia and an international region), and a new region is one
+more entry of the region list. Each change
+passes the CI jobs of `.github/workflows/ci.yml` before it goes into `master`.
 
 ## Tech Stack
 
