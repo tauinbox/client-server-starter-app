@@ -218,8 +218,9 @@
 
   <button
     class="toggle-btn"
+    type="button"
     [class.wide]="sidenavState.isWide()"
-    matRipple
+    matIconButton
     (click)="sidenavState.toggleWide()"
     [attr.aria-label]="
       sidenavState.isWide() ? t('sidenav.collapse') : t('sidenav.expand')

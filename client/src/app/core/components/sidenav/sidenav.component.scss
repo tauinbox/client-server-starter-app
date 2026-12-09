@@ -185,35 +185,32 @@ $child-radius: func.rem(20); // full pill
   // Centered on the sidenav right edge: left = nav-width - half-button-size.
   // position:absolute (not fixed) — mat-drawer-content animates margin-left which
   // can create a stacking context and break fixed positioning.
+  --mat-icon-button-state-layer-size: #{$toggle-btn-size};
+  --mat-icon-button-touch-target-size: #{$toggle-btn-size};
+  --mat-icon-button-icon-size: #{func.rem(16)};
+  --mat-icon-button-icon-color: var(
+    --mat-sidenav-container-text-color,
+    var(--mat-sys-on-surface)
+  );
+
   position: absolute;
   bottom: $footer-height - $toggle-btn-size * 0.5; // = 2.75rem
   left: calc(var(--nav-width-narrow) - #{$toggle-btn-size} * 0.5); // = 3.25rem
   z-index: vars.$z-index-sidenav-toggle;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: $toggle-btn-size;
-  height: $toggle-btn-size;
-  padding: 0;
-  overflow: hidden; // for matRipple
-  color: var(--mat-sidenav-container-text-color, var(--mat-sys-on-surface));
-  cursor: pointer;
   background-color: var(
     --mat-sidenav-container-background-color,
     var(--mat-sys-surface-container)
   );
-  border: func.rem(1) solid var(--mat-sys-outline-variant);
-  border-radius: vars.$border-radius-full;
+
+  // A border would take room from the icon box; a shadow takes none.
+  box-shadow: inset 0 0 0 func.rem(1) var(--mat-sys-outline-variant);
   transition: left vars.$transition-medium ease;
 
   mat-icon {
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    display: block;
     width: func.rem(16);
     height: func.rem(16);
     font-size: func.rem(16);
-    line-height: 1;
   }
 
   &.wide {
