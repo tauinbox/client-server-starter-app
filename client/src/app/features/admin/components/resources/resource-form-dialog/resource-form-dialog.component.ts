@@ -7,8 +7,8 @@ import {
   inject,
   signal
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { form, maxLength } from '@angular/forms/signals';
+import { form, maxLength, submit as submitForm } from '@angular/forms/signals';
+import { submitRequest } from '@shared/utils/submit-request.utils';
 import { MatButtonModule } from '@angular/material/button';
 import {
   MAT_DIALOG_DATA,
@@ -75,10 +75,14 @@ export class ResourceFormDialogComponent implements OnInit, OnDestroy {
     description: this.data.resource.description ?? ''
   });
 
-  readonly resourceForm = form(this.resourceModel, (path) => {
-    requiredNotBlank(path.displayName);
-    maxLength(path.displayName, 100);
-  });
+  readonly resourceForm = form(
+    this.resourceModel,
+    (path) => {
+      requiredNotBlank(path.displayName);
+      maxLength(path.displayName, 100);
+    },
+    { submission: { action: () => this.#save() } }
+  );
 
   protected readonly isCustomMode = signal(
     this.data.resource.allowedActionNames !== null
@@ -88,7 +92,6 @@ export class ResourceFormDialogComponent implements OnInit, OnDestroy {
     new Set(this.data.resource.allowedActionNames ?? [])
   );
 
-  protected readonly isLoading = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
 
   /** The actions the code checks on this resource: the only ones to offer. */
@@ -161,9 +164,12 @@ export class ResourceFormDialogComponent implements OnInit, OnDestroy {
   }
 
   submit(): void {
-    if (this.resourceForm().invalid() || !this.isDirty || this.isLoading())
-      return;
+    if (!this.isDirty) return;
 
+    void submitForm(this.resourceForm);
+  }
+
+  #save(): Promise<undefined> {
     const { displayName, description } = this.resourceModel();
     const dto: UpdateResource = {
       displayName: displayName.trim(),
@@ -173,19 +179,17 @@ export class ResourceFormDialogComponent implements OnInit, OnDestroy {
         : null
     };
 
-    this.isLoading.set(true);
     this.errorMessage.set(null);
 
-    this.#resourcesStore
-      .updateResource(this.data.resource.id, dto)
-      .pipe(takeUntilDestroyed(this.#destroyRef))
-      .subscribe({
+    return submitRequest(
+      this.#resourcesStore.updateResource(this.data.resource.id, dto),
+      this.#destroyRef,
+      {
         next: () => {
           this.#notify.success('admin.resources.successUpdated');
           this.#dialogRef.close(true);
         },
         error: (err: HttpErrorResponse) => {
-          this.isLoading.set(false);
           this.errorMessage.set(
             parseHttpErrorMessage(
               err,
@@ -194,7 +198,8 @@ export class ResourceFormDialogComponent implements OnInit, OnDestroy {
             )
           );
         }
-      });
+      }
+    );
   }
 
   cancel(): void {

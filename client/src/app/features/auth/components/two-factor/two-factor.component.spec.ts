@@ -5,7 +5,7 @@ import { ErrorKeys } from '@app/shared/constants';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideNoopMaterialAnimations } from '../../../../../test-utils/material-animations';
 import { HttpErrorResponse } from '@angular/common/http';
-import { of, throwError } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
 import type { RoleResponse, UserResponse } from '@app/shared/types';
 import { TranslocoTestingModuleWithLangs } from '../../../../../test-utils/transloco-testing';
 import { NotifyService } from '@core/services/notify.service';
@@ -357,5 +357,28 @@ describe('TwoFactorComponent', () => {
       currentPassword: 'Password1'
     });
     expect(notifyMock.success).toHaveBeenCalledWith('auth.twoFactor.disabled');
+  });
+
+  it('sends one disable request when Turn off is pressed again while it runs', async () => {
+    authServiceMock.disableMfa.mockReturnValue(NEVER);
+    fixture.componentRef.setInput('user', buildUser({ mfaEnabled: true }));
+    fixture.detectChanges();
+
+    component.startDisable();
+    component.passwordModel.set({ currentPassword: 'Password1' });
+    await fixture.whenStable();
+    const host = fixture.nativeElement as HTMLElement;
+    const turnOff = host.querySelector<HTMLButtonElement>(
+      'button[matButton="filled"]'
+    );
+
+    turnOff?.click();
+    await fixture.whenStable();
+    turnOff?.click();
+    await fixture.whenStable();
+
+    expect(authServiceMock.disableMfa).toHaveBeenCalledTimes(1);
+    expect(turnOff?.disabled).toBe(false);
+    expect(turnOff?.getAttribute('aria-busy')).toBe('true');
   });
 });

@@ -4,7 +4,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideNoopMaterialAnimations } from '../../../../../test-utils/material-animations';
 import { HttpErrorResponse } from '@angular/common/http';
-import { of, throwError } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
 import { STEP_UP_OPERATION } from '@app/shared/constants';
 import type { EvaluatedFeatureFlagsResponse } from '@app/shared/types';
 import { TranslocoTestingModuleWithLangs } from '../../../../../test-utils/transloco-testing';
@@ -174,6 +174,30 @@ describe('LinkedProvidersComponent', () => {
       expect(authServiceMock.startOAuth).toHaveBeenCalledWith('facebook', {
         returnUrl: '/profile'
       });
+      // The page leaves for the provider, so the controls stay busy.
+      await fixture.whenStable();
+      expect(component['working']()).toBe(true);
+    });
+
+    it('sends one link request when Confirm is pressed again while it runs', async () => {
+      authServiceMock.initOAuthLink.mockReturnValue(NEVER);
+      component.connectProvider('facebook');
+      component.passwordModel.set({ currentPassword: 'Password1' });
+      await fixture.whenStable();
+      const confirm = (
+        fixture.nativeElement as HTMLElement
+      ).querySelector<HTMLButtonElement>(
+        '.oauth-step-up-actions button[matButton="filled"]'
+      );
+
+      confirm?.click();
+      await fixture.whenStable();
+      confirm?.click();
+      await fixture.whenStable();
+
+      expect(authServiceMock.initOAuthLink).toHaveBeenCalledTimes(1);
+      expect(confirm?.disabled).toBe(false);
+      expect(confirm?.getAttribute('aria-busy')).toBe('true');
     });
 
     it('asks an account with an authenticator and no password for a code', async () => {
@@ -202,8 +226,9 @@ describe('LinkedProvidersComponent', () => {
       component.passwordModel.set({ currentPassword: 'Password1' });
       await fixture.whenStable();
       component['confirmStepUp']();
+      await fixture.whenStable();
 
-      expect(component.busy()).toBe(false);
+      expect(component['working']()).toBe(false);
       expect(notifyMock.error).toHaveBeenCalledWith(
         httpError,
         'auth.profile.errorInitiateLinkFailed'
@@ -259,7 +284,8 @@ describe('LinkedProvidersComponent', () => {
         { currentPassword: 'Password1' }
       );
       expect(component['stepUpPrompt']()).toBeNull();
-      expect(component.busy()).toBe(false);
+      await fixture.whenStable();
+      expect(component['working']()).toBe(false);
       expect(unlinked).toEqual(['google']);
       expect(notifyMock.success).toHaveBeenCalledWith(
         'auth.profile.oauthDisconnected',
@@ -283,7 +309,8 @@ describe('LinkedProvidersComponent', () => {
       component['confirmStepUp']();
 
       expect(unlinked).toEqual([]);
-      expect(component.busy()).toBe(false);
+      await fixture.whenStable();
+      expect(component['working']()).toBe(false);
       expect(notifyMock.error).toHaveBeenCalledWith(
         httpError,
         'auth.profile.errorDisconnectFailed'

@@ -4,7 +4,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideNoopMaterialAnimations } from '../../../../../test-utils/material-animations';
 import { HttpErrorResponse } from '@angular/common/http';
-import { of, throwError } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
 import { TranslocoService } from '@jsverse/transloco';
 import type {
   ActiveSessionResponse,
@@ -223,6 +223,30 @@ describe('ActiveSessionsComponent', () => {
     });
     expect(notifyMock.success).toHaveBeenCalledWith('auth.sessions.endedOne');
     expect(authServiceMock.getSessions).toHaveBeenCalledTimes(2);
+  });
+
+  it('sends one revocation when End is pressed again while it runs', async () => {
+    authServiceMock.revokeSession.mockReturnValue(NEVER);
+    const host = await create();
+
+    host
+      .querySelectorAll<HTMLButtonElement>('.sessions-item button')[0]
+      .click();
+    fixture.detectChanges();
+    component.passwordModel.set({ currentPassword: 'secret' });
+    await fixture.whenStable();
+    const end = host.querySelector<HTMLButtonElement>(
+      '.sessions-actions button[matButton="filled"]'
+    );
+
+    end?.click();
+    await fixture.whenStable();
+    end?.click();
+    await fixture.whenStable();
+
+    expect(authServiceMock.revokeSession).toHaveBeenCalledTimes(1);
+    expect(end?.disabled).toBe(false);
+    expect(end?.getAttribute('aria-busy')).toBe('true');
   });
 
   it('ends every other device with a code when the account has no password', async () => {

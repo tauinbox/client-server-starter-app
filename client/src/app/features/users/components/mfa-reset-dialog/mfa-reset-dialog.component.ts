@@ -1,12 +1,11 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  computed,
   DestroyRef,
   inject,
   signal
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { submitRequest } from '@shared/utils/submit-request.utils';
 import { MatButton } from '@angular/material/button';
 import {
   MAT_DIALOG_DATA,
@@ -69,29 +68,27 @@ export class MfaResetDialogComponent {
   readonly codeModel = this.#stepUp.codeModel;
   readonly codeForm = this.#stepUp.codeForm;
 
-  protected readonly isLoading = signal(false);
+  protected readonly resetting = this.#stepUp.submitting;
   protected readonly errorMessage = signal<string | null>(null);
 
-  protected readonly canSubmit = computed(
-    () => !this.isLoading() && !this.#stepUp.invalid()
-  );
+  protected readonly invalid = this.#stepUp.invalid;
 
   submit(): void {
-    if (!this.canSubmit()) return;
+    void this.#stepUp.submit(() => this.#reset());
+  }
 
-    this.isLoading.set(true);
+  #reset(): Promise<undefined> {
     this.errorMessage.set(null);
 
-    this.#usersStore
-      .resetMfa(this.data.user.id, this.#stepUp.request())
-      .pipe(takeUntilDestroyed(this.#destroyRef))
-      .subscribe({
+    return submitRequest(
+      this.#usersStore.resetMfa(this.data.user.id, this.#stepUp.request()),
+      this.#destroyRef,
+      {
         next: (user) => {
           this.#notify.success('users.edit.successMfaReset');
           this.#dialogRef.close(user);
         },
         error: (err: HttpErrorResponse) => {
-          this.isLoading.set(false);
           this.errorMessage.set(
             parseHttpErrorMessage(
               err,
@@ -100,7 +97,8 @@ export class MfaResetDialogComponent {
             )
           );
         }
-      });
+      }
+    );
   }
 
   cancel(): void {

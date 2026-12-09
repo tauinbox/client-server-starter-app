@@ -39,7 +39,5 @@
 
   button[type='submit'] {
     width: 100%;
-
-    @include mix.button-with-spinner;
   }
 }

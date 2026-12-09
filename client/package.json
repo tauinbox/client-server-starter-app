@@ -21,7 +21,7 @@
     "lint:styles": "stylelint \"src/**/*.scss\"",
     "lint:no-mat-color": "node scripts/lint-no-mat-color.mjs",
     "check:form-fields": "node scripts/check-form-fields.mjs",
-    "check:spinner-labels": "node scripts/check-spinner-labels.mjs",
+    "check:spinner-labels": "node scripts/check-spinner-labels.mjs --self-test && node scripts/check-spinner-labels.mjs",
     "check:i18n-case": "node scripts/check-i18n-case.mjs",
     "check:i18n-keys": "node scripts/check-i18n-keys.mjs",
     "check:styles": "node scripts/check-styles.mjs --self-test && node scripts/check-styles.mjs",

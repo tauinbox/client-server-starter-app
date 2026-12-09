@@ -2,7 +2,7 @@ import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { provideNoopMaterialAnimations } from '../../../../../test-utils/material-animations';
-import { of, throwError } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
 import { ErrorKeys } from '@app/shared/constants';
 import type { AuthResponse, RoleResponse } from '@app/shared/types';
 import { TranslocoTestingModuleWithLangs } from '../../../../../test-utils/transloco-testing';
@@ -223,5 +223,15 @@ describe('MfaChallengeComponent', () => {
     await submit();
 
     expect(authServiceMock.verifyMfa).not.toHaveBeenCalled();
+  });
+
+  it('sends one request when the form is submitted again while it runs', async () => {
+    authServiceMock.verifyMfa.mockReturnValue(NEVER);
+
+    await typeCode('123456');
+    await submit();
+    await submit();
+
+    expect(authServiceMock.verifyMfa).toHaveBeenCalledTimes(1);
   });
 });

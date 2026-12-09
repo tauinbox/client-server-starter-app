@@ -47,29 +47,22 @@
   </mat-dialog-content>
 
   <mat-dialog-actions align="end">
-    <button
-      matButton="text"
-      type="button"
-      [disabled]="isLoading()"
-      (click)="cancel()"
-    >
+    @let busy = resetting();
+    <button matButton="text" type="button" [disabled]="busy" (click)="cancel()">
       {{ t('common.cancel') }}
     </button>
     <button
       matButton="filled"
       class="app-btn-danger"
       type="button"
-      [disabled]="!canSubmit()"
+      [disabled]="!busy && invalid()"
+      [showProgress]="busy"
+      [attr.aria-label]="busy ? t('users.edit.resetMfaConfirm') : null"
+      [attr.aria-busy]="busy"
       (click)="submit()"
     >
-      @if (isLoading()) {
-        <span class="app-btn-loading">
-          <mat-spinner [attr.aria-label]="t('common.loading')" diameter="18" />
-          {{ t('users.edit.resetMfaConfirm') }}
-        </span>
-      } @else {
-        {{ t('users.edit.resetMfaConfirm') }}
-      }
+      <mat-spinner progressIndicator aria-hidden="true" diameter="18" />
+      {{ t('users.edit.resetMfaConfirm') }}
     </button>
   </mat-dialog-actions>
 </ng-container>

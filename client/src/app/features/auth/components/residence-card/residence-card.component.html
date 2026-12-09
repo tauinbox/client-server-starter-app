@@ -53,20 +53,14 @@
           <button
             matButton="filled"
             type="button"
-            [disabled]="saveBlocked()"
+            [disabled]="saveBlocked() && !busy()"
+            [showProgress]="busy()"
+            [attr.aria-label]="busy() ? t('auth.residenceCard.saving') : null"
+            [attr.aria-busy]="busy()"
             (click)="save()"
           >
-            @if (busy()) {
-              <span class="app-btn-loading">
-                <mat-spinner
-                  [attr.aria-label]="t('common.loading')"
-                  diameter="20"
-                ></mat-spinner>
-                {{ t('auth.residenceCard.saving') }}
-              </span>
-            } @else {
-              {{ t('auth.residenceCard.save') }}
-            }
+            <mat-spinner progressIndicator aria-hidden="true" diameter="20" />
+            {{ t('auth.residenceCard.save') }}
           </button>
           <button
             matButton="text"

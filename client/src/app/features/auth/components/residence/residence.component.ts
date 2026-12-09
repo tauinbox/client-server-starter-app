@@ -6,16 +6,17 @@ import {
   inject,
   signal
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router } from '@angular/router';
-import { form, required } from '@angular/forms/signals';
+import { form, FormRoot, required } from '@angular/forms/signals';
+import { catchError, concatMap, throwError } from 'rxjs';
 import { MatButton } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { ErrorKeys, type CountryCode } from '@app/shared/constants';
 import { parseHttpErrorMessage } from '@shared/utils/http-error.utils';
+import { submitRequest } from '@shared/utils/submit-request.utils';
 import { AuthService } from '../../services/auth.service';
 import { presetResidenceCountry } from '../../utils/residence-country';
 import { afterResidenceUrl } from '../../utils/residence-redirect';
@@ -29,6 +30,7 @@ import { ResidenceCountryFieldComponent } from '../residence-country-field/resid
 @Component({
   selector: 'nxs-residence',
   imports: [
+    FormRoot,
     MatButton,
     MatCardModule,
     MatProgressSpinner,
@@ -47,63 +49,52 @@ export class ResidenceComponent {
   readonly #window = inject(DOCUMENT).defaultView;
   readonly #destroyRef = inject(DestroyRef);
 
-  protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
 
   readonly residenceModel = signal<{ residenceCountry: CountryCode | '' }>({
     residenceCountry: presetResidenceCountry(navigator.languages)
   });
 
-  readonly residenceForm = form(this.residenceModel, (path) => {
-    required(path.residenceCountry, {
-      message: 'auth.register.residenceCountryRequired'
-    });
-  });
-
-  protected canSubmit(): boolean {
-    return !this.residenceForm().invalid() && !this.loading();
-  }
-
-  onSubmit(): void {
-    const { residenceCountry } = this.residenceModel();
-
-    if (!this.canSubmit() || !residenceCountry) return;
-
-    this.loading.set(true);
-    this.error.set(null);
-
-    this.#authService
-      .declareResidence(residenceCountry)
-      .pipe(takeUntilDestroyed(this.#destroyRef))
-      .subscribe({
-        next: () => this.#continue(),
-        error: (err: HttpErrorResponse) => {
-          const errorKey = err.error?.errorKey as string | undefined;
-
-          // Another tab declared it first: the account owes nothing now.
-          if (errorKey === ErrorKeys.AUTH.RESIDENCE_ALREADY_DECLARED) {
-            this.#authService
-              .getProfile()
-              .pipe(takeUntilDestroyed(this.#destroyRef))
-              .subscribe({
-                next: () => this.#continue(),
-                error: () => this.#showError(err)
-              });
-
-            return;
-          }
-
-          this.#showError(err);
-        }
+  readonly residenceForm = form(
+    this.residenceModel,
+    (path) => {
+      required(path.residenceCountry, {
+        message: 'auth.register.residenceCountryRequired'
       });
-  }
+    },
+    { submission: { action: () => this.#declare() } }
+  );
 
   onSignOut(): void {
     this.#authService.logout();
   }
 
-  #continue(): void {
-    void this.#router.navigateByUrl(
+  #declare(): Promise<undefined> {
+    const { residenceCountry } = this.residenceModel();
+
+    if (!residenceCountry) return Promise.resolve(undefined);
+
+    this.error.set(null);
+
+    return submitRequest(
+      this.#authService.declareResidence(residenceCountry).pipe(
+        // Another tab declared it first: the account owes nothing now.
+        catchError((err: HttpErrorResponse) =>
+          err.error?.errorKey === ErrorKeys.AUTH.RESIDENCE_ALREADY_DECLARED
+            ? this.#authService
+                .getProfile()
+                .pipe(catchError(() => throwError(() => err)))
+            : throwError(() => err)
+        ),
+        concatMap(() => this.#continue())
+      ),
+      this.#destroyRef,
+      { error: (err: HttpErrorResponse) => this.#showError(err) }
+    );
+  }
+
+  #continue(): Promise<boolean> {
+    return this.#router.navigateByUrl(
       afterResidenceUrl(
         this.#route.snapshot.queryParamMap.get('returnUrl'),
         this.#window?.location.origin
@@ -112,7 +103,6 @@ export class ResidenceComponent {
   }
 
   #showError(err: HttpErrorResponse): void {
-    this.loading.set(false);
     this.error.set(
       parseHttpErrorMessage(
         err,

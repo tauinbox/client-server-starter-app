@@ -22,6 +22,7 @@ import {
   maxLength,
   minLength,
   required,
+  submit,
   validate
 } from '@angular/forms/signals';
 import { AdaptiveDialogService } from '@shared/services/adaptive-dialog.service';
@@ -60,7 +61,8 @@ import { stepUpFactorOf } from '../../utils/step-up-factor-form';
 import type { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { Observable } from 'rxjs';
-import { concat, defer, EMPTY, tap } from 'rxjs';
+import { concat, defer, EMPTY, NEVER, tap } from 'rxjs';
+import { submitRequest } from '@shared/utils/submit-request.utils';
 import {
   isOAuthProvider,
   OAUTH_PROVIDER_LABEL_KEYS,
@@ -242,7 +244,8 @@ export class ProfileComponent implements OnInit {
   });
 
   protected readonly loading = signal(true);
-  protected readonly saving = signal(false);
+  /** The email change that a provider round trip confirmed, sent on return. */
+  protected readonly resumingEmailChange = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly oauthAccounts = signal<LinkedAccount[]>([]);
 
@@ -260,58 +263,62 @@ export class ProfileComponent implements OnInit {
 
   readonly profileModel = signal<ProfileData>({ ...INITIAL_PROFILE });
 
-  readonly profileForm = form(this.profileModel, (path) => {
-    required(path.email, { message: 'auth.profile.emailRequired' });
-    emailValidator(path.email, { message: 'auth.profile.emailInvalid' });
-    requiredNotBlank(path.name, { message: 'auth.profile.nameRequired' });
-    minLength(path.password, MIN_PASSWORD_LENGTH, {
-      message: 'auth.profile.passwordMinLength'
-    });
-    maxLength(path.password, MAX_PASSWORD_LENGTH, {
-      message: 'auth.profile.passwordMaxLength'
-    });
-    // Each field is demanded only from the account whose step-up factor it is.
-    validate(path.currentPassword, ({ value, valueOf }) => {
-      if (this.stepUpFactor() !== 'password') return null;
+  readonly profileForm = form(
+    this.profileModel,
+    (path) => {
+      required(path.email, { message: 'auth.profile.emailRequired' });
+      emailValidator(path.email, { message: 'auth.profile.emailInvalid' });
+      requiredNotBlank(path.name, { message: 'auth.profile.nameRequired' });
+      minLength(path.password, MIN_PASSWORD_LENGTH, {
+        message: 'auth.profile.passwordMinLength'
+      });
+      maxLength(path.password, MAX_PASSWORD_LENGTH, {
+        message: 'auth.profile.passwordMaxLength'
+      });
+      // Each field is demanded only from the account whose step-up factor it is.
+      validate(path.currentPassword, ({ value, valueOf }) => {
+        if (this.stepUpFactor() !== 'password') return null;
 
-      if (!this.#isSensitive(valueOf(path.password), valueOf(path.email))) {
-        return null;
-      }
+        if (!this.#isSensitive(valueOf(path.password), valueOf(path.email))) {
+          return null;
+        }
 
-      return value().trim()
-        ? null
-        : {
-            kind: 'currentPasswordRequired',
-            message: 'auth.profile.currentPasswordRequired'
+        return value().trim()
+          ? null
+          : {
+              kind: 'currentPasswordRequired',
+              message: 'auth.profile.currentPasswordRequired'
+            };
+      });
+      validate(path.code, ({ value, valueOf }) => {
+        if (this.stepUpFactor() !== 'code') return null;
+
+        if (!this.#isSensitive(valueOf(path.password), valueOf(path.email))) {
+          return null;
+        }
+
+        return value().trim()
+          ? null
+          : { kind: 'codeRequired', message: 'auth.profile.codeRequired' };
+      });
+      validate(path.confirmPassword, ({ value, valueOf }) => {
+        const confirm = value();
+        const password = valueOf(path.password);
+
+        if (!password) return null;
+
+        if (confirm !== password) {
+          return {
+            kind: 'passwordMismatch',
+            message: 'forms.errors.passwordMismatch'
           };
-    });
-    validate(path.code, ({ value, valueOf }) => {
-      if (this.stepUpFactor() !== 'code') return null;
+        }
 
-      if (!this.#isSensitive(valueOf(path.password), valueOf(path.email))) {
         return null;
-      }
-
-      return value().trim()
-        ? null
-        : { kind: 'codeRequired', message: 'auth.profile.codeRequired' };
-    });
-    validate(path.confirmPassword, ({ value, valueOf }) => {
-      const confirm = value();
-      const password = valueOf(path.password);
-
-      if (!password) return null;
-
-      if (confirm !== password) {
-        return {
-          kind: 'passwordMismatch',
-          message: 'forms.errors.passwordMismatch'
-        };
-      }
-
-      return null;
-    });
-  });
+      });
+    },
+    { submission: { action: () => this.#save() } }
+  );
 
   protected readonly passwordTyped = computed(
     () => !!this.profileModel().password
@@ -602,17 +609,17 @@ export class ProfileComponent implements OnInit {
   }
 
   #resumeEmailChange(pending: string): void {
-    this.saving.set(true);
+    this.resumingEmailChange.set(true);
     this.#authService
       .initiateEmailChange(pending)
       .pipe(takeUntilDestroyed(this.#destroyRef))
       .subscribe({
         next: () => {
-          this.saving.set(false);
+          this.resumingEmailChange.set(false);
           this.#notify.success('auth.profile.emailChangeInitiated');
         },
         error: (err: HttpErrorResponse) => {
-          this.saving.set(false);
+          this.resumingEmailChange.set(false);
           this.error.set(
             parseHttpErrorMessage(
               err,
@@ -737,19 +744,29 @@ export class ProfileComponent implements OnInit {
       });
   }
 
+  /**
+   * An email change is confirmed in a dialog before the form submits, so the
+   * form shows no progress while the dialog waits for the user.
+   */
   onSubmit(): void {
-    const u = this.user();
+    if (
+      this.profileForm().invalid() ||
+      this.profileForm().submitting() ||
+      this.resumingEmailChange() ||
+      !this.user() ||
+      !this.canEditProfile()
+    )
+      return;
 
-    if (this.profileForm().invalid() || !u || !this.canEditProfile()) return;
+    const { email } = this.profileModel();
 
-    const newEmail = canonicalEmail(this.profileModel().email);
-    const emailChanged = !!u.email && newEmail !== canonicalEmail(u.email);
-
-    if (!emailChanged) {
-      this.#save(null);
+    if (!this.#isEmailChange(email)) {
+      void submit(this.profileForm);
 
       return;
     }
+
+    const newEmail = canonicalEmail(email);
 
     this.#adaptiveDialog
       .openConfirm({
@@ -768,7 +785,7 @@ export class ProfileComponent implements OnInit {
       })
       .pipe(takeUntilDestroyed(this.#destroyRef))
       .subscribe((confirmed) => {
-        if (confirmed) this.#save(newEmail);
+        if (confirmed) void submit(this.profileForm);
       });
   }
 
@@ -782,14 +799,15 @@ export class ProfileComponent implements OnInit {
    * A code is single use, so it cannot authorise both requests. An account
    * that steps up with a code saves a new password first, on its own.
    */
-  #save(newEmail: string | null): void {
+  #save(): Promise<undefined> {
     const values = this.profileModel();
+    const newEmail = this.#isEmailChange(values.email)
+      ? canonicalEmail(values.email)
+      : null;
     const updateData = this.#buildProfileUpdate(values, newEmail !== null);
 
     if (newEmail !== null && this.stepUpFactor() === 'none') {
-      this.#startReauthForEmailChange(newEmail, updateData);
-
-      return;
+      return this.#startReauthForEmailChange(newEmail, updateData);
     }
 
     if (
@@ -801,16 +819,13 @@ export class ProfileComponent implements OnInit {
         this.#transloco.translate('auth.profile.errorPasswordBeforeEmail')
       );
 
-      return;
+      return Promise.resolve(undefined);
     }
 
     if (this.passwordSetNeedsReauth()) {
-      this.#startReauthForPasswordSet();
-
-      return;
+      return this.#startReauthForPasswordSet();
     }
 
-    this.saving.set(true);
     this.error.set(null);
 
     const ops: Observable<unknown>[] = [];
@@ -843,47 +858,39 @@ export class ProfileComponent implements OnInit {
       );
     }
 
-    concat(...ops)
-      .pipe(takeUntilDestroyed(this.#destroyRef))
-      .subscribe({
-        complete: () => {
-          this.saving.set(false);
+    return submitRequest(concat(...ops), this.#destroyRef, {
+      complete: () => {
+        if (savedUser && updateData?.password) {
+          this.#endSessionAfterPasswordChange(emailInitiated);
 
-          if (savedUser && updateData?.password) {
-            this.#endSessionAfterPasswordChange(emailInitiated);
-
-            return;
-          }
-
-          this.#applySavedProfile(savedUser);
-          this.#notify.success(
-            this.#successKey(newEmail !== null, !!savedUser)
-          );
-        },
-        error: (err: HttpErrorResponse) => {
-          this.saving.set(false);
-
-          // A proof that expired between the round trip and this submit leaves
-          // the form with nothing to retry against, so the next submit has to
-          // start a fresh round trip rather than repeat this failure.
-          if (
-            (err.error as { errorKey?: string } | null)?.errorKey ===
-            ErrorKeys.AUTH.REAUTH_REQUIRED
-          ) {
-            this.#reauthConfirmed.set(false);
-          }
-
-          this.error.set(
-            parseHttpErrorMessage(
-              err,
-              this.#transloco,
-              newEmail !== null && !emailInitiated
-                ? 'auth.profile.errorEmailChangeFailed'
-                : 'auth.profile.errorUpdateFailed'
-            )
-          );
+          return;
         }
-      });
+
+        this.#applySavedProfile(savedUser);
+        this.#notify.success(this.#successKey(newEmail !== null, !!savedUser));
+      },
+      error: (err: HttpErrorResponse) => {
+        // A proof that expired between the round trip and this submit leaves
+        // the form with nothing to retry against, so the next submit has to
+        // start a fresh round trip rather than repeat this failure.
+        if (
+          (err.error as { errorKey?: string } | null)?.errorKey ===
+          ErrorKeys.AUTH.REAUTH_REQUIRED
+        ) {
+          this.#reauthConfirmed.set(false);
+        }
+
+        this.error.set(
+          parseHttpErrorMessage(
+            err,
+            this.#transloco,
+            newEmail !== null && !emailInitiated
+              ? 'auth.profile.errorEmailChangeFailed'
+              : 'auth.profile.errorUpdateFailed'
+          )
+        );
+      }
+    });
   }
 
   /**
@@ -900,13 +907,13 @@ export class ProfileComponent implements OnInit {
   #startReauthForEmailChange(
     newEmail: string,
     updateData: UpdateProfile | null
-  ): void {
+  ): Promise<undefined> {
     if (this.profileModel().password.trim()) {
       this.error.set(
         this.#transloco.translate('auth.profile.errorPasswordBeforeEmail')
       );
 
-      return;
+      return Promise.resolve(undefined);
     }
 
     const trip$ = this.#reauthTrip(
@@ -919,23 +926,10 @@ export class ProfileComponent implements OnInit {
         this.#transloco.translate('auth.profile.errorReauthNoProvider')
       );
 
-      return;
+      return Promise.resolve(undefined);
     }
 
-    this.saving.set(true);
-    this.error.set(null);
-    trip$.subscribe({
-      error: (err: HttpErrorResponse) => {
-        this.saving.set(false);
-        this.error.set(
-          parseHttpErrorMessage(
-            err,
-            this.#transloco,
-            'auth.profile.errorEmailChangeFailed'
-          )
-        );
-      }
-    });
+    return this.#leaveForReauth(trip$, 'auth.profile.errorEmailChangeFailed');
   }
 
   /**
@@ -949,7 +943,7 @@ export class ProfileComponent implements OnInit {
    * make a stolen session unable to bind one. The user types it again on
    * return, which the resume notice asks for.
    */
-  #startReauthForPasswordSet(): void {
+  #startReauthForPasswordSet(): Promise<undefined> {
     const values = this.profileModel();
     const u = this.user();
     const nameChanged = !u || values.name !== u.name;
@@ -968,20 +962,26 @@ export class ProfileComponent implements OnInit {
         this.#transloco.translate('auth.profile.errorReauthNoProvider')
       );
 
-      return;
+      return Promise.resolve(undefined);
     }
 
-    this.saving.set(true);
+    return this.#leaveForReauth(trip$, 'auth.profile.errorUpdateFailed');
+  }
+
+  /**
+   * The form stays submitting after the trip starts, because the page leaves
+   * for the provider.
+   */
+  #leaveForReauth(
+    trip$: Observable<unknown>,
+    fallbackKey: string
+  ): Promise<undefined> {
     this.error.set(null);
-    trip$.subscribe({
+
+    return submitRequest(concat(trip$, NEVER), this.#destroyRef, {
       error: (err: HttpErrorResponse) => {
-        this.saving.set(false);
         this.error.set(
-          parseHttpErrorMessage(
-            err,
-            this.#transloco,
-            'auth.profile.errorUpdateFailed'
-          )
+          parseHttpErrorMessage(err, this.#transloco, fallbackKey)
         );
       }
     });

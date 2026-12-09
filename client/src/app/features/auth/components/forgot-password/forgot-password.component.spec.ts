@@ -3,8 +3,9 @@ import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { of, throwError } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
+import { submit } from '@angular/forms/signals';
 import { provideNoopMaterialAnimations } from '../../../../../test-utils/material-animations';
 import { TranslocoTestingModuleWithLangs } from '../../../../../test-utils/transloco-testing';
 import { ErrorKeys } from '@app/shared/constants';
@@ -38,6 +39,8 @@ describe('ForgotPasswordComponent', () => {
     fixture.detectChanges();
   });
 
+  const send = (): Promise<boolean> => submit(component.forgotPasswordForm);
+
   it('should create', () => {
     expect(component).toBeTruthy();
   });
@@ -68,10 +71,34 @@ describe('ForgotPasswordComponent', () => {
     });
   });
 
-  describe('onSubmit', () => {
-    it('should not call forgotPassword when form is invalid', () => {
-      component.onSubmit();
+  describe('submit', () => {
+    it('should not call forgotPassword when form is invalid', async () => {
+      await send();
       expect(authServiceMock.forgotPassword).not.toHaveBeenCalled();
+    });
+
+    it('sends one request when the form is submitted again while it runs', async () => {
+      authServiceMock.forgotPassword.mockReturnValue(NEVER);
+      component.forgotPasswordModel.set({ email: 'user@example.com' });
+      await fixture.whenStable();
+      const formEl: HTMLFormElement =
+        fixture.nativeElement.querySelector('form');
+      const button: HTMLButtonElement = fixture.nativeElement.querySelector(
+        'button[type="submit"]'
+      );
+
+      formEl.dispatchEvent(new Event('submit', { cancelable: true }));
+      button.click();
+      formEl.dispatchEvent(new Event('submit', { cancelable: true }));
+      fixture.detectChanges();
+
+      expect(authServiceMock.forgotPassword).toHaveBeenCalledTimes(1);
+      expect(button.disabled).toBe(false);
+      expect(
+        button.classList.contains('mat-mdc-button-progress-indicator-shown')
+      ).toBe(true);
+      expect(button.getAttribute('aria-busy')).toBe('true');
+      expect(button.getAttribute('aria-label')).toBe('Sending...');
     });
 
     it('should call forgotPassword with the email value', async () => {
@@ -81,25 +108,12 @@ describe('ForgotPasswordComponent', () => {
       component.forgotPasswordModel.set({ email: 'user@example.com' });
       await fixture.whenStable();
 
-      component.onSubmit();
+      await send();
 
       expect(authServiceMock.forgotPassword).toHaveBeenCalledWith(
         'user@example.com',
         null
       );
-    });
-
-    it('should set loading to true while submitting', async () => {
-      authServiceMock.forgotPassword.mockReturnValue(
-        of({ message: 'Reset email sent' })
-      );
-      component.forgotPasswordModel.set({ email: 'user@example.com' });
-      await fixture.whenStable();
-
-      component.onSubmit();
-
-      // loading is reset to false after completion
-      expect(component['loading']()).toBe(false);
     });
 
     it('should set success to true on successful submission', async () => {
@@ -109,10 +123,10 @@ describe('ForgotPasswordComponent', () => {
       component.forgotPasswordModel.set({ email: 'user@example.com' });
       await fixture.whenStable();
 
-      component.onSubmit();
+      await send();
 
       expect(component['success']()).toBe(true);
-      expect(component['loading']()).toBe(false);
+      expect(component.forgotPasswordForm().submitting()).toBe(false);
     });
 
     it('should set error message on failure', async () => {
@@ -122,12 +136,12 @@ describe('ForgotPasswordComponent', () => {
       component.forgotPasswordModel.set({ email: 'user@example.com' });
       await fixture.whenStable();
 
-      component.onSubmit();
+      await send();
 
       expect(component['error']()).toBe(
         'Something went wrong. Please try again later.'
       );
-      expect(component['loading']()).toBe(false);
+      expect(component.forgotPasswordForm().submitting()).toBe(false);
       expect(component['success']()).toBe(false);
     });
 
@@ -147,7 +161,7 @@ describe('ForgotPasswordComponent', () => {
       component.forgotPasswordModel.set({ email: 'user@example.com' });
       await fixture.whenStable();
 
-      component.onSubmit();
+      await send();
 
       expect(component['error']()).toBe(
         'Too many requests. Please slow down and try again.'
@@ -162,7 +176,7 @@ describe('ForgotPasswordComponent', () => {
       component.forgotPasswordModel.set({ email: 'user@example.com' });
       await fixture.whenStable();
 
-      component.onSubmit();
+      await send();
 
       expect(component['error']()).toBeNull();
     });
@@ -186,7 +200,7 @@ describe('ForgotPasswordComponent', () => {
 
       component.forgotPasswordModel.set(validEmail);
       await fixture.whenStable();
-      component.onSubmit();
+      await send();
 
       expect(component['captchaRequired']()).toBe(true);
       expect(component['canSubmit']()).toBe(false);
@@ -211,12 +225,12 @@ describe('ForgotPasswordComponent', () => {
 
       component.forgotPasswordModel.set(validEmail);
       await fixture.whenStable();
-      component.onSubmit();
+      await send();
 
       component['onCaptchaToken']('turnstile-token');
       expect(component['canSubmit']()).toBe(true);
 
-      component.onSubmit();
+      await send();
 
       expect(authServiceMock.forgotPassword).toHaveBeenLastCalledWith(
         'user@example.com',
@@ -240,7 +254,7 @@ describe('ForgotPasswordComponent', () => {
 
       component.forgotPasswordModel.set(validEmail);
       await fixture.whenStable();
-      component.onSubmit();
+      await send();
 
       expect(component['error']()).toBe(
         'Please complete the CAPTCHA challenge to continue.'
@@ -267,7 +281,7 @@ describe('ForgotPasswordComponent', () => {
 
       component.forgotPasswordModel.set(validEmail);
       await fixture.whenStable();
-      component.onSubmit();
+      await send();
 
       component['onCaptchaToken'](null);
 

@@ -20,7 +20,8 @@ import { MatIcon } from '@angular/material/icon';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import type { HttpErrorResponse } from '@angular/common/http';
-import type { Observable } from 'rxjs';
+import { finalize, type Observable, type Observer } from 'rxjs';
+import { submitRequest } from '@shared/utils/submit-request.utils';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import type { ActiveSessionResponse, UserResponse } from '@app/shared/types';
 import { NxsFormFieldComponent } from '@shared/forms/nxs-form-field/nxs-form-field.component';
@@ -114,7 +115,6 @@ export class ActiveSessionsComponent {
 
   protected readonly loading = signal(true);
   protected readonly loadFailed = signal(false);
-  protected readonly busy = signal(false);
 
   /** The change the open step-up prompt authorises. Null when none is open. */
   protected readonly pending = signal<SessionRevokeTarget | null>(null);
@@ -146,9 +146,14 @@ export class ActiveSessionsComponent {
   readonly codeModel = this.#stepUp.codeModel;
   readonly codeForm = this.#stepUp.codeForm;
 
-  protected readonly stepUpBlocked = computed(
-    () => this.#stepUp.invalid() || this.busy()
+  /** The revocation that a provider round trip confirmed, sent on return. */
+  readonly #resuming = signal(false);
+
+  protected readonly busy = computed(
+    () => this.#stepUp.submitting() || this.#resuming()
   );
+
+  protected readonly stepUpBlocked = this.#stepUp.invalid;
 
   /** A resumed round trip sends one request, however often the input emits. */
   #resumed = false;
@@ -162,7 +167,13 @@ export class ActiveSessionsComponent {
       if (!target || this.#resumed) return;
 
       this.#resumed = true;
-      this.#revoke(target, {});
+      this.#resuming.set(true);
+      this.#revoke(target, {})
+        .pipe(
+          takeUntilDestroyed(this.#destroyRef),
+          finalize(() => this.#resuming.set(false))
+        )
+        .subscribe(this.#revokeObserver(target));
     });
   }
 
@@ -204,21 +215,29 @@ export class ActiveSessionsComponent {
   confirm(): void {
     const target = this.pending();
 
-    if (!target || this.stepUpBlocked()) return;
+    if (!target || this.busy()) return;
 
-    this.#revoke(target, this.#stepUp.request());
+    void this.#stepUp.submit(() =>
+      submitRequest(
+        this.#revoke(target, this.#stepUp.request()),
+        this.#destroyRef,
+        this.#revokeObserver(target)
+      )
+    );
   }
 
-  #revoke(target: SessionRevokeTarget, request: StepUpFactorsRequest): void {
-    const request$: Observable<unknown> =
-      target.scope === 'one'
-        ? this.#authService.revokeSession(target.sessionId, request)
-        : this.#authService.revokeOtherSessions(request);
+  #revoke(
+    target: SessionRevokeTarget,
+    request: StepUpFactorsRequest
+  ): Observable<unknown> {
+    return target.scope === 'one'
+      ? this.#authService.revokeSession(target.sessionId, request)
+      : this.#authService.revokeOtherSessions(request);
+  }
 
-    this.busy.set(true);
-    request$.pipe(takeUntilDestroyed(this.#destroyRef)).subscribe({
+  #revokeObserver(target: SessionRevokeTarget): Partial<Observer<unknown>> {
+    return {
       next: () => {
-        this.busy.set(false);
         this.cancel();
         this.#notify.success(
           target.scope === 'one'
@@ -228,13 +247,12 @@ export class ActiveSessionsComponent {
         this.load();
       },
       error: (err: HttpErrorResponse) => {
-        this.busy.set(false);
         this.#notify.error(err, 'auth.sessions.errorEndFailed');
 
         // A 404 means the session ended on its own in the meantime.
         if (err.status === 404) this.load();
       }
-    });
+    };
   }
 
   #resetFactors(): void {

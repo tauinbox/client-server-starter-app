@@ -552,6 +552,9 @@ describe('ProfileComponent', () => {
       expect(authServiceMock.updateProfile).not.toHaveBeenCalledWith(
         expect.objectContaining({ password: 'Sunrise-Kettle-19' })
       );
+      // The page leaves for the provider, so the form takes no second submit.
+      await fixture.whenStable();
+      expect(component.profileForm().submitting()).toBe(true);
     });
 
     it('never puts the password in session storage', async () => {
@@ -1024,6 +1027,24 @@ describe('ProfileComponent', () => {
       });
     });
 
+    it('sends one update when the form is submitted again while it saves', async () => {
+      authServiceMock.updateProfile.mockReturnValue(new Subject<never>());
+
+      component.profileModel.set({
+        email: 'test@example.com',
+        name: 'Updated User',
+        currentPassword: '',
+        password: '',
+        confirmPassword: '',
+        code: ''
+      });
+      await fixture.whenStable();
+      component.onSubmit();
+      component.onSubmit();
+
+      expect(authServiceMock.updateProfile).toHaveBeenCalledTimes(1);
+    });
+
     it('should include password and currentPassword when password is provided', async () => {
       const updatedUser = { ...mockUser, name: 'Updated' };
 
@@ -1067,7 +1088,8 @@ describe('ProfileComponent', () => {
         'auth.profile.successUpdated'
       );
       expect(component['user']()).toEqual(updatedUser);
-      expect(component['saving']()).toBe(false);
+      await fixture.whenStable();
+      expect(component.profileForm().submitting()).toBe(false);
     });
 
     it('clears the password fields after a save without a password', async () => {
@@ -1120,7 +1142,7 @@ describe('ProfileComponent', () => {
         });
         // The snackbar would vanish with the page; the login page says it.
         expect(notifyMock.success).not.toHaveBeenCalled();
-        expect(component['saving']()).toBe(false);
+        expect(component.profileForm().submitting()).toBe(false);
       });
 
       it('keeps the session when the server refuses the change', async () => {
@@ -1166,7 +1188,8 @@ describe('ProfileComponent', () => {
       expect(component['error']()).toBe(
         'Failed to update profile. Please try again.'
       );
-      expect(component['saving']()).toBe(false);
+      await fixture.whenStable();
+      expect(component.profileForm().submitting()).toBe(false);
     });
 
     it('should show fallback error on update failure without message', async () => {

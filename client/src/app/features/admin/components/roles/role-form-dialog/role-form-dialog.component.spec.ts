@@ -4,7 +4,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { ErrorKeys } from '@app/shared/constants';
 import { MatDialogRef, MAT_DIALOG_DATA } from '@angular/material/dialog';
 import { provideNoopMaterialAnimations } from '../../../../../../test-utils/material-animations';
-import { of, throwError } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
 import type { RoleAdminResponse } from '@app/shared/types';
 import { TranslocoTestingModuleWithLangs } from '../../../../../../test-utils/transloco-testing';
 import { KeyboardShortcutsService } from '@core/services/keyboard-shortcuts.service';
@@ -74,6 +74,29 @@ describe('RoleFormDialogComponent', () => {
     expect(closeSpy).toHaveBeenCalledExactlyOnceWith(
       expect.objectContaining({ id: 'new', name: 'auditor' })
     );
+  });
+
+  it('sends one request when Create is pressed again while it runs', async () => {
+    const fixture = await setup({});
+
+    storeMock.createRole.mockReturnValue(NEVER);
+    fixture.componentInstance.roleModel.set({
+      name: 'auditor',
+      description: ''
+    });
+    await fixture.whenStable();
+    const createBtn: HTMLButtonElement = fixture.nativeElement.querySelector(
+      'button[matButton="filled"]'
+    );
+
+    createBtn.click();
+    await fixture.whenStable();
+    createBtn.click();
+    await fixture.whenStable();
+
+    expect(storeMock.createRole).toHaveBeenCalledTimes(1);
+    expect(createBtn.disabled).toBe(false);
+    expect(createBtn.getAttribute('aria-busy')).toBe('true');
   });
 
   it('keeps the dialog open with the input and shows the error when the save fails', async () => {

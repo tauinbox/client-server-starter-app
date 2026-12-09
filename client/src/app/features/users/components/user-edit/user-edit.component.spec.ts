@@ -4,7 +4,7 @@ import { Router } from '@angular/router';
 import { provideAnyUrlRouter } from '../../../../../test-utils/any-url-router';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { of, throwError } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { MatDialog } from '@angular/material/dialog';
 import { provideNoopMaterialAnimations } from '../../../../../test-utils/material-animations';
@@ -420,14 +420,14 @@ describe('UserEditComponent', () => {
       expect(component['canSubmit']()).toBe(false);
     });
 
-    it('should be false when saving is in progress', async () => {
+    it('should be false while an unlock or a session revocation is out', async () => {
       component.userModel.set({
         email: 'test@example.com',
         name: 'Changed User',
         password: ''
       });
       await fixture.whenStable();
-      component['saving'].set(true);
+      component.moderating.set(true);
       expect(component['canSubmit']()).toBe(false);
     });
   });
@@ -646,6 +646,24 @@ describe('UserEditComponent', () => {
       });
     });
 
+    it('sends one update when the form is submitted again while it runs', async () => {
+      usersStoreMock.updateUser.mockReturnValue(NEVER);
+      component.userModel.set({
+        email: 'test@example.com',
+        name: 'Changed User',
+        password: ''
+      });
+      await fixture.whenStable();
+      const formEl: HTMLFormElement =
+        fixture.nativeElement.querySelector('form');
+
+      formEl.dispatchEvent(new Event('submit', { cancelable: true }));
+      formEl.dispatchEvent(new Event('submit', { cancelable: true }));
+
+      expect(usersStoreMock.updateUser).toHaveBeenCalledTimes(1);
+      expect(component.userForm().submitting()).toBe(true);
+    });
+
     it('should include password when provided', async () => {
       component.userModel.set({
         email: 'test@example.com',
@@ -761,7 +779,8 @@ describe('UserEditComponent', () => {
       expect(component['error']()).toBe(
         'Failed to update user. Please try again.'
       );
-      expect(component['saving']()).toBe(false);
+      await fixture.whenStable();
+      expect(component.userForm().submitting()).toBe(false);
     });
 
     it('should show fallback error when no server message on failure', async () => {
@@ -807,7 +826,7 @@ describe('UserEditComponent', () => {
       expect(notifyMock.success).toHaveBeenCalledWith(
         'users.edit.successUnlocked'
       );
-      expect(component['saving']()).toBe(false);
+      expect(component.moderating()).toBe(false);
     });
 
     it('should show error snackbar on unlock failure', () => {
@@ -824,7 +843,7 @@ describe('UserEditComponent', () => {
         httpError,
         'users.edit.errorUnlockFailed'
       );
-      expect(component['saving']()).toBe(false);
+      expect(component.moderating()).toBe(false);
     });
 
     it('should show fallback message when no server error message', () => {
@@ -948,7 +967,7 @@ describe('UserEditComponent', () => {
       expect(notifyMock.success).toHaveBeenCalledWith(
         'users.edit.successSessionsRevoked'
       );
-      expect(component['saving']()).toBe(false);
+      expect(component.moderating()).toBe(false);
     });
 
     it('does nothing when the confirmation is dismissed', () => {
@@ -975,7 +994,7 @@ describe('UserEditComponent', () => {
         httpError,
         'users.edit.errorRevokeSessionsFailed'
       );
-      expect(component['saving']()).toBe(false);
+      expect(component.moderating()).toBe(false);
     });
   });
 

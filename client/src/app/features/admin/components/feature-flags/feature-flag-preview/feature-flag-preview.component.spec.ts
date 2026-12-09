@@ -430,16 +430,39 @@ describe('FeatureFlagPreviewComponent', () => {
     expect(icon.closest('.mdc-button__label')).toBeNull();
   });
 
-  it('shows the loading spinner inline in place of the icon while running', async () => {
+  it('shows the Material progress indicator while running and keeps the button named', async () => {
+    const fixture = await setup();
+    const button = fixture.nativeElement.querySelector(
+      '.preview-actions button'
+    ) as HTMLButtonElement;
+
+    expect(
+      button.querySelector('.mat-mdc-button-progress-indicator-container')
+    ).toBeNull();
+
+    fixture.componentInstance['loading'].set(true);
+    fixture.detectChanges();
+
+    expect(
+      button.classList.contains('mat-mdc-button-progress-indicator-shown')
+    ).toBe(true);
+    expect(
+      button.querySelector(
+        '.mat-mdc-button-progress-indicator-container mat-spinner'
+      )
+    ).not.toBeNull();
+    expect(button.disabled).toBe(false);
+    expect(button.getAttribute('aria-busy')).toBe('true');
+    expect(button.getAttribute('aria-label')).toBe('Run preview');
+  });
+
+  it('sends no second preview request while one is running', async () => {
     const fixture = await setup();
 
     fixture.componentInstance['loading'].set(true);
     fixture.detectChanges();
-    const button = fixture.nativeElement.querySelector(
-      '.preview-actions button'
-    ) as HTMLElement;
+    fixture.componentInstance.run();
 
-    expect(button.querySelector('mat-spinner.run-indicator')).not.toBeNull();
-    expect(button.querySelector('mat-icon')).toBeNull();
+    expect(previewSpy).not.toHaveBeenCalled();
   });
 });

@@ -20,7 +20,10 @@ import { MatIcon } from '@angular/material/icon';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { HttpErrorResponse } from '@angular/common/http';
+import { submit } from '@angular/forms/signals';
+import { finalize } from 'rxjs';
 import { TranslocoDirective } from '@jsverse/transloco';
+import { submitRequest } from '@shared/utils/submit-request.utils';
 import type { MfaSetupResponse, UserResponse } from '@app/shared/types';
 import { NxsFormFieldComponent } from '@shared/forms/nxs-form-field/nxs-form-field.component';
 import { PasswordToggleComponent } from '@shared/components/password-toggle/password-toggle.component';
@@ -81,7 +84,6 @@ export class TwoFactorComponent {
   readonly reauthRequested = output<void>();
 
   protected readonly stage = signal<Stage>('idle');
-  protected readonly busy = signal(false);
   protected readonly setup = signal<MfaSetupResponse | null>(null);
   protected readonly recoveryCodes = signal<string[]>([]);
 
@@ -115,8 +117,20 @@ export class TwoFactorComponent {
   readonly codeModel = this.#stepUp.codeModel;
   readonly codeForm = this.#stepUp.codeForm;
 
-  protected readonly stepUpBlocked = computed(
-    () => this.#stepUp.invalid() || this.busy()
+  protected readonly stepUpBlocked = this.#stepUp.invalid;
+
+  /** The secret that a provider round trip confirmed, asked for on return. */
+  readonly #resuming = signal(false);
+
+  /**
+   * One request at a time: the two fields of the card are submitted by the
+   * enrolment steps and by the step-up of a disable or a new recovery set.
+   */
+  protected readonly busy = computed(
+    () =>
+      this.passwordForm().submitting() ||
+      this.codeForm().submitting() ||
+      this.#resuming()
   );
 
   /** A resumed round trip asks for one secret, however often the input emits. */
@@ -162,72 +176,69 @@ export class TwoFactorComponent {
 
   /** Step one: prove the caller, then ask the server for a secret. */
   requestSecret(): void {
-    if (this.passwordForm().invalid() || this.busy()) return;
+    if (this.busy()) return;
 
-    this.busy.set(true);
-    this.#authService
-      .startMfaSetup(this.passwordModel().currentPassword)
-      .pipe(takeUntilDestroyed(this.#destroyRef))
-      .subscribe({
-        next: (response) => {
-          this.busy.set(false);
-          this.passwordModel.set({ currentPassword: '' });
-          this.setup.set(response);
-          this.stage.set('confirm');
-        },
-        error: (err: HttpErrorResponse) => {
-          this.busy.set(false);
-          this.#notify.error(err, 'auth.twoFactor.errorSetupFailed');
+    void submit(this.passwordForm, () =>
+      submitRequest(
+        this.#authService.startMfaSetup(this.passwordModel().currentPassword),
+        this.#destroyRef,
+        {
+          next: (response) => {
+            this.passwordModel.set({ currentPassword: '' });
+            this.setup.set(response);
+            this.stage.set('confirm');
+          },
+          error: (err: HttpErrorResponse) =>
+            this.#notify.error(err, 'auth.twoFactor.errorSetupFailed')
         }
-      });
+      )
+    );
   }
 
   /** Step two: a code from the app is what actually turns the factor on. */
   confirmCode(): void {
-    if (this.codeForm().invalid() || this.busy()) return;
+    if (this.busy()) return;
 
-    this.busy.set(true);
-    this.#authService
-      .enableMfa(this.codeModel().code.trim())
-      .pipe(takeUntilDestroyed(this.#destroyRef))
-      .subscribe({
-        next: (response) => {
-          this.busy.set(false);
-          this.codeModel.set({ code: '' });
-          this.setup.set(null);
-          this.recoveryCodes.set(response.recoveryCodes);
-          this.stage.set('codes');
-          this.#notify.success('auth.twoFactor.enabled');
-          // The reload this emit asks for rebuilds the profile page and takes
-          // this card with it, so it waits until the codes have been read.
-        },
-        error: (err: HttpErrorResponse) => {
-          this.busy.set(false);
-          this.#notify.error(err, 'auth.twoFactor.errorInvalidCode');
+    void submit(this.codeForm, () =>
+      submitRequest(
+        this.#authService.enableMfa(this.codeModel().code.trim()),
+        this.#destroyRef,
+        {
+          next: (response) => {
+            this.codeModel.set({ code: '' });
+            this.setup.set(null);
+            this.recoveryCodes.set(response.recoveryCodes);
+            this.stage.set('codes');
+            this.#notify.success('auth.twoFactor.enabled');
+            // The reload this emit asks for rebuilds the profile page and takes
+            // this card with it, so it waits until the codes have been read.
+          },
+          error: (err: HttpErrorResponse) =>
+            this.#notify.error(err, 'auth.twoFactor.errorInvalidCode')
         }
-      });
+      )
+    );
   }
 
   disable(): void {
-    if (this.stepUpBlocked()) return;
+    if (this.busy()) return;
 
-    this.busy.set(true);
-    this.#authService
-      .disableMfa(this.#stepUp.request())
-      .pipe(takeUntilDestroyed(this.#destroyRef))
-      .subscribe({
-        next: () => {
-          this.busy.set(false);
-          this.#reset();
-          this.stage.set('idle');
-          this.#notify.success('auth.twoFactor.disabled');
-          this.changed.emit();
-        },
-        error: (err: HttpErrorResponse) => {
-          this.busy.set(false);
-          this.#notify.error(err, 'auth.twoFactor.errorDisableFailed');
+    void this.#stepUp.submit(() =>
+      submitRequest(
+        this.#authService.disableMfa(this.#stepUp.request()),
+        this.#destroyRef,
+        {
+          next: () => {
+            this.#reset();
+            this.stage.set('idle');
+            this.#notify.success('auth.twoFactor.disabled');
+            this.changed.emit();
+          },
+          error: (err: HttpErrorResponse) =>
+            this.#notify.error(err, 'auth.twoFactor.errorDisableFailed')
         }
-      });
+      )
+    );
   }
 
   /**
@@ -235,25 +246,24 @@ export class TwoFactorComponent {
    * so they take over the same panel the enrolment ends on.
    */
   regenerateCodes(): void {
-    if (this.stepUpBlocked()) return;
+    if (this.busy()) return;
 
-    this.busy.set(true);
-    this.#authService
-      .regenerateRecoveryCodes(this.#stepUp.request())
-      .pipe(takeUntilDestroyed(this.#destroyRef))
-      .subscribe({
-        next: (response) => {
-          this.busy.set(false);
-          this.#stepUp.reset();
-          this.recoveryCodes.set(response.recoveryCodes);
-          this.codesReplaced.set(true);
-          this.stage.set('codes');
-        },
-        error: (err: HttpErrorResponse) => {
-          this.busy.set(false);
-          this.#notify.error(err, 'auth.twoFactor.errorRegenerateFailed');
+    void this.#stepUp.submit(() =>
+      submitRequest(
+        this.#authService.regenerateRecoveryCodes(this.#stepUp.request()),
+        this.#destroyRef,
+        {
+          next: (response) => {
+            this.#stepUp.reset();
+            this.recoveryCodes.set(response.recoveryCodes);
+            this.codesReplaced.set(true);
+            this.stage.set('codes');
+          },
+          error: (err: HttpErrorResponse) =>
+            this.#notify.error(err, 'auth.twoFactor.errorRegenerateFailed')
         }
-      });
+      )
+    );
   }
 
   /** The codes are readable once, so leaving the panel is a deliberate act. */
@@ -269,18 +279,19 @@ export class TwoFactorComponent {
    * read, so this request carries no factor of its own.
    */
   #requestSecretWithProof(): void {
-    this.busy.set(true);
+    this.#resuming.set(true);
     this.#authService
       .startMfaSetup()
-      .pipe(takeUntilDestroyed(this.#destroyRef))
+      .pipe(
+        takeUntilDestroyed(this.#destroyRef),
+        finalize(() => this.#resuming.set(false))
+      )
       .subscribe({
         next: (response) => {
-          this.busy.set(false);
           this.setup.set(response);
           this.stage.set('confirm');
         },
         error: (err: HttpErrorResponse) => {
-          this.busy.set(false);
           this.#notify.error(err, 'auth.twoFactor.errorSetupFailed');
         }
       });

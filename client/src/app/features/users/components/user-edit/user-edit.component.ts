@@ -26,7 +26,8 @@ import {
   form,
   maxLength,
   minLength,
-  required
+  required,
+  submit
 } from '@angular/forms/signals';
 import {
   MatFormField,
@@ -51,7 +52,8 @@ import {
 import type { UpdateUser, User } from '../../models/user.types';
 import type { HttpErrorResponse } from '@angular/common/http';
 import type { Observable } from 'rxjs';
-import { catchError, EMPTY, forkJoin, of, tap } from 'rxjs';
+import { catchError, concatMap, EMPTY, forkJoin, of, tap } from 'rxjs';
+import { submitRequest } from '@shared/utils/submit-request.utils';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { parseHttpErrorMessage } from '@shared/utils/http-error.utils';
 import { AdaptiveDialogService } from '@shared/services/adaptive-dialog.service';
@@ -130,7 +132,8 @@ export class UserEditComponent implements OnInit, OnDestroy {
   readonly id = input.required<string>();
   readonly user = signal<User | null>(null);
   readonly loading = signal(true);
-  readonly saving = signal(false);
+  /** An unlock or a session revocation is out. */
+  readonly moderating = signal(false);
   readonly error = signal<string | null>(null);
   /** A load that failed for a reason other than a missing user. */
   readonly loadFailed = signal(false);
@@ -145,17 +148,26 @@ export class UserEditComponent implements OnInit, OnDestroy {
   readonly userModel = signal<UserFormData>({ ...INITIAL_USER_FORM });
   readonly #initialFormData = signal<UserFormData>({ ...INITIAL_USER_FORM });
 
-  readonly userForm = form(this.userModel, (path) => {
-    required(path.email, { message: 'users.edit.emailRequired' });
-    email(path.email, { message: 'users.edit.emailInvalid' });
-    requiredNotBlank(path.name, { message: 'users.edit.nameRequired' });
-    minLength(path.password, MIN_PASSWORD_LENGTH, {
-      message: 'users.edit.passwordMinLength'
-    });
-    maxLength(path.password, MAX_PASSWORD_LENGTH, {
-      message: 'users.edit.passwordMaxLength'
-    });
-  });
+  readonly userForm = form(
+    this.userModel,
+    (path) => {
+      required(path.email, { message: 'users.edit.emailRequired' });
+      email(path.email, { message: 'users.edit.emailInvalid' });
+      requiredNotBlank(path.name, { message: 'users.edit.nameRequired' });
+      minLength(path.password, MIN_PASSWORD_LENGTH, {
+        message: 'users.edit.passwordMinLength'
+      });
+      maxLength(path.password, MAX_PASSWORD_LENGTH, {
+        message: 'users.edit.passwordMaxLength'
+      });
+    },
+    { submission: { action: () => this.#performSave() } }
+  );
+
+  /** A write of the record is out, so no second write starts. */
+  protected readonly busy = computed(
+    () => this.userForm().submitting() || this.moderating()
+  );
 
   protected readonly formChanged = computed(() => {
     const current = this.userModel();
@@ -215,7 +227,7 @@ export class UserEditComponent implements OnInit, OnDestroy {
 
     return (
       state.valid() &&
-      !this.saving() &&
+      !this.busy() &&
       (!this.credentialChanged() || !this.#stepUp.invalid()) &&
       (this.formChanged() || this.rolesChanged() || this.isActiveChanged())
     );
@@ -393,7 +405,7 @@ export class UserEditComponent implements OnInit, OnDestroy {
     const u = this.user();
 
     if (!emailChanged || !u) {
-      this.#performSave();
+      void submit(this.userForm);
 
       return;
     }
@@ -419,13 +431,12 @@ export class UserEditComponent implements OnInit, OnDestroy {
       .pipe(takeUntilDestroyed(this.#destroyRef))
       .subscribe((confirmed) => {
         if (confirmed) {
-          this.#performSave();
+          void submit(this.userForm);
         }
       });
   }
 
-  #performSave(): void {
-    this.saving.set(true);
+  #performSave(): Promise<undefined> {
     this.error.set(null);
 
     const ops: Observable<unknown>[] = [];
@@ -458,12 +469,9 @@ export class UserEditComponent implements OnInit, OnDestroy {
       }
     }
 
-    (ops.length ? forkJoin(ops) : of([null]))
-      .pipe(takeUntilDestroyed(this.#destroyRef))
-      .subscribe({
-        next: () => {
-          this.saving.set(false);
-
+    return submitRequest(
+      (ops.length ? forkJoin(ops) : of([null])).pipe(
+        concatMap(() => {
           if (updatedUser) {
             this.user.set(updatedUser);
 
@@ -480,14 +488,17 @@ export class UserEditComponent implements OnInit, OnDestroy {
           this.#stepUp.reset();
 
           this.#notify.success('users.edit.successUpdated');
-          void this.#router.navigate([
+
+          return this.#router.navigate([
             `/${AppRouteSegmentEnum.Admin}`,
             AppRouteSegmentEnum.Users,
             this.id()
           ]);
-        },
-        error: (err: HttpErrorResponse) => this.#handleUpdateError(err)
-      });
+        })
+      ),
+      this.#destroyRef,
+      { error: (err: HttpErrorResponse) => this.#handleUpdateError(err) }
+    );
   }
 
   #prepareUpdateData(): UpdateUser {
@@ -508,7 +519,6 @@ export class UserEditComponent implements OnInit, OnDestroy {
   }
 
   #handleUpdateError(err: HttpErrorResponse): void {
-    this.saving.set(false);
     this.error.set(
       parseHttpErrorMessage(
         err,
@@ -539,18 +549,20 @@ export class UserEditComponent implements OnInit, OnDestroy {
   }
 
   unlockAccount(): void {
-    this.saving.set(true);
+    if (this.busy()) return;
+
+    this.moderating.set(true);
     this.#usersStore
       .updateUser(this.id(), { unlockAccount: true })
       .pipe(takeUntilDestroyed(this.#destroyRef))
       .subscribe({
         next: (user) => {
-          this.saving.set(false);
+          this.moderating.set(false);
           this.user.set(user);
           this.#notify.success('users.edit.successUnlocked');
         },
         error: (err: HttpErrorResponse) => {
-          this.saving.set(false);
+          this.moderating.set(false);
           this.#notify.error(err, 'users.edit.errorUnlockFailed');
         }
       });
@@ -585,17 +597,17 @@ export class UserEditComponent implements OnInit, OnDestroy {
   }
 
   #revokeSessions(): void {
-    this.saving.set(true);
+    this.moderating.set(true);
     this.#userService
       .revokeSessions(this.id())
       .pipe(takeUntilDestroyed(this.#destroyRef))
       .subscribe({
         next: () => {
-          this.saving.set(false);
+          this.moderating.set(false);
           this.#notify.success('users.edit.successSessionsRevoked');
         },
         error: (err: HttpErrorResponse) => {
-          this.saving.set(false);
+          this.moderating.set(false);
           this.#notify.error(err, 'users.edit.errorRevokeSessionsFailed');
         }
       });

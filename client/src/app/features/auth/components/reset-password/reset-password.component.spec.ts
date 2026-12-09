@@ -9,7 +9,8 @@ import {
 } from '@app/shared/constants';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { of, throwError } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
+import { submit as submitForm } from '@angular/forms/signals';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute } from '@angular/router';
 import { provideNoopMaterialAnimations } from '../../../../../test-utils/material-animations';
@@ -112,7 +113,7 @@ describe('ResetPasswordComponent', () => {
         });
         await fixture.whenStable();
 
-        component.onSubmit();
+        await submitForm(component.resetPasswordForm);
 
         expect(authServiceMock.resetPassword).toHaveBeenCalledWith(
           'my-reset-token',
@@ -212,14 +213,32 @@ describe('ResetPasswordComponent', () => {
     });
   });
 
-  describe('onSubmit', () => {
+  describe('submit', () => {
     beforeEach(() => {
       createComponent('valid-token');
     });
 
-    it('should not submit when form is invalid', () => {
-      component.onSubmit();
+    it('should not submit when form is invalid', async () => {
+      await submitForm(component.resetPasswordForm);
       expect(authServiceMock.resetPassword).not.toHaveBeenCalled();
+    });
+
+    it('sends one reset request when the form is submitted again while it runs', async () => {
+      authServiceMock.resetPassword.mockReturnValue(NEVER);
+      component.resetPasswordModel.set({
+        password: 'NewPassword1',
+        confirmPassword: 'NewPassword1'
+      });
+      await fixture.whenStable();
+
+      const formEl: HTMLFormElement =
+        fixture.nativeElement.querySelector('form');
+
+      formEl.dispatchEvent(new Event('submit', { cancelable: true }));
+      formEl.dispatchEvent(new Event('submit', { cancelable: true }));
+
+      expect(authServiceMock.resetPassword).toHaveBeenCalledTimes(1);
+      expect(component.resetPasswordForm().submitting()).toBe(true);
     });
 
     it('should call resetPassword with token and password', async () => {
@@ -230,7 +249,7 @@ describe('ResetPasswordComponent', () => {
       });
       await fixture.whenStable();
 
-      component.onSubmit();
+      await submitForm(component.resetPasswordForm);
 
       expect(authServiceMock.resetPassword).toHaveBeenCalledWith(
         'valid-token',
@@ -248,7 +267,7 @@ describe('ResetPasswordComponent', () => {
       });
       await fixture.whenStable();
 
-      component.onSubmit();
+      await submitForm(component.resetPasswordForm);
 
       expect(navigateSpy).toHaveBeenCalledWith(['/login'], {
         queryParams: { password_changed: '1' },
@@ -274,12 +293,12 @@ describe('ResetPasswordComponent', () => {
       });
       await fixture.whenStable();
 
-      component.onSubmit();
+      await submitForm(component.resetPasswordForm);
 
       expect(component['error']()).toBe(
         'Password reset token has expired. Please request a new one.'
       );
-      expect(component['loading']()).toBe(false);
+      expect(component.resetPasswordForm().submitting()).toBe(false);
     });
 
     it('should show fallback error when no server message', async () => {
@@ -294,7 +313,7 @@ describe('ResetPasswordComponent', () => {
       });
       await fixture.whenStable();
 
-      component.onSubmit();
+      await submitForm(component.resetPasswordForm);
 
       expect(component['error']()).toBe(
         'Password reset failed. The token may be invalid or expired.'
@@ -302,7 +321,7 @@ describe('ResetPasswordComponent', () => {
     });
   });
 
-  describe('onSubmit — missing token', () => {
+  describe('submit — missing token', () => {
     it('should not submit when token is missing', async () => {
       createComponent(undefined);
       component.resetPasswordModel.set({
@@ -311,7 +330,7 @@ describe('ResetPasswordComponent', () => {
       });
       await fixture.whenStable();
 
-      component.onSubmit();
+      await submitForm(component.resetPasswordForm);
 
       expect(authServiceMock.resetPassword).not.toHaveBeenCalled();
     });

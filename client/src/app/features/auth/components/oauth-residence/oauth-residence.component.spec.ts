@@ -7,6 +7,7 @@ import {
 } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
+import { submit as submitForm } from '@angular/forms/signals';
 import {
   ErrorKeys,
   HOME_DATA_REGION,
@@ -90,7 +91,8 @@ describe('OAuthResidenceComponent', () => {
   async function submit(country: 'DE' | 'RU' | ''): Promise<void> {
     component.residenceModel.set({ residenceCountry: country });
     await fixture.whenStable();
-    component.onSubmit();
+    // Not awaited: the requests of the action are flushed by the test.
+    void submitForm(component.residenceForm);
     fixture.detectChanges();
   }
 
@@ -119,7 +121,8 @@ describe('OAuthResidenceComponent', () => {
       residenceCountry: 'RU'
     });
     expect(authServiceMock.completeOAuthSignup).not.toHaveBeenCalled();
-    expect(component['loading']()).toBe(true);
+    await fixture.whenStable();
+    expect(component.residenceForm().submitting()).toBe(true);
   });
 
   it('creates the account on the host of the round trip when it is the host of the country', async () => {
@@ -174,7 +177,8 @@ describe('OAuthResidenceComponent', () => {
       'Accounts for this country are not available yet.'
     );
     expect(failed).not.toHaveBeenCalled();
-    expect(component['loading']()).toBe(false);
+    await fixture.whenStable();
+    expect(component.residenceForm().submitting()).toBe(false);
   });
 
   // The sign-up cannot go on: the cookie is gone, or the address belongs to

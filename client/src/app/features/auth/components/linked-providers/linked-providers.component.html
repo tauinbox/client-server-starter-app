@@ -26,7 +26,7 @@
               <button
                 matButton="outlined"
                 class="app-btn-danger"
-                [disabled]="busy()"
+                [disabled]="working()"
                 (click)="disconnectProvider(provider)"
               >
                 {{ t('auth.profile.disconnect') }}
@@ -34,7 +34,7 @@
             } @else {
               <button
                 matButton="outlined"
-                [disabled]="busy()"
+                [disabled]="working()"
                 (click)="connectProvider(provider)"
               >
                 {{ t('auth.profile.connect') }}
@@ -81,26 +81,24 @@
               <button
                 matButton="filled"
                 type="button"
-                [disabled]="stepUpBlocked()"
+                [disabled]="!working() && stepUpBlocked()"
+                [showProgress]="working()"
+                [attr.aria-label]="working() ? t('auth.profile.saving') : null"
+                [attr.aria-busy]="working()"
                 (click)="confirmStepUp()"
               >
-                @if (busy()) {
-                  <span class="app-btn-loading">
-                    <mat-spinner
-                      [attr.aria-label]="t('common.loading')"
-                      diameter="20"
-                    ></mat-spinner>
-                    {{ t('auth.profile.saving') }}
-                  </span>
-                } @else {
-                  {{
-                    t(
-                      stepUp.mode === 'link'
-                        ? 'auth.profile.confirmLinkButton'
-                        : 'auth.profile.confirmUnlinkButton'
-                    )
-                  }}
-                }
+                <mat-spinner
+                  progressIndicator
+                  aria-hidden="true"
+                  diameter="20"
+                />
+                {{
+                  t(
+                    stepUp.mode === 'link'
+                      ? 'auth.profile.confirmLinkButton'
+                      : 'auth.profile.confirmUnlinkButton'
+                  )
+                }}
               </button>
               <button matButton="text" type="button" (click)="cancelStepUp()">
                 {{ t('common.cancel') }}

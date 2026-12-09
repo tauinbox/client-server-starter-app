@@ -17,6 +17,7 @@ import {
 import {
   email as emailValidator,
   form,
+  FormRoot,
   required
 } from '@angular/forms/signals';
 import { NxsFormFieldComponent } from '@shared/forms/nxs-form-field/nxs-form-field.component';
@@ -29,7 +30,8 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
 import type { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { take } from 'rxjs/operators';
+import { concatMap, take } from 'rxjs/operators';
+import { submitRequest } from '@shared/utils/submit-request.utils';
 import { isOAuthProvider } from '../../constants/auth-api.const';
 import {
   PASSWORD_CHANGED,
@@ -87,6 +89,7 @@ const OAUTH_ERROR_KEYS: Record<string, string> = {
     MatCardActions,
     MatDivider,
     RouterLink,
+    FormRoot,
     NxsFormFieldComponent,
     PasswordToggleComponent,
     CaptchaWidgetComponent,
@@ -107,7 +110,6 @@ export class LoginComponent implements OnInit, OnDestroy {
   readonly #translocoService = inject(TranslocoService);
   readonly #flagsStore = inject(FeatureFlagsStore);
 
-  protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly regionPending = inject(SignInRegionService).pending;
 
@@ -162,11 +164,15 @@ export class LoginComponent implements OnInit, OnDestroy {
   protected readonly mfaChallenge = signal<MfaRequiredResponse | null>(null);
 
   readonly loginModel = signal<LoginData>({ email: '', password: '' });
-  readonly loginForm = form(this.loginModel, (path) => {
-    required(path.email, { message: 'auth.login.emailRequired' });
-    emailValidator(path.email, { message: 'auth.login.emailInvalid' });
-    required(path.password, { message: 'auth.login.passwordRequired' });
-  });
+  readonly loginForm = form(
+    this.loginModel,
+    (path) => {
+      required(path.email, { message: 'auth.login.emailRequired' });
+      emailValidator(path.email, { message: 'auth.login.emailInvalid' });
+      required(path.password, { message: 'auth.login.passwordRequired' });
+    },
+    { submission: { action: () => this.#login() } }
+  );
 
   ngOnInit(): void {
     // The session teardown clears the flag store, and a bootstrap whose refresh
@@ -225,10 +231,7 @@ export class LoginComponent implements OnInit, OnDestroy {
     this.#authService.startOAuth(provider, { returnUrl: this.#returnUrl() });
   }
 
-  onSubmit(): void {
-    if (this.loginForm().invalid()) return;
-
-    this.loading.set(true);
+  #login(): Promise<undefined> {
     this.error.set(null);
     this.emailNotVerified.set(false);
     this.verificationResent.set(false);
@@ -237,26 +240,21 @@ export class LoginComponent implements OnInit, OnDestroy {
     this.passwordChanged.set(null);
     this.signedOutIdle.set(false);
 
-    this.#authService
-      .login(this.loginModel())
-      .pipe(takeUntilDestroyed(this.#destroyRef))
-      .subscribe({
-        next: (response) => {
-          this.loading.set(false);
-
+    return submitRequest(
+      this.#authService.login(this.loginModel()).pipe(
+        concatMap(async (response) => {
           if ('mfaRequired' in response) {
             this.mfaChallenge.set(response);
 
             return;
           }
 
-          void this.#router.navigateByUrl(this.#returnUrl());
-        },
-        error: (err: HttpErrorResponse) => {
-          this.loading.set(false);
-          this.#handleLoginError(err);
-        }
-      });
+          await this.#router.navigateByUrl(this.#returnUrl());
+        })
+      ),
+      this.#destroyRef,
+      { error: (err: HttpErrorResponse) => this.#handleLoginError(err) }
+    );
   }
 
   /** The code was accepted, so the session the password started is live. */

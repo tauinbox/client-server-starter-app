@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideNoopMaterialAnimations } from '../../../../../../test-utils/material-animations';
 import { signal } from '@angular/core';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { of } from 'rxjs';
+import { NEVER, of } from 'rxjs';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { TranslocoTestingModuleWithLangs } from '../../../../../../test-utils/transloco-testing';
 
@@ -208,6 +208,28 @@ describe('ResourceFormDialogComponent', () => {
       allowedActionNames: null
     });
     expect(dialogRefMock.close).toHaveBeenCalledWith(true);
+  });
+
+  it('sends one update when Save is pressed again while it runs', async () => {
+    resourcesStoreMock.updateResource.mockReturnValue(NEVER);
+    createComponent();
+    component.resourceModel.set({
+      displayName: 'Updated',
+      description: 'User management'
+    });
+    await fixture.whenStable();
+    const saveBtn: HTMLButtonElement = fixture.nativeElement.querySelector(
+      'button[matButton="filled"]'
+    );
+
+    saveBtn.click();
+    await fixture.whenStable();
+    saveBtn.click();
+    await fixture.whenStable();
+
+    expect(resourcesStoreMock.updateResource).toHaveBeenCalledTimes(1);
+    expect(saveBtn.disabled).toBe(false);
+    expect(saveBtn.getAttribute('aria-busy')).toBe('true');
   });
 
   it('passes null description when trimmed value is empty on submit', () => {

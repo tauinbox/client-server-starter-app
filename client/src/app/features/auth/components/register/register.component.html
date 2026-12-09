@@ -5,7 +5,7 @@
     </mat-card-header>
 
     <mat-card-content>
-      <form (submit)="$event.preventDefault(); onSubmit()">
+      <form [formRoot]="registerForm">
         <nxs-form-field
           [field]="registerForm.email"
           label="auth.register.email"
@@ -49,18 +49,19 @@
         }
 
         <div class="form-actions">
-          <button matButton="filled" type="submit" [disabled]="!canSubmit()">
-            @if (loading()) {
-              <span class="app-btn-loading">
-                <mat-spinner
-                  [attr.aria-label]="t('common.loading')"
-                  diameter="24"
-                ></mat-spinner>
-                {{ t('auth.register.registering') }}
-              </span>
-            } @else {
-              {{ t('auth.register.title') }}
-            }
+          @let registering = registerForm().submitting();
+          <button
+            matButton="filled"
+            type="submit"
+            [disabled]="!registering && !canSubmit()"
+            [showProgress]="registering"
+            [attr.aria-label]="
+              registering ? t('auth.register.registering') : null
+            "
+            [attr.aria-busy]="registering"
+          >
+            <mat-spinner progressIndicator aria-hidden="true" diameter="24" />
+            {{ t('auth.register.title') }}
           </button>
         </div>
       </form>

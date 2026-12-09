@@ -14,6 +14,7 @@ import {
 } from '@angular/material/card';
 import {
   form,
+  FormRoot,
   maxLength,
   minLength,
   required,
@@ -25,7 +26,8 @@ import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
 import type { HttpErrorResponse } from '@angular/common/http';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { concatMap } from 'rxjs';
+import { submitRequest } from '@shared/utils/submit-request.utils';
 import { AppRouteSegmentEnum } from '../../../../app.route-segment.enum';
 import {
   PASSWORD_CHANGED,
@@ -59,6 +61,7 @@ type ResetPasswordData = {
     MatButton,
     MatProgressSpinner,
     RouterLink,
+    FormRoot,
     PasswordToggleComponent,
     PasswordStrengthComponent,
     NxsFormFieldComponent,
@@ -75,7 +78,6 @@ export class ResetPasswordComponent implements OnInit {
   readonly #destroyRef = inject(DestroyRef);
   readonly #translocoService = inject(TranslocoService);
 
-  protected readonly loading = signal(false);
   protected readonly error = signal<string | null>(null);
   /** The translation key of the reason the link cannot be used. */
   protected readonly invalidLink = signal<string | null>(null);
@@ -88,33 +90,37 @@ export class ResetPasswordComponent implements OnInit {
     confirmPassword: ''
   });
 
-  readonly resetPasswordForm = form(this.resetPasswordModel, (path) => {
-    required(path.password, {
-      message: 'auth.resetPassword.passwordRequired'
-    });
-    minLength(path.password, MIN_PASSWORD_LENGTH, {
-      message: 'auth.resetPassword.passwordMinLength'
-    });
-    maxLength(path.password, MAX_PASSWORD_LENGTH, {
-      message: 'auth.resetPassword.passwordMaxLength'
-    });
-    required(path.confirmPassword, {
-      message: 'auth.resetPassword.confirmPasswordRequired'
-    });
-    validate(path.confirmPassword, ({ value, valueOf }) => {
-      const confirm = value();
-      const password = valueOf(path.password);
+  readonly resetPasswordForm = form(
+    this.resetPasswordModel,
+    (path) => {
+      required(path.password, {
+        message: 'auth.resetPassword.passwordRequired'
+      });
+      minLength(path.password, MIN_PASSWORD_LENGTH, {
+        message: 'auth.resetPassword.passwordMinLength'
+      });
+      maxLength(path.password, MAX_PASSWORD_LENGTH, {
+        message: 'auth.resetPassword.passwordMaxLength'
+      });
+      required(path.confirmPassword, {
+        message: 'auth.resetPassword.confirmPasswordRequired'
+      });
+      validate(path.confirmPassword, ({ value, valueOf }) => {
+        const confirm = value();
+        const password = valueOf(path.password);
 
-      if (confirm && confirm !== password) {
-        return {
-          kind: 'passwordMismatch',
-          message: 'forms.errors.passwordMismatch'
-        };
-      }
+        if (confirm && confirm !== password) {
+          return {
+            kind: 'passwordMismatch',
+            message: 'forms.errors.passwordMismatch'
+          };
+        }
 
-      return null;
-    });
-  });
+        return null;
+      });
+    },
+    { submission: { action: () => this.#reset() } }
+  );
 
   ngOnInit(): void {
     const { queryParams } = this.#route.snapshot;
@@ -129,31 +135,30 @@ export class ResetPasswordComponent implements OnInit {
     }
   }
 
-  onSubmit(): void {
+  #reset(): Promise<undefined> {
     const region = this.#region;
 
-    if (this.resetPasswordForm().invalid() || !this.#token || region === null)
-      return;
+    if (!this.#token || region === null) return Promise.resolve(undefined);
 
-    this.loading.set(true);
     this.error.set(null);
 
-    this.#authService
-      .resetPassword(this.#token, {
-        password: this.resetPasswordModel().password,
-        region
-      })
-      .pipe(takeUntilDestroyed(this.#destroyRef))
-      .subscribe({
-        next: () => {
-          this.loading.set(false);
-          void this.#router.navigate([`/${AppRouteSegmentEnum.Login}`], {
-            queryParams: { [PASSWORD_CHANGED_PARAM]: PASSWORD_CHANGED.Done },
-            replaceUrl: true
-          });
-        },
+    return submitRequest(
+      this.#authService
+        .resetPassword(this.#token, {
+          password: this.resetPasswordModel().password,
+          region
+        })
+        .pipe(
+          concatMap(() =>
+            this.#router.navigate([`/${AppRouteSegmentEnum.Login}`], {
+              queryParams: { [PASSWORD_CHANGED_PARAM]: PASSWORD_CHANGED.Done },
+              replaceUrl: true
+            })
+          )
+        ),
+      this.#destroyRef,
+      {
         error: (err: HttpErrorResponse) => {
-          this.loading.set(false);
           this.error.set(
             parseHttpErrorMessage(
               err,
@@ -162,6 +167,7 @@ export class ResetPasswordComponent implements OnInit {
             )
           );
         }
-      });
+      }
+    );
   }
 }

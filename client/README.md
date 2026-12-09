@@ -699,12 +699,16 @@ from the authenticator, else a provider round trip that the page starts and resu
 `pending_reauth` session-storage key (one record for every step-up round trip on the page). After a sign-in method changes on the page, the card
 offers "Sign out all other devices"; it never signs anything out on its own.
 
-**One step-up form.** The four prompts that ask for the password or an authenticator code (the
-two-factor card, the signed-in devices card, the MFA reset dialog and the user edit page) build
-their fields with `createStepUpFactorForm` from `features/auth/utils/step-up-factor-form.ts`.
-`stepUpFactorOf(user)` picks the factor: `password`, else `code`, else `none`. The helper sends
-exactly one of `{ currentPassword }` or `{ code }`, and its reset also clears the touched state, so
-a prompt that opens again shows no stale error.
+**One step-up form.** The six prompts that ask for the password or an authenticator code (the
+two-factor card, the signed-in devices card, the residence card, the linked providers card, the MFA
+reset dialog and the user edit page) build their fields with `createStepUpFactorForm` from
+`features/auth/utils/step-up-factor-form.ts`. `stepUpFactorOf(user)` picks the factor: `password`,
+else `code`, else `none`. The helper sends exactly one of `{ currentPassword }` or `{ code }`, and
+its reset also clears the touched state, so a prompt that opens again shows no stale error. A prompt whose
+only field is the factor (two-factor, devices, linked providers, MFA reset) confirms with
+`submit(action)`, which submits the field of the current factor, so a second press while the request
+runs sends nothing; its `submitting` signal drives the progress state of the confirm button. The
+residence card and the user edit page submit their own form instead.
 
 A logout in one tab also ends the session in the other tabs. The constructor listens for the
 `storage` event. That event fires in each other tab of the same origin, and never in the tab that
@@ -1131,9 +1135,8 @@ src/styles/
 └── material/         # Overrides of Material components and their app- variants:
                       # card overrides; the select overlay in _select.scss.
                       # _dialogs.scss holds the global dialog overrides.
-                      # _buttons.scss holds .app-btn-danger, the destructive utility, and
-                      # .app-btn-loading, the spinner and label row of the loading branch of a
-                      # button.
+                      # _buttons.scss holds .app-btn-danger, the destructive utility, with
+                      # the colour of the progress indicator of a filled danger button.
                       # _chips.scss holds .app-chip-danger, the destructive utility.
 ```
 
@@ -1326,6 +1329,17 @@ guard spinners reliably. `check:spinner-labels` (`scripts/check-spinner-labels.m
 `npm run lint`) fails when a `<mat-spinner>` or `<mat-progress-spinner>` opening tag has no
 `aria-label`, `[attr.aria-label]` or `aria-hidden`. The spinner renders `role="progressbar"`, and
 axe rule `aria-progressbar-name` requires a name for it. Use `[attr.aria-label]="t('common.loading')"`.
+
+The same check holds the loading state of a button. A button shows a request in progress with the
+Material progress indicator: `[showProgress]` on the button and a `<mat-spinner progressIndicator
+aria-hidden="true">` child, with `[attr.aria-busy]` and an `[attr.aria-label]` that names the state.
+The busy value appears in `[disabled]` only as `!value`, so the busy button keeps its focus. A second
+press does nothing because the form refuses it: the form uses `submission: { action }` of signal
+forms, the button submits it (`[formRoot]`, or `submit()` from a handler), and the button reads
+`form().submitting()`. `submitRequest()` (`src/app/shared/utils/submit-request.utils.ts`) runs an
+`Observable` request as that action. A button with no form keeps a check of its busy signal in the
+handler. The check fails on a spinner placed by hand in a button, on a `[showProgress]` button with
+no indicator or no `aria-busy`, and on a `[disabled]` that the busy value turns on.
 
 **Live RBAC and authentication regression net.** The suite holds these specs:
 
