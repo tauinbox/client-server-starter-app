@@ -1194,11 +1194,12 @@ for a positive state, `app-chip-danger` for a negative state, and the plain chip
 Never write a pill from a `<span>`. A section that opens and closes is a `mat-expansion-panel`, which
 sets `aria-expanded` itself. A component stylesheet does not set a size (`height`, `font-size`,
 `line-height`, `padding`, `border-radius`) on a Material component or on a class that its template puts
-on one, and does not set an `--mdc-*` property, which Material 22 does not read. A `<span>` that a rule
-gives both a `border-radius` and a background is a hand-made pill, unless it holds only a `mat-icon`. A size that the design
-needs goes through a `--mat-*` token. `check:material-overrides`
+on one (a `mat-*` element, or an element with `matButton`, `matIconButton`, `mat-menu-item` or
+`matInput`), and does not set an `--mdc-*` property, which Material 22 does not read. A size that the
+design needs goes through a `--mat-*` token. `check:material-overrides`
 (`scripts/check-material-overrides.mjs`, part of `npm run lint`, with `--self-test`) enforces this; the
-glyph box of a `mat-icon` is exempt.
+glyph box of a `mat-icon` is exempt. A pill drawn from a `<span>` is a review finding: no check can tell
+it from a notice or an avatar by its styles.
 
 **Accessibility (WCAG 2.1 AA).** `app.component.html` shows a skip link at the top. The link uses the
 `common.skipToContent` translation and points to `id="main"` on `<main role="main">`. This satisfies
