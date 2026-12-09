@@ -15,39 +15,30 @@
       </mat-chip>
     </p>
 
-    <div
+    <mat-radio-group
       class="plan-options"
-      role="radiogroup"
+      [value]="selectedKey()"
+      (change)="select($event.value)"
       [attr.aria-label]="t('billing.changePlan.targetLabel')"
     >
       @for (option of options(); track option.key) {
-        <button
-          type="button"
-          class="plan-option"
-          role="radio"
-          [attr.aria-checked]="option.key === selectedKey()"
-          [class.selected]="option.key === selectedKey()"
-          (click)="select(option.key)"
-        >
-          <span class="option-main">
-            <span class="option-name">{{
-              option | catalogText: 'plans' : 'name'
+        <mat-radio-button class="plan-option" [value]="option.key">
+          <span class="option-name">{{
+            option | catalogText: 'plans' : 'name'
+          }}</span>
+          <span class="option-price"
+            >{{ option.price }}{{ t('billing.pricing.perMonth') }}</span
+          >
+          @if (option.description) {
+            <span class="option-description">{{
+              option | catalogText: 'plans' : 'description'
             }}</span>
-            @if (option.description) {
-              <span class="option-description">{{
-                option | catalogText: 'plans' : 'description'
-              }}</span>
-            }
-          </span>
-          <span class="option-price">
-            {{ option.price
-            }}<span class="per">{{ t('billing.pricing.perMonth') }}</span>
-          </span>
-        </button>
+          }
+        </mat-radio-button>
       } @empty {
         <p class="no-options">{{ t('billing.changePlan.noTargets') }}</p>
       }
-    </div>
+    </mat-radio-group>
 
     <section class="proration" aria-live="polite">
       <h3 class="proration-heading">
@@ -60,6 +51,14 @@
         </div>
       } @else if (previewError(); as message) {
         <p class="proration-error">{{ message }}</p>
+        <button
+          class="proration-retry"
+          matButton
+          type="button"
+          (click)="retry()"
+        >
+          {{ t('common.retry') }}
+        </button>
       } @else if (ledger(); as ledger) {
         <dl class="ledger">
           @if (ledger.split) {

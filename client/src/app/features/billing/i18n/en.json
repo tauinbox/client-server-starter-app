@@ -191,7 +191,7 @@
     "trialNote": "You're on a trial: the plan price moves no money now.",
     "providerSettles": "The exact split is settled by the payment provider; this is the net amount.",
     "selectHint": "Select a plan to see what you'd pay today.",
-    "errorPreviewFailed": "Could not calculate the proration. Pick the plan again to retry.",
+    "errorPreviewFailed": "Could not calculate the proration.",
     "confirm": "Confirm",
     "successChanged": "Plan changed — the proration receipts are in your invoices."
   },

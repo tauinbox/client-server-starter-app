@@ -114,10 +114,23 @@ describe('ChangePlanDialogComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
-  function optionButtons(): HTMLButtonElement[] {
+  function optionButtons(): HTMLInputElement[] {
     return Array.from(
-      nativeEl().querySelectorAll<HTMLButtonElement>('.plan-option')
+      nativeEl().querySelectorAll<HTMLInputElement>(
+        '.plan-option input[type="radio"]'
+      )
     );
+  }
+
+  function optionNames(): (string | undefined)[] {
+    return Array.from(
+      nativeEl().querySelectorAll('.plan-option .option-name'),
+      (name) => name.textContent?.trim()
+    );
+  }
+
+  function retryButton(): HTMLButtonElement | null {
+    return nativeEl().querySelector<HTMLButtonElement>('.proration-retry');
   }
 
   function confirmButton(): HTMLButtonElement {
@@ -138,11 +151,7 @@ describe('ChangePlanDialogComponent', () => {
   it('lists targets excluding the current plan, Free and pay as you go', () => {
     createComponent();
 
-    const names = optionButtons().map((btn) =>
-      btn.querySelector('.option-name')?.textContent?.trim()
-    );
-
-    expect(names).toEqual(['Business']);
+    expect(optionNames()).toEqual(['Business']);
     expect(billingMock.previewChange).not.toHaveBeenCalled();
     expect(confirmButton().disabled).toBe(true);
   });
@@ -218,11 +227,7 @@ describe('ChangePlanDialogComponent', () => {
     createComponent();
 
     expect(nativeEl().querySelector('mat-button-toggle-group')).toBeNull();
-    expect(
-      optionButtons().map((btn) =>
-        btn.querySelector('.option-name')?.textContent?.trim()
-      )
-    ).not.toContain('Pay as you go');
+    expect(optionNames()).not.toContain('Pay as you go');
   });
 
   it('disables confirm and shows an error when the preview fails', () => {
@@ -240,7 +245,7 @@ describe('ChangePlanDialogComponent', () => {
     expect(confirmButton().disabled).toBe(true);
   });
 
-  it('asks for the preview again when the failed plan is picked again', () => {
+  it('asks for the preview again when the failed preview is retried', () => {
     billingMock.previewChange
       .mockReturnValueOnce(throwError(() => new Error('500')))
       .mockReturnValue(of(splitPreview));
@@ -248,7 +253,7 @@ describe('ChangePlanDialogComponent', () => {
 
     optionButtons()[0].click();
     fixture.detectChanges();
-    optionButtons()[0].click();
+    retryButton()!.click();
     fixture.detectChanges();
 
     expect(billingMock.previewChange).toHaveBeenCalledTimes(2);

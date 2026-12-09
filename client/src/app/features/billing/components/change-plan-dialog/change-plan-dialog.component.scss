@@ -19,55 +19,20 @@
 }
 
 .plan-option {
-  display: flex;
-  gap: vars.$spacing-md;
-  align-items: center;
-  justify-content: space-between;
-  padding: vars.$spacing-sm vars.$spacing-md;
-  font: inherit;
-  color: inherit;
-  text-align: start;
-  cursor: pointer;
-  background: transparent;
-  border: func.rem(1) solid var(--mat-sys-outline-variant);
-  border-radius: vars.$border-radius-md;
-  transition:
-    border-color vars.$transition-fast ease,
-    background-color vars.$transition-fast ease;
-
-  &:hover {
-    background: var(--mat-sys-surface-container-low);
-  }
-
-  &.selected {
-    background: color-mix(in srgb, var(--mat-sys-primary) 8%, transparent);
-    border-color: var(--mat-sys-primary);
-    box-shadow: inset 0 0 0 func.rem(1) var(--mat-sys-primary);
-  }
-
-  .option-main {
-    display: flex;
-    flex-direction: column;
-    gap: func.rem(2);
-  }
-
   .option-name {
     font-weight: vars.$font-weight-medium;
   }
 
-  .option-description {
-    font-size: vars.$font-size-sm;
+  .option-price {
+    margin-inline-start: vars.$spacing-sm;
+    font-variant-numeric: tabular-nums;
     color: var(--mat-sys-on-surface-variant);
   }
 
-  .option-price {
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-
-    .per {
-      font-size: vars.$font-size-sm;
-      color: var(--mat-sys-on-surface-variant);
-    }
+  .option-description {
+    display: block;
+    font-size: vars.$font-size-sm;
+    color: var(--mat-sys-on-surface-variant);
   }
 }
 
