@@ -66,6 +66,7 @@ import {
   withOlderSettings
 } from './region-topology';
 import { type ServerProcess, stopServer } from './server-process';
+import { holdSharedContainerLock } from './shared-container-lock';
 
 // The name puts the suite in the Redis-backed step of CI, which selects the
 // suites by it: a production node refuses to start without Redis.
@@ -188,12 +189,20 @@ runWithRedis('the regions topology (e2e)', () => {
   const turns: Partial<Record<DataRegion, number>> = {};
   const streams: EventStream[] = [];
 
+  let release: (() => Promise<void>) | undefined;
+
+  // A second tree waits here for a whole run of about 5 min.
   beforeAll(async () => {
+    release = await holdSharedContainerLock('settings-primary');
     topology = await startRegionTopology();
-  }, 240000);
+  }, 600000);
 
   afterAll(async () => {
-    await topology?.stop();
+    try {
+      await topology?.stop();
+    } finally {
+      await release?.();
+    }
   }, 60000);
 
   afterEach(() => {

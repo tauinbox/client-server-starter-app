@@ -53,7 +53,7 @@ runWithInfra('A region change releases an unpaid checkout (e2e)', () => {
   beforeAll(async () => {
     ds = await openAdminDataSource('regional');
     settingsDs = await openAdminDataSource('settings');
-    releaseDbLock = await holdBillingDbLock(ds);
+    releaseDbLock = await holdBillingDbLock();
     await settingsDs.getRepository(Plan).save(
       settingsDs.getRepository(Plan).create({
         key: PLAN,

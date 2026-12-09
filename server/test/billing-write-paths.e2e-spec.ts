@@ -74,7 +74,7 @@ runWithInfra('billing write paths (e2e)', () => {
   beforeAll(async () => {
     ds = await openAdminDataSource('regional');
     settingsDs = await openAdminDataSource('settings');
-    releaseDbLock = await holdBillingDbLock(ds);
+    releaseDbLock = await holdBillingDbLock();
     provider = makeProvider();
     await seedTenant();
   }, BILLING_DB_LOCK_TIMEOUT_MS);

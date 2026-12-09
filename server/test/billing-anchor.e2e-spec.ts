@@ -16,7 +16,7 @@ runWithInfra('subscription billing anchor (e2e)', () => {
   beforeAll(async () => {
     ds = new DataSource({ ...postgresConfig(), logging: false });
     await ds.initialize();
-    releaseDbLock = await holdBillingDbLock(ds);
+    releaseDbLock = await holdBillingDbLock();
   }, BILLING_DB_LOCK_TIMEOUT_MS);
 
   afterAll(async () => {

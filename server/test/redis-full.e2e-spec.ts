@@ -19,6 +19,7 @@ import { RenewalProcessor } from '../src/modules/billing/renewals/renewal.proces
 import type { RenewalService } from '../src/modules/billing/renewals/renewal.service';
 import type { RenewalNoticeService } from '../src/modules/billing/renewals/renewal-notice.service';
 import { BILLING_RENEWAL_QUEUE } from '../src/modules/billing/renewals/renewal-queue.constants';
+import { holdSharedContainerLock } from './shared-container-lock';
 
 const { REDIS_FULL_URL } = process.env;
 // Large values fill Redis fast. A filled Redis is only bytes above maxmemory,
@@ -88,8 +89,10 @@ runWithRedis('a full Redis under noeviction (real Redis)', () => {
   let queue: Queue;
   let fillError: string;
   let maxmemory: string;
+  let release: (() => Promise<void>) | undefined;
 
   beforeAll(async () => {
+    release = await holdSharedContainerLock('redis-full');
     redis = new Redis(url);
     [, maxmemory] = (await redis.config('GET', 'maxmemory')) as [
       string,
@@ -133,14 +136,18 @@ runWithRedis('a full Redis under noeviction (real Redis)', () => {
     await request(app.getHttpServer()).get('/redis-full').expect(200);
 
     fillError = await fillToMaxmemory(redis);
-  });
+  }, 120000);
 
   afterAll(async () => {
-    await redis.flushall();
-    await redis.config('SET', 'maxmemory', maxmemory);
-    redis.disconnect();
-    await queue.close();
-    await app.close();
+    try {
+      await redis.flushall();
+      await redis.config('SET', 'maxmemory', maxmemory);
+      redis.disconnect();
+      await queue.close();
+      await app.close();
+    } finally {
+      await release?.();
+    }
   });
 
   it('refuses writes once full', () => {

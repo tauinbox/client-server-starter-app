@@ -50,7 +50,7 @@ runWithInfra('YooKassa first payment that activates nothing (e2e)', () => {
   beforeAll(async () => {
     ds = await openAdminDataSource('regional');
     settingsDs = await openAdminDataSource('settings');
-    releaseDbLock = await holdBillingDbLock(ds);
+    releaseDbLock = await holdBillingDbLock();
 
     for (const key of [PRO, BUSINESS]) {
       await settingsDs.getRepository(Plan).save(
