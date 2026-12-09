@@ -100,6 +100,10 @@ jobs:
       - run: npm run check:alert-rules
       - run: npm run check:status-comments -- --self-test
       - run: npm run check:status-comments
+      # Reads the four source roots with the TypeScript of this install and
+      # resolves no package, so no other install is needed.
+      - run: npm run check:jsdoc-placement -- --self-test
+      - run: npm run check:jsdoc-placement
       # The deploy restarts each service when its bind-mounted repository
       # path changes. It reads two tracked files only: no install needed.
       - run: npm run check:deploy-mounts -- --self-test

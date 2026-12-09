@@ -55,7 +55,7 @@ function planName(subscription: MockSubscription): string {
   );
 }
 
-/*
+/**
  * The functions below mirror the handlers of `BillingNoticesListener`. Each
  * one runs where the server emits the matching billing event.
  */

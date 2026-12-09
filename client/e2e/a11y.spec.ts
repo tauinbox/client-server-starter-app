@@ -30,9 +30,7 @@ test.describe('Accessibility (axe-core)', () => {
   // the parallel suite, which repeatedly grazed the 30s default.
   test.describe.configure({ timeout: 60_000 });
 
-  /* ------------------------------------------------------------------
-   * Public routes (no auth required)
-   * ----------------------------------------------------------------*/
+  // Public routes (no auth required)
 
   test('login page has no serious a11y violations', async ({
     _mockServer,
@@ -70,9 +68,7 @@ test.describe('Accessibility (axe-core)', () => {
     expect(seriousOrCritical(violations)).toEqual([]);
   });
 
-  /* ------------------------------------------------------------------
-   * Authenticated routes (regular user)
-   * ----------------------------------------------------------------*/
+  // Authenticated routes (regular user)
 
   test('profile page has no serious a11y violations', async ({
     _mockServer,
@@ -120,9 +116,7 @@ test.describe('Accessibility (axe-core)', () => {
     expect(seriousOrCritical(violations)).toEqual([]);
   });
 
-  /* ------------------------------------------------------------------
-   * Authenticated routes (admin)
-   * ----------------------------------------------------------------*/
+  // Authenticated routes (admin)
 
   test('users list page has no serious a11y violations', async ({
     _mockServer,

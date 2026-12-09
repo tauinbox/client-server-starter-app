@@ -319,7 +319,8 @@ export default defineConfig(
     files: ['src/migrations/**/*.ts'],
     rules: {
       '@stylistic/padding-line-between-statements': 'off',
-      '@stylistic/lines-between-class-members': 'off'
+      '@stylistic/lines-between-class-members': 'off',
+      '@stylistic/multiline-comment-style': 'off'
     }
   },
   {

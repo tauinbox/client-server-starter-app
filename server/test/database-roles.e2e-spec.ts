@@ -10,7 +10,7 @@ import { settingsHaveOwnDatabase } from './admin-data-source';
 // Runs only when DB_HOST is set: CI provides Postgres.
 const runWithInfra = process.env['DB_HOST'] ? describe : describe.skip;
 
-/*
+/**
  * Each data source of the server logs in with its own role, which reads and
  * writes only the rows of its own schema. A statement that joins the two
  * schemas fails here, as it will after the settings move to their own

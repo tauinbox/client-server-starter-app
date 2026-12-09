@@ -52,7 +52,7 @@ const REGISTER_BODY = {
   residenceCountry: 'DE'
 };
 
-/*
+/**
  * `isValidEmail` was a regular expression, and it accepted thirteen of the
  * twenty addresses below that `@IsEmail()` answers with 422. The two paths that
  * read the verdict are `emailErrors`, which every address field uses, and

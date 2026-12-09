@@ -30,7 +30,7 @@ const POOL_LOCK_WAIT_MS: Partial<Record<PoolLockKey, number>> = {
 
 const logger = new Logger('PoolLock');
 
-/*
+/**
  * Both helpers hold a transaction advisory lock on one connection of the pool.
  * `job` gets the manager of that transaction: a job that uses it needs no
  * second connection, so waiters that hold the other connections cannot starve

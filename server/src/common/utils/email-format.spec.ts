@@ -1,7 +1,7 @@
 import { isEmail } from 'class-validator';
 import { EMAIL_ADDRESS_CORPUS } from '@app/shared/test-fixtures/email-address-corpus';
 
-/*
+/**
  * `@IsEmail()` is the address check on every DTO that carries an address
  * (`forgot-password`, `initiate-email-change`, `login`, `resend-verification`
  * and `create-user`), and it calls this same `isEmail` function with the
