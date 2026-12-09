@@ -3,10 +3,11 @@
  * stand above a declaration (a statement, an expression, the end of a block).
  * JSDoc documents a declaration: an editor shows it on hover of the next
  * declaration, so a JSDoc above a statement attaches an implementation note to
- * the wrong symbol. A declaration inside a factory (a store method, a member of
- * a class that a function returns, a local function) keeps its JSDoc. An
- * implementation note is a `//` comment of one or two lines; ESLint
- * (`@stylistic/multiline-comment-style`) refuses a plain block comment.
+ * the wrong symbol. A declaration in a body keeps its JSDoc: a store method, a
+ * member of a class that a function returns, a local function, constant, type
+ * or enum. An implementation note is a `//` comment of one or two lines; ESLint
+ * (`@stylistic/multiline-comment-style`) refuses a plain block comment of two
+ * or more lines, and a one-line `/* x *\/` marker inside an expression stays.
  *
  * Scans `server/src`, `mock-server/src`, `shared/src` and `client/src`. Spec
  * files, `*.test-d.ts` and `__tests__` are skipped: a test may document a case
