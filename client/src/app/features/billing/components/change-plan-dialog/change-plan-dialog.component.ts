@@ -14,6 +14,7 @@ import {
   MatDialogModule,
   MatDialogRef
 } from '@angular/material/dialog';
+import { MatChip } from '@angular/material/chips';
 import { MatIcon } from '@angular/material/icon';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
@@ -72,6 +73,7 @@ const PLUS = '+ ';
     LocalizedDatePipe,
     MatDialogModule,
     MatButtonModule,
+    MatChip,
     MatIcon,
     MatProgressSpinner,
     TranslocoDirective,

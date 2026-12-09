@@ -8,11 +8,11 @@
 
   <mat-dialog-content>
     <p class="plan-transition">
-      <span class="plan-pill">{{ currentPlanName }}</span>
+      <mat-chip>{{ currentPlanName }}</mat-chip>
       <mat-icon aria-hidden="true">arrow_forward</mat-icon>
-      <span class="plan-pill to" [class.placeholder]="!selectedPlanName">
+      <mat-chip [highlighted]="!!selectedPlanName">
         {{ selectedPlanName || t('billing.changePlan.pickTarget') }}
-      </span>
+      </mat-chip>
     </p>
 
     <div

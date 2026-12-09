@@ -10,25 +10,6 @@
   mat-icon {
     color: var(--mat-sys-primary);
   }
-
-  .plan-pill {
-    padding: func.rem(2) vars.$spacing-sm;
-    font-weight: vars.$font-weight-medium;
-    background: var(--mat-sys-surface-container-high);
-    border-radius: vars.$border-radius-lg;
-
-    &.to {
-      color: var(--mat-sys-on-primary-container);
-      background: var(--mat-sys-primary-container);
-    }
-
-    &.placeholder {
-      font-weight: vars.$font-weight-regular;
-      color: var(--mat-sys-on-surface-variant);
-      background: transparent;
-      border: func.rem(1) dashed var(--mat-sys-outline-variant);
-    }
-  }
 }
 
 .plan-options {
