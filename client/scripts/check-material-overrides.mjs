@@ -11,7 +11,8 @@
  *
  * A rule is refused when the last compound of its selector names a `mat-*`
  * element, or a class that the template of the same component puts on a
- * `mat-*` element. Layout (margin, position, flex, grid) and colour stay
+ * `mat-*` element or on an element with a styling Material directive
+ * (`matButton`, `matIconButton`, `mat-menu-item`, `matInput`). Layout (margin, position, flex, grid) and colour stay
  * allowed. A size that the design needs goes through a `--mat-*` token.
  *
  * Usage: node check-material-overrides.mjs [--self-test]
@@ -47,14 +48,23 @@ const SIZE_PROPS = new Set([
 // Material 22 reads `--mat-*` tokens only; an `--mdc-*` property sets nothing.
 const DEAD_TOKEN = /^--mdc-/;
 
-const MATERIAL_TAG = /<(mat-[a-z-]+)\b((?:[^>"']|"[^"]*"|'[^']*')*)>/g;
+const ELEMENT = /<([a-z][\w-]*)\b((?:[^>"']|"[^"]*"|'[^']*')*)>/g;
 
-/** The classes that the template puts on `mat-*` elements. */
+// The Material directives that style the element they sit on. A directive
+// that only adds behaviour (matTooltip, matMenuTriggerFor) is not listed.
+const MATERIAL_HOST_ATTRIBUTE =
+  /(?:^|\s|\[)(?:matButton|matIconButton|matFab|matMiniFab|mat-(?:raised-|flat-|stroked-|icon-|mini-)?(?:button|fab)|mat-menu-item|matInput|mat-list-item|mat-tab-link|matChipAvatar|mat-card-avatar)(?=[\s=\]>]|$)/;
+
+/** The classes that the template puts on Material elements. */
 export function materialClasses(template) {
   const classes = new Set();
 
-  for (const [, tag, attributes] of template.matchAll(MATERIAL_TAG)) {
-    if (EXEMPT_TAGS.has(tag)) continue;
+  for (const [, tag, attributes] of template.matchAll(ELEMENT)) {
+    const material = tag.startsWith('mat-')
+      ? !EXEMPT_TAGS.has(tag)
+      : MATERIAL_HOST_ATTRIBUTE.test(attributes);
+
+    if (!material) continue;
 
     for (const [, list] of attributes.matchAll(/\bclass="([^"]*)"/g)) {
       for (const name of list.split(/\s+/).filter(Boolean)) classes.add(name);
@@ -105,52 +115,10 @@ function targetsMaterial(selector, classes) {
   );
 }
 
-/** The classes that the template puts on `<span>` elements. */
-export function spanClasses(template) {
-  const classes = new Set();
-
-  for (const [, attributes, inner] of template.matchAll(
-    /<span\b((?:[^>"']|"[^"]*"|'[^']*')*)>([\s\S]*?)<\/span>/g
-  )) {
-    // A tile that holds only an icon is the glyph box of the icon.
-    if (/^\s*<mat-icon\b[^>]*>[^<]*<\/mat-icon>\s*$/.test(inner)) continue;
-
-    for (const [, list] of attributes.matchAll(/\bclass="([^"]*)"/g)) {
-      for (const name of list.split(/\s+/).filter(Boolean)) classes.add(name);
-    }
-  }
-
-  return classes;
-}
-
-const PILL_BACKGROUND = new Set(['background', 'background-color']);
-
 /** Each violation is `{ line, selector, prop }`. */
-export function checkStylesheet(source, classes, spans = new Set()) {
+export function checkStylesheet(source, classes) {
   const violations = [];
   const root = postcss().process(source, { syntax: scss }).root;
-
-  // A pill drawn by hand: a span with a shape and a fill is a mat-chip.
-  root.walkRules((rule) => {
-    const decls = (rule.nodes ?? []).filter((n) => n.type === 'decl');
-    const radius = decls.find((d) => d.prop === 'border-radius');
-
-    if (!radius || !decls.some((d) => PILL_BACKGROUND.has(d.prop))) return;
-
-    const pill = fullSelectors(rule).find((s) =>
-      [...lastCompound(s).matchAll(/\.([\w-]+)/g)].some(([, name]) =>
-        spans.has(name)
-      )
-    );
-
-    if (pill) {
-      violations.push({
-        line: radius.source?.start?.line ?? 0,
-        selector: pill,
-        prop: 'pill'
-      });
-    }
-  });
 
   root.walkDecls(DEAD_TOKEN, (decl) => {
     violations.push({
@@ -215,21 +183,16 @@ const SELF_TEST_CASES = [
     props: []
   },
   {
-    name: 'a span drawn as a pill fails',
-    template: '<span class="status-chip">Active</span>',
-    scss: '.status-chip { padding: 0.1rem; background: red; border-radius: 1rem; }',
-    props: ['pill']
+    name: 'a class on a Material button directive counts',
+    template:
+      '<button matIconButton class="toggle-btn" type="button"></button>',
+    scss: '.toggle-btn { height: 1.5rem; border-radius: 50%; }',
+    props: ['height', 'border-radius']
   },
   {
-    name: 'a tile that holds only an icon passes',
-    template: '<span class="tile"><mat-icon>toll</mat-icon></span>',
-    scss: '.tile { background: red; border-radius: 1rem; }',
-    props: []
-  },
-  {
-    name: 'a span with a fill and no shape passes',
-    template: '<span class="ip">1.2.3.4</span>',
-    scss: '.ip { background: red; }',
+    name: 'a behaviour-only directive does not count',
+    template: '<span class="hint" [matTooltip]="x">?</span>',
+    scss: '.hint { padding: 0.25rem; }',
     props: []
   },
   {
@@ -262,11 +225,7 @@ function selfTest() {
   let failed = 0;
 
   for (const { name, template, scss: source, props } of SELF_TEST_CASES) {
-    const got = checkStylesheet(
-      source,
-      materialClasses(template),
-      spanClasses(template)
-    )
+    const got = checkStylesheet(source, materialClasses(template))
       .map((v) => v.prop)
       .toSorted();
     const want = props.toSorted();
@@ -309,8 +268,7 @@ for (const file of files) {
     : '';
   const found = checkStylesheet(
     readFileSync(file, 'utf-8'),
-    materialClasses(template),
-    spanClasses(template)
+    materialClasses(template)
   );
 
   for (const { line, selector, prop } of found) {

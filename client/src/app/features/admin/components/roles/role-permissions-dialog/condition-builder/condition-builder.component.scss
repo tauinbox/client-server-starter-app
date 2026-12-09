@@ -132,8 +132,6 @@
 }
 
 .json-textarea {
-  font-family: 'Courier New', Courier, monospace;
-  font-size: vars.$font-size-sm;
-  line-height: 1.4;
+  font-family: monospace;
   resize: vertical;
 }

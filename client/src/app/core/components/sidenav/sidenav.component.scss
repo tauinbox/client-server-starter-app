@@ -136,28 +136,7 @@ $child-radius: func.rem(20); // full pill
 }
 
 .nav-toggle {
-  position: relative; // required for matRipple
-  display: flex;
   flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: $child-height;
-  height: $child-height;
-  padding: 0;
-  overflow: hidden; // required for matRipple
-  color: var(--mat-sys-on-surface-variant);
-  cursor: pointer;
-  background: none;
-  border: none;
-  border-radius: vars.$border-radius-full;
-
-  &:hover {
-    background-color: color-mix(
-      in srgb,
-      var(--mat-sys-on-surface) 8%,
-      transparent
-    );
-  }
 }
 
 // In the tree, a page starts under the label of its rail link, and each
