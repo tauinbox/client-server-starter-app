@@ -139,10 +139,15 @@ db_env() {
   cell_compose "$1" exec -T db printenv "$2"
 }
 
-# Exact row count of each table, one "schema.table count" line, sorted.
+# Exact row count of each table, one "schema.table count" line, sorted. With
+# SNAPSHOT, the counts read that exported snapshot.
 exact_counts() {
-  local region="$1" user="$2" db="$3"
-  cell_compose "$region" exec -T db psql -U "$user" -d "$db" -At -c "
+  local region="$1" user="$2" db="$3" snapshot="${4:-}"
+  local -a in_snapshot=()
+  [ -z "$snapshot" ] \
+    || in_snapshot=(-c 'begin isolation level repeatable read' -c "set transaction snapshot '$snapshot'")
+  # shellcheck disable=SC2086 # ${snapshot:+-c commit} is two words or none.
+  cell_compose "$region" exec -T db psql -U "$user" -d "$db" -v ON_ERROR_STOP=1 -qAt "${in_snapshot[@]}" -c "
     select format('%s.%s %s', table_schema, table_name,
       (xpath('/row/c/text()', query_to_xml(
         format('select count(*) as c from %I.%I', table_schema, table_name),
@@ -150,7 +155,7 @@ exact_counts() {
     from information_schema.tables
     where table_schema not in ('pg_catalog', 'information_schema')
       and table_type = 'BASE TABLE'
-    order by table_schema, table_name"
+    order by table_schema, table_name" ${snapshot:+-c commit}
 }
 
 # -a: during a restore the db container is created but not started yet.
@@ -184,12 +189,41 @@ cmd_backup() {
   user="$(db_env "$region" POSTGRES_USER)"
   db="$(db_env "$region" POSTGRES_DB)"
 
+  # The counts and the dump read one snapshot, so a server that writes
+  # between them cannot make the restore refuse the backup. The session that
+  # exported the snapshot stays open until the dump ends.
+  log "Exporting one snapshot for the row counts and the dump"
+  local snapshot="" session_in session_out session_pid
+  coproc SNAPSHOT_SESSION {
+    cell_compose "$region" exec -T db psql -U "$user" -d "$db" -v ON_ERROR_STOP=1 -qAt
+  }
+  # A session that ends at once is reaped: bash closes its pipes and unsets
+  # these variables. SIGPIPE is ignored for each write, so the die names it.
+  session_in="${SNAPSHOT_SESSION[1]:-}"
+  session_out="${SNAPSHOT_SESSION[0]:-}"
+  session_pid="${SNAPSHOT_SESSION_PID:-}"
+  trap '' PIPE
+  if [ -n "$session_in" ] && [ -n "$session_out" ]; then
+    printf '%s\n' 'begin isolation level repeatable read;' 'select pg_export_snapshot();' 2> /dev/null >&"$session_in" \
+      && read -r -t 60 snapshot <&"$session_out" 2> /dev/null || true
+  fi
+  trap - PIPE
+  [[ "$snapshot" =~ ^[0-9A-F]+-[0-9A-F]+(-[0-9]+)?$ ]] \
+    || die "the db of cell $region exported no snapshot"
+
   log "Row counts -> $dir/counts.txt"
-  exact_counts "$region" "$user" "$db" > "$dir/counts.txt"
+  exact_counts "$region" "$user" "$db" "$snapshot" > "$dir/counts.txt"
 
   log "Database dump -> $dir/db.dump"
   cell_compose "$region" exec -T db \
-    pg_dump -U "$user" -d "$db" -Fc --no-owner --no-privileges > "$dir/db.dump"
+    pg_dump -U "$user" -d "$db" -Fc --no-owner --no-privileges --snapshot="$snapshot" > "$dir/db.dump"
+
+  trap '' PIPE
+  local ended=yes
+  printf '%s\n' 'commit;' '\q' 2> /dev/null >&"$session_in" || ended=no
+  trap - PIPE
+  wait "$session_pid" && [ "$ended" = yes ] \
+    || die "the snapshot session of cell $region did not end cleanly"
 
   {
     echo "region=$region"
@@ -546,6 +580,52 @@ self_test() {
   echo SETTINGS_DB_NAME=settings > "$root/$(server_env_of "$home")"
   expect refuse "orphan-resources with a settings database of its own" \
     check_orphan_resources "$home" "$names" "$root"
+
+  # backup_run SNAPSHOT - cmd_backup with a stub compose that records each
+  # call in $root/calls. Its psql session exports SNAPSHOT, or exits at once
+  # when SNAPSHOT is empty.
+  backup_run() (
+    cd "$root"
+    export BACKUP_ROOT="$root/manual"
+    calls="$root/calls" exported="$1"
+    : > "$calls"
+    cell_compose() {
+      shift
+      case "$*" in
+        "ps -q --status running db") echo db ;;
+        "exec -T db printenv "*) echo nexus ;;
+        "exec -T db postgres --version") echo "postgres (PostgreSQL) 18" ;;
+        *" psql "*" -c "*) printf 'counts %s\n' "$*" >> "$calls"; echo "public.users 1" ;;
+        *" psql "*)
+          [ -n "$exported" ] || return 0
+          while read -r line; do
+            printf 'session %s\n' "$line" >> "$calls"
+            [[ "$line" != *pg_export_snapshot* ]] || echo "$exported"
+            [ "$line" != '\q' ] || break
+          done
+          ;;
+        *" pg_dump "*) printf 'dump %s\n' "$*" >> "$calls"; echo dump ;;
+        *) return 1 ;;
+      esac
+    }
+    cmd_backup intl
+  )
+  # first_call PREFIX - the line number of the first call with PREFIX.
+  first_call() { grep -n -m 1 "^$1" "$root/calls" | cut -d: -f1; }
+  expect pass "a backup with an exported snapshot passes" backup_run 00000003-0000001B-1
+  expect pass "a backup counts the rows in the exported snapshot" \
+    grep -q "^counts .*set transaction snapshot '00000003-0000001B-1'" "$root/calls"
+  expect pass "a backup dumps the exported snapshot" \
+    grep -q '^dump .*--snapshot=00000003-0000001B-1' "$root/calls"
+  expect pass "a backup holds the snapshot session until the dump ends" \
+    test "$(first_call dump)" -lt "$(first_call 'session commit;')"
+  snapshot_error_named() {
+    local out
+    out="$(backup_run '' 2>&1)" && return 1
+    grep -q 'exported no snapshot' <<< "$out"
+  }
+  expect pass "a backup with no exported snapshot fails with the snapshot error" snapshot_error_named
+  expect pass "a backup with no exported snapshot dumps nothing" test -z "$(first_call dump)"
 
   # Scheduled backups: what stays, what goes, and the alert of a failed run.
   local backups="$root/backups"

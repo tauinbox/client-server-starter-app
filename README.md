@@ -1528,7 +1528,9 @@ step. The IDs are the invariants of `doc/architecture.md`, section 12.8.1.
 
 **Backup.** `scripts/cell.sh backup <region>` writes `$BACKUP_ROOT/<project>-<UTC time>/` (default
 `BACKUP_ROOT`: `$HOME/nexus-backups`): `db.dump` (`pg_dump -Fc`), `counts.txt` (the exact row count
-of each table), `manifest` and `SHA256SUMS`. A failed backup stays under a
+of each table), `manifest` and `SHA256SUMS`. The row counts and the dump read one exported
+snapshot (`pg_export_snapshot()`, `pg_dump --snapshot`), so a backup taken while the server
+writes passes the count check of the restore. A failed backup stays under a
 `.partial` name. The backup does not keep Redis (no volume), Prometheus (the metrics history starts
 again) or Grafana (the repository provisions the dashboards and the alerts). The backup holds personal
 data: keep it on a host in the jurisdiction of the cell.
