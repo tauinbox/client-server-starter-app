@@ -197,11 +197,17 @@ cmd_backup() {
   coproc SNAPSHOT_SESSION {
     cell_compose "$region" exec -T db psql -U "$user" -d "$db" -v ON_ERROR_STOP=1 -qAt
   }
-  session_in="${SNAPSHOT_SESSION[1]}"
-  session_out="${SNAPSHOT_SESSION[0]}"
-  session_pid="$SNAPSHOT_SESSION_PID"
-  printf '%s\n' 'begin isolation level repeatable read;' 'select pg_export_snapshot();' >&"$session_in"
-  read -r -t 60 snapshot <&"$session_out" || true
+  # A session that ends at once is reaped: bash closes its pipes and unsets
+  # these variables. SIGPIPE is ignored for each write, so the die names it.
+  session_in="${SNAPSHOT_SESSION[1]:-}"
+  session_out="${SNAPSHOT_SESSION[0]:-}"
+  session_pid="${SNAPSHOT_SESSION_PID:-}"
+  trap '' PIPE
+  if [ -n "$session_in" ] && [ -n "$session_out" ]; then
+    printf '%s\n' 'begin isolation level repeatable read;' 'select pg_export_snapshot();' 2> /dev/null >&"$session_in" \
+      && read -r -t 60 snapshot <&"$session_out" 2> /dev/null || true
+  fi
+  trap - PIPE
   [[ "$snapshot" =~ ^[0-9A-F]+-[0-9A-F]+(-[0-9]+)?$ ]] \
     || die "the db of cell $region exported no snapshot"
 
@@ -212,8 +218,12 @@ cmd_backup() {
   cell_compose "$region" exec -T db \
     pg_dump -U "$user" -d "$db" -Fc --no-owner --no-privileges --snapshot="$snapshot" > "$dir/db.dump"
 
-  printf '%s\n' 'commit;' '\q' >&"$session_in"
-  wait "$session_pid" || die "the snapshot session of cell $region did not end cleanly"
+  trap '' PIPE
+  local ended=yes
+  printf '%s\n' 'commit;' '\q' 2> /dev/null >&"$session_in" || ended=no
+  trap - PIPE
+  wait "$session_pid" && [ "$ended" = yes ] \
+    || die "the snapshot session of cell $region did not end cleanly"
 
   {
     echo "region=$region"
@@ -609,7 +619,12 @@ self_test() {
     grep -q '^dump .*--snapshot=00000003-0000001B-1' "$root/calls"
   expect pass "a backup holds the snapshot session until the dump ends" \
     test "$(first_call dump)" -lt "$(first_call 'session commit;')"
-  expect refuse "a backup with no exported snapshot fails" backup_run ''
+  snapshot_error_named() {
+    local out
+    out="$(backup_run '' 2>&1)" && return 1
+    grep -q 'exported no snapshot' <<< "$out"
+  }
+  expect pass "a backup with no exported snapshot fails with the snapshot error" snapshot_error_named
   expect pass "a backup with no exported snapshot dumps nothing" test -z "$(first_call dump)"
 
   # Scheduled backups: what stays, what goes, and the alert of a failed run.
