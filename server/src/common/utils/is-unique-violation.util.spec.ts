@@ -1,5 +1,27 @@
 import { QueryFailedError } from 'typeorm';
-import { isUniqueViolation } from './is-unique-violation.util';
+import {
+  isLockNotAvailable,
+  isUniqueViolation
+} from './is-unique-violation.util';
+
+describe('isLockNotAvailable', () => {
+  it('detects the code on a raw driver error and on a QueryFailedError', () => {
+    const driverError = Object.assign(new Error('lock timeout'), {
+      code: '55P03'
+    });
+
+    expect(isLockNotAvailable({ code: '55P03' })).toBe(true);
+    expect(
+      isLockNotAvailable(new QueryFailedError('ALTER ...', [], driverError))
+    ).toBe(true);
+  });
+
+  it('rejects other codes and errors with no code', () => {
+    expect(isLockNotAvailable({ code: '57014' })).toBe(false);
+    expect(isLockNotAvailable(new Error('connection lost'))).toBe(false);
+    expect(isLockNotAvailable(null)).toBe(false);
+  });
+});
 
 describe('isUniqueViolation', () => {
   it('detects the code on a raw driver error', () => {

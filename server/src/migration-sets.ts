@@ -150,12 +150,56 @@ export async function assertSettingsSchemaCurrent(
   }
 }
 
+/**
+ * The longest wait of a statement of the migration step for a lock. A table
+ * lock that a migration waits for queues every later query of the serving
+ * nodes on that table behind it: a long holder (the scheduled `pg_dump`)
+ * then stops them. Past this wait the statement fails and the boot steps try
+ * again later; an operator script fails at once.
+ */
+export const MIGRATION_LOCK_TIMEOUT_MS = 3000;
+
+type MigrationSourceOptions = ReturnType<typeof postgresConfig>;
+
+/**
+ * The options of the data sources of the migration step: the login of the
+ * administrator with a `lock_timeout`. The seeders and the tests keep the
+ * options with no timeout.
+ */
+export function migrationSourceOptions(): Record<
+  keyof MigrationSources,
+  MigrationSourceOptions
+> {
+  return {
+    regional: withLockTimeout(postgresConfig()),
+    settings: withLockTimeout(settingsMigrationOptions())
+  };
+}
+
+function withLockTimeout(
+  options: MigrationSourceOptions
+): MigrationSourceOptions {
+  const { options: login = '', ...extra } = (options.extra ?? {}) as Record<
+    string,
+    unknown
+  > & { options?: string };
+
+  return {
+    ...options,
+    extra: {
+      ...extra,
+      options: `${login} -c lock_timeout=${MIGRATION_LOCK_TIMEOUT_MS}`.trim()
+    }
+  };
+}
+
 /** Opens one data source of each set, runs `step`, then closes both. */
 export async function withMigrationSources<T>(
   step: (sources: MigrationSources) => Promise<T>
 ): Promise<T> {
-  const regional = new DataSource(postgresConfig());
-  const settings = new DataSource(settingsMigrationOptions());
+  const options = migrationSourceOptions();
+  const regional = new DataSource(options.regional);
+  const settings = new DataSource(options.settings);
 
   await regional.initialize();
 

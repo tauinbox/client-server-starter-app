@@ -58,4 +58,22 @@ describe('runSerializedInPool', () => {
       [POOL_LOCK_KEYS.bootSteps]
     );
   });
+
+  it.each([
+    [POOL_LOCK_KEYS.bootSteps, 0],
+    [POOL_LOCK_KEYS.settingsChangeApply, 10_000]
+  ])('sets the wait of %s to %d ms', async (key, waitMs) => {
+    const dataSource = poolLockDataSource();
+
+    await runSerializedInPool(
+      // @ts-expect-error - partial DataSource stub: transaction and query only
+      dataSource,
+      key,
+      () => Promise.resolve()
+    );
+
+    expect(dataSource.query).toHaveBeenCalledWith(
+      `SET LOCAL lock_timeout = ${waitMs}`
+    );
+  });
 });

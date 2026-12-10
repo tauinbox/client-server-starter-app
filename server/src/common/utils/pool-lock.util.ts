@@ -22,7 +22,8 @@ export type PoolLockKey = (typeof POOL_LOCK_KEYS)[keyof typeof POOL_LOCK_KEYS];
 /**
  * The longest wait for a serialized lock, for a lock that a request waits for:
  * past it the call fails instead of holding its connection. A key with no
- * entry waits until the holder ends (a boot step).
+ * entry waits until the holder ends (a boot step), also on a login that sets
+ * a `lock_timeout` for its other statements (the migration data sources).
  */
 const POOL_LOCK_WAIT_MS: Partial<Record<PoolLockKey, number>> = {
   [POOL_LOCK_KEYS.settingsChangeApply]: 10_000
@@ -79,12 +80,10 @@ export async function runSerializedInPool<T>(
   job: (manager: EntityManager) => Promise<T>
 ): Promise<T> {
   return dataSource.transaction(async (manager) => {
-    const waitMs = POOL_LOCK_WAIT_MS[key];
+    const waitMs = POOL_LOCK_WAIT_MS[key] ?? 0;
 
     // An integer literal: SET takes no bind parameter.
-    if (waitMs !== undefined) {
-      await manager.query(`SET LOCAL lock_timeout = ${Math.trunc(waitMs)}`);
-    }
+    await manager.query(`SET LOCAL lock_timeout = ${Math.trunc(waitMs)}`);
 
     await manager.query('SELECT pg_advisory_xact_lock(hashtext($1))', [key]);
 
