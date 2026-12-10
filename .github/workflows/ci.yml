@@ -132,6 +132,9 @@ jobs:
       # LikeC4 ignores an unsupported view rule with a warning and exit code 0.
       - run: npm run graph:validate -- --self-test
       - run: npm run graph:validate
+      # The documentation site builds, and no page has a dead link: VitePress
+      # fails the build on a link to a page that does not exist.
+      - run: npm run docs:build
       # A package that two workspaces declare has the same range
       # and the same locked version. It reads only package files, so the server
       # install is enough.

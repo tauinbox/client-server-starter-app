@@ -1,12 +1,15 @@
-name: Architecture Site
+name: Documentation Site
 
-# Builds the interactive site of the LikeC4 model in architecture/likec4/ and
-# deploys it to GitHub Pages. Hash history keeps a deep link to a view at
-# status 200, because Pages serves 404.html for a path that has no file.
+# Builds the documentation site from docs/ with VitePress, adds the
+# interactive site of the LikeC4 model in architecture/likec4/ under
+# architecture/, and deploys both to GitHub Pages. The LikeC4 site uses hash
+# history: Pages serves 404.html for a path that has no file, and a deep link
+# to a view must keep status 200.
 on:
   push:
     branches: [master]
     paths:
+      - 'docs/**'
       - 'architecture/likec4/**'
       - 'server/package.json'
       - 'server/package-lock.json'
@@ -28,7 +31,7 @@ permissions:
 
 jobs:
   deploy:
-    name: Build and deploy the architecture site
+    name: Build and deploy the documentation site
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment:
@@ -49,16 +52,23 @@ jobs:
 
       - run: npm ci --no-audit --fund=false
 
-      - name: Build the site
+      - name: Build the documentation
         env:
           REPO: ${{ github.event.repository.name }}
-        run: npm run graph:site -- --use-hash-history --base "/$REPO/"
+        run: npm run docs:build -- --base "/$REPO/"
+
+      - name: Build the architecture site
+        env:
+          REPO: ${{ github.event.repository.name }}
+        run: |
+          npm run graph:site -- --use-hash-history --base "/$REPO/architecture/"
+          cp -r ../architecture/site ../docs/.vitepress/dist/architecture
 
       - uses: actions/configure-pages@v6
 
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: architecture/site
+          path: docs/.vitepress/dist
 
       - id: deployment
         uses: actions/deploy-pages@v5
