@@ -1,7 +1,7 @@
 # Fullstack Starter App
 
 > [!IMPORTANT]
-> **System design site: <https://tauinbox.github.io/client-server-starter-app/>**
+> **[System design site](https://tauinbox.github.io/client-server-starter-app/)**
 >
 > Interactive architecture views: the landscape, the containers, the server modules with their
 > entities, and each data region with its pool. CI builds the site from the code on each change of
