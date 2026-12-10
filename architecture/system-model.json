@@ -1,0 +1,707 @@
+{
+  "regions": [
+    {
+      "name": "intl",
+      "home": true,
+      "apiSubdomain": null,
+      "integrations": [
+        "paddle",
+        "turnstile",
+        "googleOAuth",
+        "facebookOAuth",
+        "vkOAuth"
+      ],
+      "smtpProviderRegions": [
+        "intl"
+      ],
+      "deployedNodes": 2
+    },
+    {
+      "name": "ru",
+      "home": false,
+      "apiSubdomain": "ru-api",
+      "integrations": [
+        "yookassa",
+        "vkOAuth"
+      ],
+      "smtpProviderRegions": [
+        "ru"
+      ],
+      "deployedNodes": null
+    }
+  ],
+  "pool": {
+    "balancer": {
+      "file": "deploy/caddy/cell.caddy",
+      "policy": "round_robin",
+      "upstream": "nexus-{args[0]}-server",
+      "port": 3000
+    },
+    "nodes": {
+      "file": "docker-compose.yml",
+      "replicas": "${SERVER_NODES:-1}"
+    },
+    "failover": {
+      "file": "deploy/ci/compose.yml",
+      "databaseHosts": [
+        "db",
+        "db-replica"
+      ],
+      "redisSentinel": {
+        "host": "redis-sentinel",
+        "master": "nexus"
+      }
+    }
+  },
+  "services": [
+    {
+      "name": "client",
+      "class": "app",
+      "dependsOn": [
+        "server"
+      ]
+    },
+    {
+      "name": "db",
+      "class": "data",
+      "dependsOn": []
+    },
+    {
+      "name": "grafana",
+      "class": "observability",
+      "dependsOn": [
+        "prometheus"
+      ]
+    },
+    {
+      "name": "log-collector",
+      "class": "observability",
+      "dependsOn": [
+        "loki"
+      ]
+    },
+    {
+      "name": "loki",
+      "class": "observability",
+      "dependsOn": []
+    },
+    {
+      "name": "mail",
+      "class": "mail",
+      "dependsOn": []
+    },
+    {
+      "name": "prometheus",
+      "class": "observability",
+      "dependsOn": [
+        "server"
+      ]
+    },
+    {
+      "name": "redis",
+      "class": "data",
+      "dependsOn": []
+    },
+    {
+      "name": "server",
+      "class": "app",
+      "dependsOn": [
+        "db",
+        "mail",
+        "redis"
+      ]
+    }
+  ],
+  "dataSources": {
+    "settings": [
+      "Action",
+      "FeatureFlag",
+      "FeatureFlagRule",
+      "Permission",
+      "Plan",
+      "Product",
+      "RegionRegistryEntry",
+      "Resource",
+      "Role",
+      "RolePermission"
+    ],
+    "regional": [
+      "AuditLog",
+      "BillingConsent",
+      "CreditBalance",
+      "CreditLedger",
+      "Customer",
+      "CustomerGrant",
+      "FeatureFlagRuleUser",
+      "Invoice",
+      "OAuthAccount",
+      "PaymentMethod",
+      "RefreshToken",
+      "Subscription",
+      "UsageRecord",
+      "User",
+      "UserNotification",
+      "UserRole",
+      "WebhookEvent"
+    ]
+  },
+  "replication": {
+    "from": "intl",
+    "to": [
+      "ru"
+    ],
+    "tables": [
+      "roles",
+      "role_permissions",
+      "permissions",
+      "resources",
+      "actions",
+      "feature_flags",
+      "feature_flag_rules",
+      "plans",
+      "billing_products",
+      "region_registry",
+      "settings_change_log",
+      "settings_change_epoch",
+      "settings_migrations"
+    ]
+  },
+  "entities": [
+    {
+      "name": "Action",
+      "table": "actions",
+      "source": "settings",
+      "module": "auth",
+      "file": "server/src/modules/auth/entities/action.entity.ts",
+      "links": []
+    },
+    {
+      "name": "AuditLog",
+      "table": "audit_logs",
+      "source": "regional",
+      "module": "audit",
+      "file": "server/src/modules/audit/entities/audit-log.entity.ts",
+      "links": [
+        {
+          "property": "actorId",
+          "via": "id",
+          "target": "User",
+          "crossesSources": false
+        },
+        {
+          "property": "requestId",
+          "via": "id",
+          "target": "none",
+          "crossesSources": false
+        },
+        {
+          "property": "targetId",
+          "via": "id",
+          "target": "polymorphic",
+          "crossesSources": false
+        }
+      ]
+    },
+    {
+      "name": "BillingConsent",
+      "table": "billing_consents",
+      "source": "regional",
+      "module": "billing",
+      "file": "server/src/modules/billing/entities/billing-consent.entity.ts",
+      "links": [
+        {
+          "property": "userId",
+          "via": "foreignKey",
+          "target": "User",
+          "crossesSources": false
+        }
+      ]
+    },
+    {
+      "name": "CreditBalance",
+      "table": "billing_credit_balances",
+      "source": "regional",
+      "module": "billing",
+      "file": "server/src/modules/billing/entities/credit-balance.entity.ts",
+      "links": [
+        {
+          "property": "customerId",
+          "via": "foreignKey",
+          "target": "Customer",
+          "crossesSources": false
+        }
+      ]
+    },
+    {
+      "name": "CreditLedger",
+      "table": "billing_credit_ledger",
+      "source": "regional",
+      "module": "billing",
+      "file": "server/src/modules/billing/entities/credit-ledger.entity.ts",
+      "links": [
+        {
+          "property": "customerId",
+          "via": "foreignKey",
+          "target": "Customer",
+          "crossesSources": false
+        },
+        {
+          "property": "refInvoiceId",
+          "via": "foreignKey",
+          "target": "Invoice",
+          "crossesSources": false
+        },
+        {
+          "property": "refUsageRecordId",
+          "via": "foreignKey",
+          "target": "UsageRecord",
+          "crossesSources": false
+        }
+      ]
+    },
+    {
+      "name": "Customer",
+      "table": "billing_customers",
+      "source": "regional",
+      "module": "billing",
+      "file": "server/src/modules/billing/entities/customer.entity.ts",
+      "links": [
+        {
+          "property": "defaultPaymentMethodId",
+          "via": "foreignKey",
+          "target": "PaymentMethod",
+          "crossesSources": false
+        },
+        {
+          "property": "providerCustomerId",
+          "via": "id",
+          "target": "external:payment-provider-customer",
+          "crossesSources": false
+        },
+        {
+          "property": "userId",
+          "via": "foreignKey",
+          "target": "User",
+          "crossesSources": false
+        }
+      ]
+    },
+    {
+      "name": "CustomerGrant",
+      "table": "billing_customer_grants",
+      "source": "regional",
+      "module": "billing",
+      "file": "server/src/modules/billing/entities/customer-grant.entity.ts",
+      "links": [
+        {
+          "property": "customerId",
+          "via": "foreignKey",
+          "target": "Customer",
+          "crossesSources": false
+        },
+        {
+          "property": "sourceInvoiceId",
+          "via": "foreignKey",
+          "target": "Invoice",
+          "crossesSources": false
+        }
+      ]
+    },
+    {
+      "name": "FeatureFlag",
+      "table": "feature_flags",
+      "source": "settings",
+      "module": "feature-flags",
+      "file": "server/src/modules/feature-flags/entities/feature-flag.entity.ts",
+      "links": [
+        {
+          "property": "updatedByUserId",
+          "via": "id",
+          "target": "User",
+          "crossesSources": true
+        }
+      ]
+    },
+    {
+      "name": "FeatureFlagRule",
+      "table": "feature_flag_rules",
+      "source": "settings",
+      "module": "feature-flags",
+      "file": "server/src/modules/feature-flags/entities/feature-flag-rule.entity.ts",
+      "links": [
+        {
+          "property": "flag",
+          "via": "ManyToOne",
+          "target": "FeatureFlag",
+          "crossesSources": false
+        }
+      ]
+    },
+    {
+      "name": "FeatureFlagRuleUser",
+      "table": "feature_flag_rule_users",
+      "source": "regional",
+      "module": "feature-flags",
+      "file": "server/src/modules/feature-flags/entities/feature-flag-rule-user.entity.ts",
+      "links": [
+        {
+          "property": "ruleId",
+          "via": "id",
+          "target": "FeatureFlagRule",
+          "crossesSources": true
+        },
+        {
+          "property": "userId",
+          "via": "foreignKey",
+          "target": "User",
+          "crossesSources": false
+        }
+      ]
+    },
+    {
+      "name": "Invoice",
+      "table": "billing_invoices",
+      "source": "regional",
+      "module": "billing",
+      "file": "server/src/modules/billing/entities/invoice.entity.ts",
+      "links": [
+        {
+          "property": "customerId",
+          "via": "foreignKey",
+          "target": "Customer",
+          "crossesSources": false
+        },
+        {
+          "property": "productId",
+          "via": "id",
+          "target": "Product",
+          "crossesSources": true
+        },
+        {
+          "property": "providerEventId",
+          "via": "id",
+          "target": "external:payment-provider-event",
+          "crossesSources": false
+        },
+        {
+          "property": "subscriptionId",
+          "via": "foreignKey",
+          "target": "Subscription",
+          "crossesSources": false
+        }
+      ]
+    },
+    {
+      "name": "OAuthAccount",
+      "table": "oauth_accounts",
+      "source": "regional",
+      "module": "auth",
+      "file": "server/src/modules/auth/entities/oauth-account.entity.ts",
+      "links": [
+        {
+          "property": "providerId",
+          "via": "id",
+          "target": "external:oauth-provider-account",
+          "crossesSources": false
+        },
+        {
+          "property": "user",
+          "via": "ManyToOne",
+          "target": "User",
+          "crossesSources": false
+        }
+      ]
+    },
+    {
+      "name": "PaymentMethod",
+      "table": "billing_payment_methods",
+      "source": "regional",
+      "module": "billing",
+      "file": "server/src/modules/billing/entities/payment-method.entity.ts",
+      "links": [
+        {
+          "property": "customerId",
+          "via": "foreignKey",
+          "target": "Customer",
+          "crossesSources": false
+        }
+      ]
+    },
+    {
+      "name": "Permission",
+      "table": "permissions",
+      "source": "settings",
+      "module": "auth",
+      "file": "server/src/modules/auth/entities/permission.entity.ts",
+      "links": [
+        {
+          "property": "action",
+          "via": "ManyToOne",
+          "target": "Action",
+          "crossesSources": false
+        },
+        {
+          "property": "resource",
+          "via": "ManyToOne",
+          "target": "Resource",
+          "crossesSources": false
+        }
+      ]
+    },
+    {
+      "name": "Plan",
+      "table": "plans",
+      "source": "settings",
+      "module": "billing",
+      "file": "server/src/modules/billing/entities/plan.entity.ts",
+      "links": []
+    },
+    {
+      "name": "Product",
+      "table": "billing_products",
+      "source": "settings",
+      "module": "billing",
+      "file": "server/src/modules/billing/entities/product.entity.ts",
+      "links": []
+    },
+    {
+      "name": "RefreshToken",
+      "table": "refresh_tokens",
+      "source": "regional",
+      "module": "auth",
+      "file": "server/src/modules/auth/entities/refresh-token.entity.ts",
+      "links": [
+        {
+          "property": "sessionId",
+          "via": "id",
+          "target": "none",
+          "crossesSources": false
+        },
+        {
+          "property": "user",
+          "via": "ManyToOne",
+          "target": "User",
+          "crossesSources": false
+        }
+      ]
+    },
+    {
+      "name": "RegionRegistryEntry",
+      "table": "region_registry",
+      "source": "settings",
+      "module": "core",
+      "file": "server/src/modules/core/region-registry/entities/region-registry-entry.entity.ts",
+      "links": []
+    },
+    {
+      "name": "Resource",
+      "table": "resources",
+      "source": "settings",
+      "module": "auth",
+      "file": "server/src/modules/auth/entities/resource.entity.ts",
+      "links": []
+    },
+    {
+      "name": "Role",
+      "table": "roles",
+      "source": "settings",
+      "module": "auth",
+      "file": "server/src/modules/auth/entities/role.entity.ts",
+      "links": []
+    },
+    {
+      "name": "RolePermission",
+      "table": "role_permissions",
+      "source": "settings",
+      "module": "auth",
+      "file": "server/src/modules/auth/entities/role-permission.entity.ts",
+      "links": [
+        {
+          "property": "permission",
+          "via": "ManyToOne",
+          "target": "Permission",
+          "crossesSources": false
+        },
+        {
+          "property": "role",
+          "via": "ManyToOne",
+          "target": "Role",
+          "crossesSources": false
+        }
+      ]
+    },
+    {
+      "name": "Subscription",
+      "table": "subscriptions",
+      "source": "regional",
+      "module": "billing",
+      "file": "server/src/modules/billing/entities/subscription.entity.ts",
+      "links": [
+        {
+          "property": "customerId",
+          "via": "foreignKey",
+          "target": "Customer",
+          "crossesSources": false
+        },
+        {
+          "property": "paymentMethodId",
+          "via": "foreignKey",
+          "target": "PaymentMethod",
+          "crossesSources": false
+        },
+        {
+          "property": "planKey",
+          "via": "key",
+          "target": "Plan",
+          "crossesSources": true
+        },
+        {
+          "property": "providerSubscriptionId",
+          "via": "id",
+          "target": "external:payment-provider-subscription",
+          "crossesSources": false
+        }
+      ]
+    },
+    {
+      "name": "UsageRecord",
+      "table": "billing_usage_records",
+      "source": "regional",
+      "module": "billing",
+      "file": "server/src/modules/billing/entities/usage-record.entity.ts",
+      "links": [
+        {
+          "property": "customerId",
+          "via": "foreignKey",
+          "target": "Customer",
+          "crossesSources": false
+        },
+        {
+          "property": "idempotencyKey",
+          "via": "key",
+          "target": "none",
+          "crossesSources": false
+        },
+        {
+          "property": "meterKey",
+          "via": "key",
+          "target": "none",
+          "crossesSources": false
+        },
+        {
+          "property": "subscriptionId",
+          "via": "foreignKey",
+          "target": "Subscription",
+          "crossesSources": false
+        }
+      ]
+    },
+    {
+      "name": "User",
+      "table": "users",
+      "source": "regional",
+      "module": "users",
+      "file": "server/src/modules/users/entities/user.entity.ts",
+      "links": []
+    },
+    {
+      "name": "UserNotification",
+      "table": "user_notifications",
+      "source": "regional",
+      "module": "notifications",
+      "file": "server/src/modules/notifications/entities/user-notification.entity.ts",
+      "links": [
+        {
+          "property": "userId",
+          "via": "foreignKey",
+          "target": "User",
+          "crossesSources": false
+        }
+      ]
+    },
+    {
+      "name": "UserRole",
+      "table": "user_roles",
+      "source": "regional",
+      "module": "users",
+      "file": "server/src/modules/users/entities/user-role.entity.ts",
+      "links": [
+        {
+          "property": "roleId",
+          "via": "id",
+          "target": "Role",
+          "crossesSources": true
+        },
+        {
+          "property": "userId",
+          "via": "foreignKey",
+          "target": "User",
+          "crossesSources": false
+        }
+      ]
+    },
+    {
+      "name": "WebhookEvent",
+      "table": "billing_webhook_events",
+      "source": "regional",
+      "module": "billing",
+      "file": "server/src/modules/billing/entities/webhook-event.entity.ts",
+      "links": [
+        {
+          "property": "providerEventId",
+          "via": "id",
+          "target": "external:payment-provider-event",
+          "crossesSources": false
+        }
+      ]
+    }
+  ],
+  "queues": [
+    {
+      "name": "billing-renewal",
+      "module": "billing"
+    },
+    {
+      "name": "billing-webhook",
+      "module": "billing"
+    },
+    {
+      "name": "mail",
+      "module": "mail"
+    }
+  ],
+  "routeFiles": {
+    "audit": 1,
+    "auth": 25,
+    "billing-admin": 6,
+    "billing": 21,
+    "config": 1,
+    "feature-flags": 8,
+    "health": 2,
+    "notifications": 4,
+    "oauth": 12,
+    "rbac": 4,
+    "regions": 1,
+    "roles": 13,
+    "users": 10
+  },
+  "serverModules": [
+    "audit",
+    "auth",
+    "billing",
+    "core",
+    "entitlements",
+    "feature-flags",
+    "mail",
+    "notifications",
+    "users"
+  ],
+  "clientFeatures": [
+    "admin",
+    "auth",
+    "billing",
+    "feature-flags",
+    "legal",
+    "users"
+  ]
+}

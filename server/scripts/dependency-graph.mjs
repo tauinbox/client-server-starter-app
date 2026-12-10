@@ -4,8 +4,9 @@
  * `npm run graph` writes `architecture/dependency-graph.md`: Mermaid views of
  * the workspaces and of the modules of the server, the client and the mock
  * server, and `architecture/docker-graph.md`: the Docker layout drawn by
- * `docker-graph.mjs`. `npm run graph:check` (CI, `Repo - Checks`) fails when
- * either file differs from what the current tree gives. Both commands also
+ * `docker-graph.mjs`, and `architecture/system-model.json`: the fact model of
+ * `system-model.mjs`. `npm run graph:check` (CI, `Repo - Checks`) fails when
+ * a file differs from what the current tree gives. Both commands also
  * fail when an entity imports an entity of the other data source as a value
  * (`data-source-boundary.mjs`).
  *
@@ -38,6 +39,11 @@ import {
   dockerGraphMarkdown,
   dockerGraphSelfTest
 } from './docker-graph.mjs';
+import {
+  SYSTEM_MODEL_FILE,
+  systemModelJson,
+  systemModelSelfTest
+} from './system-model.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const OUT_MD = 'architecture/dependency-graph.md';
@@ -300,6 +306,15 @@ if (boundaryFailures.length > 0) {
   process.exit(1);
 }
 
+const modelFailures = systemModelSelfTest();
+
+if (modelFailures.length > 0) {
+  console.error(
+    `graph: the system model readers fail their self-test: ${JSON.stringify(modelFailures)}`
+  );
+  process.exit(1);
+}
+
 const contextFailures = dockerContextFailures(ROOT);
 
 if (contextFailures.length > 0) {
@@ -309,10 +324,20 @@ if (contextFailures.length > 0) {
   process.exit(1);
 }
 
+function readSystemModel() {
+  try {
+    return systemModelJson(ROOT);
+  } catch (error) {
+    console.error(`graph: ${SYSTEM_MODEL_FILE}: ${error.message}`);
+    process.exit(1);
+  }
+}
+
 const result = await cruiseRepo();
 const outputs = [
   { file: OUT_MD, content: await markdown(result) },
-  { file: DOCKER_GRAPH_FILE, content: dockerGraphMarkdown(ROOT) }
+  { file: DOCKER_GRAPH_FILE, content: dockerGraphMarkdown(ROOT) },
+  { file: SYSTEM_MODEL_FILE, content: readSystemModel() }
 ];
 
 if (process.argv.includes('--check')) {
@@ -334,7 +359,7 @@ if (process.argv.includes('--check')) {
   if (stale.length > 0) process.exit(1);
 
   console.log(
-    `graph: ${outputs.map(({ file }) => file).join(' and ')} are up to date.`
+    `graph: ${outputs.map(({ file }) => file).join(', ')} are up to date.`
   );
 } else {
   for (const { file, content } of outputs) {
