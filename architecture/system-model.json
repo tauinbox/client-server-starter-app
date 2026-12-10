@@ -550,6 +550,12 @@
           "crossesSources": false
         },
         {
+          "property": "planKey",
+          "via": "key",
+          "target": "Plan",
+          "crossesSources": true
+        },
+        {
           "property": "providerSubscriptionId",
           "via": "id",
           "target": "external:payment-provider-subscription",
@@ -568,6 +574,18 @@
           "property": "customerId",
           "via": "foreignKey",
           "target": "Customer",
+          "crossesSources": false
+        },
+        {
+          "property": "idempotencyKey",
+          "via": "key",
+          "target": "none",
+          "crossesSources": false
+        },
+        {
+          "property": "meterKey",
+          "via": "key",
+          "target": "none",
           "crossesSources": false
         },
         {

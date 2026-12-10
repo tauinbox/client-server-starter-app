@@ -45,9 +45,9 @@ const SERVICE_CLASSES = {
 };
 
 /**
- * What each `*Id` property of an entity names: an entity, `external:<object>`
- * of a provider, `polymorphic` (the row names its target kind), or `none`
- * (an id that names no stored object).
+ * What each `*Id` or `*Key` property of an entity names: an entity,
+ * `external:<object>` of a provider, `polymorphic` (the row names its target
+ * kind), or `none` (a value that names no stored row).
  */
 const ID_REFERENCES = {
   'AuditLog.actorId': 'User',
@@ -82,9 +82,12 @@ const ID_REFERENCES = {
   'RolePermission.roleId': 'Role',
   'Subscription.customerId': 'Customer',
   'Subscription.paymentMethodId': 'PaymentMethod',
+  'Subscription.planKey': 'Plan',
   'Subscription.providerSubscriptionId':
     'external:payment-provider-subscription',
   'UsageRecord.customerId': 'Customer',
+  'UsageRecord.idempotencyKey': 'none',
+  'UsageRecord.meterKey': 'none',
   'UsageRecord.subscriptionId': 'Subscription',
   'UserNotification.userId': 'User',
   'UserRole.roleId': 'Role',
@@ -98,10 +101,12 @@ const RELATION_DECORATORS = new Set([
   'OneToMany',
   'OneToOne'
 ]);
-const ID_PROPERTY = /^[a-z][A-Za-z]*(Id|_id)$/;
+const ID_PROPERTY = /^[a-z][A-Za-z]*(Id|_id|Key)$/;
 const ENTITY_FILE = /^server\/src\/.*\.entity\.ts$/;
 const MODULE_DIR = /^server\/src\/modules\/([^/]+)\//;
-const QUEUE_NAME = /registerQueue\(\{\s*name:\s*([A-Z][A-Z_]*)/g;
+const QUEUE_CALL = /registerQueue(?:Async)?\(/g;
+const QUEUE_NAME =
+  /registerQueue(?:Async)?\(\{\s*name:\s*(?:([A-Z][A-Z_]*)\b|'([^']+)')/g;
 const STRING_CONST = /export const ([A-Z][A-Z_]*) = '([^']+)'/g;
 
 let ROOT = '';
@@ -331,10 +336,17 @@ export function parseEntity(text) {
   return found;
 }
 
+function linkKind(property, foreignKey) {
+  if (foreignKey) return 'foreignKey';
+
+  return property.endsWith('Key') ? 'key' : 'id';
+}
+
 /**
- * The links of each entity: the relation decorators, and each `*Id` property
- * through `references`. Throws for a property with no row, a row with no
- * property, a target that is no entity, and a foreign key to another target.
+ * The links of each entity: the relation decorators, and each `*Id` or `*Key`
+ * property through `references`. Throws for a property with no row, a row
+ * with no property, a target that is no entity, and a foreign key or a
+ * relation to another target.
  */
 export function entityLinks(entities, references = ID_REFERENCES) {
   const names = new Set(entities.map(({ name }) => name));
@@ -346,6 +358,10 @@ export function entityLinks(entities, references = ID_REFERENCES) {
     const links = entity.relations
       .filter(({ kind }) => kind === 'ManyToOne' || kind === 'OneToOne')
       .map(({ property, kind, target }) => ({ property, via: kind, target }));
+    // The join column of a relation `user` is `userId`: one link, not two.
+    const joinColumns = new Map(
+      links.map(({ property, target }) => [`${property}Id`, target])
+    );
 
     for (const { property, foreignKey } of entity.ids) {
       const key = `${entity.name}.${property}`;
@@ -369,19 +385,19 @@ export function entityLinks(entities, references = ID_REFERENCES) {
         target === 'none' ||
         target === 'polymorphic'
       ) {
-        links.push({ property, via: 'id', target });
+        links.push({ property, via: linkKind(property, foreignKey), target });
       } else if (!names.has(target)) {
         failures.push(
           `${key}: ID_REFERENCES names ${target}, which is no entity`
         );
-      } else if (
-        !links.some((link) => link.target === target && link.via !== 'id')
-      ) {
-        links.push({
-          property,
-          via: foreignKey ? 'foreignKey' : 'id',
-          target
-        });
+      } else if (joinColumns.has(property)) {
+        if (joinColumns.get(property) !== target) {
+          failures.push(
+            `${key}: ID_REFERENCES says ${target}, its relation says ${joinColumns.get(property)}`
+          );
+        }
+      } else {
+        links.push({ property, via: linkKind(property, foreignKey), target });
       }
     }
 
@@ -438,36 +454,50 @@ function entityFacts() {
 
 // --- queues, routes, modules, features --------------------------------------
 
-function queueFacts() {
-  const files = tracked('server/src').filter(
-    (file) => file.endsWith('.ts') && !file.endsWith('.spec.ts')
-  );
-  const constants = new Map();
-  const queues = [];
+/**
+ * The queue names that `text` registers. Throws for a call whose name is not
+ * a string literal or a string constant of `constants`.
+ */
+export function queueNames(text, constants) {
+  const calls = text.match(QUEUE_CALL)?.length ?? 0;
+  const names = [...text.matchAll(QUEUE_NAME)].map(([, constant, literal]) => {
+    if (literal) return literal;
 
-  for (const file of files) {
-    const text = read(file);
-
-    for (const [, name, value] of text.matchAll(STRING_CONST)) {
-      constants.set(name, value);
+    if (!constants.has(constant)) {
+      throw new Error(`the queue name ${constant} is no string constant`);
     }
 
-    for (const [, constant] of text.matchAll(QUEUE_NAME)) {
-      queues.push({ constant, module: MODULE_DIR.exec(file)?.[1] ?? null });
-    }
+    return constants.get(constant);
+  });
+
+  if (names.length !== calls) {
+    throw new Error(
+      `${calls - names.length} registerQueue call(s) with a name that scripts/system-model.mjs cannot read`
+    );
   }
+
+  return names;
+}
+
+function queueFacts() {
+  const texts = tracked('server/src')
+    .filter((file) => file.endsWith('.ts') && !file.endsWith('.spec.ts'))
+    .map((file) => ({ file, text: read(file) }));
+  const constants = new Map(
+    texts.flatMap(({ text }) =>
+      [...text.matchAll(STRING_CONST)].map(([, name, value]) => [name, value])
+    )
+  );
+  const queues = texts.flatMap(({ file, text }) =>
+    queueNames(text, constants).map((name) => ({
+      name,
+      module: MODULE_DIR.exec(file)?.[1] ?? null
+    }))
+  );
 
   if (queues.length === 0) throw new Error('no registerQueue call found');
 
-  return queues
-    .map(({ constant, module }) => {
-      if (!constants.has(constant)) {
-        throw new Error(`the queue name ${constant} is no string constant`);
-      }
-
-      return { name: constants.get(constant), module };
-    })
-    .toSorted((a, b) => byName(a.name, b.name));
+  return queues.toSorted((a, b) => byName(a.name, b.name));
 }
 
 // The route loader and `PUBLISHED_TABLES` are TypeScript with path aliases and
@@ -566,6 +596,16 @@ export function systemModelSelfTest() {
     if (!ok) failures.push({ input, detail });
   };
 
+  try {
+    selfTestCases(expect);
+  } catch (error) {
+    failures.push({ input: 'a case threw', detail: error.message });
+  }
+
+  return failures;
+}
+
+function selfTestCases(expect) {
   const userRole = parseEntity(
     [
       "@Entity({ name: 'user_roles' })",
@@ -605,6 +645,68 @@ export function systemModelSelfTest() {
     'a relation and its id column give one link',
     links.filter(({ target }) => target === 'User').length === 1,
     links
+  );
+
+  const audited = parseEntity(
+    [
+      "@Entity('items')",
+      'export class Item {',
+      '  @Column() userId: string;',
+      '  @Column() updatedByUserId: string;',
+      '  @Column() planKey: string;',
+      '  @ManyToOne(() => User) user: User;',
+      '}'
+    ].join('\n')
+  );
+  const [{ links: itemLinks }] = entityLinks(
+    [{ ...audited[0], source: 'regional' }, ...entities.slice(1)],
+    {
+      'Item.userId': 'User',
+      'Item.updatedByUserId': 'User',
+      'Item.planKey': 'Role'
+    }
+  );
+
+  expect(
+    'a second id column to the same target keeps its link',
+    itemLinks.some(
+      ({ property, via }) => property === 'updatedByUserId' && via === 'id'
+    ) && itemLinks.some(({ property }) => property === 'user'),
+    itemLinks
+  );
+  expect(
+    'a key column is a cross-set link',
+    itemLinks.some(
+      ({ property, via, crossesSources }) =>
+        property === 'planKey' && via === 'key' && crossesSources
+    ),
+    itemLinks
+  );
+
+  const constants = new Map([['MAIL_QUEUE', 'mail']]);
+  const named = queueNames(
+    [
+      'BullModule.registerQueue({ name: MAIL_QUEUE })',
+      "BullModule.registerQueue({ name: 'reports' })",
+      'BullModule.registerQueueAsync({ name: MAIL_QUEUE, useFactory })'
+    ].join('\n'),
+    constants
+  );
+
+  expect(
+    'queue names from a constant, a literal and the async form',
+    named.join() === 'mail,reports,mail',
+    named
+  );
+
+  const unread = refusal(() =>
+    queueNames('BullModule.registerQueue({ name: queueName })', constants)
+  );
+
+  expect(
+    'a queue name that is no constant',
+    unread?.includes('1 registerQueue'),
+    unread
   );
 
   const missing = refusal(() =>
@@ -671,6 +773,4 @@ export function systemModelSelfTest() {
         .every(({ deployedNodes }) => deployedNodes === null),
     rows
   );
-
-  return failures;
 }

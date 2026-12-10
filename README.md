@@ -2377,7 +2377,8 @@ In the `Repo - Checks` job, `check:i18n` validates that each `ErrorKeys` value e
 i18n JSON file. `check:imports` runs repo-wide, after its own `--self-test`. `graph:check` fails when
 `architecture/dependency-graph.md` differs from the import graph of the tree, or
 `architecture/docker-graph.md` differs from the Docker files, or `architecture/system-model.json`
-differs from the facts of the tree or holds a service or an id property with no class: run
+differs from the facts of the tree or holds a service, an id or key property or a queue name with
+no class: run
 `npm run graph` from `server/` and
 commit the files. Both commands also fail when an entity of the settings data source and an entity
 of the regional data source import each other as a value (`import type` is allowed).
