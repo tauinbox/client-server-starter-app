@@ -34,6 +34,7 @@ import {
   REGIONS,
   integrationRegions
 } from '../../shared/src/constants/data-region.constants.ts';
+import { label, nodeId, text } from './lib/mermaid.mjs';
 
 const PROD_COMPOSE = 'docker-compose.yml';
 const DEV_COMPOSE = 'server/docker-compose.yml';
@@ -142,10 +143,6 @@ function interpolate(text, env) {
 
 // --- Mermaid helpers --------------------------------------------------------
 
-function nodeId(prefix, name) {
-  return `${prefix}_${name}`.replaceAll(/\W/g, '_');
-}
-
 function workflowVars(value) {
   return String(value).replaceAll(/\$\{\{\s*[\w.]*?(\w+)\s*\}\}/g, '<$1>');
 }
@@ -172,17 +169,6 @@ function splitOutside(value, separator) {
   parts.push(current);
 
   return parts;
-}
-
-function text(value) {
-  return String(value)
-    .replaceAll('"', '#quot;')
-    .replaceAll('<', '#lt;')
-    .replaceAll('>', '#gt;');
-}
-
-function label(...lines) {
-  return `"${lines.filter(Boolean).map(text).join('<br/>')}"`;
 }
 
 function edge(from, to, { kind = '-->', note } = {}) {
@@ -1469,9 +1455,9 @@ function devAndCi() {
       `  subgraph ${nodeId('ci', jobId)}[${label(`CI job ${name} (${CI_WORKFLOW})`)}]`
     );
 
-    for (const { name: cname, ports, image } of containers) {
+    for (const [index, { name: cname, ports, image }] of containers.entries()) {
       lines.push(
-        `    ${nodeId(`ci_${jobId}`, cname)}[${label(`docker run ${cname}`, image, ports.map((p) => `-p ${p}`).join(' '))}]`
+        `    ${nodeId(`ci_${jobId}`, cname ?? `run_${index}`)}[${label(`docker run ${cname ?? '(no --name)'}`, image, ports.map((p) => `-p ${p}`).join(' '))}]`
       );
     }
 

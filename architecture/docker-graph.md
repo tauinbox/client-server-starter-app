@@ -463,7 +463,7 @@ flowchart LR
     ci_server_topology_redis_full["docker run redis-full<br/>redis:7.4-alpine<br/>-p 6380:6379"]
   end
   subgraph ci_pool_two_nodes["CI job Pool – two nodes (.github/workflows/ci.yml)"]
-    ci_pool_two_nodes_undefined["docker run undefined<br/>nexus-server:ci"]
+    ci_pool_two_nodes_run_0["docker run (no --name)<br/>nexus-server:ci"]
   end
   subgraph ci_docker_images["CI job Docker Images (.github/workflows/ci.yml)"]
     ci_docker_images_server_Dockerfile["build server/Dockerfile<br/>no push"]

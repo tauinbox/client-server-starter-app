@@ -4,8 +4,10 @@
  * `npm run graph` writes `architecture/dependency-graph.md`: Mermaid views of
  * the workspaces and of the modules of the server, the client and the mock
  * server, and `architecture/docker-graph.md`: the Docker layout drawn by
- * `docker-graph.mjs`, and `architecture/system-model.json`: the fact model of
- * `system-model.mjs`. `npm run graph:check` (CI, `Repo - Checks`) fails when
+ * `docker-graph.mjs`, `architecture/system-model.json`: the fact model of
+ * `system-model.mjs`, and `architecture/README.md`: the overview that
+ * `system-overview.mjs` draws from that model. `npm run graph:check` (CI,
+ * `Repo - Checks`) fails when a view of the overview is over its budget and when
  * a file differs from what the current tree gives. Both commands also
  * fail when an entity imports an entity of the other data source as a value
  * (`data-source-boundary.mjs`).
@@ -41,9 +43,15 @@ import {
 } from './docker-graph.mjs';
 import {
   SYSTEM_MODEL_FILE,
+  systemModel,
   systemModelJson,
   systemModelSelfTest
 } from './system-model.mjs';
+import {
+  SYSTEM_OVERVIEW_FILE,
+  systemOverviewMarkdown,
+  systemOverviewSelfTest
+} from './system-overview.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const OUT_MD = 'architecture/dependency-graph.md';
@@ -315,6 +323,15 @@ if (modelFailures.length > 0) {
   process.exit(1);
 }
 
+const overviewFailures = systemOverviewSelfTest();
+
+if (overviewFailures.length > 0) {
+  console.error(
+    `graph: the system overview writer fails its self-test: ${JSON.stringify(overviewFailures)}`
+  );
+  process.exit(1);
+}
+
 const contextFailures = dockerContextFailures(ROOT);
 
 if (contextFailures.length > 0) {
@@ -324,21 +341,42 @@ if (contextFailures.length > 0) {
   process.exit(1);
 }
 
-function readSystemModel() {
+function generated(file, write) {
   try {
-    return systemModelJson(ROOT);
+    return write();
   } catch (error) {
-    console.error(`graph: ${SYSTEM_MODEL_FILE}: ${error.message}`);
+    console.error(`graph: ${file}: ${error.message}`);
     process.exit(1);
   }
 }
 
 const result = await cruiseRepo();
+const model = generated(SYSTEM_MODEL_FILE, () => systemModel(ROOT));
 const outputs = [
   { file: OUT_MD, content: await markdown(result) },
   { file: DOCKER_GRAPH_FILE, content: dockerGraphMarkdown(ROOT) },
-  { file: SYSTEM_MODEL_FILE, content: readSystemModel() }
+  { file: SYSTEM_MODEL_FILE, content: systemModelJson(model) },
+  {
+    file: SYSTEM_OVERVIEW_FILE,
+    content: generated(SYSTEM_OVERVIEW_FILE, () =>
+      systemOverviewMarkdown(model)
+    )
+  }
 ];
+// A missing value that a template prints shows up as this word.
+const unset = outputs.filter(({ content }) =>
+  /\b(undefined|NaN)\b/.test(content)
+);
+
+for (const { file, content } of unset) {
+  const line = content
+    .split('\n')
+    .find((row) => /\b(undefined|NaN)\b/.test(row));
+
+  console.error(`graph: ${file} prints a missing value: ${line.trim()}`);
+}
+
+if (unset.length > 0) process.exit(1);
 
 if (process.argv.includes('--check')) {
   const stale = outputs.filter(({ file, content }) => {
