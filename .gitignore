@@ -23,3 +23,7 @@
 
 # Interactive LikeC4 site (server: npm run graph:site)
 /architecture/site/
+
+# Documentation site build and cache (server: npm run docs:build)
+/docs/.vitepress/dist/
+/docs/.vitepress/cache/

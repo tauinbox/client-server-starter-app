@@ -63,6 +63,8 @@
     "graph:check": "node scripts/dependency-graph.mjs --check",
     "graph:site": "likec4 build -o ../architecture/site ../architecture/likec4",
     "graph:validate": "node scripts/likec4-validate.mjs",
+    "docs:dev": "vitepress dev ../docs",
+    "docs:build": "vitepress build ../docs",
     "audit:ci": "node ../scripts/audit-ci.mjs"
   },
   "dependencies": {
@@ -163,6 +165,7 @@
     "tsconfig-paths": "^4.2.0",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.73.0",
+    "vitepress": "1.6.4",
     "yaml": "^2.9.1"
   },
   "overrides": {
