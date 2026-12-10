@@ -20,3 +20,6 @@
 
 # Interactive dependency graph pages (server: npm run graph -- --html)
 /architecture/html/
+
+# Interactive LikeC4 site (server: npm run graph:site)
+/architecture/site/

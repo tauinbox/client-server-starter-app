@@ -61,6 +61,8 @@
     "generate:subjects": "ts-node scripts/generate-subjects.ts",
     "graph": "node scripts/dependency-graph.mjs",
     "graph:check": "node scripts/dependency-graph.mjs --check",
+    "graph:site": "likec4 build -o ../architecture/site ../architecture/likec4",
+    "graph:validate": "node scripts/likec4-validate.mjs",
     "audit:ci": "node ../scripts/audit-ci.mjs"
   },
   "dependencies": {
@@ -150,6 +152,7 @@
     "globals": "^17.14.0",
     "jest": "^30.5.2",
     "jiti": "^2.7.0",
+    "likec4": "1.61.1",
     "pino-pretty": "^13.2.0",
     "prettier": "^3.9.10",
     "source-map-support": "^0.5.21",

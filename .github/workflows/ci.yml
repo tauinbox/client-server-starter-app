@@ -128,6 +128,10 @@ jobs:
       # files. It reads the other source roots as files and resolves only
       # paths inside them, so the server install is enough.
       - run: npm run graph:check
+      # The LikeC4 model of architecture/likec4 is valid and logs no warning:
+      # LikeC4 ignores an unsupported view rule with a warning and exit code 0.
+      - run: npm run graph:validate -- --self-test
+      - run: npm run graph:validate
       # A package that two workspaces declare has the same range
       # and the same locked version. It reads only package files, so the server
       # install is enough.
