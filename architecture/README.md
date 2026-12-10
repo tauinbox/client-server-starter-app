@@ -255,3 +255,4 @@ erDiagram
 - [dependency-graph.md](dependency-graph.md): the imports of the workspaces and of their modules.
 - [docker-graph.md](docker-graph.md): the containers, the image build and the delivery.
 - [system-model.json](system-model.json): every fact that this page draws.
+- [likec4/](likec4/): the same model as a LikeC4 model. `npm run graph:site` (from `server/`) builds from it an interactive site into `architecture/site/`, with a view for the landscape, the containers, all regions, each region and each server module.

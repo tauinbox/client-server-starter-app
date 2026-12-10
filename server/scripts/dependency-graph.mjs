@@ -6,7 +6,8 @@
  * server, and `architecture/docker-graph.md`: the Docker layout drawn by
  * `docker-graph.mjs`, `architecture/system-model.json`: the fact model of
  * `system-model.mjs`, and `architecture/README.md`: the overview that
- * `system-overview.mjs` draws from that model. `npm run graph:check` (CI,
+ * `system-overview.mjs` draws from that model, and `architecture/likec4/system.c4`:
+ * the LikeC4 model of `system-likec4.mjs`. `npm run graph:check` (CI,
  * `Repo - Checks`) fails when a view of the overview is over its budget and when
  * a file differs from what the current tree gives. Both commands also
  * fail when an entity imports an entity of the other data source as a value
@@ -47,6 +48,11 @@ import {
   systemModelJson,
   systemModelSelfTest
 } from './system-model.mjs';
+import {
+  SYSTEM_LIKEC4_FILE,
+  systemLikeC4,
+  systemLikeC4SelfTest
+} from './system-likec4.mjs';
 import {
   SYSTEM_OVERVIEW_FILE,
   systemOverviewMarkdown,
@@ -332,6 +338,15 @@ if (overviewFailures.length > 0) {
   process.exit(1);
 }
 
+const likeC4Failures = systemLikeC4SelfTest();
+
+if (likeC4Failures.length > 0) {
+  console.error(
+    `graph: the LikeC4 model writer fails its self-test: ${JSON.stringify(likeC4Failures)}`
+  );
+  process.exit(1);
+}
+
 const contextFailures = dockerContextFailures(ROOT);
 
 if (contextFailures.length > 0) {
@@ -361,6 +376,10 @@ const outputs = [
     content: generated(SYSTEM_OVERVIEW_FILE, () =>
       systemOverviewMarkdown(model)
     )
+  },
+  {
+    file: SYSTEM_LIKEC4_FILE,
+    content: generated(SYSTEM_LIKEC4_FILE, () => systemLikeC4(model))
   }
 ];
 // A missing value that a template prints shows up as this word.

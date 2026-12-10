@@ -22,11 +22,14 @@ export const BUDGET = {
 };
 
 const GRID_COLUMNS = 5;
-const RELATIONS = new Set(['ManyToOne', 'OneToOne']);
+
+/** The link kinds that are TypeORM relations; each other kind is an id or key column. */
+export const RELATIONS = new Set(['ManyToOne', 'OneToOne']);
 
 // --- text helpers -----------------------------------------------------------
 
-function counted(count, [one, many]) {
+/** `count` with the singular or the plural word form. */
+export function counted(count, [one, many]) {
   return `${count} ${count === 1 ? one : many}`;
 }
 
@@ -191,7 +194,8 @@ function gridEdges(nodes) {
 
 // --- views ------------------------------------------------------------------
 
-function poolNodes({ deployedNodes }, { replicas }) {
+/** The node count of the API pool of `region`, or its replicas setting. */
+export function poolNodes({ deployedNodes }, { replicas }) {
   if (deployedNodes !== null) return `${deployedNodes} nodes deployed`;
 
   const variable = /^\$\{(\w+):-(\d+)\}$/.exec(replicas);
@@ -201,7 +205,8 @@ function poolNodes({ deployedNodes }, { replicas }) {
     : `${replicas} nodes`;
 }
 
-function regionTitle({ name, home, apiSubdomain }) {
+/** The region name with its role and its API subdomain. */
+export function regionTitle({ name, home, apiSubdomain }) {
   const notes = [home ? 'home' : null, apiSubdomain].filter(Boolean);
 
   return notes.length > 0 ? `${name} (${notes.join(', ')})` : name;
@@ -345,7 +350,8 @@ function featuresView({ clientFeatures }) {
   };
 }
 
-function linkNote({ property, via, crossesSources }) {
+/** The label of an entity link: its property and the kind of its constraint. */
+export function linkNote({ property, via, crossesSources }) {
   if (crossesSources) return `${property} (cross-set)`;
 
   return via === 'id' || via === 'key' ? `${property} (no FK)` : property;
@@ -473,7 +479,8 @@ export function systemOverviewMarkdown(model) {
     '',
     '- [dependency-graph.md](dependency-graph.md): the imports of the workspaces and of their modules.',
     '- [docker-graph.md](docker-graph.md): the containers, the image build and the delivery.',
-    '- [system-model.json](system-model.json): every fact that this page draws.'
+    '- [system-model.json](system-model.json): every fact that this page draws.',
+    '- [likec4/](likec4/): the same model as a LikeC4 model. `npm run graph:site` (from `server/`) builds from it an interactive site into `architecture/site/`, with a view for the landscape, the containers, all regions, each region and each server module.'
   );
 
   return `${parts.join('\n')}\n`;
@@ -481,7 +488,8 @@ export function systemOverviewMarkdown(model) {
 
 // --- self-test --------------------------------------------------------------
 
-function fixtureModel() {
+/** A small model with a deployed region and a capability region. */
+export function fixtureModel() {
   const region = (name, home, deployedNodes) => ({
     name,
     home,
