@@ -22,7 +22,9 @@ export const BUDGET = {
 };
 
 const GRID_COLUMNS = 5;
-const RELATIONS = new Set(['ManyToOne', 'OneToOne']);
+
+/** The link kinds that are TypeORM relations; each other kind is an id or key column. */
+export const RELATIONS = new Set(['ManyToOne', 'OneToOne']);
 
 // --- text helpers -----------------------------------------------------------
 

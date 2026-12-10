@@ -14,14 +14,14 @@ import {
   fixtureModel,
   linkNote,
   poolNodes,
-  regionTitle
+  regionTitle,
+  RELATIONS
 } from './system-overview.mjs';
 
 export const SYSTEM_LIKEC4_FILE = 'architecture/likec4/system.c4';
 
 const ROOT = 'app';
 const ENVIRONMENT = 'prod';
-const RELATIONS = new Set(['ManyToOne', 'OneToOne']);
 const SERVICE_KINDS = { data: 'database' };
 
 // A deployment rule cannot select by tag and a node style does not reach its
