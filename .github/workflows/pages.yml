@@ -8,6 +8,8 @@ on:
     branches: [master]
     paths:
       - 'architecture/likec4/**'
+      - 'server/package.json'
+      - 'server/package-lock.json'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
