@@ -3,7 +3,6 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { repositoryToken } from '../src/common/testing/repository-token';
 import {
   DataSource,
-  DataSourceOptions,
   DeleteResult,
   MigrationInterface,
   QueryRunner,
@@ -13,7 +12,10 @@ import { CoreModule } from '../src/modules/core/core.module';
 import { postgresConfig } from '../src/postgres.config';
 import { HOME_DATA_REGION } from '@app/shared/constants';
 import { runBootSteps } from '../src/run-boot-steps';
-import { settingsMigrationOptions } from '../src/migration-sets';
+import {
+  withMigrationSources,
+  type MigrationSources
+} from '../src/migration-sets';
 import { AuditCleanupService } from '../src/modules/audit/audit-cleanup.service';
 import { AuditLog } from '../src/modules/audit/entities/audit-log.entity';
 import { TokenCleanupService } from '../src/modules/auth/services/token-cleanup.service';
@@ -39,6 +41,29 @@ class BootStepsProbe1999999999999 implements MigrationInterface {
   async down(): Promise<void> {}
 }
 
+class BootStepsAlterProbe2000000000000 implements MigrationInterface {
+  name = 'BootStepsAlterProbe2000000000000';
+
+  async up(queryRunner: QueryRunner): Promise<void> {
+    await queryRunner.query(
+      `ALTER TABLE "${PROBE_TABLE}" ADD COLUMN IF NOT EXISTS "probe" int`
+    );
+  }
+
+  async down(): Promise<void> {}
+}
+
+const PROBE_MIGRATIONS = [
+  new BootStepsProbe1999999999999().name,
+  new BootStepsAlterProbe2000000000000().name
+];
+
+const FAST_RETRY = { retry: { attempts: 20, pauseMs: 200 } };
+
+// Far above the lock timeout of the migration data sources: a reader that
+// waits this long waits for the holder, not for the timeout.
+const READER_LIMIT_MS = 15_000;
+
 function gate(): { opened: Promise<void>; open: () => void } {
   const { promise, resolve } = Promise.withResolvers<void>();
 
@@ -50,18 +75,33 @@ runWithInfra('jobs on many nodes of one pool (e2e)', () => {
     const ENV = process.env;
     const adminEmail = `boot-steps-${Date.now()}@example.com`;
     const config = postgresConfig();
-    const migrations = Array.isArray(config.migrations)
-      ? config.migrations
-      : [];
-    const nodeOptions: DataSourceOptions = {
-      ...config,
-      logging: false,
-      migrations: [...migrations, BootStepsProbe1999999999999]
-    };
-
     let holder: DataSource;
-    let nodes: DataSource[];
-    let settingsNodes: DataSource[];
+    let nodes: MigrationSources[];
+
+    // The options of the data sources of `withMigrationSources`, with the
+    // probe migrations.
+    async function bootNodes(
+      probeSets: NewableFunction[][]
+    ): Promise<MigrationSources[]> {
+      const options = await withMigrationSources(({ regional, settings }) =>
+        Promise.resolve({
+          regional: regional.options,
+          settings: settings.options
+        })
+      );
+      const migrations = Array.isArray(options.regional.migrations)
+        ? options.regional.migrations
+        : [];
+
+      return probeSets.map((probes) => ({
+        regional: new DataSource({
+          ...options.regional,
+          logging: false,
+          migrations: [...migrations, ...probes]
+        }),
+        settings: new DataSource({ ...options.settings, logging: false })
+      }));
+    }
 
     beforeAll(async () => {
       process.env = {
@@ -75,26 +115,30 @@ runWithInfra('jobs on many nodes of one pool (e2e)', () => {
       await holder.query(
         `CREATE TABLE IF NOT EXISTS "${PROBE_TABLE}" (id int)`
       );
-      nodes = [new DataSource(nodeOptions), new DataSource(nodeOptions)];
-      settingsNodes = nodes.map(
-        () => new DataSource({ ...settingsMigrationOptions(), logging: false })
-      );
+      nodes = await bootNodes([
+        [BootStepsProbe1999999999999],
+        [BootStepsProbe1999999999999],
+        [BootStepsProbe1999999999999, BootStepsAlterProbe2000000000000]
+      ]);
       await Promise.all(
-        [...nodes, ...settingsNodes].map((node) => node.initialize())
+        nodes
+          .flatMap(({ regional, settings }) => [regional, settings])
+          .map((source) => source.initialize())
       );
     }, 60000);
 
     afterAll(async () => {
       process.env = ENV;
       await Promise.all(
-        [...(nodes ?? []), ...(settingsNodes ?? [])]
-          .filter((node) => node.isInitialized)
-          .map((node) => node.destroy())
+        (nodes ?? [])
+          .flatMap(({ regional, settings }) => [regional, settings])
+          .filter((source) => source.isInitialized)
+          .map((source) => source.destroy())
       );
 
       if (holder?.isInitialized) {
-        await holder.query('DELETE FROM "migrations" WHERE "name" = $1', [
-          new BootStepsProbe1999999999999().name
+        await holder.query('DELETE FROM "migrations" WHERE "name" = ANY($1)', [
+          PROBE_MIGRATIONS
         ]);
         await holder.query('DELETE FROM "users" WHERE "email" = $1', [
           adminEmail
@@ -113,12 +157,9 @@ runWithInfra('jobs on many nodes of one pool (e2e)', () => {
       await lock.startTransaction();
       await lock.query(`LOCK TABLE "${PROBE_TABLE}" IN ACCESS EXCLUSIVE MODE`);
 
-      const runs = nodes.map((node, index) =>
-        runBootSteps(
-          { regional: node, settings: settingsNodes[index] },
-          HOME_DATA_REGION
-        )
-      );
+      const runs = nodes
+        .slice(0, 2)
+        .map((sources) => runBootSteps(sources, HOME_DATA_REGION, FAST_RETRY));
 
       try {
         await waitUntil('both nodes wait on a lock', async () => {
@@ -154,6 +195,68 @@ runWithInfra('jobs on many nodes of one pool (e2e)', () => {
       );
 
       expect({ applied, admins }).toEqual({ applied: 1, admins: 1 });
+    }, 60000);
+
+    it('lets the readers of a table through while a migration waits behind a long lock holder', async () => {
+      // The holder takes the lock of `pg_dump`: a migration that alters the
+      // table waits for it, and a reader queued behind that wait stops too.
+      const lock = holder.createQueryRunner();
+      const reader = holder.createQueryRunner();
+
+      await Promise.all([lock.connect(), reader.connect()]);
+      await lock.startTransaction();
+      await lock.query(`LOCK TABLE "${PROBE_TABLE}" IN ACCESS SHARE MODE`);
+
+      const run = runBootSteps(nodes[2], HOME_DATA_REGION, FAST_RETRY);
+
+      try {
+        await waitUntil(
+          'the node alters the table behind the holder',
+          async () => {
+            const [{ waiting }] = await holder.query<
+              Array<{ waiting: number }>
+            >(
+              `SELECT count(*)::int AS waiting FROM pg_stat_activity
+              WHERE datname = current_database()
+                AND wait_event_type = 'Lock'
+                AND query ILIKE $1`,
+              [`%ALTER TABLE "${PROBE_TABLE}"%`]
+            );
+
+            return waiting >= 1 ? true : null;
+          }
+        );
+
+        // Without a lock timeout the reader waits until the holder ends; the
+        // statement timeout turns that wait into a failure of the test.
+        await reader.startTransaction();
+        await reader.query(`SET LOCAL statement_timeout = ${READER_LIMIT_MS}`);
+        const read = await reader.manager
+          .query<Array<{ rows: number }>>(
+            `SELECT count(*)::int AS rows FROM "${PROBE_TABLE}"`
+          )
+          .then(
+            ([{ rows }]) => ({ rows }),
+            (error: Error) => ({ error: error.message })
+          );
+
+        expect(read).toEqual({ rows: 0 });
+      } finally {
+        if (reader.isTransactionActive) await reader.rollbackTransaction();
+
+        await reader.release();
+        await lock.commitTransaction();
+        await lock.release();
+      }
+
+      await run;
+
+      const [{ applied }] = await holder.query<Array<{ applied: number }>>(
+        'SELECT count(*)::int AS applied FROM "migrations" WHERE "name" = $1',
+        [new BootStepsAlterProbe2000000000000().name]
+      );
+
+      expect(applied).toBe(1);
     }, 60000);
   });
 

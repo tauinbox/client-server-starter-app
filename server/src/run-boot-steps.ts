@@ -1,5 +1,7 @@
 import * as dotenv from 'dotenv';
+import { setTimeout as pause } from 'node:timers/promises';
 import type { DataRegion } from '@app/shared/constants';
+import { isLockNotAvailable } from './common/utils/is-unique-violation.util';
 import { seedAdmin } from './seed-admin';
 import { assertConnectionBudget } from './connection-budget';
 import {
@@ -31,22 +33,63 @@ dotenv.config();
  * container entrypoint runs this file under `set -e` on each start, before
  * `main`. The nodes of a pool run the steps one at a time: a node that starts
  * second waits, then finds no pending migration and an existing admin. It
- * does not skip them, because it may not serve on an old schema.
+ * does not skip them, because it may not serve on an old schema. A statement
+ * that stops at the lock timeout of the migration data sources rolls back its
+ * own migration set only: a set or a step before it stays applied. Each step
+ * can run again, so the node runs the steps again after a pause.
  */
 export async function runBootSteps(
   sources: MigrationSources,
   region: DataRegion,
-  env: Readonly<Record<string, string | undefined>> = process.env
+  {
+    env = process.env,
+    retry = BOOT_STEPS_LOCK_RETRY
+  }: {
+    env?: Readonly<Record<string, string | undefined>>;
+    retry?: LockRetry;
+  } = {}
 ): Promise<void> {
   await assertConnectionBudget(sources, env);
-  await runSerializedInPool(
-    sources.regional,
-    POOL_LOCK_KEYS.bootSteps,
-    async () => {
+  await runSerializedInPool(sources.regional, POOL_LOCK_KEYS.bootSteps, () =>
+    retryOnLockTimeout(async () => {
       await migrateAndReport(sources, region);
       await seedAdmin(sources);
-    }
+    }, retry)
   );
+}
+
+/** How often and how far apart the boot steps try again after a lock timeout. */
+export interface LockRetry {
+  attempts: number;
+  pauseMs: number;
+}
+
+/**
+ * About 5 minutes: longer than a scheduled backup of today, short enough that
+ * a deploy fails with the old nodes still serving.
+ */
+export const BOOT_STEPS_LOCK_RETRY: LockRetry = {
+  attempts: 20,
+  pauseMs: 15_000
+};
+
+/** Runs `step` until it ends without a lock timeout, `attempts` times at most. */
+export async function retryOnLockTimeout(
+  step: () => Promise<void>,
+  { attempts, pauseMs }: LockRetry
+): Promise<void> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await step();
+    } catch (error) {
+      if (!isLockNotAvailable(error) || attempt >= attempts) throw error;
+
+      console.warn(
+        `A lock held the boot steps past its timeout (attempt ${attempt} of ${attempts}); next attempt in ${pauseMs} ms`
+      );
+      await pause(pauseMs);
+    }
+  }
 }
 
 /**
