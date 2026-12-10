@@ -2675,9 +2675,10 @@ not hide the alert.
 
 ### Grafana dashboard
 
-A starter dashboard is at `doc/grafana/rbac.json`. It shows the breakdown of the permission denials.
-The `doc/` folder of the project is intentionally in `.gitignore`. Thus you must copy the file or
-make a symbolic link to it where you need it.
+A starter dashboard is at
+[`monitoring/grafana/dashboards/rbac.json`](../monitoring/grafana/dashboards/rbac.json). It shows the
+breakdown of the permission denials. Grafana does not load it automatically, because it is not in
+`provisioning/`.
 
 To import it, open **Grafana**, then **Dashboards**, then **New**, then **Import**. Select the
 Prometheus datasource of the Docker stack, which has the UID `prometheus`.
@@ -2686,6 +2687,7 @@ The panels are:
 
 - Denials each minute, overall, over a 5-minute window. It is a single stat.
 - Denials each second by level, that is `guard` against `instance`. It is a time series.
+- Denials each minute by level. It is a bar gauge.
 - The top pairs of subject and action over 5 minutes. It is a bar gauge.
 - The distribution of the denials by subject over 1 hour. It is a pie chart.
 - The cumulative denials by pair of subject and action over 24 hours. It is a table.
@@ -2702,7 +2704,7 @@ It has a Mail Queue section, with the BullMQ depth by state and the counts of th
 completed jobs over 1 hour. It has a Database section, with the connection-pool size by state and an
 alarm for the waiting connections.
 
-Use the dedicated RBAC dashboard (`doc/grafana/rbac.json`) beside it for a deeper security
+Use the dedicated RBAC dashboard (`monitoring/grafana/dashboards/rbac.json`) beside it for a deeper security
 investigation.
 
 ## Docker
