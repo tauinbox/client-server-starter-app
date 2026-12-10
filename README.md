@@ -1036,7 +1036,8 @@ fullstack-starter-app/
 │   ├── security-watch.yml  # Daily dependency advisory scan on master
 │   ├── monitoring-watch.yml # Check of Grafana and Prometheus on the host (cron every 15 min)
 │   ├── edge-patch-cleanup.yml # Quarterly check and cleanup of the CVE patches
-│   └── pages.yml           # Deploy of the LikeC4 architecture site to GitHub Pages
+│   └── pages.yml           # Deploy of the documentation site, with the LikeC4 site under /architecture/
+├── docs/                   # Pages of the documentation site (VitePress, npm run docs:build in server/)
 ├── shared/                 # Shared types and constants (no build step)
 │   ├── tsconfig.json       # Minimal config for IDE support
 │   └── src/
