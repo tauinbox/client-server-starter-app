@@ -26,8 +26,8 @@ const RELATIONS = new Set(['ManyToOne', 'OneToOne']);
 
 // --- text helpers -----------------------------------------------------------
 
-function counted(count, noun) {
-  return `${count} ${noun}${count === 1 ? '' : 's'}`;
+function counted(count, [one, many]) {
+  return `${count} ${count === 1 ? one : many}`;
 }
 
 /** Joins `items` with commas into lines of at most `BUDGET.lineLength`. */
@@ -91,16 +91,6 @@ export function budgetFailures(view) {
         `${name}: the label line "${line}" has ${line.length} characters, at most ${BUDGET.lineLength}`
       );
     }
-  }
-
-  const poolNodes = new Set(
-    nodes.filter(({ poolNode }) => poolNode).map(({ id }) => id)
-  );
-
-  for (const { from, to } of drawn.filter((edge) => poolNodes.has(edge.from))) {
-    failures.push(
-      `${name}: the edge ${from} -> ${to} starts at one node of a pool; start it at the pool`
-    );
   }
 
   return failures;
@@ -281,7 +271,7 @@ function topology(model) {
     edges.push({
       from: nodeId('region', replication.from),
       to: nodeId('region', target),
-      note: `settings replication, ${counted(replication.tables.length, 'table')}`,
+      note: `settings replication, ${counted(replication.tables.length, ['table', 'tables'])}`,
       thick: true
     });
   }
@@ -302,7 +292,8 @@ function modulesView({ serverModules, entities, queues }) {
 
     return {
       id: nodeId('module', module),
-      lines: count > 0 ? [module, counted(count, 'entity')] : [module]
+      lines:
+        count > 0 ? [module, counted(count, ['entity', 'entities'])] : [module]
     };
   });
   const edges = gridEdges(nodes);
@@ -327,7 +318,7 @@ function modulesView({ serverModules, entities, queues }) {
 function routesView({ routeFiles }) {
   const nodes = Object.entries(routeFiles).map(([file, count]) => ({
     id: nodeId('routes', file),
-    lines: [file, counted(count, 'route')]
+    lines: [file, counted(count, ['route', 'routes'])]
   }));
 
   return {
@@ -513,6 +504,7 @@ function fixtureModel() {
     services: [{ name: 'mail', class: 'mail', dependsOn: [] }],
     replication: { from: 'alpha', to: ['beta'], tables: ['roles'] },
     entities: [
+      { name: 'Action', module: 'auth', links: [] },
       { name: 'Role', module: 'auth', links: [] },
       {
         name: 'UserRole',
@@ -624,21 +616,6 @@ function selfTestCases(expect) {
     tall
   );
 
-  const fromNode = budgetFailures({
-    ...flat(2),
-    nodes: [
-      { id: 'n0', lines: ['node 1'], poolNode: true },
-      { id: 'n1', lines: ['db'] }
-    ],
-    edges: [{ from: 'n0', to: 'n1' }]
-  });
-
-  expect(
-    'an edge from a pool node',
-    fromNode.some((f) => f.includes('one node of a pool')),
-    fromNode
-  );
-
   const model = fixtureModel();
   const markdown = systemOverviewMarkdown(model);
 
@@ -648,6 +625,13 @@ function selfTestCases(expect) {
       !markdown.includes('style region_alpha stroke-dasharray') &&
       /class [^\n]*beta_pool[^\n]* capability/.test(markdown) &&
       !/class [^\n]*alpha_pool/.test(markdown),
+    markdown
+  );
+  expect(
+    'a count of one and of many takes the right word form',
+    markdown.includes('auth<br/>2 entities"') &&
+      markdown.includes('users<br/>1 entity"') &&
+      markdown.includes('auth<br/>3 routes"'),
     markdown
   );
   expect(

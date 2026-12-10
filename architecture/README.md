@@ -67,14 +67,14 @@ config:
 ---
 flowchart TB
   module_audit["audit<br/>1 entity"]
-  module_auth["auth<br/>7 entitys"]
-  module_billing["billing<br/>12 entitys"]
+  module_auth["auth<br/>7 entities"]
+  module_billing["billing<br/>12 entities"]
   module_core["core<br/>1 entity"]
   module_entitlements["entitlements"]
-  module_feature_flags["feature-flags<br/>3 entitys"]
+  module_feature_flags["feature-flags<br/>3 entities"]
   module_mail["mail"]
   module_notifications["notifications<br/>1 entity"]
-  module_users["users<br/>2 entitys"]
+  module_users["users<br/>2 entities"]
   queue_billing_renewal["queue billing-renewal"]
   queue_billing_webhook["queue billing-webhook"]
   queue_mail["queue mail"]
