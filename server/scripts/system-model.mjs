@@ -1,0 +1,676 @@
+/**
+ * The fact model of the whole system, for `architecture/system-model.json`:
+ * the regions, the pool behind the balancer, the failover parts, the services,
+ * the data sources and their replication, the entities and their links, the
+ * queues, the route files, the server modules and the client features.
+ * `dependency-graph.mjs` writes and checks the file with the other graphs.
+ *
+ * Every fact is read from a file of the repository. A fact that a script
+ * cannot classify by itself has a row in a closed map below (`SERVICE_CLASSES`,
+ * `ID_REFERENCES`), and a fact with no row fails the run, so a new service or
+ * a new id column gets a class in the change that adds it.
+ */
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import ts from 'typescript';
+import { parse as parseYaml } from 'yaml';
+
+import { entitySources } from './data-source-boundary.mjs';
+// A deep path: Node runs this file without the `@app/shared` alias.
+import {
+  DATA_REGIONS,
+  REGIONS,
+  writesSettings
+} from '../../shared/src/constants/data-region.constants.ts';
+
+export const SYSTEM_MODEL_FILE = 'architecture/system-model.json';
+
+const PROD_COMPOSE = 'docker-compose.yml';
+const POOL_CI_COMPOSE = 'deploy/ci/compose.yml';
+const CELL_CADDY = 'deploy/caddy/cell.caddy';
+const DEPLOY_POOLS = '.github/deploy-pools.json';
+
+/** The class of each service of `docker-compose.yml`. */
+const SERVICE_CLASSES = {
+  client: 'app',
+  db: 'data',
+  grafana: 'observability',
+  loki: 'observability',
+  'log-collector': 'observability',
+  mail: 'mail',
+  prometheus: 'observability',
+  redis: 'data',
+  server: 'app'
+};
+
+/**
+ * What each `*Id` property of an entity names: an entity, `external:<object>`
+ * of a provider, `polymorphic` (the row names its target kind), or `none`
+ * (an id that names no stored object).
+ */
+const ID_REFERENCES = {
+  'AuditLog.actorId': 'User',
+  'AuditLog.requestId': 'none',
+  'AuditLog.targetId': 'polymorphic',
+  'BillingConsent.userId': 'User',
+  'CreditBalance.customerId': 'Customer',
+  'CreditLedger.customerId': 'Customer',
+  'CreditLedger.refInvoiceId': 'Invoice',
+  'CreditLedger.refUsageRecordId': 'UsageRecord',
+  'Customer.defaultPaymentMethodId': 'PaymentMethod',
+  'Customer.providerCustomerId': 'external:payment-provider-customer',
+  'Customer.userId': 'User',
+  'CustomerGrant.customerId': 'Customer',
+  'CustomerGrant.sourceInvoiceId': 'Invoice',
+  'FeatureFlag.updatedByUserId': 'User',
+  'FeatureFlagRule.flagId': 'FeatureFlag',
+  'FeatureFlagRuleUser.ruleId': 'FeatureFlagRule',
+  'FeatureFlagRuleUser.userId': 'User',
+  'Invoice.customerId': 'Customer',
+  'Invoice.productId': 'Product',
+  'Invoice.providerEventId': 'external:payment-provider-event',
+  'Invoice.subscriptionId': 'Subscription',
+  'OAuthAccount.providerId': 'external:oauth-provider-account',
+  'OAuthAccount.userId': 'User',
+  'PaymentMethod.customerId': 'Customer',
+  'Permission.actionId': 'Action',
+  'Permission.resourceId': 'Resource',
+  'RefreshToken.sessionId': 'none',
+  'RefreshToken.userId': 'User',
+  'RolePermission.permissionId': 'Permission',
+  'RolePermission.roleId': 'Role',
+  'Subscription.customerId': 'Customer',
+  'Subscription.paymentMethodId': 'PaymentMethod',
+  'Subscription.providerSubscriptionId':
+    'external:payment-provider-subscription',
+  'UsageRecord.customerId': 'Customer',
+  'UsageRecord.subscriptionId': 'Subscription',
+  'UserNotification.userId': 'User',
+  'UserRole.roleId': 'Role',
+  'UserRole.userId': 'User',
+  'WebhookEvent.providerEventId': 'external:payment-provider-event'
+};
+
+const RELATION_DECORATORS = new Set([
+  'ManyToMany',
+  'ManyToOne',
+  'OneToMany',
+  'OneToOne'
+]);
+const ID_PROPERTY = /^[a-z][A-Za-z]*(Id|_id)$/;
+const ENTITY_FILE = /^server\/src\/.*\.entity\.ts$/;
+const MODULE_DIR = /^server\/src\/modules\/([^/]+)\//;
+const QUEUE_NAME = /registerQueue\(\{\s*name:\s*([A-Z][A-Z_]*)/g;
+const STRING_CONST = /export const ([A-Z][A-Z_]*) = '([^']+)'/g;
+
+let ROOT = '';
+
+function read(file) {
+  return readFileSync(join(ROOT, file), 'utf8').replaceAll('\r\n', '\n');
+}
+
+function tracked(...patterns) {
+  return execFileSync('git', ['ls-files', '--', ...patterns], {
+    cwd: ROOT,
+    encoding: 'utf8'
+  })
+    .split('\n')
+    .filter(Boolean);
+}
+
+function byName(a, b) {
+  return a.localeCompare(b);
+}
+
+// --- regions and the pool ---------------------------------------------------
+
+/** One row for each region; `pools` is the list of the deploy pools. */
+export function regionFacts(pools) {
+  const unknown = pools.filter(({ region }) => !DATA_REGIONS.includes(region));
+
+  if (unknown.length > 0) {
+    throw new Error(
+      `${DEPLOY_POOLS} names a region that REGIONS does not hold: ${unknown.map(({ region }) => region).join(', ')}`
+    );
+  }
+
+  return DATA_REGIONS.map((region) => {
+    const { apiSubdomain, integrations, smtpProviderRegions } = REGIONS[region];
+    const pool = pools.find((row) => row.region === region);
+
+    return {
+      name: region,
+      home: writesSettings(region),
+      apiSubdomain,
+      integrations: [...integrations],
+      smtpProviderRegions: [...smtpProviderRegions],
+      deployedNodes: pool ? pool.serverNodes : null
+    };
+  });
+}
+
+function captured(pattern, text, what) {
+  const match = pattern.exec(text);
+
+  if (!match) throw new Error(`${what} not found`);
+
+  return match;
+}
+
+/** The balancer, the node count and the failover parts of one pool. */
+function poolFacts(prod) {
+  const caddy = read(CELL_CADDY);
+  const [, policy] = captured(
+    /lb_policy\s+(\S+)/,
+    caddy,
+    `lb_policy in ${CELL_CADDY}`
+  );
+  const [, upstream, port] = captured(
+    /dynamic a (\S+) (\d+)/,
+    caddy,
+    `the dynamic upstream in ${CELL_CADDY}`
+  );
+  const replicas = prod.services.server?.deploy?.replicas;
+
+  if (replicas === undefined) {
+    throw new Error(`deploy.replicas of server in ${PROD_COMPOSE} not found`);
+  }
+
+  // `!override` is a compose merge tag: the list under it stays a list.
+  const ci = parseYaml(read(POOL_CI_COMPOSE), {
+    customTags: [
+      { tag: '!override', collection: 'seq', resolve: (list) => list }
+    ]
+  });
+  const environment = ci.services?.server?.environment ?? {};
+  const databaseHosts = String(environment.DB_HOST ?? '').split(',');
+  const sentinel = /^redis-sentinel:\/\/([^?]+)\?name=(.+)$/.exec(
+    String(environment.REDIS_URL ?? '')
+  );
+
+  if (databaseHosts.length < 2 || !sentinel) {
+    throw new Error(
+      `${POOL_CI_COMPOSE}: the server needs a DB_HOST list and a redis-sentinel:// REDIS_URL`
+    );
+  }
+
+  return {
+    balancer: {
+      file: CELL_CADDY,
+      policy,
+      upstream,
+      port: Number(port)
+    },
+    nodes: { file: PROD_COMPOSE, replicas: String(replicas) },
+    failover: {
+      file: POOL_CI_COMPOSE,
+      databaseHosts,
+      redisSentinel: { host: sentinel[1], master: sentinel[2] }
+    }
+  };
+}
+
+// --- services ---------------------------------------------------------------
+
+/** Each compose service with its class; a service with no class throws. */
+export function serviceFacts(services, classes = SERVICE_CLASSES) {
+  const names = Object.keys(services).toSorted(byName);
+  const unclassified = names.filter((name) => !Object.hasOwn(classes, name));
+
+  if (unclassified.length > 0) {
+    throw new Error(
+      `${PROD_COMPOSE}: no class in SERVICE_CLASSES of scripts/system-model.mjs for the service ${unclassified.join(', ')}`
+    );
+  }
+
+  return names.map((name) => {
+    // depends_on is a list of names or a map of name to condition.
+    const { depends_on: dependsOn = [] } = services[name];
+
+    return {
+      name,
+      class: classes[name],
+      dependsOn: (Array.isArray(dependsOn)
+        ? dependsOn
+        : Object.keys(dependsOn)
+      ).toSorted(byName)
+    };
+  });
+}
+
+// --- entities ---------------------------------------------------------------
+
+function decoratorsOf(node) {
+  return (ts.getDecorators(node) ?? []).flatMap(({ expression }) =>
+    ts.isCallExpression(expression) && ts.isIdentifier(expression.expression)
+      ? [{ name: expression.expression.text, args: expression.arguments }]
+      : []
+  );
+}
+
+// `() => Role` gives `Role`.
+function arrowTarget(arg) {
+  return arg && ts.isArrowFunction(arg) && ts.isIdentifier(arg.body)
+    ? arg.body.text
+    : null;
+}
+
+function tableName([arg]) {
+  if (!arg) return null;
+
+  if (ts.isStringLiteral(arg)) return arg.text;
+
+  if (ts.isObjectLiteralExpression(arg)) {
+    const name = arg.properties.find(
+      (p) => ts.isPropertyAssignment(p) && p.name.getText() === 'name'
+    );
+
+    return name && ts.isStringLiteral(name.initializer)
+      ? name.initializer.text
+      : null;
+  }
+
+  return null;
+}
+
+/** The entity class that `text` declares: its table, relations and ids. */
+export function parseEntity(text) {
+  const source = ts.createSourceFile(
+    'entity.ts',
+    text,
+    ts.ScriptTarget.Latest,
+    true
+  );
+  const found = [];
+
+  for (const node of source.statements) {
+    if (!ts.isClassDeclaration(node) || !node.name) continue;
+
+    const entity = decoratorsOf(node).find(({ name }) => name === 'Entity');
+
+    if (!entity) continue;
+
+    const relations = [];
+    const ids = [];
+
+    for (const member of node.members) {
+      if (!ts.isPropertyDeclaration(member)) continue;
+
+      const property = member.name.getText();
+      const decorators = decoratorsOf(member);
+
+      for (const { name, args } of decorators) {
+        if (RELATION_DECORATORS.has(name)) {
+          relations.push({
+            property,
+            kind: name,
+            target: arrowTarget(args[0])
+          });
+        }
+      }
+
+      if (ID_PROPERTY.test(property)) {
+        const foreignKey = decorators.find(({ name }) => name === 'ForeignKey');
+
+        ids.push({
+          property,
+          foreignKey: foreignKey ? arrowTarget(foreignKey.args[0]) : null
+        });
+      }
+    }
+
+    found.push({
+      name: node.name.text,
+      table: tableName(entity.args),
+      relations,
+      ids
+    });
+  }
+
+  return found;
+}
+
+/**
+ * The links of each entity: the relation decorators, and each `*Id` property
+ * through `references`. Throws for a property with no row, a row with no
+ * property, a target that is no entity, and a foreign key to another target.
+ */
+export function entityLinks(entities, references = ID_REFERENCES) {
+  const names = new Set(entities.map(({ name }) => name));
+  const sourceOf = new Map(entities.map(({ name, source }) => [name, source]));
+  const failures = [];
+  const seen = new Set();
+
+  const result = entities.map((entity) => {
+    const links = entity.relations
+      .filter(({ kind }) => kind === 'ManyToOne' || kind === 'OneToOne')
+      .map(({ property, kind, target }) => ({ property, via: kind, target }));
+
+    for (const { property, foreignKey } of entity.ids) {
+      const key = `${entity.name}.${property}`;
+      const target = references[key];
+
+      seen.add(key);
+
+      if (target === undefined) {
+        failures.push(`${key} has no row in ID_REFERENCES`);
+        continue;
+      }
+
+      if (foreignKey && foreignKey !== target) {
+        failures.push(
+          `${key}: ID_REFERENCES says ${target}, @ForeignKey says ${foreignKey}`
+        );
+      }
+
+      if (
+        target.startsWith('external:') ||
+        target === 'none' ||
+        target === 'polymorphic'
+      ) {
+        links.push({ property, via: 'id', target });
+      } else if (!names.has(target)) {
+        failures.push(
+          `${key}: ID_REFERENCES names ${target}, which is no entity`
+        );
+      } else if (
+        !links.some((link) => link.target === target && link.via !== 'id')
+      ) {
+        links.push({
+          property,
+          via: foreignKey ? 'foreignKey' : 'id',
+          target
+        });
+      }
+    }
+
+    return {
+      ...entity,
+      links: links
+        .map((link) => ({
+          ...link,
+          crossesSources:
+            sourceOf.has(link.target) &&
+            sourceOf.get(link.target) !== entity.source
+        }))
+        .toSorted((a, b) => byName(a.property, b.property))
+    };
+  });
+
+  for (const key of Object.keys(references)) {
+    if (!seen.has(key))
+      failures.push(`${key} in ID_REFERENCES names no property`);
+  }
+
+  if (failures.length > 0) {
+    throw new Error(
+      `the id links of the entities fail (scripts/system-model.mjs):\n  ${failures.join('\n  ')}`
+    );
+  }
+
+  return result;
+}
+
+function entityFacts() {
+  const files = tracked('server/src').filter((file) => ENTITY_FILE.test(file));
+  const sources = entitySources(ROOT, files);
+  const entities = files.flatMap((file) =>
+    parseEntity(read(file)).map((entity) => ({
+      ...entity,
+      source: sources.get(file),
+      module: MODULE_DIR.exec(file)?.[1] ?? null,
+      file
+    }))
+  );
+
+  return entityLinks(entities)
+    .map(({ name, table, source, module, file, links }) => ({
+      name,
+      table,
+      source,
+      module,
+      file,
+      links
+    }))
+    .toSorted((a, b) => byName(a.name, b.name));
+}
+
+// --- queues, routes, modules, features --------------------------------------
+
+function queueFacts() {
+  const files = tracked('server/src').filter(
+    (file) => file.endsWith('.ts') && !file.endsWith('.spec.ts')
+  );
+  const constants = new Map();
+  const queues = [];
+
+  for (const file of files) {
+    const text = read(file);
+
+    for (const [, name, value] of text.matchAll(STRING_CONST)) {
+      constants.set(name, value);
+    }
+
+    for (const [, constant] of text.matchAll(QUEUE_NAME)) {
+      queues.push({ constant, module: MODULE_DIR.exec(file)?.[1] ?? null });
+    }
+  }
+
+  if (queues.length === 0) throw new Error('no registerQueue call found');
+
+  return queues
+    .map(({ constant, module }) => {
+      if (!constants.has(constant)) {
+        throw new Error(`the queue name ${constant} is no string constant`);
+      }
+
+      return { name: constants.get(constant), module };
+    })
+    .toSorted((a, b) => byName(a.name, b.name));
+}
+
+// The route loader and `PUBLISHED_TABLES` are TypeScript with path aliases and
+// extensionless imports, which Node does not load: ts-node of server/ does.
+function runtimeFacts() {
+  const code = [
+    "const { loadRouteContractFiles } = require('@app/shared/utils/route-contracts');",
+    "const { PUBLISHED_TABLES } = require('./src/settings-replication');",
+    'process.stdout.write(JSON.stringify({',
+    '  routes: loadRouteContractFiles().map(({ file, routes }) => [file, routes.length]),',
+    '  publishedTables: PUBLISHED_TABLES',
+    '}));'
+  ].join('\n');
+  const out = execFileSync(
+    process.execPath,
+    [
+      join(ROOT, 'server/node_modules/ts-node/dist/bin.js'),
+      '-r',
+      'tsconfig-paths/register',
+      '-T',
+      '-e',
+      code
+    ],
+    { cwd: join(ROOT, 'server'), encoding: 'utf8' }
+  );
+
+  return JSON.parse(out);
+}
+
+function folders(prefix) {
+  const pattern = new RegExp(`^${prefix}/([^/]+)/`);
+
+  return [
+    ...new Set(tracked(prefix).flatMap((file) => pattern.exec(file)?.[1] ?? []))
+  ].toSorted(byName);
+}
+
+// --- the model --------------------------------------------------------------
+
+/** The fact model of the tree at `root`. */
+export function systemModel(root) {
+  ROOT = root;
+
+  const prod = parseYaml(read(PROD_COMPOSE));
+  const pools = JSON.parse(read(DEPLOY_POOLS));
+  const regions = regionFacts(pools);
+  const entities = entityFacts();
+  const { routes, publishedTables } = runtimeFacts();
+  const home = regions.find(({ home: isHome }) => isHome).name;
+
+  return {
+    regions,
+    pool: poolFacts(prod),
+    services: serviceFacts(prod.services),
+    dataSources: Object.fromEntries(
+      ['settings', 'regional'].map((set) => [
+        set,
+        entities.filter(({ source }) => source === set).map(({ name }) => name)
+      ])
+    ),
+    replication: {
+      from: home,
+      to: regions.filter(({ name }) => name !== home).map(({ name }) => name),
+      tables: [...publishedTables]
+    },
+    entities,
+    queues: queueFacts(),
+    routeFiles: Object.fromEntries(
+      routes.map(([file, count]) => [file.replace(/\.json$/, ''), count])
+    ),
+    serverModules: folders('server/src/modules'),
+    clientFeatures: folders('client/src/app/features')
+  };
+}
+
+/** The file content: sorted JSON with LF line ends. */
+export function systemModelJson(root) {
+  return `${JSON.stringify(systemModel(root), null, 2)}\n`;
+}
+
+// --- self-test --------------------------------------------------------------
+
+function refusal(run) {
+  try {
+    run();
+  } catch (error) {
+    return error.message;
+  }
+
+  return null;
+}
+
+export function systemModelSelfTest() {
+  const failures = [];
+  const expect = (input, ok, detail) => {
+    if (!ok) failures.push({ input, detail });
+  };
+
+  const userRole = parseEntity(
+    [
+      "@Entity({ name: 'user_roles' })",
+      'export class UserRole {',
+      '  @Column() userId: string;',
+      '  @Column() roleId: string;',
+      '  @ManyToOne(() => User) user: User;',
+      '}'
+    ].join('\n')
+  );
+  const role = parseEntity(
+    "@Entity({ name: 'roles', schema: SETTINGS_SCHEMA })\nexport class Role {\n  @Column() name: string;\n}"
+  );
+  const user = parseEntity("@Entity('users')\nexport class User {}");
+
+  expect(
+    'table names',
+    userRole[0]?.table === 'user_roles' && user[0]?.table === 'users',
+    [userRole[0]?.table, user[0]?.table]
+  );
+
+  const entities = [
+    { ...userRole[0], source: 'regional' },
+    { ...role[0], source: 'settings' },
+    { ...user[0], source: 'regional' }
+  ];
+  const references = { 'UserRole.userId': 'User', 'UserRole.roleId': 'Role' };
+  const [{ links }] = entityLinks(entities, references);
+  const roleLink = links.find(({ property }) => property === 'roleId');
+
+  expect(
+    'the cross-set link UserRole.roleId',
+    roleLink?.target === 'Role' && roleLink.crossesSources === true,
+    links
+  );
+  expect(
+    'a relation and its id column give one link',
+    links.filter(({ target }) => target === 'User').length === 1,
+    links
+  );
+
+  const missing = refusal(() =>
+    entityLinks(entities, { 'UserRole.userId': 'User' })
+  );
+
+  expect(
+    'an id property with no row',
+    missing?.includes('UserRole.roleId has no row'),
+    missing
+  );
+
+  const stale = refusal(() =>
+    entityLinks(entities, { ...references, 'UserRole.fooId': 'User' })
+  );
+
+  expect('a row with no property', stale?.includes('names no property'), stale);
+
+  const foreign = parseEntity(
+    "@Entity('ledger')\nexport class Ledger {\n  @ForeignKey<Invoice>(() => Invoice) refId: string;\n}"
+  );
+  const wrongKey = refusal(() =>
+    entityLinks(
+      [
+        { ...foreign[0], source: 'regional' },
+        {
+          name: 'Invoice',
+          table: 'i',
+          relations: [],
+          ids: [],
+          source: 'regional'
+        }
+      ],
+      {
+        'Ledger.refId': 'User'
+      }
+    )
+  );
+
+  expect(
+    'a foreign key to another target',
+    wrongKey?.includes('@ForeignKey says Invoice'),
+    wrongKey
+  );
+
+  const service = refusal(() =>
+    serviceFacts({ server: {}, cache: {} }, { server: 'app' })
+  );
+
+  expect('a service with no class', service?.includes('cache'), service);
+
+  const pool = refusal(() => regionFacts([{ region: 'mars', serverNodes: 1 }]));
+
+  expect('a pool row of an unknown region', pool?.includes('mars'), pool);
+
+  const [first] = DATA_REGIONS;
+  const rows = regionFacts([{ region: first, serverNodes: 3 }]);
+
+  expect(
+    'a region with no pool row',
+    rows.find(({ name }) => name === first)?.deployedNodes === 3 &&
+      rows
+        .filter(({ name }) => name !== first)
+        .every(({ deployedNodes }) => deployedNodes === null),
+    rows
+  );
+
+  return failures;
+}

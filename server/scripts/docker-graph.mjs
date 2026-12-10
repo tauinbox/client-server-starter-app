@@ -28,6 +28,8 @@ import {
 // A deep path: Node runs this file without the `@app/shared` alias, and the
 // barrel imports its siblings without a file extension, which Node refuses.
 import {
+  DATA_REGIONS,
+  HOME_DATA_REGION,
   REGION_INTEGRATIONS,
   REGIONS,
   integrationRegions
@@ -38,10 +40,15 @@ const DEV_COMPOSE = 'server/docker-compose.yml';
 const DEV_ENV_EXAMPLE = 'server/.env.example';
 const DEPLOY_WORKFLOW = '.github/workflows/deploy.yml';
 const CI_WORKFLOW = '.github/workflows/ci.yml';
+// The cell of the home region runs with CELL unset; it comes first.
 const CELLS = [
-  { label: 'intl (CELL unset)', env: { CELL: undefined } },
-  { label: 'ru (CELL=ru)', env: { CELL: 'ru' } }
-];
+  HOME_DATA_REGION,
+  ...DATA_REGIONS.filter((region) => region !== HOME_DATA_REGION)
+].map((region) =>
+  region === HOME_DATA_REGION
+    ? { label: `${region} (CELL unset)`, env: { CELL: undefined } }
+    : { label: `${region} (CELL=${region})`, env: { CELL: region } }
+);
 const HOME_CELL = CELLS[0].env;
 
 let ROOT = '';
