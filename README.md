@@ -1,5 +1,12 @@
 # Fullstack Starter App
 
+> [!IMPORTANT]
+> **System design site: <https://tauinbox.github.io/client-server-starter-app/>**
+>
+> Interactive architecture views: the landscape, the containers, the server modules with their
+> entities, and each data region with its pool. CI builds the site from the code on each change of
+> the model in `master`.
+
 A full-stack TypeScript SaaS platform that is deployed to production. It has an **Angular 22**
 client and a **NestJS 12** server, and it uses PostgreSQL through TypeORM and Redis. It has
 authentication with OAuth and two-factor sign-in, role- and attribute-based access control,
