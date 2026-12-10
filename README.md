@@ -2251,6 +2251,7 @@ The design of each part is in its own document, so this file does not repeat it:
 | dependency-cruiser | `npm run graph` from `server/`. Draws the import graph of the workspaces and modules into `architecture/dependency-graph.md`; `--html` writes interactive pages into the gitignored `architecture/html/` (needs Graphviz). CI runs `graph:check` | `server/scripts/dependency-graph.mjs` |
 | Docker graph | The same `npm run graph` also draws the Docker layout into `architecture/docker-graph.md`: the production connections, start order, volumes, services and cell names, the image build stages, the delivery workflow, and the development and CI containers. It reads the compose files, the Dockerfiles, the configs that name another container, the workflows and the egress lists of `shared/` | `server/scripts/docker-graph.mjs` |
 | System model | The same `npm run graph` also writes `architecture/system-model.json`: the regions and their deployed pools, the balancer and the failover parts, the services, the data sources and the settings replication, the entities and their links, the queues, the route files, the server modules and the client features. Each fact is read from a file of the repository | `server/scripts/system-model.mjs` |
+| System overview | The same `npm run graph` also writes `architecture/README.md` from the system model: the topology of each region, the capability map and one entity view for each server module. A view over its readability budget (nodes, edges, label size) fails the run | `server/scripts/system-overview.mjs` |
 | check-doc-inventory | `npm run check:doc-inventory` from `server/`. Each doc block under a `<!-- doc-inventory: ... -->` marker equals its source: every entry of a tree exists and each `complete` directory lists every child, the environment table holds the variables of `server/.env.example` and the config schema, and a list names every child directory. A required marker that a person deletes fails too. CI runs it with `--self-test` in `Repo - Checks` | `scripts/check-doc-inventory.mjs` |
 | check-workspace-versions | `npm run check:versions` from any workspace. A package that two or more workspaces declare has the same range and the same locked version. A workspace that uses a package declares it, because the check does not see a transitive copy | `scripts/check-workspace-versions.mjs` |
 | check-unused-deps | `npm run check:unused-deps` from any workspace. Each entry of `dependencies` in each workspace has a use: a tracked file imports it, a JSON config or an npm script names it, or another locked package lists it as a required peer. An optional peer is not a use. A package that must stay with no such use goes into `KEPT` with its reason | `scripts/check-unused-deps.mjs` |
@@ -2378,7 +2379,8 @@ i18n JSON file. `check:imports` runs repo-wide, after its own `--self-test`. `gr
 `architecture/dependency-graph.md` differs from the import graph of the tree, or
 `architecture/docker-graph.md` differs from the Docker files, or `architecture/system-model.json`
 differs from the facts of the tree or holds a service, an id or key property or a queue name with
-no class: run
+no class, or `architecture/README.md` differs from the system model or has a view over its
+readability budget: run
 `npm run graph` from `server/` and
 commit the files. Both commands also fail when an entity of the settings data source and an entity
 of the regional data source import each other as a value (`import type` is allowed).

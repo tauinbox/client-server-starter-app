@@ -573,9 +573,9 @@ export function systemModel(root) {
   };
 }
 
-/** The file content: sorted JSON with LF line ends. */
-export function systemModelJson(root) {
-  return `${JSON.stringify(systemModel(root), null, 2)}\n`;
+/** The file content of `model`: sorted JSON with LF line ends. */
+export function systemModelJson(model) {
+  return `${JSON.stringify(model, null, 2)}\n`;
 }
 
 // --- self-test --------------------------------------------------------------
