@@ -33,9 +33,10 @@ dotenv.config();
  * container entrypoint runs this file under `set -e` on each start, before
  * `main`. The nodes of a pool run the steps one at a time: a node that starts
  * second waits, then finds no pending migration and an existing admin. It
- * does not skip them, because it may not serve on an old schema. A step that
- * stops at the lock timeout of the migration data sources applies nothing,
- * and the node tries the steps again after a pause.
+ * does not skip them, because it may not serve on an old schema. A statement
+ * that stops at the lock timeout of the migration data sources rolls back its
+ * own migration set only: a set or a step before it stays applied. Each step
+ * can run again, so the node runs the steps again after a pause.
  */
 export async function runBootSteps(
   sources: MigrationSources,
@@ -72,7 +73,8 @@ export const BOOT_STEPS_LOCK_RETRY: LockRetry = {
   pauseMs: 15_000
 };
 
-async function retryOnLockTimeout(
+/** Runs `step` until it ends without a lock timeout, `attempts` times at most. */
+export async function retryOnLockTimeout(
   step: () => Promise<void>,
   { attempts, pauseMs }: LockRetry
 ): Promise<void> {

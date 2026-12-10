@@ -2733,9 +2733,10 @@ seed.
 
 The data sources of the migration step (`withMigrationSources`) log in with a `lock_timeout` of 3 s
 (`MIGRATION_LOCK_TIMEOUT_MS`). A migration statement that waits for a lock longer, for example
-behind the daily `pg_dump`, fails with `55P03` and applies nothing, so the queries of the nodes
-that serve do not queue behind it. The boot steps then try again, 20 times at most and 15 s apart
-(`BOOT_STEPS_LOCK_RETRY`); past that the node does not start. `migrations:run`,
+behind the daily `pg_dump`, fails with `55P03`, so the queries of the nodes that serve do not queue
+behind it. Its migration set rolls back; a set or a step before it stays applied. The boot steps
+then run again, 20 attempts in all, 15 s apart (`BOOT_STEPS_LOCK_RETRY`); past that the node does
+not start. `migrations:run`,
 `migrations:expand-settings` and the resync fail at once: run them again.
 
 A pool with a replica of the settings (`SETTINGS_PRIMARY_URL`) runs no settings migration, because
