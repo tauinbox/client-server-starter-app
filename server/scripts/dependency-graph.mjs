@@ -363,6 +363,20 @@ const outputs = [
     )
   }
 ];
+// A missing value that a template prints shows up as this word.
+const unset = outputs.filter(({ content }) =>
+  /\b(undefined|NaN)\b/.test(content)
+);
+
+for (const { file, content } of unset) {
+  const line = content
+    .split('\n')
+    .find((row) => /\b(undefined|NaN)\b/.test(row));
+
+  console.error(`graph: ${file} prints a missing value: ${line.trim()}`);
+}
+
+if (unset.length > 0) process.exit(1);
 
 if (process.argv.includes('--check')) {
   const stale = outputs.filter(({ file, content }) => {

@@ -9,6 +9,8 @@
  * name and its counts. Split a view that grows past the budget.
  */
 
+import { label, nodeId } from './lib/mermaid.mjs';
+
 export const SYSTEM_OVERVIEW_FILE = 'architecture/README.md';
 
 export const BUDGET = {
@@ -22,25 +24,10 @@ export const BUDGET = {
 const GRID_COLUMNS = 5;
 const RELATIONS = new Set(['ManyToOne', 'OneToOne']);
 
-// --- Mermaid helpers --------------------------------------------------------
-
-function nodeId(...parts) {
-  return parts.join('_').replaceAll(/\W/g, '_');
-}
-
-function text(value) {
-  return String(value)
-    .replaceAll('"', '#quot;')
-    .replaceAll('<', '#lt;')
-    .replaceAll('>', '#gt;');
-}
+// --- text helpers -----------------------------------------------------------
 
 function counted(count, noun) {
   return `${count} ${noun}${count === 1 ? '' : 's'}`;
-}
-
-function label(lines) {
-  return `"${lines.map(text).join('<br/>')}"`;
 }
 
 /** Joins `items` with commas into lines of at most `BUDGET.lineLength`. */
@@ -140,11 +127,11 @@ function flowchartLines(view) {
     nodes.filter((node) => (node.group ?? null) === parent);
   const emit = (parent, indent) => {
     for (const { id, lines: rows } of childNodes(parent)) {
-      lines.push(`${indent}${id}[${label(rows)}]`);
+      lines.push(`${indent}${id}[${label(...rows)}]`);
     }
 
     for (const { id, title } of childGroups(parent)) {
-      lines.push(`${indent}subgraph ${id}[${label([title])}]`);
+      lines.push(`${indent}subgraph ${id}[${label(title)}]`);
       emit(id, `${indent}  `);
       lines.push(`${indent}end`);
     }
@@ -157,7 +144,7 @@ function flowchartLines(view) {
 
     lines.push(
       note
-        ? `  ${from} ${arrow}|${label([note])}| ${to}`
+        ? `  ${from} ${arrow}|${label(note)}| ${to}`
         : `  ${from} ${arrow} ${to}`
     );
   }
@@ -182,14 +169,14 @@ function erLines({ nodes, edges }) {
   const lines = ['erDiagram'];
 
   for (const { id, lines: rows } of nodes) {
-    lines.push(`  ${id}[${label(rows)}] {}`);
+    lines.push(`  ${id}[${label(...rows)}] {}`);
   }
 
   for (const { from, to, note, dashed, oneToOne } of edges) {
     const line = dashed ? '..' : '--';
     const many = oneToOne ? '|o' : '}o';
 
-    lines.push(`  ${from} ${many}${line}|| ${to} : ${label([note])}`);
+    lines.push(`  ${from} ${many}${line}|| ${to} : ${label(note)}`);
   }
 
   return lines;
