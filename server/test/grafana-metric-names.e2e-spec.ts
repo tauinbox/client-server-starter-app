@@ -37,19 +37,23 @@ interface AlertRule {
   data: { datasourceUid: string; model: { expr?: string } }[];
 }
 
-function dashboardExprs(): { source: string; expr: string }[] {
-  const dashboard = JSON.parse(
-    readFileSync(
-      path.join(MONITORING, 'provisioning', 'dashboards', 'nexus.json'),
-      'utf8'
-    )
-  ) as { panels: DashboardPanel[] };
+const DASHBOARDS = [
+  path.join('provisioning', 'dashboards', 'nexus.json'),
+  path.join('dashboards', 'rbac.json')
+];
 
-  return dashboard.panels.flatMap(({ title, targets }) =>
-    (targets ?? []).flatMap(({ expr }) =>
-      expr ? [{ source: `panel "${title}"`, expr }] : []
-    )
-  );
+function dashboardExprs(): { source: string; expr: string }[] {
+  return DASHBOARDS.flatMap((file) => {
+    const { panels } = JSON.parse(
+      readFileSync(path.join(MONITORING, file), 'utf8')
+    ) as { panels: DashboardPanel[] };
+
+    return panels.flatMap(({ title, targets }) =>
+      (targets ?? []).flatMap(({ expr }) =>
+        expr ? [{ source: `panel "${title}" of ${file}`, expr }] : []
+      )
+    );
+  });
 }
 
 function alertExprs(): { source: string; expr: string }[] {
@@ -127,10 +131,13 @@ describe('Grafana queries name only metrics that the server exports', () => {
     jest.restoreAllMocks();
   });
 
-  it('reads the queries of the dashboard and of the alert rules', () => {
-    expect(
-      exprs.filter(({ source }) => source.startsWith('panel'))
-    ).not.toEqual([]);
+  it('reads the queries of each dashboard and of the alert rules', () => {
+    for (const file of DASHBOARDS) {
+      expect(
+        exprs.filter(({ source }) => source.endsWith(` of ${file}`))
+      ).not.toEqual([]);
+    }
+
     expect(
       exprs.filter(({ source }) => source.startsWith('alert'))
     ).not.toEqual([]);

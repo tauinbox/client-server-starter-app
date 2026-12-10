@@ -1310,7 +1310,7 @@ Services:
 
   Refer to [`server/README.md`, "Observability"](server/README.md#observability). That section has the
   full metric list, the Prometheus alert recipes for `rbac_permission_denied_total`, and an RBAC
-  drill-down dashboard (`doc/grafana/rbac.json`).
+  drill-down dashboard ([`monitoring/grafana/dashboards/rbac.json`](monitoring/grafana/dashboards/rbac.json)).
 
   Grafana-managed alerting comes from the files in `monitoring/grafana/provisioning/alerting/`. Refer
   to [Alerting](#alerting) below.
