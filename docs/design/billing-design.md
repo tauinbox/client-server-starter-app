@@ -977,8 +977,8 @@ The mock can differ only on a true provider call, on hashing and on fiscalizatio
   module skeleton with the provider and rating interfaces and the geo-router. The entitlement service
   with the Free default. The webhook ingestion infrastructure, that is `rawBody`, idempotency, the
   signature seam and the queue. The configuration, the environment variables and the provider flags.
-- **M0 spike, which gates M1 and later.** Verify the Paddle Billing API and the YooKassa API through
-  context7 and the web. The subjects are recurring payments, the save-method operation, the 54-FZ
+- **M0 spike, which gates M1 and later.** Verify the Paddle Billing API and the YooKassa API against
+  their SDK sources and the provider documentation. The subjects are recurring payments, the save-method operation, the 54-FZ
   receipts and the webhook authentication. Confirm the remaining internal anchors, that is the CASL
   ability builder, the audit enum and decorator, the client shell and routes, and the Transloco
   scoping. The output is the appendix in this document.
@@ -1026,7 +1026,7 @@ The Paddle SDK was at version 3.8.0 when a person wrote this section. It moved t
 the advisory of its transitive `uuid@8.3.2` as a documented dismissal and does not patch it. Refer to
 the changelog entry of 2026-08-24.
 
-### 16.A Paddle (verified with context7 `/paddlehq/paddle-node-sdk`)
+### 16.A Paddle (verified against the `@paddle/paddle-node-sdk` sources)
 
 - **Webhook verification.** Use `paddle.webhooks.unmarshal(rawBody, secretKey, signature)`. The
   header is `paddle-signature`. The call **requires the raw body**, which confirms the `rawBody`
@@ -1113,7 +1113,7 @@ the changelog entry of 2026-08-24.
   has the id reads the payment directly, through `getOffSessionCharge`. Thus the scan remains for one
   case only: an attempt that threw an error whose payment also produced no webhook.
 
-### 16.C Internal anchors (verified in this session)
+### 16.C Internal anchors (verified against the code)
 
 - **CASL.** A new subject registers automatically from `@RegisterResource`. `CaslAbilityFactory`
   reads `ResourceService.getSubjectMaps()` (`casl-ability.factory.ts:47`), and a script

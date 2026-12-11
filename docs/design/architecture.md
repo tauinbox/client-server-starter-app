@@ -3481,7 +3481,7 @@ Workspace-level Extends
 │                                 # settings['import-x/parsers'] to map .ts to
 │                                 # @typescript-eslint/parser — without it the plugin cannot parse an
 │                                 # imported .ts file under flat config, builds an empty graph and
-│                                 # passes on everything. It sat dead that way until 2026-08-17.
+│                                 # passes on everything, with no error.
 │   └── tsconfig.json             # Includes "@app/shared/*": ["../shared/src/*"]
 ├── server/eslint.config.ts       # Imports base + adds @typescript-eslint/recommendedTypeChecked
 │                                 # and import cycles, with the same import-x/parsers setting.
@@ -3779,11 +3779,11 @@ That dependency is why the client gate is split. `typecheck` covers the app proj
 - `actions/setup-node` with `cache: npm` and per-workspace `package-lock.json` paths. The jobs share one npm download cache
 - Playwright Chromium binary cached separately via `actions/cache`, keyed on `client/package-lock.json`
 
-**Repeated changed specs.** After the suite, `npm run test:e2e:changed` (`client/scripts/e2e-repeat-changed.mjs`) runs each spec file that differs from `origin/master` 10 times with `--retries=0`, on the same build. The suite runs a test once and CI retries once, so a spec that fails in a few percent of its runs passed it: `feature-flags.spec.ts` failed in 2 of 25 runs and reached `master` (run 44710836201). Only the changed spec files run, not Playwright `--only-changed`, which also selects every spec that imports a changed fixture. A browser response body is read with `recordApiCalls` (`e2e/fixtures/helpers.ts`) in a route, never with `(await page.waitForResponse(...)).json()`: Chromium can drop the body of a routed response first.
+**Repeated changed specs.** After the suite, `npm run test:e2e:changed` (`client/scripts/e2e-repeat-changed.mjs`) runs each spec file that differs from `origin/master` 10 times with `--retries=0`, on the same build. The suite runs a test once and CI retries once, so a spec that fails in a few percent of its runs passes it and can reach `master`. Only the changed spec files run, not Playwright `--only-changed`, which also selects every spec that imports a changed fixture. A browser response body is read with `recordApiCalls` (`e2e/fixtures/helpers.ts`) in a route, never with `(await page.waitForResponse(...)).json()`: Chromium can drop the body of a routed response first.
 
 **Static E2E server.** Each `test:e2e*` script except `test:e2e:changed` builds the Angular app first, through a `pre` hook that runs `npm run build`. The Client E2E job has no separate build step for that reason. Then Playwright serves the built output with `serve -s`, which is a static SPA server, locally and in CI.
 
-The local run used `ng serve` until 2026-09-25, and that caused intermittent failures. Each spec page registers `page.route(/\/api\//)`, and a page route makes Playwright intercept every request of the page (`Fetch.enable` with `urlPattern: "*"` in `playwright-core`). The Playwright driver in the test worker process must continue each request. Under `ng serve`, one full page load is several hundred unbundled module requests. In a full parallel run, some of them stalled for 4 s to 5 s, while a direct fetch of the same URL returned in less than 300 ms. A lazy route then rendered nothing. The measurement: one full run on `ng serve` had 20 stalls; two full runs on the build had 0.
+The local run does not use `ng serve`, because it causes intermittent failures. Each spec page registers `page.route(/\/api\//)`, and a page route makes Playwright intercept every request of the page (`Fetch.enable` with `urlPattern: "*"` in `playwright-core`). The Playwright driver in the test worker process must continue each request. Under `ng serve`, one full page load is several hundred unbundled module requests. In a full parallel run, some of them stalled for 4 s to 5 s, while a direct fetch of the same URL returned in less than 300 ms. A lazy route then rendered nothing. The measurement: one full run on `ng serve` had 20 stalls; two full runs on the build had 0.
 
 `playwright.config.ts` selects `ng serve` only when `E2E_DEV_SERVER=1` is set, for a debugging session. Only that mode reuses a server that is already on the port, so a stale dev server cannot silently replace the build.
 
@@ -3807,7 +3807,7 @@ Two steps have their own bound, because a job-level bound only turns a stall int
 
 `timeout-minutes: 4` with `continue-on-error: true` covers `npx playwright install-deps chromium`. That step installs approximately 21 MB of font packages from `azure.archive.ubuntu.com` at each run. Nothing about apt is cacheable, and the browser cache covers `~/.cache/ms-playwright` only. Thus the duration of the step follows the throughput of the mirror, and not anything in this repository.
 
-The step measured 11 s to 20 s for weeks. Then it measured 132 s, 377 s and 438 s on 2026-08-18 and 2026-08-19. One run stalled long enough to use the full 20-minute job budget, and it reported red with no test executed.
+The step usually takes 11 s to 20 s, but a slow mirror can make it take several minutes, and a stall without a bound uses the full job budget and reports red with no test executed.
 
 The step can fail, and that is acceptable. The `ubuntu-latest` image already has each shared library that chromium needs, and apt reports each one as "already the newest version". No spec compares pixels, thus the packages that the step adds change no assertion. If a future image truly drops a library, the browser cannot start, and `npm run test:e2e` reports that loudly.
 
@@ -3854,7 +3854,7 @@ Manual dispatch OR push to master
            4. docker compose pull + scripts/pool.sh up: timeout 300 up -d of
               every service but server (bounded: compose waits without a limit
               on a depends_on target that stays in `health: starting`, and that
-              wait consumed the whole SSH budget of two deploys on 2026-09-16),
+              wait can consume the whole SSH budget of a deploy),
               then a roll of the server nodes: one new node, healthy, then one
               stale node stops, until SERVER_NODES fresh nodes run (the stale
               node stops first when the memory caps of the host have no room
@@ -3944,7 +3944,7 @@ Three gates check the dependencies: `npm run audit:ci` in CI (high and critical,
 **Deployment concurrency:**
 - All VPS-facing workflows (`deploy`, `rebuild`, `rollback`, `rotate-keys`) share `concurrency: deploy-production`. That stops a race condition in which two workflows run `docker compose` on VPS simultaneously
 - `deploy`, `rebuild` and `rotate-keys` use `cancel-in-progress: false`, so they queue behind whatever holds the group
-- **`rollback` is the exception and uses `cancel-in-progress: true`**, so it preempts instead of queueing. With `false` there too, a wedged deploy also held the rollback that must undo it. On 2026-08-13 a deploy held the group for 52 minutes. A rollback that a person dispatched in that window waited for the full outage.
+- **`rollback` is the exception and uses `cancel-in-progress: true`**, so it preempts instead of queueing. With `false` there too, a wedged deploy also holds the rollback that must undo it, and a rollback dispatched during the outage waits until the outage ends.
 
   An operator who asks for a rollback asks for the deploy in progress to stop. The cancellation can leave the stack half-recreated. The `scripts/pool.sh up` command of the rollback repairs that state: it starts each service that is missing and replaces each server node whose image or configuration is not the current one
 
@@ -3954,17 +3954,15 @@ Three gates check the dependencies: `npm run audit:ci` in CI (high and critical,
   The image-building jobs have no bound, and that is intentional. A rebuild with no cache legitimately takes much longer.
 
   The `ci.yml` jobs also have a bound, for the same reason but with much smaller values. Refer to the CI section above
-- The bound is job-level on purpose. `appleboy/ssh-action` has its own `timeout` of 30 s for the connection, and its own `command_timeout` of 10 minutes. The two were active on 2026-08-13. Neither one ended a session against a host that had stopped to schedule userspace. Thus you cannot depend on the SSH client to bound itself. The runner enforces a job-level limit instead
+- The bound is job-level on purpose. `appleboy/ssh-action` has its own `timeout` of 30 s for the connection, and its own `command_timeout` of 10 minutes. Neither one ends a session against a host that has stopped to schedule userspace. Thus you cannot depend on the SSH client to bound itself. The runner enforces a job-level limit instead
 - 15 minutes is above the worst case of the deploy script. That worst case is two image pulls and then 120 s of health checks. Then the rollback branch pulls two more images and checks for another 120 s. A healthy job takes 24 s to 63 s
 
 **Deployment safety:**
 - Every build pushes two tags: `:latest` and `:sha-<7-char-commit-sha>`. A SHA tag is permanent, thus it permits an exact rollback to any past version
 - `deploy` job tracks the last successful SHA in `.deployed-sha` on the VPS
-- **The host fetch is authenticated.** The VPS clone talks to GitHub over HTTPS and the repository is public, so the fetch used to go out anonymous. On 2026-08-31, for a window of about 15 minutes, GitHub answered `GET /info/refs` from this host with 200 and answered the anonymous `POST /git-upload-pack` with 401 and `WWW-Authenticate: Basic`. Git handles that 401 by asking a credential helper and repeating the POST. This clone had no helper, so git fell back to prompting, and a deploy has no TTY. The deploy then died on `fatal: could not read Username for 'https://github.com'` before it touched a container. All three attempts of run 33383448411 failed that way.
+- **The host fetch is authenticated.** The VPS clone talks to GitHub over HTTPS and the repository is public, so an unauthenticated fetch is possible. GitHub can answer an anonymous `POST /git-upload-pack` with 401 and `WWW-Authenticate: Basic` while `GET /info/refs` answers 200. Git handles that 401 by asking a credential helper and repeating the POST. A clone with no helper falls back to a prompt, and a deploy has no TTY, so the deploy stops on `fatal: could not read Username for 'https://github.com'` before it touches a container.
 
   `deploy-pool.yml` and `rollback.yml` each define `git_authed` and `git_authed_retry` in their SSH script. The first adds a credential helper that reads `GH_FETCH_TOKEN` from the environment at the moment git runs it, so the token never reaches the process table. The second wraps it in 3 attempts with a 5 s and then a 10 s pause, which covers a transient network failure but is not what fixes the 401. `GH_FETCH_TOKEN` carries the job's own `GITHUB_TOKEN`; each job that forwards it declares `permissions: contents: read`, so the forwarded token is read-only and expires with the job.
-
-  **What was observed, and what was not.** The 401 was seen directly on the host with `GIT_CURL_VERBOSE` at 10:52 UTC, on a git process that had no credential to offer. Every anonymous sample taken after the window answered 200 (`curl` 40/40, `git` 40/40), and `.git/config` on the host has not changed since 2026-02-21, so the trigger was on the GitHub side rather than a configuration change here. A local trace that showed 401 followed by a 200 with an `Authorization` header is **not** additional evidence: that pair is curl's ordinary challenge-response when credentials are supplied. Whether an authenticated request would have been served *during* the window is untested, because the window closed before the fix existed.
 - **The compose file is pinned to the commit that the job deploys.** `git_authed_retry pull --ff-only` refreshes the repository on the host, and that command lands the tip of `master`. The images carry `github.event.workflow_run.head_sha`. Thus two merges that land close together let a deploy pair compose file N+1 with images N.
 
   For that reason `deploy-pool.yml` follows the pull with `git checkout "${DEPLOY_SHA}" -- docker-compose.yml`. The rollback path already uses the same form for its own target SHA. The file is left checked out at that commit, and the next run's existing `git checkout HEAD -- docker-compose.yml` cleanup restores it before pulling. An unresolvable SHA fails the script before any container is touched. Only the compose file is pinned: the rest of the tree (`scripts/sync-prod-env.sh`, the `monitoring/` bind mounts) still comes from the tip
