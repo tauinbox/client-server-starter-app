@@ -26,8 +26,6 @@ defaults:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 jobs:
   build:
@@ -73,6 +71,10 @@ jobs:
   deploy:
     name: Deploy the documentation site
     needs: build
+    if: github.ref == 'refs/heads/master'
+    permissions:
+      pages: write
+      id-token: write
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment:
