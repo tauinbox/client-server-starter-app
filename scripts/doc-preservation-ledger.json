@@ -1,222 +1,477 @@
 [
   {
-    "sentence": "The design is in `doc/architecture.md`, section 12.",
-    "kept": "The design is in `docs/design/architecture.md`, section 12.",
-    "file": "docs/operations/data-regions.md"
-  },
-  {
-    "sentence": "The IDs are the invariants of `doc/architecture.md`, section 12.8.1.",
-    "kept": "The IDs are the invariants of `docs/design/architecture.md`, section 12.8.1.",
-    "file": "docs/operations/data-regions.md"
-  },
-  {
-    "sentence": "Each sentence of five words or more in the public docs of the merge base (the tracked Markdown files except `CHANGELOG.md`, `doc/` and the generated docs) is in a public doc of the working tree; case, punctuation and line breaks do not count, so a move to another doc or a reflowed paragraph passes.",
-    "kept": "Each sentence of five words or more in the public docs of the merge base (the tracked Markdown files except `CHANGELOG.md` and the generated docs) is in a public doc of the working tree; case, punctuation and line breaks do not count, so a move to another doc or a reflowed paragraph passes.",
+    "sentence": "Refer to the notes below the table",
+    "kept": "The suites and their CI runs are in [Server tests](docs/server/testing.md)",
     "file": "CONTRIBUTING.md"
   },
   {
-    "sentence": "`doc/architecture.md` describes the rules.",
-    "kept": "`docs/design/architecture.md` describes the rules.",
-    "file": "CONTRIBUTING.md"
+    "sentence": "**Server E2E tests.** The database settings and the mail settings come from the environment first, and from `.env` for the rest.",
+    "kept": "It takes each `DB_*` value from the environment first, and from `.env` for each value that the environment does not give",
+    "file": "docs/server/testing.md"
   },
   {
-    "sentence": "`doc/architecture.md` section 12.8 (MR-20, MR-D2) has the design.",
-    "kept": "`docs/design/architecture.md` section 12.8 (MR-20, MR-D2) has the design.",
-    "file": "server/README.md"
+    "sentence": "CI then runs the Redis suites and the mail suite with Redis, and none of them skips.",
+    "kept": "The step fails when one of its tests skips, because a skip there means that the suites did not see Redis",
+    "file": "docs/server/testing.md"
   },
   {
-    "sentence": "`BillingNoticesListener` in the billing module is its caller (`doc/billing-design.md` section 25).",
-    "kept": "`BillingNoticesListener` in the billing module is its caller (`docs/design/billing-design.md` section 25).",
-    "file": "server/README.md"
+    "sentence": "The CI job `Server – Region topology` runs `region-topology.e2e-spec.ts` alone.",
+    "kept": "The CI job `Server – Region topology` runs `region-topology.e2e-spec.ts` beside `Server – Tests & Build`",
+    "file": "docs/server/testing.md"
   },
   {
-    "sentence": "While the terms of the jurisdiction of the resolved provider are published, a missing or different version answers 422 `errors.billing.termsNotAccepted` before any write of the payment (only the customer row exists by then, because the check needs its provider), and an accepted version adds a `billing_consents` row and a `BILLING_TERMS_ACCEPT` audit row just before the provider call (`doc/billing-design.md` section 23).",
-    "kept": "(`docs/design/billing-design.md` section 23)",
-    "file": "server/README.md"
-  },
-  {
-    "sentence": "Each tick runs `RenewalService.runDueRenewals` and then `RenewalNoticeService.sendRenewalNotices`, which tells the user 3 days (`RENEWAL_NOTICE_LEAD_MS`) before a self-managed charge, once for each period: a guarded update claims the row through `subscriptions.renewal_notice_for` (`doc/billing-design.md` section 25).",
-    "kept": "claims the row through `subscriptions.renewal_notice_for` (`docs/design/billing-design.md` section 25).",
-    "file": "server/README.md"
-  },
-  {
-    "sentence": "The controller only passes `@CurrentAbility()`; the service method takes it as a required `AbilityOrSystem` (`doc/architecture.md` §2.5).",
-    "kept": "required `AbilityOrSystem` (`docs/design/architecture.md` §2.5).",
-    "file": "server/README.md"
-  },
-  {
-    "sentence": "In code, a region is a member of the `DataRegion` union and an entry of `REGIONS` (`shared/src/constants/data-region.constants.ts`); step 1 of \"Start a new region\" in [Data-region cells](#data-region-cells) lists the other places that a new region needs, and the steps after it open the region.",
-    "kept": "step 1 of \"Start a new region\" in [Data-region cells](docs/operations/data-regions.md) lists the other places that a new region needs",
+    "sentence": "- The database tables: [`server/README.md`, \"Database\"](server/README.md#database).",
+    "kept": "The database tables: [Database](docs/server/database.md)",
     "file": "README.md"
   },
   {
-    "sentence": "The deploy steps are in [`server/README.md`, \"Enabling CAPTCHA in production\"](server/README.md#enabling-captcha-in-production).",
-    "kept": "The deploy steps are in [`server/README.md`, \"Enabling CAPTCHA in production\"](https://github.com/tauinbox/client-server-starter-app/blob/master/server/README.md#enabling-captcha-in-production)",
+    "sentence": "A password change needs a fresh proof of identity with whatever factor the account holds: `currentPassword` for an account that has one (a code does not replace it), a `code` for a user with OAuth only that carries an authenticator, and a `reauth_proof` cookie minted for `password_set` for a user with OAuth only and no authenticator.",
+    "kept": "A password change needs a fresh proof of identity with whatever factor the account holds: `currentPassword` for an account that has one (a code does not replace it, as ASVS 6.2.3 asks), a `code` for an account with OAuth only that carries an authenticator, and a `reauth_proof` cookie minted for `password_set` for an account with OAuth only and no authenticator",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "Start a self-service email change.",
+    "kept": "Step 1 of the self-service email change, with a limit of 3 calls each hour",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "Needs `update:Profile`, as `PATCH /auth/profile` does.",
+    "kept": "It needs `update:Profile`, as `PATCH /profile` does, and skips the two-factor enrolment gate",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "Throttled to 3 calls each hour.",
+    "kept": "Step 1 of the self-service email change, with a limit of 3 calls each hour",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "Requires a step-up: the current password, a code from the authenticator, or a provider proof",
+    "kept": "It requires a fresh proof of identity with whatever factor the account holds",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "Confirm an email change with the token from the new address.",
+    "kept": "It confirms the new address with the token, applies the change atomically, revokes each refresh token, and notifies the old address",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "Applies the change in a transaction and revokes each session",
+    "kept": "It confirms the new address with the token, applies the change atomically, revokes each refresh token, and notifies the old address",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "Public CAPTCHA configuration: the site key and the enabled flag",
+    "kept": "The public CAPTCHA configuration: the provider, the site key and the enabled flag",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "The data region of this deployment and the regions that take new accounts (`publicRegions`)",
+    "kept": "`DATA_REGION` of this pool and the public regions of the settings registry",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "A boolean filter accepts `true` or `false` only, and each other value is a 400",
+    "kept": "The boolean filters accept `true` or `false` only, and each other value is a 400",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "Get the effective permissions: the roles, the resolved permissions and the packed CASL rules",
+    "kept": "Get the effective permissions of a user: the roles, the resolved permissions and the packed CASL rules",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "A password change, an email change or a deactivation revokes the sessions of the target.",
+    "kept": "A password change, a real email move and a deactivation each revoke each session of the target",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "An email change also audits both addresses under `USER_EMAIL_CHANGE_COMPLETE` with `source: 'admin'`.",
+    "kept": "A real email move also writes a second audit row, `USER_EMAIL_CHANGE_COMPLETE` with `details: { oldEmail, newEmail, source: 'admin' }`",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "A password change also clears `passwordResetToken`, `passwordResetExpiresAt` and the `pendingEmail` trio on the target, and an email change or a deactivation clears the same five fields.",
+    "kept": "A password change also clears `passwordResetToken`, `passwordResetExpiresAt` and the `pendingEmail` trio on the target, and a real email move or a deactivation clears the same five fields",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "On the caller's own record both are refused with 403 `errors.users.credentialSelf`: the profile changes them",
+    "kept": "`password` and a changed `email` on the caller's own record answer 403 `errors.users.credentialSelf`, before the step-up; the profile flows change them",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "Sets `deleted_at` and revokes the sessions",
+    "kept": "It sets `deleted_at` and revokes each active session",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "List the roles with their permissions",
+    "kept": "List each role with its permissions",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "It pushes `session_invalidated`, `permissions_updated`, `user_crud_events`, `user_list_stale` and `notification_created`.",
+    "kept": "It pushes `session_invalidated`, `permissions_updated`, `user_crud_events`, `user_list_stale`, `feature_flags_updated` and `notification_created`",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "`user_crud_events` goes only to a client whose `users:search` covers the changed user; `user_list_stale` goes to each client that may search users.",
+    "kept": "`user_list_stale` (a role rename or delete) goes to each client that may search users",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "The caller's stored billing notices, newest first, cursor paginated",
+    "kept": "The caller's stored billing notices, newest first (`USER_NOTIFICATION_LIST_QUERY`, cursor paginated)",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "Answers 422 for an action that the code does not check",
+    "kept": "An action that the code does not check answers 422 `errors.resources.actionNotDeclared`",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "Answers 409 when no controller registers it",
+    "kept": "It answers 409 `errors.resources.cannotRestore` when no `@RegisterResource` controller exists",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "List the audit log of the region of the pool, newest first, cursor paginated.",
+    "kept": "The audit log of the region of the pool, newest first, cursor paginated (`AUDIT_LOG_LIST_QUERY`)",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "Filters: `q` (actor email, target ID, IP or request ID), `action` (one `AuditAction`).",
+    "kept": "`action` (one value of `AuditAction`; any other value is a 400)",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "Evaluate the flag set for the caller.",
+    "kept": "The evaluated flags of the caller",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "An authenticated caller gets the flags that resolve true plus the `public` flags.",
+    "kept": "An authenticated caller gets each flag that resolves `true` plus each `public` flag",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "List the feature flags, cursor paginated.",
+    "kept": "List the flags with their rules, cursor paginated",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "Filters: `q` (key or description), `enabled`, `public`, `environment` (a flag with no environments applies in every one)",
+    "kept": "Filters: `q` (key or description), `enabled`, `public`, `environment` (one of `APP_ENVIRONMENTS`; a flag with no environments applies in every one)",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "Get a feature flag by ID",
+    "kept": "Get a flag by ID",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "Create a feature flag, optionally with its targeting rules in the same write",
+    "kept": "An optional `rules` array is written in the same transaction",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "An optional `rules` array replaces the targeting rules in the same write.",
+    "kept": "An optional `rules` array replaces the full rule set in the same transaction as the flag fields",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "Uses optimistic locking through `If-Match: \"<version>\"`; a stale version answers 412",
+    "kept": "A mismatch gives HTTP 412 with `errorKey: errors.featureFlags.versionConflict` and writes no rule",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "Show how a flag evaluates for given attributes, and save nothing.",
+    "kept": "Evaluate the flag against a synthetic context and write nothing",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "Before Paddle is turned on, the operator writes the ids with SQL (`server/README.md`, \"Paddle needs catalog price ids\").",
+    "kept": "Before Paddle is turned on, the operator writes the ids with SQL (`docs/server/modules.md`, \"Paddle needs catalog price ids\")",
+    "file": "docs/design/billing-design.md"
+  },
+  {
+    "sentence": "The answer is HTTP 423 with a countdown, and it carries the standard `Retry-After` header.",
+    "kept": "5 failed logins lock the account for 15 minutes, and the answer is HTTP 423 with `lockedUntil`, `retryAfter` and the standard `Retry-After` header",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "The server tests the lock after it verifies the password, thus a wrong password always answers the generic 401 and only the owner of the password sees the countdown.",
+    "kept": "An open lock answers 423 before the password is compared, for a correct and a wrong password alike",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "The counter starts again when the window ends.",
+    "kept": "The end of the window clears it",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "A completed password reset clears the lock.",
+    "kept": "A password reset clears the lock",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "An administrator can also unlock the account from the user-edit page.",
+    "kept": "An administrator can also unlock the account with a user update",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "It makes a new hashed verification token and sends a new verification email.",
+    "kept": "It issues a new hashed token and sends a verification email",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "The server does not mail the previous address on this path.",
+    "kept": "The server mails the previous address with the new address masked",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "The path recovers an account whose address an attacker holds, thus a notice would warn that attacker, and the audit row is the only record of the move.",
+    "kept": "This path recovers an account whose old address an attacker can hold",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "`POST /api/v1/auth/profile/email/initiate` needs authentication and the `update:Profile` grant, as `PATCH /api/v1/auth/profile` does.",
+    "kept": "It needs `update:Profile`, as `PATCH /profile` does, and skips the two-factor enrolment gate",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "It has a throttle of 3 calls each hour.",
+    "kept": "The endpoint has a throttle of 3 calls each hour",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "It requires a step-up: the current password, a code from the authenticator, or a provider proof for an account that has OAuth only and no authenticator.",
+    "kept": "The route demands a step-up with the operation `email_change`",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "It stores a hashed token on the user row for 1 hour.",
+    "kept": "stores a hashed token and the new address on the user row, with an expiry of 1 hour",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "Then it sends a confirmation link to the new address.",
+    "kept": "It sends a confirmation link to the new address",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "It also sends an alert with no link to the old address, and it masks the new address there.",
+    "kept": "It also sends a masked alert with no link to the old address",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "A deactivation also cancels a change that is in progress.",
+    "kept": "The server clears the `pendingEmail*` fields that are in progress on a `resetPassword` call, on an administrator email change, on a deactivation",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "A partial unique index on `LOWER(pending_email)` keeps the set of `{email}` and `{pendingEmail}` globally unique.",
+    "kept": "A partial unique index on `LOWER(pending_email)`, plus the dual-email checks in `register`, `users.create`, `users.update` and the OAuth sign-up, keep the set of `{email}` and `{pendingEmail}` globally unique",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "The dual-email checks in `register`, `users.update`, `users.create` and the OAuth sign-up do the same.",
+    "kept": "A partial unique index on `LOWER(pending_email)`, plus the dual-email checks in `register`, `users.create`, `users.update` and the OAuth sign-up, keep the set of `{email}` and `{pendingEmail}` globally unique",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "The reset invalidates each active session, clears an active lockout, and marks the address verified.",
+    "kept": "The reset invalidates each session, clears the lockout, and sets `isEmailVerified = true`",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "The system mails the token only to that address, thus the redemption of the token proves control of the mailbox.",
+    "kept": "The redemption of the token proves control of the mailbox",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "The message names what changed, the UTC time and the IP address, and it tells the reader what to do if the change was not theirs.",
+    "kept": "The body names the change, the UTC time and the IP address, and it says to reset the password and to review the connected accounts",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "It has no action link, because the mailbox can be under the control of the attacker.",
+    "kept": "The notices carry no action link",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "Delivery is best effort: a mail failure is logged and the operation stays successful.",
+    "kept": "Each send is fire-and-forget with a logged `.catch`, thus a mail outage never turns a password change into a 500",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "- **A CAPTCHA soft trigger on register, forgot-password and resend-verification.** These are the three unauthenticated routes that mail an address that the caller names.",
+    "kept": "These are the three unauthenticated routes that mail an address that the caller names",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "The server activates the Cloudflare Turnstile challenge only when `X-RateLimit-Remaining` is 1 or less for the IP of the caller.",
+    "kept": "The challenge activates only when `X-RateLimit-Remaining` is 1 or less for the IP of the caller",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "The CAPTCHA is **disabled by default** (`CAPTCHA_PROVIDER` is empty).",
+    "kept": "The CAPTCHA is **disabled by default**, because `CAPTCHA_PROVIDER` is empty",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "Each cell selects one vendor with that variable; Cloudflare Turnstile is the only one now.",
+    "kept": "with the challenge of the provider that `CAPTCHA_PROVIDER` selects (Cloudflare Turnstile is the only one)",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "The included test keys give no protection against abuse in production.",
+    "kept": "They are **public and give no protection in production**",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "Use them for local development and for CI only.",
+    "kept": "operate for local development and for CI",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "The deploy steps are in [`server/README.md`, \"Enabling CAPTCHA in production\"](https://github.com/tauinbox/client-server-starter-app/blob/master/server/README.md#enabling-captcha-in-production).",
+    "kept": "the deploy steps are in [Enabling CAPTCHA in production](../operations/captcha.md)",
     "file": "docs/features/authentication.md"
   },
   {
-    "sentence": "The variables of a production deployment are in [Docker environment variables](#docker-environment-variables) and [Production credentials and secrets](#production-credentials-and-secrets).",
-    "kept": "The variables of a production deployment are in [Docker environment variables](docs/operations/deployment.md#docker-environment-variables) and [Production credentials and secrets](docs/operations/deployment.md#production-credentials-and-secrets)",
-    "file": "README.md"
-  },
-  {
-    "sentence": "Only Caddy, the server and the client are on the proxy network, and the server trusts `X-Forwarded-For` only from it (refer to \"The proxy network of a cell\" below).",
-    "kept": "the server trusts `X-Forwarded-For` only from it (refer to \"The proxy network of a cell\" in [Data-region cells](./data-regions.md))",
-    "file": "docs/operations/deployment.md"
-  },
-  {
-    "sentence": "Refer to [`server/README.md`, \"Observability\"](server/README.md#observability).",
-    "kept": "Refer to [`server/README.md`, \"Observability\"](https://github.com/tauinbox/client-server-starter-app/blob/master/server/README.md#observability)",
-    "file": "docs/operations/deployment.md"
-  },
-  {
-    "sentence": "That section has the full metric list, the Prometheus alert recipes for `rbac_permission_denied_total`, and an RBAC drill-down dashboard ([`monitoring/grafana/dashboards/rbac.json`](monitoring/grafana/dashboards/rbac.json)).",
-    "kept": "drill-down dashboard ([`monitoring/grafana/dashboards/rbac.json`](https://github.com/tauinbox/client-server-starter-app/blob/master/monitoring/grafana/dashboards/rbac.json))",
-    "file": "docs/operations/deployment.md"
-  },
-  {
-    "sentence": "Refer to [Alerting](#alerting) below.",
-    "kept": "Grafana-managed alerting comes from the files in `monitoring/grafana/provisioning/alerting/`. Refer to [Alerting](./alerting.md)",
-    "file": "docs/operations/deployment.md"
-  },
-  {
-    "sentence": "Move the repository secrets as [Deploy list of the pools](#deploy-list-of-the-pools) says.",
-    "kept": "Move the repository secrets as [Deploy list of the pools](./deployment.md#deploy-list-of-the-pools) says",
-    "file": "docs/operations/data-regions.md"
-  },
-  {
-    "sentence": "Do steps 1 and 2 of the \"Checklist to provision a VPS from nothing\" below, with the network and the volume of the cell: `docker network create nexus-<region>-proxy` and `docker volume create nexus-<region>_postgres_data_18`.",
-    "kept": "Do steps 1 and 2 of the \"Checklist to provision a VPS from nothing\" in [Docker deployment](./deployment.md), with the network and the volume of the cell",
-    "file": "docs/operations/data-regions.md"
-  },
-  {
-    "sentence": "On the new host: Docker with the `daemon.json` of \"Host Docker daemon\" (log rotation and the mirror), a checkout of the repository, the two env files of the cell (copy them directly, never through the backup) and the images.",
-    "kept": "On the new host: Docker with the `daemon.json` of \"Host Docker daemon\" in [Docker deployment](./deployment.md#host-docker-daemon) (log rotation and the mirror)",
-    "file": "docs/operations/data-regions.md"
-  },
-  {
-    "sentence": "After a restore of the primary, or when the primary dropped the slot of the replica, refer to \"After a restore of the settings primary\" in [server/README.md](server/README.md).",
-    "kept": "refer to \"After a restore of the settings primary\" in [server/README.md](https://github.com/tauinbox/client-server-starter-app/blob/master/server/README.md)",
+    "sentence": "After a restore of the primary, or when the primary dropped the slot of the replica, refer to \"After a restore of the settings primary\" in [server/README.md](https://github.com/tauinbox/client-server-starter-app/blob/master/server/README.md).",
+    "kept": "refer to \"After a restore of the settings primary\" in [Server container and boot steps](./server-boot.md)",
     "file": "docs/operations/alerting.md"
   },
   {
-    "sentence": "The deploy starts the stack with `scripts/pool.sh up`, which rolls the server nodes one at a time (see \"Start and replace the server nodes\" above).",
-    "kept": "which rolls the server nodes one at a time (see \"Start and replace the server nodes\" in [Data-region cells](./data-regions.md))",
+    "sentence": "Until the deploy runs it, run `node dist/server/src/run-expand-settings.js` of the new build on this pool by hand before each release with a settings migration (see `server/README.md`).",
+    "kept": "on this pool by hand before each release with a settings migration (see [Server container and boot steps](./server-boot.md))",
+    "file": "docs/operations/data-regions.md"
+  },
+  {
+    "sentence": "After a restore of the settings primary, each pool with a replica of the settings needs one more step: see \"After a restore of the settings primary\" in `server/README.md`.",
+    "kept": "see \"After a restore of the settings primary\" in [Server container and boot steps](./server-boot.md)",
+    "file": "docs/operations/data-regions.md"
+  },
+  {
+    "sentence": "Refer to [`server/README.md`, \"Observability\"](https://github.com/tauinbox/client-server-starter-app/blob/master/server/README.md#observability).",
+    "kept": "Refer to [Observability](./observability.md)",
     "file": "docs/operations/deployment.md"
   },
   {
-    "sentence": "Refer to [Enabling CAPTCHA in production](server/README.md#enabling-captcha-in-production)",
-    "kept": "Refer to [Enabling CAPTCHA in production](https://github.com/tauinbox/client-server-starter-app/blob/master/server/README.md#enabling-captcha-in-production)",
+    "sentence": "That section has the full metric list, the Prometheus alert recipes for `rbac_permission_denied_total`, and an RBAC drill-down dashboard ([`monitoring/grafana/dashboards/rbac.json`](https://github.com/tauinbox/client-server-starter-app/blob/master/monitoring/grafana/dashboards/rbac.json)).",
+    "kept": "That page has the full metric list, the Prometheus alert recipes for `rbac_permission_denied_total`, and an RBAC drill-down dashboard",
     "file": "docs/operations/deployment.md"
   },
   {
-    "sentence": "Get port 25 out opened at the provider, the PTR of the address set to the sender domain, and the SPF of the sender domain set to the address (see \"Move a cell to another host\", step 1).",
-    "kept": "the SPF of the sender domain set to the address (see \"Move a cell to another host\" in [Data-region cells](./data-regions.md), step 1)",
+    "sentence": "Refer to [Enabling CAPTCHA in production](https://github.com/tauinbox/client-server-starter-app/blob/master/server/README.md#enabling-captcha-in-production)",
+    "kept": "Refer to [Enabling CAPTCHA in production](./captcha.md)",
     "file": "docs/operations/deployment.md"
   },
   {
-    "sentence": "The command table of each workspace is in its README: [`server/README.md`, \"Commands\"](server/README.md#commands) and [`client/README.md`, \"Commands\"](client/README.md#commands).",
-    "kept": "The command table of each workspace is in its README: [`server/README.md`, \"Commands\"](server/README.md#commands), [`client/README.md`, \"Commands\"](client/README.md#commands) and [`mock-server/README.md`](mock-server/README.md)",
-    "file": "README.md"
-  },
-  {
-    "sentence": "The mock-server has no README, so its commands are below.",
-    "kept": "Run each command from `mock-server/`. The start of the full development setup is in the root [`README.md`](../README.md)",
-    "file": "mock-server/README.md"
-  },
-  {
-    "sentence": "### Mock Server (`cd mock-server`)",
-    "kept": "An in-memory Express server that simulates the API of `server/`",
-    "file": "mock-server/README.md"
-  },
-  {
-    "sentence": "With Postgres and a mail sink and no Redis (the main CI run), 1091 pass and 79 skip.",
-    "kept": "The main CI run has Postgres and a mail sink and no Redis, so the Redis suites skip there",
-    "file": "CONTRIBUTING.md"
-  },
-  {
-    "sentence": "CI then runs the Redis suites and the mail suite with Redis: 65 pass and none skip.",
-    "kept": "CI then runs the Redis suites and the mail suite with Redis, and none of them skips",
-    "file": "CONTRIBUTING.md"
-  },
-  {
-    "sentence": "The CI job `Server – Region topology` runs `region-topology.e2e-spec.ts` alone: 40 pass.",
-    "kept": "The CI job `Server – Region topology` runs `region-topology.e2e-spec.ts` alone",
-    "file": "CONTRIBUTING.md"
-  },
-  {
-    "sentence": "The CI job `Pool – two nodes` runs `two-node.e2e-spec.ts` through Caddy against two compose nodes, with the log collector and Loki of the pool: 4 pass.",
-    "kept": "The CI job `Pool – two nodes` runs `two-node.e2e-spec.ts` through Caddy against two compose nodes, with the log collector and Loki of the pool",
-    "file": "CONTRIBUTING.md"
-  },
-  {
-    "sentence": "**Coverage.** The suite has 401 Playwright tests.",
-    "kept": "The test output gives the current number of tests of each suite, so this file does not repeat it",
-    "file": "CONTRIBUTING.md"
-  },
-  {
-    "sentence": "They cover auth, users, admin, billing, a11y, keyboard and visual.",
-    "kept": "The Playwright tests cover auth, users, admin, billing, a11y, keyboard and visual",
-    "file": "client/README.md"
-  },
-  {
-    "sentence": "There are also 2023 Vitest unit tests.",
-    "kept": "The test output gives the current number of tests of each suite, so this file does not repeat it",
-    "file": "CONTRIBUTING.md"
-  },
-  {
-    "sentence": "They cover login, register and profile.",
-    "kept": "The Vitest unit tests cover login, register and profile",
-    "file": "client/README.md"
-  },
-  {
-    "sentence": "README \"Alerting\" gives the key setup.",
-    "kept": "`docs/operations/alerting.md` gives the key setup",
-    "file": "docs/design/architecture.md"
-  },
-  {
-    "sentence": "The same `daemon.json` sets `json-file` with `max-size: 10m` and `max-file: 3`, because every container except the server (which logs through `fluentd`) uses the log options of the daemon (root `README.md`, \"Host Docker daemon\").",
-    "kept": "uses the log options of the daemon (`docs/operations/deployment.md`, \"Host Docker daemon\")",
-    "file": "docs/design/architecture.md"
-  },
-  {
-    "sentence": "The operator runbook is in `README.md`, \"Data-region cells\".",
-    "kept": "The operator runbook is in `docs/operations/data-regions.md`",
-    "file": "docs/design/architecture.md"
-  },
-  {
-    "sentence": "See the root README \"Production credentials & secrets\" for the full inventory and the from-scratch provisioning checklist.",
-    "kept": "See \"Production credentials and secrets\" in `docs/operations/deployment.md` for the full inventory",
-    "file": "docs/design/project-spec.md"
-  },
-  {
-    "sentence": "Refer to [Alerting](../README.md#alerting).",
-    "kept": "alert rule reads the minimum of a 15-minute window for that reason. Refer to [Alerting](../docs/operations/alerting.md)",
+    "sentence": "Refer to [Email](#email-mailmodule).",
+    "kept": "Refer to [Email](../docs/server/email.md)",
     "file": "server/README.md"
   },
   {
-    "sentence": "A move to another host changes the SPF and the PTR too (root `README.md`, \"Move a cell to another host\").",
-    "kept": "A move to another host changes the SPF and the PTR too (`docs/operations/data-regions.md`, \"Move a cell to another host\")",
+    "sentence": "Refer to [E2E Tests](#e2e-tests-jest)",
+    "kept": "Refer to [E2E Tests](../docs/server/testing.md#e2e-tests-jest)",
     "file": "server/README.md"
   },
   {
-    "sentence": "> [\"Production credentials and secrets\"](../README.md#production-credentials-and-secrets) in the root",
-    "kept": "[\"Production credentials and secrets\"](../docs/operations/deployment.md#production-credentials-and-secrets) in the deployment page",
+    "sentence": "Refer to [Enabling CAPTCHA in production](#enabling-captcha-in-production)",
+    "kept": "Refer to [Enabling CAPTCHA in production](../docs/operations/captcha.md)",
     "file": "server/README.md"
   },
   {
-    "sentence": "It has authentication with OAuth and two-factor sign-in, role- and attribute-based access control, subscription billing, feature flags, an audit log, real-time notifications and data residency by region (today Russia and an international region; in code, a region is a member of the `DataRegion` union and an entry of `REGIONS` in `shared/src/constants/data-region.constants.ts`; step 1 of \"Start a new region\" in `README.md` lists the other places that a new region needs, and the steps after it open the region).",
-    "kept": "step 1 of \"Start a new region\" in `docs/operations/data-regions.md` lists the other places that a new region needs",
-    "file": "docs/design/project-spec.md"
-  },
-  {
-    "sentence": "Refer to the barrel and cycle rules in the root README.",
-    "kept": "Refer to the barrel and cycle rules in `CONTRIBUTING.md`, \"Import hygiene and barrels\"",
+    "sentence": "Refer to [Billing webhook source-IP allowlist](#billing-webhook-source-ip-allowlist)",
+    "kept": "Refer to [Billing webhook source-IP allowlist](../docs/server/rate-limiting.md#billing-webhook-source-ip-allowlist)",
     "file": "server/README.md"
   },
   {
-    "sentence": "Refer to the section \"Production credentials and secrets\" in the root `README.md`.",
-    "kept": "Refer to the section \"Production credentials and secrets\" in `docs/operations/deployment.md`",
+    "sentence": "The subsections below give the detail of each directory.",
+    "kept": "The detail of each directory is in [Server modules](../docs/server/modules.md)",
     "file": "server/README.md"
+  },
+  {
+    "sentence": "Refer to [Alerting](../docs/operations/alerting.md).",
+    "kept": "Refer to [Alerting](../operations/alerting.md)",
+    "file": "docs/server/modules.md"
+  },
+  {
+    "sentence": "The server makes an OAuth user with `isEmailVerified=true` only when the provider asserts that the address is verified.",
+    "kept": "An OAuth user becomes verified only when the provider asserts `email_verified=true` for that same address",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "If not, the server sends a verification email at the signup, which is the flow of a local registration.",
+    "kept": "If the provider does not assert it, the server sends a verification email",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "A later OAuth login does not change the flag, unless the provider vouches for that same address.",
+    "kept": "The rule applies at the creation of the account and at each later login",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "The full steps are in [Enabling CAPTCHA in production](#enabling-captcha-in-production).",
+    "kept": "The full steps are in [Enabling CAPTCHA in production](../operations/captcha.md)",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "> [\"Production credentials and secrets\"](../docs/operations/deployment.md#production-credentials-and-secrets) in",
+    "kept": "Refer to [\"Production credentials and secrets\"](../operations/deployment.md#production-credentials-and-secrets) in the deployment page",
+    "file": "docs/server/email.md"
+  },
+  {
+    "sentence": "A starter dashboard is at [`monitoring/grafana/dashboards/rbac.json`](../monitoring/grafana/dashboards/rbac.json).",
+    "kept": "A starter dashboard is at [`monitoring/grafana/dashboards/rbac.json`](https://github.com/tauinbox/client-server-starter-app/blob/master/monitoring/grafana/dashboards/rbac.json)",
+    "file": "docs/operations/observability.md"
+  },
+  {
+    "sentence": "It is on by default in `local` and in `development`.",
+    "kept": "It is available while the server runs in the `local` or `development` environment",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "The base URL is `/api/v1`.",
+    "kept": "The base URL of the API is `/api/v1`",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "It returns a JWT and a refresh token",
+    "kept": "Sets the `refresh_token` HttpOnly cookie and returns an access token",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "End the session of this device",
+    "kept": "It ends the session the `refresh_token` cookie belongs to, leaves the other devices signed in",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "The caller's stored notices, newest first (`USER_NOTIFICATION_LIST_QUERY`, cursor paginated)",
+    "kept": "The caller's stored billing notices, newest first (`USER_NOTIFICATION_LIST_QUERY`, cursor paginated)",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "It clears `deleted_at` and sets `isActive=true`",
+    "kept": "Clears `deleted_at` and does not change `isActive`",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "`commit-and-tag-version` keeps the version of this package equal to the version of `client/` and `mock-server/`.",
+    "kept": "The three workspaces share one version",
+    "file": "CONTRIBUTING.md"
+  },
+  {
+    "sentence": "To make a release, run `npm run release` from `client/`.",
+    "kept": "`npm run release`, from `client/`, increases the version in each `package.json` file",
+    "file": "CONTRIBUTING.md"
+  },
+  {
+    "sentence": "That command increases the version in `server/package.json` automatically.",
+    "kept": "`npm run release`, from `client/`, increases the version in each `package.json` file",
+    "file": "CONTRIBUTING.md"
   }
 ]

@@ -195,7 +195,7 @@ step. The IDs are the invariants of `docs/design/architecture.md`, section 12.8.
 
 12. Add the region with its `serverNodes` to `.github/deploy-pools.json` and merge. The deploy does the home pool, then this
     pool. Until the deploy runs it, run `node dist/server/src/run-expand-settings.js` of the new build
-    on this pool by hand before each release with a settings migration (see `server/README.md`).
+    on this pool by hand before each release with a settings migration (see [Server container and boot steps](./server-boot.md)).
 13. `scripts/cell.sh compose <region> ps` shows each service healthy, and
     `scripts/cell.sh compose <region> exec server wget -qO- http://127.0.0.1:3000/api/health/ready`
     reports every check `up`.
@@ -256,7 +256,7 @@ It never starts the application. If it fails, remove what it made
 and run it again. On Windows Git Bash, export `MSYS_NO_PATHCONV=1` first.
 
 After a restore of the settings primary, each pool with a replica of the settings needs one more step:
-see "After a restore of the settings primary" in `server/README.md`.
+see "After a restore of the settings primary" in [Server container and boot steps](./server-boot.md).
 
 **Move a cell to another host.**
 

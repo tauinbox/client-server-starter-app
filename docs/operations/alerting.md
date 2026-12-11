@@ -84,7 +84,7 @@ The home pool writes a heartbeat into the settings every 10 seconds, and each po
 An old heartbeat in the home pool means that its nodes do not write it. In another pool it means that
 the replica of the settings does not follow the primary, so a revoked grant can still be live there.
 After a restore of the primary, or when the primary dropped the slot of the replica, refer to
-"After a restore of the settings primary" in [server/README.md](https://github.com/tauinbox/client-server-starter-app/blob/master/server/README.md).
+"After a restore of the settings primary" in [Server container and boot steps](./server-boot.md).
 
 A full Redis still answers PING, so `dependency_up` stays `1`. Production Redis runs with
 `--maxmemory 72mb --maxmemory-policy noeviction`, and at the cap it refuses every write: step-up,

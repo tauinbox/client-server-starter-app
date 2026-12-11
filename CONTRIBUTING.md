@@ -128,14 +128,15 @@ activates the git hooks through the `prepare` script.
 | Type | Tool | Scope |
 |------|------|-------|
 | Server unit tests | Jest | A `*.spec.ts` file beside its source file |
-| Server E2E tests | Jest | A separate configuration in `test/`. Refer to the notes below the table |
+| Server E2E tests | Jest | A separate configuration in `test/`. The suites and their CI runs are in [Server tests](docs/server/testing.md) |
 | Client unit tests | Vitest | A `*.spec.ts` file beside its source file. The runner options are in `client/vitest-base.config.mjs` |
 | Client E2E tests | Playwright | The `e2e/` directory. It uses the mock-server with 4 parallel workers |
 | Mock server | Express | The `mock-server/` directory. It gives a full API simulation with RBAC support. The parity specs in `src/__tests__/` assert that its answers agree with the server |
 
 The test output gives the current number of tests of each suite, so this file does not repeat it.
 
-**Server E2E tests.** The database settings and the mail settings come from the environment first, and from `.env` for the rest. The mail suite skips until `SMTP_HOST` points at a sink, the Redis suites skip without `REDIS_URL`, and the full-Redis suite skips without `REDIS_FULL_URL`. The main CI run has Postgres and a mail sink and no Redis, so the Redis suites skip there. CI then runs the Redis suites and the mail suite with Redis, and none of them skips. The CI job `Server – Region topology` runs `region-topology.e2e-spec.ts` alone. The CI job `Pool – two nodes` runs `two-node.e2e-spec.ts` through Caddy against two compose nodes, with the log collector and Loki of the pool. The same job then stops the Postgres primary under load and promotes a streaming replica, and each request after the failover must answer 200 (`deploy/ci/postgres-failover.sh`). The nodes reach Redis through a sentinel; the job stops Redis under load, the sentinel promotes a replica, and the nodes must answer 200, run their rate limit scripts and subscribe to the bus on it (`deploy/ci/redis-failover.sh`). `production-boot.e2e-spec.ts` (main run), `two-node.e2e-spec.ts` (Redis run) and `region-topology.e2e-spec.ts` start processes of the built server, so `npm run build` comes first. `region-topology.e2e-spec.ts` creates its own databases and starts one pool of two nodes for each region. It skips without `E2E_SETTINGS_PORT`, the second Postgres of the settings primary, and without `SMTP_HOST`.
+**Server E2E tests.** The settings, the skips and the CI runs of the suites are in
+[Server tests](docs/server/testing.md).
 
 ## CI/CD
 
