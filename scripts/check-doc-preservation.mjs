@@ -21,16 +21,17 @@
  * not make the next branch red.
  *
  * The base is the merge base of HEAD with `--base <ref>` (default
- * `origin/master`), or the ref itself when the clone is too shallow for a
- * merge base: in CI the checkout is the merge commit of the pull request, so
- * the ref is its base.
+ * `origin/master`). When the clone is too shallow for a merge base and HEAD
+ * is a merge commit (the CI checkout of a pull request, fetched with depth 2),
+ * the base is its first parent: the ref can have moved since the merge commit
+ * was made, and a re-run of the job checks the same merge commit.
  *
  * `--self-test` runs the check on planted docs and fails if it stays silent.
  * Exit code 1 if a fact is lost or a ledger entry is wrong.
  */
 
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -196,7 +197,12 @@ function resolveBase(ref) {
   try {
     return git(['merge-base', commit, 'HEAD']).trim();
   } catch {
-    return commit;
+    // The ref moved past the base of the merge commit in a shallow clone.
+    const parents = git(['show', '-s', '--format=%P', 'HEAD'])
+      .trim()
+      .split(' ');
+
+    return parents.length === 2 ? parents[0] : commit;
   }
 }
 
@@ -220,8 +226,10 @@ function run(ref) {
     lines(git(['ls-tree', '-r', '--name-only', commit])),
     (file) => git(['show', `${commit}:${file}`])
   );
-  const head = publicDocs(lines(git(['ls-files'])), (file) =>
-    readFileSync(join(ROOT, file), 'utf8')
+  // A doc deleted from the tree and not from the index is absent from HEAD.
+  const head = publicDocs(
+    lines(git(['ls-files'])).filter((file) => existsSync(join(ROOT, file))),
+    (file) => readFileSync(join(ROOT, file), 'utf8')
   );
   const ledger = JSON.parse(readFileSync(join(ROOT, LEDGER_FILE), 'utf8'));
   const { lost, errors, unused } = findLosses({ base, head, ledger });
