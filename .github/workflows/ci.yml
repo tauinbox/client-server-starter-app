@@ -125,6 +125,10 @@ jobs:
       # only: the docs that git does not track are checked where they exist.
       - run: node ../scripts/check-doc-inventory.mjs --self-test
       - run: npm run check:doc-inventory
+      # A public doc holds no hand-written count of jobs or tests, which the
+      # next change makes wrong. It reads tracked files only: no install needed.
+      - run: node ../scripts/check-doc-counts.mjs --self-test
+      - run: npm run check:doc-counts
       # A public design doc holds no backlog ID, private tooling path or lookup
       # tool name. It reads tracked files only: no install needed.
       - run: node ../scripts/check-design-docs.mjs --self-test

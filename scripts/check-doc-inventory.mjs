@@ -12,8 +12,12 @@
  *     entry must exist. Each `complete` directory must list every child that
  *     git tracks; an entry with `*` matches children as a glob.
  *   <!-- doc-inventory: table source=<name> -->
- *     The next table lists, in the backticked names of its first column, the
- *     set of `SOURCES[name]`, no more and no less.
+ *     The next table lists, in the keys of its first column, the set of
+ *     `SOURCES[name]`, no more and no less: the backticked variables of
+ *     `server-env`, the bold job names of `ci-jobs`.
+ *   <!-- doc-inventory: block source=<name> -->
+ *     The next fenced block lists the same set, one key on each line that
+ *     matches `SOURCES[name].line`: the `├── <job>` branches of `ci-jobs`.
  *   <!-- doc-inventory: list dir=<dir> -->
  *     The next paragraph names, as `**name/**` or `name/` in backticks, every
  *     child directory of `dir`.
@@ -32,11 +36,14 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const MARKER = /^<!-- doc-inventory: (tree|table|list)\b(.*?)-->\s*$/;
+const MARKER = /^<!-- doc-inventory: (tree|table|block|list)\b(.*?)-->\s*$/;
 const LOCAL_DOCS = ['.claude/CLAUDE.md'];
 const ENV_SCHEMA = 'server/src/modules/core/config-validation.schema.ts';
+const CI_WORKFLOW = '.github/workflows/ci.yml';
 
 const REQUIRED = [
+  { file: 'CONTRIBUTING.md', kind: 'table' },
+  { file: 'docs/design/architecture.md', kind: 'block' },
   { file: 'README.md', kind: 'tree' },
   { file: 'server/README.md', kind: 'tree' },
   { file: 'server/README.md', kind: 'table' },
@@ -63,7 +70,44 @@ function serverEnvKeys(repo) {
   return { keys: new Set([...example, ...schema]), errors };
 }
 
-const SOURCES = { 'server-env': serverEnvKeys };
+const dash = (name) => name.replaceAll('–', '-').trim();
+
+/**
+ * The `name` of each job of `ci.yml` (its id when it has no `name`), with an
+ * ASCII dash. `name` may follow other keys of the job.
+ */
+function ciJobNames(repo) {
+  const lines = repo.read(CI_WORKFLOW).split(/\r?\n/);
+  const names = new Map();
+  let job = null;
+
+  for (const line of lines.slice(lines.indexOf('jobs:') + 1)) {
+    if (/^\S/.test(line)) break;
+
+    const id = line.match(/^ {2}([\w-]+):\s*$/);
+    const name = line.match(/^ {4}name: (.+)$/);
+
+    if (id) {
+      [, job] = id;
+      names.set(job, job);
+    } else if (name && job) names.set(job, name[1]);
+  }
+
+  return { keys: new Set([...names.values()].map(dash)), errors: [] };
+}
+
+/**
+ * The source of each inventory, the pattern of a key in the first column of
+ * a table, and the pattern of a key on a line of a fenced block.
+ */
+const SOURCES = {
+  'server-env': { read: serverEnvKeys, key: /`([A-Z][A-Z0-9_]+)`/g },
+  'ci-jobs': {
+    read: ciJobNames,
+    key: /\*\*([^*]+)\*\*/g,
+    line: /^[│ ]*[├└]── (.+?)(?: {2,}|$)/
+  }
+};
 
 function parseAttrs(text) {
   return Object.fromEntries(
@@ -193,6 +237,24 @@ function checkTree({ lines, index, attrs, file, repo }) {
   return errors;
 }
 
+/** The differences between the keys that a doc lists and its source. */
+function sourceErrors({ kind, listed, attrs, where, repo }) {
+  const { keys, errors } = SOURCES[attrs.source].read(repo);
+
+  return [
+    ...errors,
+    ...[...keys]
+      .filter((key) => !listed.has(key))
+      .map((key) => `${where}: ${kind} misses ${key}`),
+    ...[...listed]
+      .filter((key) => !keys.has(key))
+      .map(
+        (key) =>
+          `${where}: ${kind} lists ${key}, which ${attrs.source} does not hold`
+      )
+  ];
+}
+
 function checkTable({ lines, index, attrs, file, repo }) {
   const source = SOURCES[attrs.source];
 
@@ -208,25 +270,47 @@ function checkTable({ lines, index, attrs, file, repo }) {
   for (; lines[i]?.startsWith('|'); i++) {
     const [, first = ''] = lines[i].split('|');
 
-    for (const [, key] of first.matchAll(/`([A-Z][A-Z0-9_]+)`/g))
-      listed.add(key);
+    for (const [, key] of first.matchAll(source.key)) listed.add(dash(key));
   }
 
-  const { keys, errors } = source(repo);
-  const where = `${file}:${index + 1}`;
+  return sourceErrors({
+    kind: 'table',
+    listed,
+    attrs,
+    where: `${file}:${index + 1}`,
+    repo
+  });
+}
 
-  return [
-    ...errors,
-    ...[...keys]
-      .filter((key) => !listed.has(key))
-      .map((key) => `${where}: table misses ${key}`),
-    ...[...listed]
-      .filter((key) => !keys.has(key))
-      .map(
-        (key) =>
-          `${where}: table lists ${key}, which ${attrs.source} does not hold`
-      )
-  ];
+function checkBlock({ lines, index, attrs, file, repo }) {
+  const source = SOURCES[attrs.source];
+
+  if (!source?.line)
+    return [`${file}:${index + 1}: unknown block source ${attrs.source}`];
+
+  const start = blockAfter(lines, index);
+
+  if (!lines[start]?.startsWith('```'))
+    return [
+      `${file}:${index + 1}: block marker is not followed by a fenced block`
+    ];
+
+  const end = lines.findIndex((line, i) => i > start && line.startsWith('```'));
+  const listed = new Set(
+    lines
+      .slice(start + 1, end)
+      .map((line) => line.match(source.line)?.[1])
+      .filter(Boolean)
+      .map(dash)
+  );
+
+  return sourceErrors({
+    kind: 'block',
+    listed,
+    attrs,
+    where: `${file}:${index + 1}`,
+    repo
+  });
 }
 
 function checkList({ lines, index, attrs, file, repo }) {
@@ -258,7 +342,12 @@ function checkList({ lines, index, attrs, file, repo }) {
   ];
 }
 
-const CHECKS = { tree: checkTree, table: checkTable, list: checkList };
+const CHECKS = {
+  tree: checkTree,
+  table: checkTable,
+  block: checkBlock,
+  list: checkList
+};
 
 /** Errors of one doc, and the kinds of the markers it holds. */
 function checkDoc({ file, text, repo }) {
@@ -335,9 +424,30 @@ function selfTest() {
     read: (path) =>
       ({
         'server/.env.example': 'DB_HOST=localhost\n# REDIS_URL=\n',
-        [ENV_SCHEMA]: '  DB_HOST: Joi.string(),\n  JWT_SECRET: Joi.string(),\n'
+        [ENV_SCHEMA]: '  DB_HOST: Joi.string(),\n  JWT_SECRET: Joi.string(),\n',
+        [CI_WORKFLOW]: [
+          'name: CI',
+          'jobs:',
+          '  repo-checks:',
+          '    name: Repo – Checks',
+          '    steps:',
+          '      - name: Not a job',
+          '  client:',
+          '    needs: [repo-checks]',
+          '    name: Client',
+          '  docker-images:',
+          '    runs-on: ubuntu-latest',
+          ''
+        ].join('\n')
       })[path]
   };
+  const jobs = (rows) =>
+    [
+      '<!-- doc-inventory: table source=ci-jobs -->',
+      '| Job | Steps |',
+      '|---|---|',
+      ...rows
+    ].join('\n');
   const tree = (items) =>
     [
       '<!-- doc-inventory: tree root=. complete=server/src/modules,.github/workflows -->',
@@ -361,6 +471,16 @@ function selfTest() {
       '| Variable | Default |',
       '|---|---|',
       ...rows
+    ].join('\n');
+  const jobDiagram = (rows) =>
+    [
+      '<!-- doc-inventory: block source=ci-jobs -->',
+      '```',
+      'push/PR to master',
+      '       ├── Repo – Checks     (~1 min)',
+      '       │   npm ci → lint',
+      ...rows.map((row) => `       ${row}`),
+      '```'
     ].join('\n');
   const list = (text) =>
     `<!-- doc-inventory: list dir=server/src/modules -->\n${text}\n`;
@@ -403,6 +523,34 @@ function selfTest() {
         'table misses JWT_SECRET',
         'table lists OLD_KEY'
       ]
+    },
+    {
+      name: 'a complete job table passes',
+      text: jobs([
+        '| **Repo - Checks** | lint |',
+        '| **Client** | test |',
+        '| **docker-images** | build |'
+      ]),
+      expect: []
+    },
+    {
+      name: 'a job table that misses or adds a job fails',
+      text: jobs(['| **Repo - Checks** | lint |', '| **Server** | test |']),
+      expect: [
+        'table misses Client',
+        'table misses docker-images',
+        'table lists Server'
+      ]
+    },
+    {
+      name: 'a complete job diagram passes',
+      text: jobDiagram(['├── Client       (~1 min)', '└── docker-images']),
+      expect: []
+    },
+    {
+      name: 'a job diagram that misses a job fails',
+      text: jobDiagram(['└── Client       (~1 min)']),
+      expect: ['block misses docker-images']
     },
     {
       name: 'a complete list passes',

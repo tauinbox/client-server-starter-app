@@ -96,7 +96,7 @@ CoreModule.forRoot() (Dynamic Root Module)
 │     └── Enables @Cron decorators
 │
 ├── ShutdownWaitService (core/shutdown-wait.service.ts; provided and exported by CoreModule)
-│     ├── run(job) — each @Cron and @Interval method runs its body through it (7 jobs); a job that fires after the shutdown starts does not run
+│     ├── run(job) — each @Cron and @Interval method runs its body through it; a job that fires after the shutdown starts does not run
 │     ├── track(work) — a write that no request awaits (AuditService.logFireAndForget), and the close of each SSE response (NotificationsController.stream)
 │     ├── stopping$ — emits once at the start of the shutdown (a replay, so a late subscriber sees it); each SSE stream completes on it (NotificationsService.openStream)
 │     └── beforeApplicationShutdown() — emits stopping$ first, then one wait for all open runs, writes and stream closes, at most SHUTDOWN_WAIT_MS (5 s, below the Docker stop grace of 10 s),
@@ -3273,7 +3273,7 @@ namespace is never read.
 - Standard Playwright (not Angular schematic)
 - Browser: Chromium
 - **API testing**: Uses in-memory Express mock-server with per-worker isolation (not route interception)
-- Worker-scoped fixture starts Express on a dynamic port via `listenOnUnblockedPort()` (`mock-server/src/utils/listen.ts`, shared with the 20 mock-server specs), test-scoped resets state via `resetState()`. The helper re-binds when the OS assigns a port on the WHATWG bad-port list, which Node's `fetch` refuses with `bad port` and Chromium with `ERR_UNSAFE_PORT`
+- Worker-scoped fixture starts Express on a dynamic port through `listenOnUnblockedPort()` (`mock-server/src/utils/listen.ts`, shared with the mock-server specs). A test-scoped fixture resets the state through `resetState()`. The helper re-binds when the OS assigns a port on the WHATWG bad-port list, which Node's `fetch` refuses with `bad port` and Chromium with `ERR_UNSAFE_PORT`
 - `page.route(/\/api\//)` intercepts API calls and rewrites URL to worker's mock-server port
 - Modular fixture architecture in `e2e/fixtures/`:
   - `base.fixture.ts` holds `_mockServer` (MockServerApi) and `_workerMockServer` fixtures + re-exports all modules
@@ -3405,9 +3405,9 @@ namespace is never read.
 - Unit tests: `*.spec.ts` alongside source files
 - E2E tests: separate Jest config
 - Redis isolation. When a Redis URL is configured, from the environment or from `.env`, `test/global-setup.ts` pins the run to a dedicated logical database. That is `E2E_REDIS_DB`, with the default `15`, and it is never `0`; `readE2eRedisDb` reads it from the environment or from `.env`, with the precedence of `readRedisUrl`. The setup clears that database before the first test and after the last test. Thus a throttler counter, a cache entry and a queue key cannot leak between two runs. Without Redis the setup does nothing. CI runs the main e2e step without Redis, and then the `E2E – Redis-backed paths` step with it
-- **3165 unit tests in 196 suites** run with `npm test`. **845 e2e tests in 132 suites** run with `npm run test:e2e`.
+- `npm test` runs the unit tests and `npm run test:e2e` runs the e2e tests. The test output gives the count of each suite.
 
-  A person measured these numbers on 2026-10-08, with Postgres and Mailpit available and with no Redis (the CI setup). Thus 2 suites with 6 tests skipped (`entitlement-version-counter` and `single-use-token-ledger` need Redis), and 562 tests passed.
+  Without Redis, each e2e suite that calls `runWithRedis` skips its tests. CI runs those suites with Redis in a separate step.
 
   The RBAC coverage includes `permission.service.spec.ts`, `role.service.spec.ts`, `permissions.guard.spec.ts`, `resolve-conditions.spec.ts`, `casl-ability.factory.spec.ts` and `permission-condition.dto.spec.ts`
 
@@ -3732,6 +3732,7 @@ Rule: the `lib` of each workspace is the highest ECMAScript level that its runti
 
 Triggers on push to `master` and pull requests targeting `master`. Uses concurrency groups (<code v-pre>ci-${{ github.ref }}</code>) with `cancel-in-progress: true` to save runner minutes on rapid pushes.
 
+<!-- doc-inventory: block source=ci-jobs -->
 ```
 push/PR to master
        │
@@ -3746,6 +3747,11 @@ push/PR to master
        │
        ├── Server – Region topology   (~6 min, needs: repo-checks, the same containers through .github/actions/start-server-e2e-services)
        │   npm ci → build → migrations:run → test:e2e of region-topology (REDIS_URL set, E2E_SETTINGS_PORT for the settings primary, no skip allowed)
+       │
+       ├── Pool – two nodes   (needs: repo-checks, Docker on the runner)
+       │   npm ci → build the server image → start a pool of two nodes behind the balancer
+       │   → e2e through the balancer → client address from the proxy network only
+       │   → roll both nodes under load → Postgres failover under load → Redis failover under load → stop the pool
        │
        ├── Mock Server         (~1 min)
        │   npm ci → audit:ci → lint → format:check → typecheck → test
@@ -3765,7 +3771,7 @@ push/PR to master
 
 **Docker image gate (`Docker Images` job):** the other jobs build from the full checkout. The Dockerfiles copy only `server/`, `shared/` and `client/`, so a build input outside them is present in CI and absent in the image. The job builds both images the same way as the Deploy workflow and does not push them. Example (PR #958): `server/eslint.shared.config.ts` imported the root `eslint.base.config.mjs`, `nest build` compiled that file, and the first build that failed was the Deploy run after the merge.
 
-**Dependency audit gate (`npm run audit:ci`, three jobs):** `scripts/audit-ci.mjs` runs `npm audit --json --omit=dev`, so it fails on a high or critical advisory in the production tree, unless an entry of `security/accepted-risks.json` accepts that advisory (see "Accepted dependency risks" below). The script reads a result as a report only when it has a `vulnerabilities` object and a `metadata.vulnerabilities.total` count, carries no `error` object, and does not pair a non-zero exit with a count of 0. `readAuditReport` in `scripts/accepted-risks.mjs` parses the output and applies these rules (`auditReportProblem`); the gate and the daily watch read `npm audit` output only through it. Any other result fails the gate, so an npm error is never read as "no advisory". The endpoint is a POST that `make-fetch-happen` never retries, so the script retries a 5xx itself, three times, and exits non-zero when it still cannot reach the endpoint. The gate is fail closed: an unreachable endpoint is a red build and never a silent pass. Each attempt carries `--fetch-timeout=30000`, because the default is 300 s and `npm audit` asks two endpoints, so a degraded one held a single attempt for 7 minutes on 2026-09-04 and the retry ladder outlived the 10 minute job budget. Every `npm ci` in the workflow carries `--no-audit`: the audit npm runs at the end of an install only prints its findings, and it printed three high while exiting 0, so it is a second registry round trip that gates nothing.
+**Dependency audit gate (`npm run audit:ci` in `Repo – Checks`, `Mock Server` and `Client`):** `scripts/audit-ci.mjs` runs `npm audit --json --omit=dev`. Thus it fails on a high or critical advisory in the production tree. An entry of `security/accepted-risks.json` can accept that advisory (see "Accepted dependency risks" below). The script reads a result as a report only when it has a `vulnerabilities` object and a `metadata.vulnerabilities.total` count, carries no `error` object, and does not pair a non-zero exit with a count of 0. `readAuditReport` in `scripts/accepted-risks.mjs` parses the output and applies these rules (`auditReportProblem`); the gate and the daily watch read `npm audit` output only through it. Any other result fails the gate, so an npm error is never read as "no advisory". The endpoint is a POST that `make-fetch-happen` never retries, so the script retries a 5xx itself, three times, and exits non-zero when it still cannot reach the endpoint. The gate is fail closed: an unreachable endpoint is a red build and never a silent pass. Each attempt carries `--fetch-timeout=30000`, because the default is 300 s and `npm audit` asks two endpoints, so a degraded one held a single attempt for 7 minutes on 2026-09-04 and the retry ladder outlived the 10 minute job budget. Every `npm ci` in the workflow carries `--no-audit`: the audit npm runs at the end of an install only prints its findings, and it printed three high while exiting 0, so it is a second registry round trip that gates nothing.
 
 **Typecheck gate (`npm run typecheck`, all three workspaces):** `build` only typechecks what it compiles, which leaves gaps in every workspace. `server/tsconfig.build.json` excludes `test/`, `**/*spec.ts`, `**/testing/**` and `eslint*.config.ts` (the lint configs are not part of the runtime). The `ng build` command of the client covers the `app` project only, that is `src/main.ts` and its import graph. Thus nothing compiles `e2e/**` and `playwright.config.ts`, and Playwright transpiles the tests without a typecheck. `mock-server/` has no build step, so `typecheck` is its whole type gate. Each workspace compiles `shared/src` through its own config, with Node types on the server and the mock-server. Thus `npm run typecheck:shared` (from `server/`, CI job `Repo - Checks`) compiles `shared/tsconfig.browser.json` and `shared/tsconfig.node.json` too: the browser config is the gate that keeps a Node-only import out of a file that the client can import.
 
@@ -3791,15 +3797,15 @@ The `webServer` entry sets an explicit `timeout: 180_000` value for the `E2E_DEV
 
 **Per-file test timeout for the axe suite:** `e2e/a11y.spec.ts` raises its own test timeout to 60 s through `test.describe.configure`. An axe scan is CPU-bound, and it runs at the same time as the other three workers. The measured per-step timings put the same work at approximately 9 s with `--workers=1`. They put it at 21 s to 30 s in a full parallel run. The heaviest page is the users list, and it came near the default of 30 s often enough to fail sometimes.
 
-**Assertion timeout:** `playwright.config.ts` sets `expect: { timeout: 10_000 }`, which is the same value as `actionTimeout`. The Playwright default is 5 s. A full local run keeps the host CPU at 95% or more for 85% to 90% of the run (median 100%, 4 workers on a 4-core laptop). Twice, a page rendered its first view more than 5 s after the navigation, and the first assertion failed (the pricing page, the users list). The app is not the cause: with no throttle, that flow has no long task of 200 ms or more, and four full runs (1176 tests) had no renderer stall of 1 s or more outside the axe scan. With `Emulation.setCPUThrottlingRate` at 8x, the same two tests failed 7 of 16 times on the same assertions at 5 s. At 10 s, no first assertion failed. 5 users-list runs then reached the 30 s test budget at a later step, but only the 8x throttle does that: the test takes 8 s to 11 s in a real full run. Do not add an explicit `{ timeout: 10_000 }` to an assertion. Give a longer value only when the step needs it.
+**Assertion timeout:** `playwright.config.ts` sets `expect: { timeout: 10_000 }`, which is the same value as `actionTimeout`. The Playwright default is 5 s. A full local run keeps the host CPU at 95% or more for 85% to 90% of the run (median 100%, 4 workers on a 4-core laptop). Twice, a page rendered its first view more than 5 s after the navigation, and the first assertion failed (the pricing page, the users list). The app is not the cause. With no throttle, that flow has no long task of 200 ms or more. Four full runs had no renderer stall of 1 s or more outside the axe scan. With `Emulation.setCPUThrottlingRate` at 8x, the same two tests failed 7 of 16 times on the same assertions at 5 s. At 10 s, no first assertion failed. 5 users-list runs then reached the 30 s test budget at a later step, but only the 8x throttle does that: the test takes 8 s to 11 s in a real full run. Do not add an explicit `{ timeout: 10_000 }` to an assertion. Give a longer value only when the step needs it.
 
 The navigation waits in that file are not the cost. No navigation wait in it took more than 2.5 s across the measured runs. Since 2026-10-10 each test waits for page content with a web assertion, not for `networkidle`.
 
-**No external dependencies in CI:** Server tests use fully mocked dependencies. E2E tests use the in-process mock-server. No `.env` file or PostgreSQL instance needed.
+**External dependencies in CI:** The unit tests use mocked dependencies, and they need no `.env` file and no database. The client e2e tests use the in-process mock-server. The server e2e suites use the Postgres, Mailpit and Redis containers that `.github/actions/start-server-e2e-services` starts.
 
-**Each CI job carries an explicit `timeout-minutes` value.** `Repo - Checks` and `Mock Server` use 10. `Client` uses 15. `Server - Tests & Build` and `Client E2E` use 20. A job with no such value takes the default of six hours. Thus a hang uses the runner for six hours before it fails. The Playwright browser install stalled in exactly that way, and a step-level bound was added after that.
+**Each CI job carries an explicit `timeout-minutes` value.** The job table of [CONTRIBUTING.md](https://github.com/tauinbox/client-server-starter-app/blob/master/CONTRIBUTING.md#cicd) gives the value of each job. A job with no such value takes the default of six hours. Thus a hang uses the runner for six hours before it fails. The Playwright browser install stalled in exactly that way, and a step-level bound was added after that.
 
-Each value is several times the worst observed duration of its job on `master`. Those durations are 71 s, 42 s, 111 s, 163 s and 251 s, in the same order, across the five most recent successful runs. Thus only a hang can reach a bound.
+Each value is several times the worst observed duration of its job on `master`, across the five most recent successful runs. `Repo - Checks` took 71 s, `Mock Server` 42 s, `Client` 111 s, `Server - Tests & Build` 163 s and `Client E2E` 251 s. Thus only a hang can reach a bound.
 
 Two steps have their own bound, because a job-level bound only turns a stall into a very expensive red check.
 

@@ -55,6 +55,7 @@
     "check:accepted-risks": "node ../scripts/check-accepted-risks.mjs",
     "check:status-comments": "node ../scripts/check-status-comments.mjs",
     "check:deploy-mounts": "node ../scripts/check-deploy-mounts.mjs",
+    "check:doc-counts": "node ../scripts/check-doc-counts.mjs",
     "check:doc-inventory": "node ../scripts/check-doc-inventory.mjs",
     "check:doc-preservation": "node ../scripts/check-doc-preservation.mjs",
     "check:doc-style": "node ../scripts/check-doc-style.mjs",
