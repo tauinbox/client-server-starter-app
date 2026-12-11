@@ -1,5 +1,10 @@
 [
   {
+    "sentence": "Paddle needs `providerPriceId`, and the seeder does not write it (refer to the Paddle price ids note under Billing)",
+    "kept": "Paddle needs `providerPriceId`, and the seeder does not write it (refer to \"Paddle needs catalog price ids\" in [Server modules](./modules.md#billing))",
+    "file": "docs/server/database.md"
+  },
+  {
     "sentence": "Refer to the notes below the table",
     "kept": "The suites and their CI runs are in [Server tests](docs/server/testing.md)",
     "file": "CONTRIBUTING.md"
