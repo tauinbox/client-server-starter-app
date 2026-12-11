@@ -64,7 +64,7 @@ function selfTest() {
       1
     ],
     ['a folder path fails', `Old entries are in ${D}changelog/2026-Q3.md.`, 1],
-    ['a path at the line start fails', `${D}project_spec.md section 8`, 1],
+    ['a path at the line start fails', `${D}project-spec.md section 8`, 1],
     ['the design folder passes', 'See `docs/design/architecture.md`.', 0],
     ['a bare ignore entry passes', 'doc/', 0],
     ['a bare folder in backticks passes', '`.github` `doc/` `mock-server/`', 0],
