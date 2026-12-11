@@ -2,7 +2,7 @@
 
 ## 1. Overview
 
-**Fullstack Starter App** is a full-stack TypeScript SaaS platform that is deployed to production. It combines an Angular 22 client with a NestJS 12 server, PostgreSQL and Redis. It has authentication with OAuth and two-factor sign-in, role- and attribute-based access control, subscription billing, feature flags, an audit log, real-time notifications and data residency by region (today Russia and an international region; in code, a region is a member of the `DataRegion` union and an entry of `REGIONS` in `shared/src/constants/data-region.constants.ts`; step 1 of "Start a new region" in `README.md` lists the other places that a new region needs, and the steps after it open the region).
+**Fullstack Starter App** is a full-stack TypeScript SaaS platform that is deployed to production. It combines an Angular 22 client with a NestJS 12 server, PostgreSQL and Redis. It has authentication with OAuth and two-factor sign-in, role- and attribute-based access control, subscription billing, feature flags, an audit log, real-time notifications and data residency by region (today Russia and an international region; in code, a region is a member of the `DataRegion` union and an entry of `REGIONS` in `shared/src/constants/data-region.constants.ts`; step 1 of "Start a new region" in `docs/operations/data-regions.md` lists the other places that a new region needs, and the steps after it open the region).
 
 **Repository:** Single monorepo with `client/`, `server/`, and `mock-server/` directories. There is no root `package.json`. Each workspace manages its own dependencies.
 
@@ -1250,7 +1250,7 @@ whose value is a server default (`APPLICATION_PORT`, the DB pool settings and ot
 - **Production email** leaves through the `mail` service of `docker-compose.yml` (Postfix,
   `boky/postfix:5.2.1-alpine`), which delivers straight to the MX of each recipient over port 25 of the host. The
   server signs each message with DKIM for the domain of `SMTP_FROM` (a subdomain of the production domain), and the
-  relay accepts only that sender domain. See the root README "Production credentials & secrets" for the full inventory and the
+  relay accepts only that sender domain. See "Production credentials and secrets" in `docs/operations/deployment.md` for the full inventory and the
   from-scratch provisioning checklist.
 
 ### Client

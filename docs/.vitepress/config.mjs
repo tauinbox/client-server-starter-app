@@ -14,12 +14,37 @@ export default {
   description: 'Documentation of the Fullstack Starter App: an Angular and NestJS SaaS platform.',
   lang: 'en-US',
   lastUpdated: true,
-  ignoreDeadLinks: [/^\/architecture\//],
+  ignoreDeadLinks: [/^\/architecture\//, /^https?:\/\/localhost[:/]/],
   vite: { resolve: { alias: [{ find: /^vue(?=$|\/)/, replacement: vue }] } },
+  // Inline code such as `${{ secrets.* }}` must not compile as a Vue interpolation.
+  markdown: {
+    config: (md) => {
+      const codeInline = md.renderer.rules.code_inline;
+      md.renderer.rules.code_inline = (...args) => codeInline(...args).replace('<code', '<code v-pre');
+    }
+  },
   themeConfig: {
     nav: [architecture, { text: 'Changelog', link: `${repository}/blob/master/CHANGELOG.md` }],
     sidebar: [
       { text: 'Overview', items: [{ text: 'Introduction', link: '/' }, architecture] },
+      {
+        text: 'Features',
+        items: [
+          { text: 'Authentication', link: '/features/authentication' },
+          { text: 'Administration', link: '/features/administration' },
+          { text: 'Billing', link: '/features/billing' },
+          { text: 'UI, UX and legal documents', link: '/features/ui' }
+        ]
+      },
+      { text: 'API', items: [{ text: 'API documentation', link: '/api' }] },
+      {
+        text: 'Operations',
+        items: [
+          { text: 'Docker deployment', link: '/operations/deployment' },
+          { text: 'Data-region cells', link: '/operations/data-regions' },
+          { text: 'Alerting', link: '/operations/alerting' }
+        ]
+      },
       {
         text: 'Design',
         items: [
