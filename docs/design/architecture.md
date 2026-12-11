@@ -3797,9 +3797,9 @@ The navigation waits in that file are not the cost. No navigation wait in it too
 
 **No external dependencies in CI:** Server tests use fully mocked dependencies. E2E tests use the in-process mock-server. No `.env` file or PostgreSQL instance needed.
 
-**Each CI job carries an explicit `timeout-minutes` value.** `Repo - Checks` and `Mock Server` use 10. `Client` uses 15. `Server - Tests & Build` and `Client E2E` use 20. A job with no such value takes the default of six hours. Thus a hang uses the runner for six hours before it fails. The Playwright browser install stalled in exactly that way, and a step-level bound was added after that.
+**Each CI job carries an explicit `timeout-minutes` value.** The job table of [CONTRIBUTING.md](https://github.com/tauinbox/client-server-starter-app/blob/master/CONTRIBUTING.md#cicd) gives the value of each job. A job with no such value takes the default of six hours. Thus a hang uses the runner for six hours before it fails. The Playwright browser install stalled in exactly that way, and a step-level bound was added after that.
 
-Each value is several times the worst observed duration of its job on `master`. Those durations are 71 s, 42 s, 111 s, 163 s and 251 s, in the same order, across the five most recent successful runs. Thus only a hang can reach a bound.
+Each value is several times the worst observed duration of its job on `master`, across the five most recent successful runs. `Repo - Checks` took 71 s, `Mock Server` 42 s, `Client` 111 s, `Server - Tests & Build` 163 s and `Client E2E` 251 s. Thus only a hang can reach a bound.
 
 Two steps have their own bound, because a job-level bound only turns a stall into a very expensive red check.
 

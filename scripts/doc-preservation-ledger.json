@@ -1,5 +1,20 @@
 [
   {
+    "sentence": "**Each CI job carries an explicit `timeout-minutes` value.** `Repo - Checks` and `Mock Server` use 10.",
+    "kept": "The job table of [CONTRIBUTING.md](https://github.com/tauinbox/client-server-starter-app/blob/master/CONTRIBUTING.md#cicd) gives the value of each job.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "`Server - Tests & Build` and `Client E2E` use 20.",
+    "kept": "| **Server - Tests & Build** | repo-checks | test:cov, build, migrations:run, E2E | Coverage report | 20 |",
+    "file": "CONTRIBUTING.md"
+  },
+  {
+    "sentence": "Those durations are 71 s, 42 s, 111 s, 163 s and 251 s, in the same order, across the five most recent successful runs.",
+    "kept": "`Repo - Checks` took 71 s, `Mock Server` 42 s, `Client` 111 s, `Server - Tests & Build` 163 s and `Client E2E` 251 s.",
+    "file": "docs/design/architecture.md"
+  },
+  {
     "sentence": "The tests need no database and no `.env` file, because each test runs against a mock.",
     "kept": "The unit tests need no database and no `.env` file, because each unit test runs against a mock.",
     "file": "CONTRIBUTING.md"
