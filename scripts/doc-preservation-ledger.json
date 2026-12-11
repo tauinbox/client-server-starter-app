@@ -1,5 +1,10 @@
 [
   {
+    "sentence": "The tests need no database and no `.env` file, because each test runs against a mock.",
+    "kept": "The unit tests need no database and no `.env` file, because each unit test runs against a mock.",
+    "file": "CONTRIBUTING.md"
+  },
+  {
     "sentence": "audit (high), lint, lint:shared, lint:scripts, typecheck:shared, format:check, typecheck, check:routes, check:route-policy, check:scenarios, check:enums, check:controllers, check:permissions, check:i18n, check:error-status, check:race, check:regex-modifiers, check:session-sql, check:status-comments, check:jsdoc-placement, check:deploy-mounts, check:duplicate-functions, check:imports, graph:check, graph:validate, check:versions, check:unused-deps",
     "kept": "audit (high), lint, format:check, typecheck and the checks of the repository. The `run:` steps of `ci.yml` list each check",
     "file": "CONTRIBUTING.md"
