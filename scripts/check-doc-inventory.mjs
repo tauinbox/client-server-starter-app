@@ -12,8 +12,9 @@
  *     entry must exist. Each `complete` directory must list every child that
  *     git tracks; an entry with `*` matches children as a glob.
  *   <!-- doc-inventory: table source=<name> -->
- *     The next table lists, in the backticked names of its first column, the
- *     set of `SOURCES[name]`, no more and no less.
+ *     The next table lists, in the keys of its first column, the set of
+ *     `SOURCES[name]`, no more and no less: the backticked variables of
+ *     `server-env`, the bold job names of `ci-jobs`.
  *   <!-- doc-inventory: list dir=<dir> -->
  *     The next paragraph names, as `**name/**` or `name/` in backticks, every
  *     child directory of `dir`.
@@ -35,8 +36,10 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const MARKER = /^<!-- doc-inventory: (tree|table|list)\b(.*?)-->\s*$/;
 const LOCAL_DOCS = ['.claude/CLAUDE.md'];
 const ENV_SCHEMA = 'server/src/modules/core/config-validation.schema.ts';
+const CI_WORKFLOW = '.github/workflows/ci.yml';
 
 const REQUIRED = [
+  { file: 'CONTRIBUTING.md', kind: 'table' },
   { file: 'README.md', kind: 'tree' },
   { file: 'server/README.md', kind: 'tree' },
   { file: 'server/README.md', kind: 'table' },
@@ -63,7 +66,22 @@ function serverEnvKeys(repo) {
   return { keys: new Set([...example, ...schema]), errors };
 }
 
-const SOURCES = { 'server-env': serverEnvKeys };
+const dash = (name) => name.replaceAll('–', '-').trim();
+
+/** The `name` of each job of `ci.yml`, with an ASCII dash. */
+function ciJobNames(repo) {
+  const names = [
+    ...repo.read(CI_WORKFLOW).matchAll(/^ {2}[\w-]+:\r?\n {4}name: (.+)$/gm)
+  ].map((m) => dash(m[1]));
+
+  return { keys: new Set(names), errors: [] };
+}
+
+/** The source of each table, and the pattern of a key in its first column. */
+const SOURCES = {
+  'server-env': { read: serverEnvKeys, key: /`([A-Z][A-Z0-9_]+)`/g },
+  'ci-jobs': { read: ciJobNames, key: /\*\*([^*]+)\*\*/g }
+};
 
 function parseAttrs(text) {
   return Object.fromEntries(
@@ -208,11 +226,10 @@ function checkTable({ lines, index, attrs, file, repo }) {
   for (; lines[i]?.startsWith('|'); i++) {
     const [, first = ''] = lines[i].split('|');
 
-    for (const [, key] of first.matchAll(/`([A-Z][A-Z0-9_]+)`/g))
-      listed.add(key);
+    for (const [, key] of first.matchAll(source.key)) listed.add(dash(key));
   }
 
-  const { keys, errors } = source(repo);
+  const { keys, errors } = source.read(repo);
   const where = `${file}:${index + 1}`;
 
   return [
@@ -335,9 +352,27 @@ function selfTest() {
     read: (path) =>
       ({
         'server/.env.example': 'DB_HOST=localhost\n# REDIS_URL=\n',
-        [ENV_SCHEMA]: '  DB_HOST: Joi.string(),\n  JWT_SECRET: Joi.string(),\n'
+        [ENV_SCHEMA]: '  DB_HOST: Joi.string(),\n  JWT_SECRET: Joi.string(),\n',
+        [CI_WORKFLOW]: [
+          'name: CI',
+          'jobs:',
+          '  repo-checks:',
+          '    name: Repo – Checks',
+          '    steps:',
+          '      - name: Not a job',
+          '  client:',
+          '    name: Client',
+          ''
+        ].join('\n')
       })[path]
   };
+  const jobs = (rows) =>
+    [
+      '<!-- doc-inventory: table source=ci-jobs -->',
+      '| Job | Steps |',
+      '|---|---|',
+      ...rows
+    ].join('\n');
   const tree = (items) =>
     [
       '<!-- doc-inventory: tree root=. complete=server/src/modules,.github/workflows -->',
@@ -403,6 +438,16 @@ function selfTest() {
         'table misses JWT_SECRET',
         'table lists OLD_KEY'
       ]
+    },
+    {
+      name: 'a complete job table passes',
+      text: jobs(['| **Repo - Checks** | lint |', '| **Client** | test |']),
+      expect: []
+    },
+    {
+      name: 'a job table that misses or adds a job fails',
+      text: jobs(['| **Repo - Checks** | lint |', '| **Server** | test |']),
+      expect: ['table misses Client', 'table lists Server']
     },
     {
       name: 'a complete list passes',

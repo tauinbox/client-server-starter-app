@@ -25,9 +25,10 @@ the command table of each workspace is in its own README.
 | System model | The same `npm run graph` also writes `architecture/system-model.json`: the regions and their deployed pools, the balancer and the failover parts, the services, the data sources and the settings replication, the entities and their links, the queues, the route files, the server modules and the client features. Each fact is read from a file of the repository | `server/scripts/system-model.mjs` |
 | System overview | The same `npm run graph` also writes `architecture/README.md` from the system model: the topology of each region, the capability map and one entity view for each server module. A view over its readability budget (nodes, edges, label size) fails the run | `server/scripts/system-overview.mjs` |
 | LikeC4 | The same `npm run graph` also writes the LikeC4 model `architecture/likec4/system.c4` from the system model. `npm run graph:site` builds an interactive site into the gitignored `architecture/site/`: the landscape, the containers, the server modules and their entities, all regions and each region with its pool. CI runs `graph:validate`, which fails on an error or a warning of `likec4 validate`. `pages.yml` deploys the site to <https://tauinbox.github.io/client-server-starter-app/architecture/>, a section of the documentation site, on each push to master that changes `docs/`, the model, a script of `server/package.json` or the version of `likec4` or `vitepress` | `server/scripts/system-likec4.mjs` |
-| check-doc-inventory | `npm run check:doc-inventory` from `server/`. Each doc block under a `<!-- doc-inventory: ... -->` marker equals its source: every entry of a tree exists and each `complete` directory lists every child, the environment table holds the variables of `server/.env.example` and the config schema, and a list names every child directory. A required marker that a person deletes fails too. CI runs it with `--self-test` in `Repo - Checks` | `scripts/check-doc-inventory.mjs` |
+| check-doc-inventory | `npm run check:doc-inventory` from `server/`. Each doc block under a `<!-- doc-inventory: ... -->` marker equals its source: every entry of a tree exists and each `complete` directory lists every child, the environment table holds the variables of `server/.env.example` and the config schema, the job table holds the jobs of `ci.yml`, and a list names every child directory. A required marker that a person deletes fails too. CI runs it with `--self-test` in `Repo - Checks` | `scripts/check-doc-inventory.mjs` |
 | check-doc-preservation | `npm run check:doc-preservation -- --base origin/master` from `server/`. Each sentence of five words or more in the public docs of the merge base (the tracked Markdown files except `CHANGELOG.md` and the generated docs) is in a public doc of the working tree; case, punctuation and line breaks do not count, so a move to another doc or a reflowed paragraph passes. A rewritten sentence needs an entry in `scripts/doc-preservation-ledger.json` that gives the new text and the doc that holds it; an entry whose new text is not in that doc fails. CI runs it with `--self-test` in `Repo - Checks` | `scripts/check-doc-preservation.mjs` |
 | check-doc-style | `npm run check:doc-style -- --base origin/master` from `server/`. It reads each sentence of the public docs that the merge base does not hold. Such a sentence has at most 25 words, or 20 when it starts with a procedural verb. A code span counts as one word, and a link target counts as none. The check also refuses a contraction and a word of its unapproved list, such as `via` or `e.g.`. CI runs it with `--self-test` in `Repo - Checks` | `scripts/check-doc-style.mjs` |
+| check-doc-counts | `npm run check:doc-counts` from `server/`. A public doc holds no hand-written count of jobs, tests, specs or suites, because the next change makes it wrong. Name the items or link to their source. CI runs it with `--self-test` in `Repo - Checks` | `scripts/check-doc-counts.mjs` |
 | check-design-docs | `npm run check:design-docs` from `server/`. A page of `docs/design/` names no backlog ID, no private tooling path and no lookup tool. CI runs it with `--self-test` in `Repo - Checks` | `scripts/check-design-docs.mjs` |
 | check-workspace-versions | `npm run check:versions` from any workspace. A package that two or more workspaces declare has the same range and the same locked version. A workspace that uses a package declares it, because the check does not see a transitive copy | `scripts/check-workspace-versions.mjs` |
 | check-unused-deps | `npm run check:unused-deps` from any workspace. Each entry of `dependencies` in each workspace has a use: a tracked file imports it, a JSON config or an npm script names it, or another locked package lists it as a required peer. An optional peer is not a use. A package that must stay with no such use goes into `KEPT` with its reason | `scripts/check-unused-deps.mjs` |
@@ -141,16 +142,20 @@ The test output gives the current number of tests of each suite, so this file do
 
 ## CI/CD
 
-GitHub Actions runs on each push to `master` and on each pull request into `master`. It has 6 jobs:
+GitHub Actions runs on each push to `master` and on each pull request into `master`. The jobs of
+`.github/workflows/ci.yml` are:
 
-| Job | Depends on | Steps | Artifacts |
-|-----|-----------|-------|-----------|
-| **Repo - Checks** | - | audit (high), lint, lint:shared, lint:scripts, typecheck:shared, format:check, typecheck, check:routes, check:route-policy, check:scenarios, check:enums, check:controllers, check:permissions, check:i18n, check:error-status, check:race, check:regex-modifiers, check:session-sql, check:status-comments, check:jsdoc-placement, check:deploy-mounts, check:duplicate-functions, check:imports, graph:check, graph:validate, check:versions, check:unused-deps | - |
-| **Server - Tests & Build** | repo-checks | test:cov, build, migrations:run, E2E | Coverage report |
-| **Mock Server** | - | audit (high), lint, format:check, typecheck, test | - |
-| **Client** | - | audit (high), lint, format:check, typecheck, test:cov, build | Coverage report |
-| **Client E2E** | mock-server | typecheck:e2e (after the mock-server install), ng build, then serve the static output, then Playwright Chromium; then each spec that the change adds or edits runs 10 times with no retry (`test:e2e:changed`) | HTML report, test results |
-| **Docker Images** | - | Build the server image and the client image as the Deploy workflow does, with no push | - |
+<!-- doc-inventory: table source=ci-jobs -->
+| Job | Depends on | Steps | Artifacts | Timeout (min) |
+|-----|-----------|-------|-----------|---------------|
+| **Repo - Checks** | - | audit (high), lint, format:check, typecheck and the checks of the repository. The `run:` steps of `ci.yml` list each check | - | 10 |
+| **Server - Tests & Build** | repo-checks | test:cov, build, migrations:run, E2E | Coverage report | 20 |
+| **Server - Region topology** | repo-checks | build, migrations:run, then the region topology e2e suite with Redis and a second Postgres | - | 20 |
+| **Pool - two nodes** | repo-checks | Build the server image, start a pool of two nodes behind the balancer, then the e2e suite through the balancer. Then a roll of both nodes, a Postgres failover and a Redis failover under load | - | 30 |
+| **Mock Server** | - | audit (high), lint, format:check, typecheck, test | - | 10 |
+| **Client** | - | audit (high), lint, format:check, typecheck, test:cov, build | Coverage report | 15 |
+| **Client E2E** | mock-server | typecheck:e2e (after the mock-server install), ng build, then serve the static output, then Playwright Chromium; then each spec that the change adds or edits runs 10 times with no retry (`test:e2e:changed`) | HTML report, test results | 20 |
+| **Docker Images** | - | Build the server image and the client image as the Deploy workflow does, with no push | - | 20 |
 
 The `Docker Images` job exists because the Dockerfiles copy only some directories. A build input
 outside them is present in the other jobs and absent in the image, so only an image build finds it.
@@ -169,8 +174,7 @@ of the regional data source import each other as a value (`import type` is allow
 Concurrency groups cancel a stale run when the pushes are rapid. The tests need no database and no
 `.env` file, because each test runs against a mock.
 
-Each job sets an explicit `timeout-minutes` value. The two check jobs use 10. `Client` uses 15.
-`Server - Tests & Build`, `Client E2E` and `Docker Images` use 20.
+Each job sets an explicit `timeout-minutes` value, which the table gives.
 
 Without such a value a job takes the default of six hours. A hung step then uses six hours of runner
 time before it fails. Each bound is several times the normal duration of its job, thus only a hang
@@ -182,7 +186,7 @@ minutes) and `playwright install-deps` (4 minutes). The second step also uses `c
 adds font packages only, and their absence changes no assertion. Its duration depends on the Ubuntu
 mirror and not on this repository.
 
-The `audit (high)` step in the three jobs runs `npm run audit:ci`. That script runs
+The `audit (high)` step in `Repo - Checks`, `Mock Server` and `Client` runs `npm run audit:ci`. That script runs
 `npm audit --json --omit=dev` in `scripts/audit-ci.mjs` and fails on a high or critical advisory.
 An advisory with no fixed release can pass only through an entry of `security/accepted-risks.json`:
 one advisory, its exact set of affected packages, a guard test and at most 30 days. A new or changed

@@ -1,5 +1,60 @@
 [
   {
+    "sentence": "audit (high), lint, lint:shared, lint:scripts, typecheck:shared, format:check, typecheck, check:routes, check:route-policy, check:scenarios, check:enums, check:controllers, check:permissions, check:i18n, check:error-status, check:race, check:regex-modifiers, check:session-sql, check:status-comments, check:jsdoc-placement, check:deploy-mounts, check:duplicate-functions, check:imports, graph:check, graph:validate, check:versions, check:unused-deps",
+    "kept": "audit (high), lint, format:check, typecheck and the checks of the repository. The `run:` steps of `ci.yml` list each check",
+    "file": "CONTRIBUTING.md"
+  },
+  {
+    "sentence": "The two check jobs use 10.",
+    "kept": "Each job sets an explicit `timeout-minutes` value, which the table gives.",
+    "file": "CONTRIBUTING.md"
+  },
+  {
+    "sentence": "`Server - Tests & Build`, `Client E2E` and `Docker Images` use 20.",
+    "kept": "Each job sets an explicit `timeout-minutes` value, which the table gives.",
+    "file": "CONTRIBUTING.md"
+  },
+  {
+    "sentence": "The `audit (high)` step in the three jobs runs `npm run audit:ci`.",
+    "kept": "The `audit (high)` step in `Repo - Checks`, `Mock Server` and `Client` runs `npm run audit:ci`.",
+    "file": "CONTRIBUTING.md"
+  },
+  {
+    "sentence": "- Worker-scoped fixture starts Express on a dynamic port via `listenOnUnblockedPort()` (`mock-server/src/utils/listen.ts`, shared with the 20 mock-server specs), test-scoped resets state via `resetState()`.",
+    "kept": "Worker-scoped fixture starts Express on a dynamic port through `listenOnUnblockedPort()` (`mock-server/src/utils/listen.ts`, shared with the mock-server specs). A test-scoped fixture resets the state through `resetState()`.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "- **3165 unit tests in 196 suites** run with `npm test`.",
+    "kept": "`npm test` runs the unit tests and `npm run test:e2e` runs the e2e tests. The test output gives the count of each suite.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "**845 e2e tests in 132 suites** run with `npm run test:e2e`.",
+    "kept": "`npm test` runs the unit tests and `npm run test:e2e` runs the e2e tests. The test output gives the count of each suite.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "A person measured these numbers on 2026-10-08, with Postgres and Mailpit available and with no Redis (the CI setup).",
+    "kept": "The test output gives the count of each suite.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "Thus 2 suites with 6 tests skipped (`entitlement-version-counter` and `single-use-token-ledger` need Redis), and 562 tests passed.",
+    "kept": "Without Redis, each e2e suite that calls `runWithRedis` skips its tests. CI runs those suites with Redis in a separate step.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "**Dependency audit gate (`npm run audit:ci`, three jobs):** `scripts/audit-ci.mjs` runs `npm audit --json --omit=dev`, so it fails on a high or critical advisory in the production tree, unless an entry of `security/accepted-risks.json` accepts that advisory (see \"Accepted dependency risks\" below).",
+    "kept": "`scripts/audit-ci.mjs` runs `npm audit --json --omit=dev`. Thus it fails on a high or critical advisory in the production tree. An entry of `security/accepted-risks.json` can accept that advisory",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "The app is not the cause: with no throttle, that flow has no long task of 200 ms or more, and four full runs (1176 tests) had no renderer stall of 1 s or more outside the axe scan.",
+    "kept": "The app is not the cause. With no throttle, that flow has no long task of 200 ms or more. Four full runs had no renderer stall of 1 s or more outside the axe scan.",
+    "file": "docs/design/architecture.md"
+  },
+  {
     "sentence": "Then `actions/configure-pages`, `actions/upload-pages-artifact` of `docs/.vitepress/dist` and `actions/deploy-pages` in the environment `github-pages`.",
     "kept": "the `deploy` job (`needs: build`) runs `actions/deploy-pages` in the environment `github-pages`",
     "file": "docs/design/architecture.md"
