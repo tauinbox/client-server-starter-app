@@ -1,6 +1,6 @@
 /**
  * Refuses a secret value that two regional pools hold (MR-14 of
- * doc/architecture.md, section 12.8). The deploy runs it when the deploy list
+ * docs/design/architecture.md, section 12.8). The deploy runs it when the deploy list
  * has several pools (`.github/workflows/deploy-pools.yml`). Zero dependencies.
  *
  *   node scripts/check-pool-secrets.mjs repository

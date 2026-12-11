@@ -1,1 +1,47 @@
-[]
+[
+  {
+    "sentence": "The design is in `doc/architecture.md`, section 12.",
+    "kept": "The design is in `docs/design/architecture.md`, section 12.",
+    "file": "README.md"
+  },
+  {
+    "sentence": "The IDs are the invariants of `doc/architecture.md`, section 12.8.1.",
+    "kept": "The IDs are the invariants of `docs/design/architecture.md`, section 12.8.1.",
+    "file": "README.md"
+  },
+  {
+    "sentence": "Each sentence of five words or more in the public docs of the merge base (the tracked Markdown files except `CHANGELOG.md`, `doc/` and the generated docs) is in a public doc of the working tree; case, punctuation and line breaks do not count, so a move to another doc or a reflowed paragraph passes.",
+    "kept": "Each sentence of five words or more in the public docs of the merge base (the tracked Markdown files except `CHANGELOG.md` and the generated docs) is in a public doc of the working tree; case, punctuation and line breaks do not count, so a move to another doc or a reflowed paragraph passes.",
+    "file": "README.md"
+  },
+  {
+    "sentence": "`doc/architecture.md` describes the rules.",
+    "kept": "`docs/design/architecture.md` describes the rules.",
+    "file": "README.md"
+  },
+  {
+    "sentence": "`doc/architecture.md` section 12.8 (MR-20, MR-D2) has the design.",
+    "kept": "`docs/design/architecture.md` section 12.8 (MR-20, MR-D2) has the design.",
+    "file": "server/README.md"
+  },
+  {
+    "sentence": "`BillingNoticesListener` in the billing module is its caller (`doc/billing-design.md` section 25).",
+    "kept": "`BillingNoticesListener` in the billing module is its caller (`docs/design/billing-design.md` section 25).",
+    "file": "server/README.md"
+  },
+  {
+    "sentence": "While the terms of the jurisdiction of the resolved provider are published, a missing or different version answers 422 `errors.billing.termsNotAccepted` before any write of the payment (only the customer row exists by then, because the check needs its provider), and an accepted version adds a `billing_consents` row and a `BILLING_TERMS_ACCEPT` audit row just before the provider call (`doc/billing-design.md` section 23).",
+    "kept": "(`docs/design/billing-design.md` section 23)",
+    "file": "server/README.md"
+  },
+  {
+    "sentence": "Each tick runs `RenewalService.runDueRenewals` and then `RenewalNoticeService.sendRenewalNotices`, which tells the user 3 days (`RENEWAL_NOTICE_LEAD_MS`) before a self-managed charge, once for each period: a guarded update claims the row through `subscriptions.renewal_notice_for` (`doc/billing-design.md` section 25).",
+    "kept": "claims the row through `subscriptions.renewal_notice_for` (`docs/design/billing-design.md` section 25).",
+    "file": "server/README.md"
+  },
+  {
+    "sentence": "The controller only passes `@CurrentAbility()`; the service method takes it as a required `AbilityOrSystem` (`doc/architecture.md` §2.5).",
+    "kept": "required `AbilityOrSystem` (`docs/design/architecture.md` §2.5).",
+    "file": "server/README.md"
+  }
+]

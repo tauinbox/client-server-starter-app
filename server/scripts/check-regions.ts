@@ -1,5 +1,5 @@
 /**
- * Checks the region constants (`doc/architecture.md` 12.8, MR-12 and MR-23).
+ * Checks the region constants (`docs/design/architecture.md` 12.8, MR-12 and MR-23).
  *
  * 1. No production file outside `shared/src/constants/data-region.constants.ts`
  *    names a region literal: a string whose contextual type is `DataRegion`
@@ -10,7 +10,7 @@
  * 2. No country is listed by two regions in `REGIONS`.
  * 3. The CSP of `client/nginx.conf` allows in `connect-src` the API host of
  *    each region with an `apiSubdomain` (`https://<subdomain>.$host`), so the
- *    client can reach every host that the code routes to (pair I20).
+ *    client can reach every host that the code routes to.
  * 4. The deploy list `.github/deploy-pools.json` names regions of the code,
  *    each once, the home region first. A region of the code with no pool in
  *    the list is allowed: its pool is not open yet.

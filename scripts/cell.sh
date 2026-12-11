@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Run, back up and restore one data-region cell (doc/architecture.md 12.6a).
+# Run, back up and restore one data-region cell (docs/design/architecture.md 12.6a).
 #
 #   scripts/cell.sh compose <region> <docker compose args...>
 #   scripts/cell.sh backup  <region> [--stop-writers]

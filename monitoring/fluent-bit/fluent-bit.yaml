@@ -1,4 +1,4 @@
-# The log collector of one pool (doc/architecture.md 12.8, MR-26). The Docker
+# The log collector of one pool (docs/design/architecture.md 12.8, MR-26). The Docker
 # daemon sends the stdout of each server node here with its `fluentd` log
 # driver (docker-compose.yml, `logging` of `server`), so the collector needs
 # no Docker socket and no host path, and it sees no other container.

@@ -52,7 +52,7 @@ type RegionDefinition = {
   readonly apiSubdomain: string | null;
 };
 
-/** The identity of each region (`doc/architecture.md` 12.8, MR-12). */
+/** The identity of each region (`docs/design/architecture.md` 12.8, MR-12). */
 export const REGIONS: Readonly<Record<DataRegion, RegionDefinition>> = {
   intl: {
     countries: [],

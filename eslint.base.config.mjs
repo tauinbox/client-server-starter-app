@@ -12,7 +12,7 @@ const maxParamsSyntax = [
   'TSEmptyBodyFunctionExpression[params.length>3]'
 ].map((selector) => ({ selector, message: MAX_PARAMS_MESSAGE }));
 
-// The ES2025 forms (doc/architecture.md). The `unicorn` rules need the
+// The ES2025 forms (docs/design/architecture.md). The `unicorn` rules need the
 // plugin registered in the config block that spreads these rules.
 const es2025Rules = {
   'prefer-object-has-own': 'error',

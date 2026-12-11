@@ -18,8 +18,8 @@
  *     The next paragraph names, as `**name/**` or `name/` in backticks, every
  *     child directory of `dir`.
  *
- * The check reads every tracked Markdown file, and the docs that git does not
- * track (`doc/`, `.claude/CLAUDE.md`) when they exist. `REQUIRED` names the
+ * The check reads every tracked Markdown file, and `.claude/CLAUDE.md`, which
+ * git does not track, when it exists. `REQUIRED` names the
  * markers that must stay, so a deleted marker fails too.
  *
  * `--self-test` runs the check on planted docs and fails if it stays silent.
@@ -27,15 +27,13 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const MARKER = /^<!-- doc-inventory: (tree|table|list)\b(.*?)-->\s*$/;
 const LOCAL_DOCS = ['.claude/CLAUDE.md'];
-const LOCAL_DOC_DIR = 'doc';
-const SKIP_LOCAL = /^doc\/changelog/;
 const ENV_SCHEMA = 'server/src/modules/core/config-validation.schema.ts';
 
 const REQUIRED = [
@@ -289,21 +287,7 @@ function requiredErrors(found) {
 }
 
 function localDocs() {
-  const out = LOCAL_DOCS.filter((file) => existsSync(join(ROOT, file)));
-  const walk = (dir) => {
-    for (const name of readdirSync(join(ROOT, dir))) {
-      const path = `${dir}/${name}`;
-
-      if (SKIP_LOCAL.test(path)) continue;
-
-      if (statSync(join(ROOT, path)).isDirectory()) walk(path);
-      else if (path.endsWith('.md')) out.push(path);
-    }
-  };
-
-  if (existsSync(join(ROOT, LOCAL_DOC_DIR))) walk(LOCAL_DOC_DIR);
-
-  return out;
+  return LOCAL_DOCS.filter((file) => existsSync(join(ROOT, file)));
 }
 
 function run() {

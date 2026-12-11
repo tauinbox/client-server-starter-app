@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Start the containers of one pool and replace its server nodes one at a time
-# (doc/architecture.md 12.8, MR-26).
+# (docs/design/architecture.md 12.8, MR-26).
 #
 #   scripts/pool.sh up        start every service but the server, then roll
 #   scripts/pool.sh roll      replace each stale server node, one at a time

@@ -4,7 +4,7 @@
 # new cell sets CELL=<region> in its own env file and runs through
 # `scripts/cell.sh`, which refuses an env file whose CELL does not match. Every
 # name below then carries the region, so no container, volume or network is
-# shared with another cell. See doc/architecture.md section 12.6a.
+# shared with another cell. See docs/design/architecture.md section 12.6a.
 name: nexus${CELL:+-${CELL}}
 
 services:
