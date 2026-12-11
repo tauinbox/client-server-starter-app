@@ -1,6 +1,6 @@
 /**
  * Checks the API host of a region from outside, before the region opens
- * (README.md "Start a new region"). It covers what no CI job can reach: the
+ * (docs/operations/data-regions.md "Start a new region"). It covers what no CI job can reach: the
  * DNS, the TLS and the proxy of the host. Zero dependencies.
  *
  *   node scripts/check-region-host.mjs <region> <SPA origin>

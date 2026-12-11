@@ -2,22 +2,22 @@
   {
     "sentence": "The design is in `doc/architecture.md`, section 12.",
     "kept": "The design is in `docs/design/architecture.md`, section 12.",
-    "file": "README.md"
+    "file": "docs/operations/data-regions.md"
   },
   {
     "sentence": "The IDs are the invariants of `doc/architecture.md`, section 12.8.1.",
     "kept": "The IDs are the invariants of `docs/design/architecture.md`, section 12.8.1.",
-    "file": "README.md"
+    "file": "docs/operations/data-regions.md"
   },
   {
     "sentence": "Each sentence of five words or more in the public docs of the merge base (the tracked Markdown files except `CHANGELOG.md`, `doc/` and the generated docs) is in a public doc of the working tree; case, punctuation and line breaks do not count, so a move to another doc or a reflowed paragraph passes.",
     "kept": "Each sentence of five words or more in the public docs of the merge base (the tracked Markdown files except `CHANGELOG.md` and the generated docs) is in a public doc of the working tree; case, punctuation and line breaks do not count, so a move to another doc or a reflowed paragraph passes.",
-    "file": "README.md"
+    "file": "CONTRIBUTING.md"
   },
   {
     "sentence": "`doc/architecture.md` describes the rules.",
     "kept": "`docs/design/architecture.md` describes the rules.",
-    "file": "README.md"
+    "file": "CONTRIBUTING.md"
   },
   {
     "sentence": "`doc/architecture.md` section 12.8 (MR-20, MR-D2) has the design.",
@@ -42,6 +42,166 @@
   {
     "sentence": "The controller only passes `@CurrentAbility()`; the service method takes it as a required `AbilityOrSystem` (`doc/architecture.md` §2.5).",
     "kept": "required `AbilityOrSystem` (`docs/design/architecture.md` §2.5).",
+    "file": "server/README.md"
+  },
+  {
+    "sentence": "In code, a region is a member of the `DataRegion` union and an entry of `REGIONS` (`shared/src/constants/data-region.constants.ts`); step 1 of \"Start a new region\" in [Data-region cells](#data-region-cells) lists the other places that a new region needs, and the steps after it open the region.",
+    "kept": "step 1 of \"Start a new region\" in [Data-region cells](docs/operations/data-regions.md) lists the other places that a new region needs",
+    "file": "README.md"
+  },
+  {
+    "sentence": "The deploy steps are in [`server/README.md`, \"Enabling CAPTCHA in production\"](server/README.md#enabling-captcha-in-production).",
+    "kept": "The deploy steps are in [`server/README.md`, \"Enabling CAPTCHA in production\"](https://github.com/tauinbox/client-server-starter-app/blob/master/server/README.md#enabling-captcha-in-production)",
+    "file": "docs/features/authentication.md"
+  },
+  {
+    "sentence": "The variables of a production deployment are in [Docker environment variables](#docker-environment-variables) and [Production credentials and secrets](#production-credentials-and-secrets).",
+    "kept": "The variables of a production deployment are in [Docker environment variables](docs/operations/deployment.md#docker-environment-variables) and [Production credentials and secrets](docs/operations/deployment.md#production-credentials-and-secrets)",
+    "file": "README.md"
+  },
+  {
+    "sentence": "Only Caddy, the server and the client are on the proxy network, and the server trusts `X-Forwarded-For` only from it (refer to \"The proxy network of a cell\" below).",
+    "kept": "the server trusts `X-Forwarded-For` only from it (refer to \"The proxy network of a cell\" in [Data-region cells](./data-regions.md))",
+    "file": "docs/operations/deployment.md"
+  },
+  {
+    "sentence": "Refer to [`server/README.md`, \"Observability\"](server/README.md#observability).",
+    "kept": "Refer to [`server/README.md`, \"Observability\"](https://github.com/tauinbox/client-server-starter-app/blob/master/server/README.md#observability)",
+    "file": "docs/operations/deployment.md"
+  },
+  {
+    "sentence": "That section has the full metric list, the Prometheus alert recipes for `rbac_permission_denied_total`, and an RBAC drill-down dashboard ([`monitoring/grafana/dashboards/rbac.json`](monitoring/grafana/dashboards/rbac.json)).",
+    "kept": "drill-down dashboard ([`monitoring/grafana/dashboards/rbac.json`](https://github.com/tauinbox/client-server-starter-app/blob/master/monitoring/grafana/dashboards/rbac.json))",
+    "file": "docs/operations/deployment.md"
+  },
+  {
+    "sentence": "Refer to [Alerting](#alerting) below.",
+    "kept": "Grafana-managed alerting comes from the files in `monitoring/grafana/provisioning/alerting/`. Refer to [Alerting](./alerting.md)",
+    "file": "docs/operations/deployment.md"
+  },
+  {
+    "sentence": "Move the repository secrets as [Deploy list of the pools](#deploy-list-of-the-pools) says.",
+    "kept": "Move the repository secrets as [Deploy list of the pools](./deployment.md#deploy-list-of-the-pools) says",
+    "file": "docs/operations/data-regions.md"
+  },
+  {
+    "sentence": "Do steps 1 and 2 of the \"Checklist to provision a VPS from nothing\" below, with the network and the volume of the cell: `docker network create nexus-<region>-proxy` and `docker volume create nexus-<region>_postgres_data_18`.",
+    "kept": "Do steps 1 and 2 of the \"Checklist to provision a VPS from nothing\" in [Docker deployment](./deployment.md), with the network and the volume of the cell",
+    "file": "docs/operations/data-regions.md"
+  },
+  {
+    "sentence": "On the new host: Docker with the `daemon.json` of \"Host Docker daemon\" (log rotation and the mirror), a checkout of the repository, the two env files of the cell (copy them directly, never through the backup) and the images.",
+    "kept": "On the new host: Docker with the `daemon.json` of \"Host Docker daemon\" in [Docker deployment](./deployment.md#host-docker-daemon) (log rotation and the mirror)",
+    "file": "docs/operations/data-regions.md"
+  },
+  {
+    "sentence": "After a restore of the primary, or when the primary dropped the slot of the replica, refer to \"After a restore of the settings primary\" in [server/README.md](server/README.md).",
+    "kept": "refer to \"After a restore of the settings primary\" in [server/README.md](https://github.com/tauinbox/client-server-starter-app/blob/master/server/README.md)",
+    "file": "docs/operations/alerting.md"
+  },
+  {
+    "sentence": "The deploy starts the stack with `scripts/pool.sh up`, which rolls the server nodes one at a time (see \"Start and replace the server nodes\" above).",
+    "kept": "which rolls the server nodes one at a time (see \"Start and replace the server nodes\" in [Data-region cells](./data-regions.md))",
+    "file": "docs/operations/deployment.md"
+  },
+  {
+    "sentence": "Refer to [Enabling CAPTCHA in production](server/README.md#enabling-captcha-in-production)",
+    "kept": "Refer to [Enabling CAPTCHA in production](https://github.com/tauinbox/client-server-starter-app/blob/master/server/README.md#enabling-captcha-in-production)",
+    "file": "docs/operations/deployment.md"
+  },
+  {
+    "sentence": "Get port 25 out opened at the provider, the PTR of the address set to the sender domain, and the SPF of the sender domain set to the address (see \"Move a cell to another host\", step 1).",
+    "kept": "the SPF of the sender domain set to the address (see \"Move a cell to another host\" in [Data-region cells](./data-regions.md), step 1)",
+    "file": "docs/operations/deployment.md"
+  },
+  {
+    "sentence": "The command table of each workspace is in its README: [`server/README.md`, \"Commands\"](server/README.md#commands) and [`client/README.md`, \"Commands\"](client/README.md#commands).",
+    "kept": "The command table of each workspace is in its README: [`server/README.md`, \"Commands\"](server/README.md#commands), [`client/README.md`, \"Commands\"](client/README.md#commands) and [`mock-server/README.md`](mock-server/README.md)",
+    "file": "README.md"
+  },
+  {
+    "sentence": "The mock-server has no README, so its commands are below.",
+    "kept": "Run each command from `mock-server/`. The start of the full development setup is in the root [`README.md`](../README.md)",
+    "file": "mock-server/README.md"
+  },
+  {
+    "sentence": "### Mock Server (`cd mock-server`)",
+    "kept": "An in-memory Express server that simulates the API of `server/`",
+    "file": "mock-server/README.md"
+  },
+  {
+    "sentence": "With Postgres and a mail sink and no Redis (the main CI run), 1091 pass and 79 skip.",
+    "kept": "The main CI run has Postgres and a mail sink and no Redis, so the Redis suites skip there",
+    "file": "CONTRIBUTING.md"
+  },
+  {
+    "sentence": "CI then runs the Redis suites and the mail suite with Redis: 65 pass and none skip.",
+    "kept": "CI then runs the Redis suites and the mail suite with Redis, and none of them skips",
+    "file": "CONTRIBUTING.md"
+  },
+  {
+    "sentence": "The CI job `Server – Region topology` runs `region-topology.e2e-spec.ts` alone: 40 pass.",
+    "kept": "The CI job `Server – Region topology` runs `region-topology.e2e-spec.ts` alone",
+    "file": "CONTRIBUTING.md"
+  },
+  {
+    "sentence": "The CI job `Pool – two nodes` runs `two-node.e2e-spec.ts` through Caddy against two compose nodes, with the log collector and Loki of the pool: 4 pass.",
+    "kept": "The CI job `Pool – two nodes` runs `two-node.e2e-spec.ts` through Caddy against two compose nodes, with the log collector and Loki of the pool",
+    "file": "CONTRIBUTING.md"
+  },
+  {
+    "sentence": "**Coverage.** The suite has 401 Playwright tests.",
+    "kept": "The test output gives the current number of tests of each suite, so this file does not repeat it",
+    "file": "CONTRIBUTING.md"
+  },
+  {
+    "sentence": "They cover auth, users, admin, billing, a11y, keyboard and visual.",
+    "kept": "The Playwright tests cover auth, users, admin, billing, a11y, keyboard and visual",
+    "file": "client/README.md"
+  },
+  {
+    "sentence": "There are also 2023 Vitest unit tests.",
+    "kept": "The test output gives the current number of tests of each suite, so this file does not repeat it",
+    "file": "CONTRIBUTING.md"
+  },
+  {
+    "sentence": "They cover login, register and profile.",
+    "kept": "The Vitest unit tests cover login, register and profile",
+    "file": "client/README.md"
+  },
+  {
+    "sentence": "README \"Alerting\" gives the key setup.",
+    "kept": "`docs/operations/alerting.md` gives the key setup",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "The same `daemon.json` sets `json-file` with `max-size: 10m` and `max-file: 3`, because every container except the server (which logs through `fluentd`) uses the log options of the daemon (root `README.md`, \"Host Docker daemon\").",
+    "kept": "uses the log options of the daemon (`docs/operations/deployment.md`, \"Host Docker daemon\")",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "The operator runbook is in `README.md`, \"Data-region cells\".",
+    "kept": "The operator runbook is in `docs/operations/data-regions.md`",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "See the root README \"Production credentials & secrets\" for the full inventory and the from-scratch provisioning checklist.",
+    "kept": "See \"Production credentials and secrets\" in `docs/operations/deployment.md` for the full inventory",
+    "file": "docs/design/project-spec.md"
+  },
+  {
+    "sentence": "Refer to [Alerting](../README.md#alerting).",
+    "kept": "alert rule reads the minimum of a 15-minute window for that reason. Refer to [Alerting](../docs/operations/alerting.md)",
+    "file": "server/README.md"
+  },
+  {
+    "sentence": "A move to another host changes the SPF and the PTR too (root `README.md`, \"Move a cell to another host\").",
+    "kept": "A move to another host changes the SPF and the PTR too (`docs/operations/data-regions.md`, \"Move a cell to another host\")",
+    "file": "server/README.md"
+  },
+  {
+    "sentence": "> [\"Production credentials and secrets\"](../README.md#production-credentials-and-secrets) in the root",
+    "kept": "[\"Production credentials and secrets\"](../docs/operations/deployment.md#production-credentials-and-secrets) in the deployment page",
     "file": "server/README.md"
   }
 ]

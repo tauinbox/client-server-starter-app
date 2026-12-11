@@ -446,7 +446,7 @@ src/app/
     │                       # checkbox per ListFilterControl, and emits the next filters: the
     │                       # search after LIST_SEARCH_DEBOUNCE_MS (350 ms), a control at once.
     │                       # This directory has no barrel. Import each module directly. Refer to
-    │                       # "Import hygiene and barrels" in the root README.
+    │                       # "Import hygiene and barrels" in CONTRIBUTING.md.
     ├── models/             # user.types
     ├── directives/         # InfiniteScrollDirective (nxsInfiniteScroll) is the sentinel that
     │                       # each list page puts after its rows. It emits loadMore while hasMore
@@ -1392,8 +1392,8 @@ resolves to `--mat-sys-error`. `e2e/visual/sidenav-width.spec.ts` asserts that t
 and the content offset resolve to the `--nav-width-*` custom properties. An undeclared token collapses
 the layout silently.
 
-**Coverage.** The suite has 401 Playwright tests. They cover auth, users, admin, billing, a11y,
-keyboard and visual. There are also 2023 Vitest unit tests. They cover login, register and profile.
+**Coverage.** The Playwright tests cover auth, users, admin, billing, a11y,
+keyboard and visual. The Vitest unit tests cover login, register and profile.
 The profile tests include the self-service email change, which shares one submit with the name edit
 and the password edit. An account created through a provider holds no password. When it carries an
 authenticator, the profile form, the providers card and the sessions card ask for a code instead, and

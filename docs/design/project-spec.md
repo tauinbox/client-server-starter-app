@@ -1250,7 +1250,7 @@ whose value is a server default (`APPLICATION_PORT`, the DB pool settings and ot
 - **Production email** leaves through the `mail` service of `docker-compose.yml` (Postfix,
   `boky/postfix:5.2.1-alpine`), which delivers straight to the MX of each recipient over port 25 of the host. The
   server signs each message with DKIM for the domain of `SMTP_FROM` (a subdomain of the production domain), and the
-  relay accepts only that sender domain. See the root README "Production credentials & secrets" for the full inventory and the
+  relay accepts only that sender domain. See "Production credentials and secrets" in `docs/operations/deployment.md` for the full inventory and the
   from-scratch provisioning checklist.
 
 ### Client

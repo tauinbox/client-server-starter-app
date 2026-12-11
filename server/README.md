@@ -362,7 +362,7 @@ alertable while readiness reports it as up.
 The cache also holds a single successful verify for 5 minutes. A provider that rejects almost all
 logins can accept one, thus the gauge shows a 5-minute plateau of `1` that is not a recovery. The
 alert rule reads the minimum of a 15-minute window for that reason. Refer to
-[Alerting](../README.md#alerting).
+[Alerting](../docs/operations/alerting.md).
 
 `metrics/` holds `MetricsModule`, which is `@Global`. It supplies the Prometheus metrics through
 `@willsoto/nestjs-prometheus`.
@@ -643,7 +643,7 @@ disabled non-public flag. An anonymous caller gets the public flags only.
 
 `constants/feature-flag-metadata.constants.ts` holds `FEATURE_FLAG_KEY`. It lives here and not in the
 decorator, thus the guard and the decorator do not import each other. Refer to the barrel and cycle
-rules in the root README.
+rules in `CONTRIBUTING.md`, "Import hygiene and barrels".
 
 `decorators/require-feature.decorator.ts` holds the `@RequireFeature('key')` convenience decorator.
 RBAC stays the true gate.
@@ -2127,7 +2127,7 @@ and `SMTP_REGION` of the server, and these values win over `server/.env`. To set
    host, the PTR of that IP set to the subdomain, and TXT `_dmarc.<subdomain>` = `v=DMARC1; p=none`.
    Many providers block port 25 out by default: get it opened, and check it from the host with
    `nc -vz -w 5 <an MX of a mail provider> 25`. A move to another host changes the SPF and the PTR
-   too (root `README.md`, "Move a cell to another host").
+   too (`docs/operations/data-regions.md`, "Move a cell to another host").
 4. Deploy, register a test account, and check that the message reaches the inbox. A bounce is in
    the log of the relay (`docker compose logs mail`, `status=bounced`).
 
@@ -2157,8 +2157,8 @@ provider:
 > **On a VPS that CI deploys:** `SMTP_FROM` and the DKIM pair are GitHub secrets of the pool, as
 > each other production secret. `scripts/sync-prod-env.sh` writes them into the VPS file `server/.env` at each
 > deploy. Thus the next deploy overwrites a manual edit of a secret-managed key. Refer to
-> ["Production credentials and secrets"](../README.md#production-credentials-and-secrets) in the root
-> README. That section has the full inventory, the caution about `DB_PASSWORD`, and the checklist to
+> ["Production credentials and secrets"](../docs/operations/deployment.md#production-credentials-and-secrets) in
+> the deployment page. That section has the full inventory, the caution about `DB_PASSWORD`, and the checklist to
 > provision a VPS from nothing.
 
 #### Localization
@@ -2568,7 +2568,7 @@ These are the counters and the histograms:
 | `mail_jobs_processed_total` | counter | `outcome`, one of `completed`, `retried` or `failed` | The mail jobs that the queue worker processed. BullMQ emits a failure for each failed attempt: an attempt that it retries counts as `retried`, and only a mail that failed its last attempt (not delivered) counts as `failed` |
 | `db_pool_connections` | gauge | `pool`, one of `regional`, `settings`; `state`, one of `total`, `idle`, `waiting` | The size of each PostgreSQL connection pool, by state. The metric reads the pg pool of the two `DataSource` objects (the default regional one and `settings`), which divide `DB_POOL_MAX`. It reads the counters after one `setImmediate`, so the query that a query gauge of the same scrape starts has its connection and is not counted as waiting; that query lowers `idle` by one while it runs. A `waiting` value above 0 for a long time means that the pool is exhausted and the requests are in a queue |
 | `cache_requests_total` | counter | `cache`, one of `permissions`, `roles`, `resources`, `feature_flags_all`, `entitlements`; and `outcome`, one of `hit` or `miss` | The lookups in each Redis-backed cache, by logical cache and by outcome. The hit ratio of a cache is `hit / (hit + miss)`. A ratio that stays low means that the invalidation is faster than the hits |
-| `dependency_up` | gauge | `dependency`, one of `smtp` or `redis` | The health of an external dependency, as `/health/ready` last observed it. `1` is healthy, and `0` is degraded or down. A series appears only after its indicator runs. Thus a deployment with no SMTP configuration never emits `dependency="smtp"`. This is the only machine-readable signal for a degradation that readiness intentionally reports as up. Refer to [Alerting](../README.md#alerting) |
+| `dependency_up` | gauge | `dependency`, one of `smtp` or `redis` | The health of an external dependency, as `/health/ready` last observed it. `1` is healthy, and `0` is degraded or down. A series appears only after its indicator runs. Thus a deployment with no SMTP configuration never emits `dependency="smtp"`. This is the only machine-readable signal for a degradation that readiness intentionally reports as up. Refer to [Alerting](../docs/operations/alerting.md) |
 | `redis_memory_used_ratio` | gauge | `dependency`, always `redis` | `used_memory / maxmemory` of Redis, as `/health/ready` last read it from `INFO memory`. The series is absent until the first probe and while Redis has no `maxmemory`. At `1` Redis refuses writes (`noeviction`); Grafana alerts above `0.8` for 5 minutes |
 | `settings_heartbeat_age_seconds` | gauge | - | The age of the heartbeat of the settings primary in the settings database of this pool, read at each scrape. The home pool writes the heartbeat every 10 seconds. The series is absent while the settings cannot be read. Grafana alerts above `60` for 2 minutes |
 | `billing_catalog_change_age_seconds` | gauge | - | The age of the last `BILLING_CATALOG_CHANGE` audit row of this pool, read at each scrape. Every 10 seconds one node of the pool records the changes of the plans and products (`CatalogWatchService`). The series is absent until the first change. Grafana alerts below `900` |
