@@ -1,4 +1,4 @@
-# The log store of one pool (doc/architecture.md 12.8, MR-26). One process,
+# The log store of one pool (docs/design/architecture.md 12.8, MR-26). One process,
 # chunks and index on the volume `loki_data`. It is only on the network `logs`
 # of the pool, with Grafana, which reads it, and log-collector, which writes to
 # it; the server, the client and the databases do not reach it.

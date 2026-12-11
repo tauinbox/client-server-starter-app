@@ -18,7 +18,18 @@ export default {
   vite: { resolve: { alias: [{ find: /^vue(?=$|\/)/, replacement: vue }] } },
   themeConfig: {
     nav: [architecture, { text: 'Changelog', link: `${repository}/blob/master/CHANGELOG.md` }],
-    sidebar: [{ text: 'Overview', items: [{ text: 'Introduction', link: '/' }, architecture] }],
+    sidebar: [
+      { text: 'Overview', items: [{ text: 'Introduction', link: '/' }, architecture] },
+      {
+        text: 'Design',
+        items: [
+          { text: 'Architecture', link: '/design/architecture' },
+          { text: 'Project specification', link: '/design/project_spec' },
+          { text: 'Billing design', link: '/design/billing-design' },
+          { text: 'ASVS auth coverage', link: '/design/asvs-auth-coverage' }
+        ]
+      }
+    ],
     search: { provider: 'local' },
     socialLinks: [{ icon: 'github', link: repository }],
     editLink: { pattern: `${repository}/edit/master/docs/:path`, text: 'Edit this page on GitHub' }

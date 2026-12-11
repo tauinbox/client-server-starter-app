@@ -1318,7 +1318,7 @@ Services:
 ### Data-region cells
 
 One copy of `docker-compose.yml` runs one data-region cell: its own database, Redis, volumes,
-networks, env files, secrets and Grafana. The design is in `doc/architecture.md`, section 12.
+networks, env files, secrets and Grafana. The design is in `docs/design/architecture.md`, section 12.
 
 **Names.** The variable `CELL` selects the cell. The intl cell runs with `CELL` unset and keeps the
 names that it had before cells existed. Another cell sets `CELL=<region>`, and each name then carries
@@ -1450,7 +1450,7 @@ and then exits 3 ("app deployed, monitoring unhealthy"). `pool.sh seen` runs the
 
 **Start a new region.** Do the steps in this order, and put the output of each check into the pull
 request that adds the region to the deploy list. The region is closed to new accounts until the last
-step. The IDs are the invariants of `doc/architecture.md`, section 12.8.1.
+step. The IDs are the invariants of `docs/design/architecture.md`, section 12.8.1.
 
 *Before the host.*
 
@@ -2265,7 +2265,8 @@ The design of each part is in its own document, so this file does not repeat it:
 | System overview | The same `npm run graph` also writes `architecture/README.md` from the system model: the topology of each region, the capability map and one entity view for each server module. A view over its readability budget (nodes, edges, label size) fails the run | `server/scripts/system-overview.mjs` |
 | LikeC4 | The same `npm run graph` also writes the LikeC4 model `architecture/likec4/system.c4` from the system model. `npm run graph:site` builds an interactive site into the gitignored `architecture/site/`: the landscape, the containers, the server modules and their entities, all regions and each region with its pool. CI runs `graph:validate`, which fails on an error or a warning of `likec4 validate`. `pages.yml` deploys the site to <https://tauinbox.github.io/client-server-starter-app/architecture/>, a section of the documentation site, on each push to master that changes `docs/`, the model, a script of `server/package.json` or the version of `likec4` or `vitepress` | `server/scripts/system-likec4.mjs` |
 | check-doc-inventory | `npm run check:doc-inventory` from `server/`. Each doc block under a `<!-- doc-inventory: ... -->` marker equals its source: every entry of a tree exists and each `complete` directory lists every child, the environment table holds the variables of `server/.env.example` and the config schema, and a list names every child directory. A required marker that a person deletes fails too. CI runs it with `--self-test` in `Repo - Checks` | `scripts/check-doc-inventory.mjs` |
-| check-doc-preservation | `npm run check:doc-preservation -- --base origin/master` from `server/`. Each sentence of five words or more in the public docs of the merge base (the tracked Markdown files except `CHANGELOG.md`, `doc/` and the generated docs) is in a public doc of the working tree; case, punctuation and line breaks do not count, so a move to another doc or a reflowed paragraph passes. A rewritten sentence needs an entry in `scripts/doc-preservation-ledger.json` that gives the new text and the doc that holds it; an entry whose new text is not in that doc fails. CI runs it with `--self-test` in `Repo - Checks` | `scripts/check-doc-preservation.mjs` |
+| check-doc-preservation | `npm run check:doc-preservation -- --base origin/master` from `server/`. Each sentence of five words or more in the public docs of the merge base (the tracked Markdown files except `CHANGELOG.md` and the generated docs) is in a public doc of the working tree; case, punctuation and line breaks do not count, so a move to another doc or a reflowed paragraph passes. A rewritten sentence needs an entry in `scripts/doc-preservation-ledger.json` that gives the new text and the doc that holds it; an entry whose new text is not in that doc fails. CI runs it with `--self-test` in `Repo - Checks` | `scripts/check-doc-preservation.mjs` |
+| check-doc-links | `npm run check:doc-links` from `server/`. No tracked file names a path into the folder `doc/`, which git does not track; the design docs are in `docs/design/`. CI runs it with `--self-test` in `Repo - Checks` | `scripts/check-doc-links.mjs` |
 | check-workspace-versions | `npm run check:versions` from any workspace. A package that two or more workspaces declare has the same range and the same locked version. A workspace that uses a package declares it, because the check does not see a transitive copy | `scripts/check-workspace-versions.mjs` |
 | check-unused-deps | `npm run check:unused-deps` from any workspace. Each entry of `dependencies` in each workspace has a use: a tracked file imports it, a JSON config or an npm script names it, or another locked package lists it as a required peer. An optional peer is not a use. A package that must stay with no such use goes into `KEPT` with its reason | `scripts/check-unused-deps.mjs` |
 | check-lint-staged | `node scripts/check-lint-staged.mjs`. Each tracked file that a `lint`, `lint:styles`, `lint:shared`, `lint:scripts` or `format:check` script reads has an entry in `.lintstagedrc.mjs` that runs the same tool, so the pre-commit hook finds what CI finds. `--eslint <workspace>` checks that ESLint gives each of these files the same rules from the repository root (the hook) as from the directory of its gate: a config block with a relative `files` or `ignores` pattern needs `basePath`. CI runs the default mode and `--self-test` in `Repo - Checks`, and `--eslint` in the job of each workspace | `scripts/check-lint-staged.mjs` |
@@ -2421,7 +2422,7 @@ one advisory, its exact set of affected packages, a guard test and at most 30 da
 entry needs the `accepted-risk` label on its pull request, which only a maintainer can set. The Trivy
 scans read `.trivyignore.yaml`, which is generated from the same file, and a daily workflow
 (`security-watch.yml`) opens an issue when a gate fails on `master`. When `npm audit` gives no usable
-output, the watch reports "could not read `npm audit`" for the dev tree. `doc/architecture.md` describes
+output, the watch reports "could not read `npm audit`" for the dev tree. `docs/design/architecture.md` describes
 the rules.
 
 The wrapper exists because `npm audit` sends a POST to the advisory endpoint of the registry, and the

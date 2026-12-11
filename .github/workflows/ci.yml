@@ -121,6 +121,10 @@ jobs:
       # only: the docs that git does not track are checked where they exist.
       - run: node ../scripts/check-doc-inventory.mjs --self-test
       - run: npm run check:doc-inventory
+      # No tracked file names a path into doc/, which git does not track. It
+      # reads tracked files only: no install needed.
+      - run: node ../scripts/check-doc-links.mjs --self-test
+      - run: npm run check:doc-links
       # Reads client/src and mock-server/src as text only: no install needed.
       - run: npm run check:duplicate-functions -- --self-test
       - run: npm run check:duplicate-functions
