@@ -26,17 +26,12 @@ defaults:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 jobs:
-  deploy:
-    name: Build and deploy the documentation site
+  build:
+    name: Build the documentation site
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     defaults:
       run:
         working-directory: server
@@ -70,5 +65,22 @@ jobs:
         with:
           path: docs/.vitepress/dist
 
+  # A separate job reads the artifact after the build job ends. A deploy step
+  # in the job that uploads it can read the artifact list before the upload
+  # shows in it ("Fetching artifact metadata failed").
+  deploy:
+    name: Deploy the documentation site
+    needs: build
+    if: github.ref == 'refs/heads/master'
+    permissions:
+      pages: write
+      id-token: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v5
