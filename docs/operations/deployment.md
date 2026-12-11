@@ -450,7 +450,7 @@ GitHub environment of the pool (`gh variable set <NAME> --env <region> --body <v
    provider, the PTR of the address set to the sender domain, and the SPF of the sender domain set
    to the address (see "Move a cell to another host" in [Data-region cells](./data-regions.md), step 1).
 2. Create the proxy network of the cell, `docker network create nexus-intl-proxy`, and join the host
-   Caddy to it (refer to "The proxy network of a cell"). Make sure that Caddy imports
+   Caddy to it (refer to "The proxy network of a cell" in [Data-region cells](./data-regions.md)). Make sure that Caddy imports
    `deploy/caddy/cell.caddy`.
 3. Fill each GitHub secret and each GitHub variable in the two inventories above.
 4. Make an empty `server/.env` and an empty root `.env` (`chmod 600`). The deploy writes every key.

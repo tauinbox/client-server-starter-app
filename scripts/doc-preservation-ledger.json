@@ -203,5 +203,20 @@
     "sentence": "> [\"Production credentials and secrets\"](../README.md#production-credentials-and-secrets) in the root",
     "kept": "[\"Production credentials and secrets\"](../docs/operations/deployment.md#production-credentials-and-secrets) in the deployment page",
     "file": "server/README.md"
+  },
+  {
+    "sentence": "It has authentication with OAuth and two-factor sign-in, role- and attribute-based access control, subscription billing, feature flags, an audit log, real-time notifications and data residency by region (today Russia and an international region; in code, a region is a member of the `DataRegion` union and an entry of `REGIONS` in `shared/src/constants/data-region.constants.ts`; step 1 of \"Start a new region\" in `README.md` lists the other places that a new region needs, and the steps after it open the region).",
+    "kept": "step 1 of \"Start a new region\" in `docs/operations/data-regions.md` lists the other places that a new region needs",
+    "file": "docs/design/project-spec.md"
+  },
+  {
+    "sentence": "Refer to the barrel and cycle rules in the root README.",
+    "kept": "Refer to the barrel and cycle rules in `CONTRIBUTING.md`, \"Import hygiene and barrels\"",
+    "file": "server/README.md"
+  },
+  {
+    "sentence": "Refer to the section \"Production credentials and secrets\" in the root `README.md`.",
+    "kept": "Refer to the section \"Production credentials and secrets\" in `docs/operations/deployment.md`",
+    "file": "server/README.md"
   }
 ]

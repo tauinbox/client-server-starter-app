@@ -2,7 +2,7 @@
 
 ## 1. Overview
 
-**Fullstack Starter App** is a full-stack TypeScript SaaS platform that is deployed to production. It combines an Angular 22 client with a NestJS 12 server, PostgreSQL and Redis. It has authentication with OAuth and two-factor sign-in, role- and attribute-based access control, subscription billing, feature flags, an audit log, real-time notifications and data residency by region (today Russia and an international region; in code, a region is a member of the `DataRegion` union and an entry of `REGIONS` in `shared/src/constants/data-region.constants.ts`; step 1 of "Start a new region" in `README.md` lists the other places that a new region needs, and the steps after it open the region).
+**Fullstack Starter App** is a full-stack TypeScript SaaS platform that is deployed to production. It combines an Angular 22 client with a NestJS 12 server, PostgreSQL and Redis. It has authentication with OAuth and two-factor sign-in, role- and attribute-based access control, subscription billing, feature flags, an audit log, real-time notifications and data residency by region (today Russia and an international region; in code, a region is a member of the `DataRegion` union and an entry of `REGIONS` in `shared/src/constants/data-region.constants.ts`; step 1 of "Start a new region" in `docs/operations/data-regions.md` lists the other places that a new region needs, and the steps after it open the region).
 
 **Repository:** Single monorepo with `client/`, `server/`, and `mock-server/` directories. There is no root `package.json`. Each workspace manages its own dependencies.
 

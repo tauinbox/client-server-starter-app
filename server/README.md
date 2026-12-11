@@ -1273,8 +1273,8 @@ the plan carries no limit under that key, and the caller then applies its own de
 `require-entitlement.decorator.ts` holds `@RequireEntitlement('<cap>')`.
 
 `entitlement.constants.ts` holds `ENTITLEMENT_KEY`. It lives here and not in the decorator, thus the
-guard and the decorator do not import each other. Refer to the barrel and cycle rules in the root
-README.
+guard and the decorator do not import each other. Refer to the barrel and cycle rules in
+`CONTRIBUTING.md`, "Import hygiene and barrels".
 
 `entitlement.types.ts` holds the `EntitlementCapability` union and `ResolvedEntitlements`. The shared
 `EntitlementLimits` map types the limits.
@@ -2422,7 +2422,7 @@ when an IP comes near the rate limit.
 
    At the next `deploy.yml` or `rebuild.yml` run, `scripts/sync-prod-env.sh` writes the two into the
    VPS file `server/.env` automatically. They join the same managed list as `SMTP_*`, `JWT_*` and
-   `DB_PASSWORD`. Refer to the section "Production credentials and secrets" in the root `README.md`.
+   `DB_PASSWORD`. Refer to the section "Production credentials and secrets" in `docs/operations/deployment.md`.
    A rebuild of the VPS from nothing restores them with each other managed secret.
 
    **A quick local edit.** The next deploy overwrites this when the GitHub secret has a value.
