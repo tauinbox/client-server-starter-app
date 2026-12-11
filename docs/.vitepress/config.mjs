@@ -24,7 +24,12 @@ export default {
     }
   },
   themeConfig: {
-    nav: [architecture, { text: 'Changelog', link: `${repository}/blob/master/CHANGELOG.md` }],
+    // The home page has no sidebar, so the nav links into the pages.
+    nav: [
+      { text: 'Docs', link: '/features/authentication', activeMatch: '^/(?!architecture/)[^/]+' },
+      architecture,
+      { text: 'Changelog', link: `${repository}/blob/master/CHANGELOG.md` }
+    ],
     sidebar: [
       { text: 'Overview', items: [{ text: 'Introduction', link: '/' }, architecture] },
       {
