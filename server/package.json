@@ -56,6 +56,7 @@
     "check:status-comments": "node ../scripts/check-status-comments.mjs",
     "check:deploy-mounts": "node ../scripts/check-deploy-mounts.mjs",
     "check:doc-inventory": "node ../scripts/check-doc-inventory.mjs",
+    "check:doc-preservation": "node ../scripts/check-doc-preservation.mjs",
     "check:role-conditions": "ts-node scripts/check-existing-role-conditions.ts",
     "check:grant-scope": "ts-node -r tsconfig-paths/register scripts/check-grant-scope.ts",
     "generate:subjects": "ts-node scripts/generate-subjects.ts",
