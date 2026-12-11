@@ -78,6 +78,10 @@ jobs:
       # this tree, or a ledger entry names the text that keeps the fact.
       - run: node ../scripts/check-doc-preservation.mjs --self-test
       - run: npm run check:doc-preservation -- --base origin/master
+      # Each new sentence of the public docs keeps the word limit of
+      # ASD-STE100, has no contraction and no word of the unapproved list.
+      - run: node ../scripts/check-doc-style.mjs --self-test
+      - run: npm run check:doc-style -- --base origin/master
       # An added or changed accepted risk needs the accepted-risk label on its
       # pull request; the check reads the labels at run time, so a re-run after
       # the label is set passes.

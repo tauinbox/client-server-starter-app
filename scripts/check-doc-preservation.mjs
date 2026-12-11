@@ -49,7 +49,7 @@ export function isPublicDoc(path, text) {
   return !text.split(/\r?\n/, HEAD_LINES).some((l) => l.includes(GENERATED));
 }
 
-const normalize = (text) =>
+export const normalize = (text) =>
   text
     .toLowerCase()
     .replaceAll(/[^\p{L}\p{N}]+/gu, ' ')
@@ -58,7 +58,7 @@ const normalize = (text) =>
 const wordCount = (norm) => (norm === '' ? 0 : norm.split(' ').length);
 
 /** The prose blocks of a doc: paragraphs, list items, headings, table cells. */
-function proseUnits(text) {
+export function proseUnits(text) {
   const units = [];
   let current = [];
   let fence = null;
@@ -183,7 +183,7 @@ function git(args) {
   });
 }
 
-function resolveBase(ref) {
+export function resolveBase(ref) {
   let commit;
 
   try {
@@ -219,17 +219,27 @@ function publicDocs(files, read) {
 
 const lines = (out) => out.split(/\r?\n/).filter(Boolean);
 
-function run(ref) {
-  const commit = resolveBase(ref);
-  const base = publicDocs(
+/** The public docs of a commit. */
+export function docsAt(commit) {
+  return publicDocs(
     lines(git(['ls-tree', '-r', '--name-only', commit])),
     (file) => git(['show', `${commit}:${file}`])
   );
+}
+
+/** The public docs of the working tree. */
+export function docsOfTree() {
   // A doc deleted from the tree and not from the index is absent from HEAD.
-  const head = publicDocs(
+  return publicDocs(
     lines(git(['ls-files'])).filter((file) => existsSync(join(ROOT, file))),
     (file) => readFileSync(join(ROOT, file), 'utf8')
   );
+}
+
+function run(ref) {
+  const commit = resolveBase(ref);
+  const base = docsAt(commit);
+  const head = docsOfTree();
   const ledger = JSON.parse(readFileSync(join(ROOT, LEDGER_FILE), 'utf8'));
   const { lost, errors, unused } = findLosses({ base, head, ledger });
 
@@ -393,6 +403,8 @@ function selfTest() {
 
 const args = process.argv.slice(2);
 const baseAt = args.indexOf('--base');
+const isEntry =
+  resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url);
 
-if (args.includes('--self-test')) selfTest();
-else run(baseAt === -1 ? 'origin/master' : args[baseAt + 1]);
+if (isEntry && args.includes('--self-test')) selfTest();
+else if (isEntry) run(baseAt === -1 ? 'origin/master' : args[baseAt + 1]);
