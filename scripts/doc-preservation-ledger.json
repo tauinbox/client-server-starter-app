@@ -346,17 +346,17 @@
   },
   {
     "sentence": "After a restore of the primary, or when the primary dropped the slot of the replica, refer to \"After a restore of the settings primary\" in [server/README.md](https://github.com/tauinbox/client-server-starter-app/blob/master/server/README.md).",
-    "kept": "refer to \"After a restore of the settings primary\" in [Server container and boot steps](./server-boot.md)",
+    "kept": "The step is \"After a restore of the settings primary\" in [Server container and boot steps](./server-boot.md)",
     "file": "docs/operations/alerting.md"
   },
   {
     "sentence": "Until the deploy runs it, run `node dist/server/src/run-expand-settings.js` of the new build on this pool by hand before each release with a settings migration (see `server/README.md`).",
-    "kept": "on this pool by hand before each release with a settings migration (see [Server container and boot steps](./server-boot.md))",
+    "kept": "Do this before each release with a settings migration (see [Server container and boot steps](./server-boot.md))",
     "file": "docs/operations/data-regions.md"
   },
   {
     "sentence": "After a restore of the settings primary, each pool with a replica of the settings needs one more step: see \"After a restore of the settings primary\" in `server/README.md`.",
-    "kept": "see \"After a restore of the settings primary\" in [Server container and boot steps](./server-boot.md)",
+    "kept": "The step is \"After a restore of the settings primary\" in [Server container and boot steps](./server-boot.md)",
     "file": "docs/operations/data-regions.md"
   },
   {
