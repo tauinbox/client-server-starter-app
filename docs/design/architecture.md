@@ -3732,6 +3732,7 @@ Rule: the `lib` of each workspace is the highest ECMAScript level that its runti
 
 Triggers on push to `master` and pull requests targeting `master`. Uses concurrency groups (<code v-pre>ci-${{ github.ref }}</code>) with `cancel-in-progress: true` to save runner minutes on rapid pushes.
 
+<!-- doc-inventory: block source=ci-jobs -->
 ```
 push/PR to master
        │
@@ -3746,6 +3747,11 @@ push/PR to master
        │
        ├── Server – Region topology   (~6 min, needs: repo-checks, the same containers through .github/actions/start-server-e2e-services)
        │   npm ci → build → migrations:run → test:e2e of region-topology (REDIS_URL set, E2E_SETTINGS_PORT for the settings primary, no skip allowed)
+       │
+       ├── Pool – two nodes   (needs: repo-checks, Docker on the runner)
+       │   npm ci → build the server image → start a pool of two nodes behind the balancer
+       │   → e2e through the balancer → client address from the proxy network only
+       │   → roll both nodes under load → Postgres failover under load → Redis failover under load → stop the pool
        │
        ├── Mock Server         (~1 min)
        │   npm ci → audit:ci → lint → format:check → typecheck → test
@@ -3795,7 +3801,7 @@ The `webServer` entry sets an explicit `timeout: 180_000` value for the `E2E_DEV
 
 The navigation waits in that file are not the cost. No navigation wait in it took more than 2.5 s across the measured runs. Since 2026-10-10 each test waits for page content with a web assertion, not for `networkidle`.
 
-**No external dependencies in CI:** Server tests use fully mocked dependencies. E2E tests use the in-process mock-server. No `.env` file or PostgreSQL instance needed.
+**External dependencies in CI:** The unit tests use mocked dependencies, and they need no `.env` file and no database. The client e2e tests use the in-process mock-server. The server e2e suites use the Postgres, Mailpit and Redis containers that `.github/actions/start-server-e2e-services` starts.
 
 **Each CI job carries an explicit `timeout-minutes` value.** The job table of [CONTRIBUTING.md](https://github.com/tauinbox/client-server-starter-app/blob/master/CONTRIBUTING.md#cicd) gives the value of each job. A job with no such value takes the default of six hours. Thus a hang uses the runner for six hours before it fails. The Playwright browser install stalled in exactly that way, and a step-level bound was added after that.
 

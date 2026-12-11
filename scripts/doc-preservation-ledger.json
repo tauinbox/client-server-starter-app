@@ -1,5 +1,20 @@
 [
   {
+    "sentence": "**No external dependencies in CI:** Server tests use fully mocked dependencies.",
+    "kept": "The unit tests use mocked dependencies, and they need no `.env` file and no database.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "E2E tests use the in-process mock-server.",
+    "kept": "The client e2e tests use the in-process mock-server.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "No `.env` file or PostgreSQL instance needed.",
+    "kept": "The server e2e suites use the Postgres, Mailpit and Redis containers that `.github/actions/start-server-e2e-services` starts.",
+    "file": "docs/design/architecture.md"
+  },
+  {
     "sentence": "**Each CI job carries an explicit `timeout-minutes` value.** `Repo - Checks` and `Mock Server` use 10.",
     "kept": "The job table of [CONTRIBUTING.md](https://github.com/tauinbox/client-server-starter-app/blob/master/CONTRIBUTING.md#cicd) gives the value of each job.",
     "file": "docs/design/architecture.md"
