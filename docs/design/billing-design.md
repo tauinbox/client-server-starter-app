@@ -1671,7 +1671,7 @@ stopped" fires when no run ended for 60 s. A seeder that adds a record and the S
 **The price ids are an operator step.** A Paddle price id belongs to one Paddle account, thus the
 plan and product seeders do not write `providerPriceId` or `paddlePriceId`. No API edits `prices`,
 and the seeders only create rows. Before Paddle is turned on, the operator writes the ids with SQL
-(`server/README.md`, "Paddle needs catalog price ids"). Each active paid plan needs one, the usage
+(`docs/server/modules.md`, "Paddle needs catalog price ids"). Each active paid plan needs one, the usage
 plan included, because the checkout and the change-plan dialog offer each of them as a target.
 Paddle accepts a recurring price of 0 for the base of the usage plan. Free needs none: since
 2026-11-13 checkout and plan change refuse it (section 7). Until then, the Paddle checkout, the plan

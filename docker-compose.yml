@@ -103,7 +103,7 @@ services:
       # secrets. The boot is refused when a key is missing, and when a key of
       # a vendor that is not selected is set. Export it empty to disable the
       # captcha (no-colon form), together with the keys commented out in
-      # server/.env - see server/README.md "Enabling CAPTCHA in production".
+      # server/.env - see docs/operations/captcha.md.
       CAPTCHA_PROVIDER: ${CAPTCHA_PROVIDER-turnstile}
       # Pin the process timezone so naive `timestamp` columns, `Date`-based
       # period math, and the midnight cleanup crons are zone-independent.
@@ -120,8 +120,8 @@ services:
       # a node, so the value always agrees with the network. A container on
       # another network cannot choose the client address of its requests.
       # Without a trusted proxy, req.ip is the address of the proxy and every
-      # request shares one throttler and audit key - see server/README.md
-      # "Deployment behind a reverse proxy".
+      # request shares one throttler and audit key - see
+      # docs/server/rate-limiting.md.
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-loopback,${PROXY_SUBNET:-loopback}}
       # Source-IP allowlist for /api/v1/billing/webhooks/* - other addresses
       # get 403 before any webhook processing. Default = provider egress

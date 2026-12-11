@@ -1,14 +1,12 @@
 # Authentication
 
 - Registration and login with an email address and a password.
-- **Account lockout.** 5 sequential failed logins lock the account for 15 minutes. The answer is HTTP
-  423 with a countdown, and it carries the standard `Retry-After` header. The server tests the lock
-  after it verifies the password, thus a wrong password always answers the generic 401 and only the
-  owner of the password sees the countdown. The counter starts again when the window ends. A
-  completed password reset clears the lock. An administrator can also unlock the account from the
-  user-edit page.
+- **Account lockout.** 5 sequential failed logins lock the account for 15 minutes. The rules of the
+  lock are in [Server authentication](../server/authentication.md), "Account lockout".
 - **Email verification.** A new registration requires email verification before the first login, and
-  a login before that answers HTTP 403. A resend-verification endpoint is available.
+  a login before that answers HTTP 403. A resend-verification endpoint is available. The rules for an
+  OAuth user and for an administrator email change are in
+  [Server authentication](../server/authentication.md), "Email verification".
 - **Two-factor authentication.** TOTP, optional for every account and forced on none. The profile
   page shows a QR code and a manual key, and the factor stays off until a code from the
   authenticator proves the setup worked. Enrolment answers with ten single-use recovery codes,
@@ -30,77 +28,17 @@
   makes the factor mandatory for an account that holds a super role: it still signs in and still
   reaches its profile, but every route behind an authorization check answers 403 until the enrolment
   is complete.
-
-  An OAuth user becomes verified only when the provider asserts `email_verified=true` for that same
-  address. Google does this; Facebook and VK never do. The rule applies at the creation of the
-  account and at each later login. If the provider does not assert it, the server sends a
-  verification email. The flag then stays false until the user opens the link, and until then the
-  provider sign-in is refused as the password sign-in is: the callback redirects to
-  `/login?oauth_error=email_not_verified`, and `POST /auth/oauth/signup` creates the account but
-  answers 403 `errors.auth.emailNotVerified` with no session.
-
-  An administrator email change through `PATCH /api/v1/users/:id` sets `isEmailVerified` to false. It
-  makes a new hashed verification token and sends a new verification email. The server enforces the
-  uniqueness of the address. A conflict answers HTTP 409 with
-  `errorKey: errors.users.emailExists`. A real move also writes a
-  `USER_EMAIL_CHANGE_COMPLETE` audit row with
-  `details: { oldEmail, newEmail, source: 'admin' }`, because the `USER_UPDATE` row of the same
-  request records field names only. The server does not mail the previous address on this path. The
-  path recovers an account whose address an attacker holds, thus a notice would warn that attacker,
-  and the audit row is the only record of the move.
-- **Self-service email change.** A user can change their own email address from `/profile`. The flow
-  has two steps and confirms at the new address.
-
-  `POST /api/v1/auth/profile/email/initiate` needs authentication and the `update:Profile` grant,
-  as `PATCH /api/v1/auth/profile` does. It has a throttle of 3 calls each
-  hour. It requires a step-up: the current password, a code from the authenticator, or a provider
-  proof for an account that has OAuth only and no authenticator. It stores a
-  hashed token on the user row for 1 hour. Then it sends a confirmation link to the new address. It
-  also sends an alert with no link to the old address, and it masks the new address there.
-
-  `POST /api/v1/auth/profile/email/confirm` applies the change inside a transaction. It checks the
-  uniqueness again for the race window. It revokes each refresh token, and it notifies the old
-  address. It refuses an account that is not active, with the same body as an unknown token. A
-  deactivation also cancels a change that is in progress.
-
-  A partial unique index on `LOWER(pending_email)` keeps the set of `{email}` and `{pendingEmail}`
-  globally unique. The dual-email checks in `register`, `users.update`, `users.create` and the
-  OAuth sign-up do the same.
-
-  On the client, one Save action carries the whole form. If the user confirms an address change, the
-  client sends the initiate request and the `PATCH /api/v1/auth/profile` request in sequence. The
-  initiate request goes first, because a password update makes a new hash of the credential that the
-  initiate request verifies.
-
-  `mock-server/` mirrors the new endpoints. It uses the same response shapes and the same
-  enumeration-safe behavior.
+- **Self-service email change.** A user can change their own email address from `/profile`. The
+  flow is in [Server authentication](../server/authentication.md), "Self-service email change".
 - **Password reset.** The forgot-password flow sends a reset link, and the token expires in 30
-  minutes. The reset invalidates each active session, clears an active lockout, and marks the address
-  verified. The system mails the token only to that address, thus the redemption of the token proves
-  control of the mailbox. Thus an account that OAuth created recovers in one step, and the server does
-  not answer 403.
+  minutes. The rules are in [Server authentication](../server/authentication.md), "Password reset".
 - **Notification of a credential change.** The owner of the account gets a message after a
   self-service password change, an administrator password change, a completed password reset, and a
-  link or an unlink of a sign-in provider. The message names what changed, the UTC time and the IP
-  address, and it tells the reader what to do if the change was not theirs. It has no action link,
-  because the mailbox can be under the control of the attacker. Delivery is best effort: a mail
-  failure is logged and the operation stays successful.
-- **A CAPTCHA soft trigger on register, forgot-password and resend-verification.** These are the
-  three unauthenticated routes that mail an address that the caller names. The server activates the Cloudflare
-  Turnstile challenge only when `X-RateLimit-Remaining` is 1 or less for the IP of the caller. Thus a
-  legitimate user usually does not see it.
-
-  The CAPTCHA is **disabled by default** (`CAPTCHA_PROVIDER` is empty). Each cell selects one vendor
-  with that variable; Cloudflare Turnstile is the only one now. To activate it in production you need a free Cloudflare
-  account. The included test keys give no protection against abuse in production. Use them for local
-  development and for CI only. The deploy steps are in
-  [`server/README.md`, "Enabling CAPTCHA in production"](https://github.com/tauinbox/client-server-starter-app/blob/master/server/README.md#enabling-captcha-in-production).
-
-  The client reads the public site key from `GET /api/v1/auth/captcha-config`. It loads the Turnstile
-  script only when the script is necessary.
-
-  The server bounds each `siteverify` call at 2.5 s, and it fails closed. Thus a Cloudflare endpoint
-  that does not answer refuses the caller quickly, and it does not hold a request handler open.
+  link or an unlink of a sign-in provider. The message and its delivery are in
+  [Server authentication](../server/authentication.md), "A credential change tells the owner".
+- **A CAPTCHA soft trigger on register, forgot-password and resend-verification.** The trigger is in
+  [Server authentication](../server/authentication.md), "CAPTCHA soft trigger", and the deploy steps
+  are in [Enabling CAPTCHA in production](../operations/captcha.md).
 - **OAuth2 login with Google, Facebook and VK.** The server never links a provider to an existing
   local account automatically, because that prevents an account takeover. The user must log in with
   their password and then link the provider from their profile.

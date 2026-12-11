@@ -38,10 +38,25 @@ export default {
       },
       { text: 'API', items: [{ text: 'API documentation', link: '/api' }] },
       {
+        text: 'Server',
+        items: [
+          { text: 'Modules', link: '/server/modules' },
+          { text: 'Authentication', link: '/server/authentication' },
+          { text: 'Email', link: '/server/email' },
+          { text: 'Database', link: '/server/database' },
+          { text: 'Reverse proxy and rate limiting', link: '/server/rate-limiting' },
+          { text: 'Internals', link: '/server/internals' },
+          { text: 'Tests', link: '/server/testing' }
+        ]
+      },
+      {
         text: 'Operations',
         items: [
           { text: 'Docker deployment', link: '/operations/deployment' },
+          { text: 'Server container and boot steps', link: '/operations/server-boot' },
           { text: 'Data-region cells', link: '/operations/data-regions' },
+          { text: 'Enabling CAPTCHA in production', link: '/operations/captcha' },
+          { text: 'Observability', link: '/operations/observability' },
           { text: 'Alerting', link: '/operations/alerting' }
         ]
       },
