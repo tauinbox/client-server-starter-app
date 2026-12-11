@@ -27,8 +27,9 @@ import { fileURLToPath } from 'node:url';
 import {
   docsAt,
   docsOfTree,
-  resolveBase,
-  sentences
+  normalize,
+  proseUnits,
+  resolveBase
 } from './check-doc-preservation.mjs';
 
 const MAX_WORDS = 25;
@@ -74,14 +75,18 @@ export const UNAPPROVED = new Map([
 ]);
 
 const CONTRACTION =
-  /\b[a-z]+(?:n't|'re|'ve|'ll|'m)\b|\b(?:it|that|there|what|here|let|who)'s\b/i;
+  /\b[a-z]+(?:n't|'re|'ve|'ll|'m|'d)\b|\b(?:it|that|there|what|here|let|who)'s\b/i;
 
-/** The sentence with each link target removed and each code span one token. */
+/**
+ * The sentence with each link target removed, each code span one token and
+ * each typographic apostrophe a plain one.
+ */
 function plain(raw) {
   return raw
     .replaceAll(/\]\([^)]*\)/g, ']')
     .replaceAll(/`[^`]*`/g, ' CODE ')
-    .replaceAll(/\*\*|__/g, '');
+    .replaceAll(/\*\*|__/g, '')
+    .replaceAll('\u2019', "'");
 }
 
 export function words(raw) {
@@ -126,27 +131,34 @@ export function problems(raw) {
   return out;
 }
 
-/** A bold lead-in (`**Title.** Text`) is a sentence of its own. */
-const leadIns = (raw) => raw.split(/(?<=[.!?](?:\*\*|__))\s+/);
+// A sentence ends at a stop and a space, also after a bold lead-in
+// (`**Title.** Text`), but not after an abbreviation that the rules refuse.
+const SENTENCE_END = /(?<=[.!?](?:\*\*|__)?)(?<!\b(?:e\.g|i\.e|etc)\.)\s+/i;
+
+/** Every sentence of a doc, short ones included, with its normal form. */
+export function styleSentences(text) {
+  return proseUnits(text)
+    .flatMap((unit) => unit.split(SENTENCE_END))
+    .map((raw) => ({ raw: raw.trim(), norm: normalize(raw) }))
+    .filter(({ norm }) => norm !== '');
+}
 
 /** The new sentences of `head` that break a rule. */
 export function findProblems({ base, head }) {
   const known = new Set();
 
   for (const text of base.values())
-    for (const { norm } of sentences(text)) known.add(norm);
+    for (const { norm } of styleSentences(text)) known.add(norm);
 
   const found = [];
 
   for (const [file, text] of head)
-    for (const { raw, norm } of sentences(text)) {
+    for (const { raw, norm } of styleSentences(text)) {
       if (known.has(norm)) continue;
 
       known.add(norm);
 
-      for (const part of leadIns(raw))
-        for (const problem of problems(part))
-          found.push({ file, raw: part, problem });
+      for (const problem of problems(raw)) found.push({ file, raw, problem });
     }
 
   return found;
@@ -191,11 +203,39 @@ function selfTest() {
       'a word that holds an unapproved word passes',
       'The viaduct holds the old cable.',
       false
-    ]
+    ],
+    [
+      'a contraction with a typographic apostrophe fails',
+      'The check don\u2019t run.',
+      true
+    ],
+    ['a contraction with would fails', "We'd run the check on a fork.", true]
   ];
 
   for (const [name, raw, bad] of cases)
     if (problems(raw).length > 0 !== bad) fail(name);
+
+  const docCases = [
+    ['a short sentence with a contraction fails', "Don't edit it.", 1],
+    ['a short sentence with an unapproved word fails', 'Connect via SSH.', 1],
+    [
+      'an abbreviation after a short clause does not end the sentence',
+      'Tools, e.g. ESLint and Prettier run on each commit.',
+      1
+    ],
+    [
+      'a long sentence with an abbreviation counts all its words',
+      `The tools, e.g. the ${filler(26)}.`,
+      2
+    ]
+  ];
+
+  for (const [name, text, count] of docCases)
+    if (
+      findProblems({ base: new Map(), head: new Map([['c.md', text]]) })
+        .length !== count
+    )
+      fail(name);
 
   const base = new Map([['a.md', 'The server sends it via the queue.\n']]);
   const head = new Map([

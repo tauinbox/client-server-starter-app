@@ -49,7 +49,7 @@ export function isPublicDoc(path, text) {
   return !text.split(/\r?\n/, HEAD_LINES).some((l) => l.includes(GENERATED));
 }
 
-const normalize = (text) =>
+export const normalize = (text) =>
   text
     .toLowerCase()
     .replaceAll(/[^\p{L}\p{N}]+/gu, ' ')
@@ -58,7 +58,7 @@ const normalize = (text) =>
 const wordCount = (norm) => (norm === '' ? 0 : norm.split(' ').length);
 
 /** The prose blocks of a doc: paragraphs, list items, headings, table cells. */
-function proseUnits(text) {
+export function proseUnits(text) {
   const units = [];
   let current = [];
   let fence = null;
