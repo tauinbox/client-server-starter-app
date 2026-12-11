@@ -1,5 +1,10 @@
 [
   {
+    "sentence": "Then `actions/configure-pages`, `actions/upload-pages-artifact` of `docs/.vitepress/dist` and `actions/deploy-pages` in the environment `github-pages`.",
+    "kept": "the `deploy` job (`needs: build`) runs `actions/deploy-pages` in the environment `github-pages`",
+    "file": "docs/design/architecture.md"
+  },
+  {
     "sentence": "Paddle needs `providerPriceId`, and the seeder does not write it (refer to the Paddle price ids note under Billing)",
     "kept": "Paddle needs `providerPriceId`, and the seeder does not write it (refer to \"Paddle needs catalog price ids\" in [Server modules](./modules.md#billing))",
     "file": "docs/server/database.md"
