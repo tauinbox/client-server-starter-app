@@ -1,5 +1,10 @@
 [
   {
+    "sentence": "- theme: brand       text: Architecture       link: /architecture/       target: _self",
+    "kept": "text: Architecture link: /architecture/ target: _self",
+    "file": "docs/index.md"
+  },
+  {
     "sentence": "**No external dependencies in CI:** Server tests use fully mocked dependencies.",
     "kept": "The unit tests use mocked dependencies, and they need no `.env` file and no database.",
     "file": "docs/design/architecture.md"
