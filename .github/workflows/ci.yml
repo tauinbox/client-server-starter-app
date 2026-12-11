@@ -70,6 +70,10 @@ jobs:
       # PENDING_ROUTES instead of giving it a scenario.
       - run: git fetch --no-tags --depth=1 origin master
       - run: npm run check:scenarios -- --base origin/master
+      # Each sentence of the public docs of the base is in a public doc of
+      # this tree, or a ledger entry names the text that keeps the fact.
+      - run: node ../scripts/check-doc-preservation.mjs --self-test
+      - run: npm run check:doc-preservation -- --base origin/master
       # An added or changed accepted risk needs the accepted-risk label on its
       # pull request; the check reads the labels at run time, so a re-run after
       # the label is set passes.
