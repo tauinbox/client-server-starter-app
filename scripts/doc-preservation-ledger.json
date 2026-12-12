@@ -248,5 +248,10 @@
     "sentence": "Thus one IP cannot collect enough failed attempts to trip the account-lockout protection (SEC-6).",
     "kept": "Thus one IP cannot collect enough failed attempts to trip the account-lockout protection.",
     "file": "docs/server/rate-limiting.md"
+  },
+  {
+    "sentence": "A page of `docs/design/` names no backlog ID, no private tooling path and no lookup tool.",
+    "kept": "A page of `docs/` names no backlog ID, no private tooling path and no lookup tool.",
+    "file": "CONTRIBUTING.md"
   }
 ]
