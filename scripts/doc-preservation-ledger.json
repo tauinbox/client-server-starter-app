@@ -253,5 +253,15 @@
     "sentence": "A page of `docs/design/` names no backlog ID, no private tooling path and no lookup tool.",
     "kept": "A page of `docs/` names no backlog ID, no private tooling path and no lookup tool.",
     "file": "CONTRIBUTING.md"
+  },
+  {
+    "sentence": "These diagrams show the plan of sections 12.6 and 12.8.",
+    "kept": "These diagrams show the plan of section 12.6 and section 12.8.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "- **Resolution** (`resolveProvider`, which supersedes the order of sections 4 and 18.4):   `effective = providerOverride ??",
+    "kept": "which supersedes the order of section 4 and of item 4 of section 18",
+    "file": "docs/design/billing-design.md"
   }
 ]

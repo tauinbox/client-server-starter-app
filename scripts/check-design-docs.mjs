@@ -7,7 +7,7 @@
  * review check, because no pattern tells it from the reason of a design decision.
  *
  * `--self-test` runs the check on planted lines and fails if it stays silent.
- * Exit code 1 if a design doc holds a private note.
+ * Exit code 1 if a doc of `docs/` holds a private note.
  */
 
 import { execFileSync } from 'node:child_process';
@@ -76,7 +76,8 @@ function selfTest() {
     ['a multi-region rule passes', 'See [MR-25](#mr-25) and MR-D2.', 0],
     ['a standard ID passes', 'SHA-256, AES-256, CVE-2026 and ISO-8601.', 0],
     ['an ID in a code span passes', 'Run `grep -A1 x` once.', 0],
-    ['a word that contains an ID prefix passes', 'The BKLX key.', 0]
+    ['a word that contains an ID prefix passes', 'The xBKL-1 key.', 0],
+    ['a task-like ID with a longer prefix fails', 'The BKLX-1 key.', 1]
   ];
   const failed = cases.filter(
     ([, text, want]) => privateNoteLines(text).length !== want

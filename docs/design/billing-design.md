@@ -639,7 +639,7 @@ provider-managed row keeps the anchor NULL and takes each boundary from the snap
   the invoice insert uses `orIgnore` on `provider_event_id` and the subscription write is an upsert.
   Thus a second process applies the effect exactly one time. The key is only as strong as its
   source: a provider with no signature builds `provider_event_id` from the object that it read again,
-  not from the notification body ([section 16](#section-16).B).
+  not from the notification body ([section 16.B](#section-16-b)).
 - **Asynchronous work.** The receiver verifies and persists quickly. Then it puts the processing on
   BullMQ. Thus the acknowledgement stays inside the timeout of the provider. The core persists the
   verified event on the ledger row, thus it can replay the event without the provider.
@@ -1062,6 +1062,8 @@ The Paddle SDK was at version 3.8.0 when a person wrote this section. It moved t
 the advisory of its transitive `uuid@8.3.2` as a documented dismissal and does not patch it. Refer to
 the changelog entry of 2026-08-24.
 
+<a id="section-16-a"></a>
+
 ### 16.A Paddle (verified against the `@paddle/paddle-node-sdk` sources)
 
 - **Webhook verification.** Use `paddle.webhooks.unmarshal(rawBody, secretKey, signature)`. The
@@ -1095,6 +1097,8 @@ the changelog entry of 2026-08-24.
   Thus the Paddle path and the YooKassa path are symmetric: we aggregate, and we charge.
   *Superseded 2026-11-13: pay as you go is a prepaid credit pack, a one-time Paddle transaction
   ([section 22.1](#section-22-1)), and the usage charge was deleted.*
+
+<a id="section-16-b"></a>
 
 ### 16.B YooKassa (verified at yookassa.ru/developers, SDK `@a2seven/yoo-checkout`)
 
@@ -1149,6 +1153,8 @@ the changelog entry of 2026-08-24.
   has the id reads the payment directly, through `getOffSessionCharge`. Thus the scan remains for one
   case only: an attempt that threw an error whose payment also produced no webhook.
 
+<a id="section-16-c"></a>
+
 ### 16.C Internal anchors (verified against the code)
 
 - **CASL.** A new subject registers automatically from `@RegisterResource`. `CaslAbilityFactory`
@@ -1169,6 +1175,8 @@ the changelog entry of 2026-08-24.
   are `['en','ru']`.
 - **Seeder.** A seeder extends `Seeder` from `@jorgebodega/typeorm-seeding`. It uses `repo.create()`
   and `repo.save()`. The pattern is in `seeders/feature-flags.seeder.ts`.
+
+<a id="section-16-d"></a>
 
 ### 16.D Adjustments folded back
 
@@ -1249,7 +1257,7 @@ the plan or of the mode, the core does two steps:
    receipt**.
 
 Thus a switch makes two fiscal documents. The core computes the remainder in whole days. The Paddle
-path stays delegated, with `update` and `previewUpdate` of [section 16](#section-16).A. v1 has no balance that
+path stays delegated, with `update` and `previewUpdate` of [section 16.A](#section-16-a). v1 has no balance that
 carries a credit forward.
 
 **The refund is capped, and the preview shows the capped value (2026-09-30).** The refund leg comes
@@ -1555,7 +1563,7 @@ additive and consistent, and not a reversal.
 
 - **Model.** `Customer.provider_override` is a nullable `BillingProviderId`. A `null` value means
   automatic.
-- **Resolution** (`resolveProvider`, which supersedes the order of sections 4 and 18.4):
+- **Resolution** (`resolveProvider`, which supersedes the order of [section 4](#section-4) and of item 4 of [section 18](#section-18)):
   `effective = providerOverride ?? geoDefault(country)`. `effectiveProviderId` in
   `shared/src/utils/billing-rules.ts` is the one owner of this rule. `resolveProvider`, the region view and the product catalog
   call it directly, and the mock calls the same function. `geoDefault` gives `yookassa` for RU and

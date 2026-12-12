@@ -25,13 +25,21 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const RULE_DOC = 'docs/design/architecture.md';
-const HEADING = /^#{2,6} (\d+(?:\.\d+)*[a-z]?)\.?\s/;
+// A section number: 12.8, 12.6a or 16.B.
+const NUMBER = String.raw`\d+(?:\.\d+)*(?:[a-z]|\.[A-Z](?!\w))?`;
+const HEADING = new RegExp(String.raw`^#{2,6} (${NUMBER})\.?\s`);
 const ANCHOR_LINE = /^<a id="((?:section|mr)-[^"]+)"><\/a>$/;
 const RULE_ROW = /^\| (?:<a id="[^"]*"><\/a>)?(MR-D?\d+) \| /;
 const FENCE = /^\s*(`{3,}|~{3,})/;
 const RULE_REF = /(?<![\w.-])MR-D?\d+(?![\w-])/g;
-const SECTION_REF =
-  /(?:§ ?|(?<![\w-])[Ss]ection\s+)(\d+(?:\.\d+)*[a-z]?)(?![\w-])/g;
+const SECTION_REF = new RegExp(
+  String.raw`(?:§ ?|(?<![\w-])[Ss]ection\s+)(${NUMBER})(?![\w-])`,
+  'g'
+);
+// The plural form names a second number with no link: write each number with "section".
+const PLURAL_REF = /(?<![\w-])[Ss]ections\s+\d/g;
+// A number that goes on after its link ("[section 16](#section-16).B").
+const NUMBER_AFTER_LINK = /^\.[A-Z](?!\w)/;
 const RFC_BEFORE = /\bRFC\s+\d+,?\s*$/;
 const CODE_DOC_BEFORE = /`[^`\n]*?([\w-]+)\.md`[\s,]*$/;
 const NAME_BEFORE = /(?<![\w/-])([\w-]+?)(?:\.md)?[\s,]*$/;
@@ -317,6 +325,11 @@ function linkDoc({ path, text, docs }) {
 
     if (refs.length === 0 && !ours) continue;
 
+    if (ours && NUMBER_AFTER_LINK.test(text.slice(link.index + whole.length)))
+      errors.push(
+        `${path}:${at}: the section number goes on after the link "${label}"; put all of it in the link`
+      );
+
     if (!docs.has(doc)) {
       if (ours)
         errors.push(`${path}:${at}: ${href} names a file outside the docs`);
@@ -347,6 +360,11 @@ function linkDoc({ path, text, docs }) {
       });
     }
   }
+
+  for (const plural of scan.matchAll(PLURAL_REF))
+    errors.push(
+      `${path}:${lineOf(text, plural.index)}: "${plural[0]}" names numbers with no link; write "section N and section M"`
+    );
 
   const matches = [...scan.matchAll(SECTION_REF), ...scan.matchAll(RULE_REF)];
 
@@ -520,7 +538,21 @@ function selfTest() {
       ),
       2
     ],
-    ['an RFC section passes', doc('RFC 6238 section 5.2 holds.'), 0]
+    ['an RFC section passes', doc('RFC 6238 section 5.2 holds.'), 0],
+    ['a lettered heading with no anchor fails', doc('### 2.A Sub'), 1],
+    [
+      'a repeated lettered number fails',
+      doc(
+        '<a id="section-2-a"></a>\n\n### 2.A Sub\n\n<a id="section-2-a"></a>\n\n### 2.A Again'
+      ),
+      1
+    ],
+    ['a plural reference fails', doc('See sections 2 and 3.'), 1],
+    [
+      'a number that goes on after its link fails',
+      doc('See [section 2](#section-2).B now.'),
+      1
+    ]
   ];
   const failed = cases.filter(
     ([, files, want]) => checkDocs(files).errors.length !== want
@@ -550,6 +582,11 @@ function selfTest() {
       '--fix links a rule',
       doc('See MR-01.'),
       'See [MR-01](./design/architecture.md#mr-01).'
+    ],
+    [
+      '--fix links a lettered section',
+      doc('<a id="section-2-a"></a>\n\n### 2.A Sub\n\nSee section 2.A.'),
+      'See [section 2.A](#section-2-a).'
     ],
     [
       '--fix writes the legend of a block',

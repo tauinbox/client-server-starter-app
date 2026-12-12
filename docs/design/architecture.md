@@ -4778,7 +4778,7 @@ not restate it.
 
 ### 12.9 Target topology (diagrams, 2026-11-20)
 
-These diagrams show the plan of sections 12.6 and 12.8. They are drawn by hand from the
+These diagrams show the plan of [section 12.6](#section-12-6) and [section 12.8](#section-12-8). They are drawn by hand from the
 invariants, and each element names its invariant ID. When a row of 12.8 changes, change the
 diagram in the same edit. The built code is drawn by `npm run graph` ([section 8](#section-8), "Dependency
 graph"); these diagrams show the target that the code does not show yet. The same command refuses
