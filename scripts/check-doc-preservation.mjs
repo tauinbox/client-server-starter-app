@@ -8,10 +8,11 @@
  * The check splits the prose of each doc of the base into sentences of
  * `MIN_WORDS` words or more, outside code blocks and HTML comments, and
  * normalizes case, punctuation and white space. Each sentence of the base must
- * be in a public doc of the working tree, in any block: a move to another doc
- * passes, and so do a reflowed paragraph and a diagram that gets back its lost
- * fence. A line that shows a lost fence fails (`fenceProblems`), so prose
- * cannot hide in a code block.
+ * be in the prose of a public doc of the working tree: a move to another doc
+ * passes, and so does a reflowed paragraph. A line that shows a lost fence
+ * fails (`fenceProblems`). Only for a base doc that has such a line, a
+ * sentence in a code block of the tree counts too, so a diagram that gets back
+ * its fence keeps the lines that the base read as prose.
  *
  * A sentence that a change rewrites needs an entry in `LEDGER_FILE`:
  *
@@ -63,8 +64,8 @@ const withoutComments = (text) => text.replaceAll(/<!--[\s\S]*?-->/g, '');
 
 /**
  * The normalized text of a doc in every block, code included, padded so a
- * match ends at a word. A sentence that moves between prose and a code block
- * (a diagram that gets back its lost fence) stays in the doc.
+ * match ends at a word. The checks read it only for a base doc with a lost
+ * fence (`fenceProblems`), whose code and prose the base read inverted.
  */
 export const wholeText = (text) => ` ${normalize(withoutComments(text))} `;
 
@@ -160,7 +161,8 @@ function proseIndex(docs) {
 
   return {
     has: (norm) =>
-      known.has(norm) || whole.some((t) => t.includes(` ${norm} `)),
+      known.has(norm) || full.values().some((t) => t.includes(` ${norm} `)),
+    wholeHas: (norm) => whole.some((t) => t.includes(` ${norm} `)),
     fileHas: (file, norm) => full.get(file)?.includes(` ${norm} `) ?? false
   };
 }
@@ -200,9 +202,12 @@ export function findLosses({ base, head, ledger }) {
 
   for (const [file, text] of base) {
     const seen = new Set();
+    // A base doc with a lost fence read code as prose; its lines may be code now.
+    const broken = fenceProblems(text).length > 0;
+    const kept = (norm) => index.has(norm) || (broken && index.wholeHas(norm));
 
     for (const { raw, norm } of sentences(text)) {
-      if (seen.has(norm) || index.has(norm)) continue;
+      if (seen.has(norm) || kept(norm)) continue;
 
       seen.add(norm);
 
@@ -436,19 +441,42 @@ function selfTest() {
   }
 
   const unfenced =
-    '# T\n\nIntro text of the page.\n\n    LocalStrategy validated the password\n    - refuse an inactive user here\n';
+    '# T\n\nIntro text of the page.\n\n    LocalStrategy validated the user password\n        │\n    - refuse an inactive user here\n';
   const refenced =
     unfenced.replace('\n    Local', '\n```\n    Local') + '```\n';
-  const moved = findLosses({
-    base: new Map([['a.md', unfenced]]),
-    head: new Map([['a.md', refenced]]),
-    ledger: []
-  });
+  const diagram = '# T\n\n```\n┌─┐\n└─┘\n```\n\n';
+  const prose =
+    'The server refuses an expired token here.\n\nThe client shows the login page again.\n';
+  const lostCases = [
+    {
+      name: 'a diagram that gets back its fence keeps its lines',
+      base: unfenced,
+      head: refenced,
+      lost: 0
+    },
+    {
+      name: 'a lost closing fence after the last diagram fails',
+      base: `${diagram}${prose}`,
+      head: `${diagram.replace(/```\n\n$/, '\n')}${prose}`,
+      lost: 2
+    },
+    {
+      name: 'prose wrapped in a new fence fails',
+      base: `${diagram}${prose}`,
+      head: `${diagram}\`\`\`\n${prose}\`\`\`\n`,
+      lost: 2
+    }
+  ];
 
-  if (moved.lost.length !== 0)
-    fail(
-      `"a diagram that gets back its fence keeps its lines": got ${moved.lost.length} lost`
-    );
+  for (const { name, base: b, head: h, lost } of lostCases) {
+    const got = findLosses({
+      base: new Map([['a.md', b]]),
+      head: new Map([['a.md', h]]),
+      ledger: []
+    }).lost.length;
+
+    if (got !== lost) fail(`"${name}": expected ${lost} lost, got ${got}`);
+  }
 
   const doc = (path, text = '# T\n') => isPublicDoc(path, text);
   const generated =
