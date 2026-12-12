@@ -187,8 +187,8 @@ Each manifest entry also declares its access `policy` (`contracts/README.md`, "A
 route. Routes that write the same `<action>:<Subject>` must have the same `access`, unless one
 states an `accessExempt` reason.
 
-Every reader of `contracts/routes/` (`check:routes`, `check:route-policy`, `check:scenarios`, the
-`check-auth-coverage` e2e suite and the mock `contract.spec.ts`) uses the one loader
+Every reader of `contracts/routes/` (`check:routes`, `check:route-policy`, `check:scenarios`,
+`docs:api`, the `check-auth-coverage` e2e suite and the mock `contract.spec.ts`) uses the one loader
 `shared/src/utils/route-contracts.ts`. It validates each entry against one schema before it
 returns: an unknown key, a wrong type, a duplicate route, or a `writes` permission that no `access`
 checks stops every reader with the same message. Before this loader, an `expectedStatus` written as

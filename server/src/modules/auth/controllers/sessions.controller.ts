@@ -58,7 +58,11 @@ export class SessionsController {
 
   @Get()
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'List the signed-in devices of the current user' })
+  @ApiOperation({
+    summary: 'List the signed-in devices of the current user',
+    description:
+      'List the signed-in devices of the caller: session id, `current`, the User-Agent sent at sign-in, the IP address of the latest sign-in or refresh with its country code and city (null without a GeoIP database), start time and last refresh'
+  })
   @ApiOkResponse({ type: ActiveSessionResponseDto, isArray: true })
   async list(
     @Request() req: JwtAuthRequest
@@ -88,7 +92,11 @@ export class SessionsController {
   @Delete(':sessionId')
   @HttpCode(HttpStatus.OK)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'End one other session of the current user' })
+  @ApiOperation({
+    summary: 'End one other session of the current user',
+    description:
+      'End one other device. An unknown id and an id of another account both answer 404; the own session answers 403'
+  })
   @ApiParam({ name: 'sessionId', format: 'uuid' })
   @ApiOkResponse({ description: 'The session has ended' })
   @ApiNotFoundResponse({ description: 'No such session for this user' })
@@ -129,7 +137,8 @@ export class SessionsController {
   @HttpCode(HttpStatus.OK)
   @ApiBearerAuth()
   @ApiOperation({
-    summary: 'End every session of the current user except this one'
+    summary: 'End every session of the current user except this one',
+    description: 'End every device of the account except the caller'
   })
   @ApiOkResponse({ description: 'Every other session has ended' })
   async revokeOthers(

@@ -36,7 +36,7 @@ export class HealthController {
   ) {}
 
   @Get('live')
-  @ApiOperation({ summary: 'Liveness — process is running' })
+  @ApiOperation({ summary: 'Liveness: the process runs' })
   @ApiOkResponse({ description: 'Process is running' })
   live() {
     return { status: 'ok' };
@@ -44,7 +44,7 @@ export class HealthController {
 
   @Get('ready')
   @HealthCheck()
-  @ApiOperation({ summary: 'Readiness — service can handle traffic' })
+  @ApiOperation({ summary: 'Readiness: the service can accept traffic' })
   @ApiOkResponse({ description: 'Service is ready' })
   @ApiServiceUnavailableResponse({ description: 'Service is not ready' })
   ready() {

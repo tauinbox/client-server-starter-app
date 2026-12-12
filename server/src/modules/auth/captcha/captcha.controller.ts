@@ -15,7 +15,9 @@ export class CaptchaController {
   @Public()
   @Get()
   @ApiOperation({
-    summary: 'Get public captcha configuration (site key, enabled flag)'
+    summary: 'Get public captcha configuration (site key, enabled flag)',
+    description:
+      'The public CAPTCHA configuration: the provider, the site key and the enabled flag'
   })
   @ApiOkResponse({ description: 'Captcha public configuration' })
   getConfig(): CaptchaConfigResponse {

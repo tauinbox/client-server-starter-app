@@ -93,7 +93,10 @@ export class UsersController {
   @Post()
   @Authorize(['create', 'User'])
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Create a new user (admin only)' })
+  @ApiOperation({
+    summary: 'Create a new user (admin only)',
+    description: 'Create a user'
+  })
   @ApiBody({ type: CreateUserDto })
   @ApiCreatedResponse({
     description: 'The user has been successfully created.',
@@ -137,7 +140,9 @@ export class UsersController {
   @Authorize(['search', 'User'])
   @ApiBearerAuth()
   @ApiOperation({
-    summary: 'Get cursor-paginated list of users (admin only)'
+    summary: 'Get cursor-paginated list of users (admin only)',
+    description:
+      'List the users with cursor (keyset) pagination. `includeDeleted=true` adds the soft-deleted rows'
   })
   @ApiOkResponse({
     description: 'Cursor-paginated list of users'
@@ -155,7 +160,9 @@ export class UsersController {
   @Authorize(['search', 'User'])
   @ApiBearerAuth()
   @ApiOperation({
-    summary: 'Search users with cursor pagination (admin only)'
+    summary: 'Search users with cursor pagination (admin only)',
+    description:
+      'Search the users with cursor pagination. The filters are `q` (a substring across the id, email and name), `email`, `name`, `role` (an exact role name), `ids` (a comma-separated list of at most 100 user ids), `isActive`, `isEmailVerified`, `mfaEnabled`, `hasPassword` and `isLocked` (`lockedUntil` later than now). `includeDeleted=true` adds the soft-deleted rows. A string filter has a cap of 255 characters. The boolean filters accept `true` or `false` only, and each other value is a 400'
   })
   @ApiOkResponse({
     description: 'Cursor-paginated list of filtered users'
@@ -172,7 +179,10 @@ export class UsersController {
   @Get(':id')
   @Authorize(['read', 'User'])
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Get a user by ID (admin only)' })
+  @ApiOperation({
+    summary: 'Get a user by ID (admin only)',
+    description: 'Get a user by ID'
+  })
   @ApiParam({ name: 'id', description: 'The user ID' })
   @ApiOkResponse({
     description: 'The user has been found',
@@ -194,7 +204,9 @@ export class UsersController {
   @ApiBearerAuth()
   @ApiOperation({
     summary:
-      'Get effective permissions for a user: roles, resolved DB permissions and compiled CASL rules (admin only)'
+      'Get effective permissions for a user: roles, resolved DB permissions and compiled CASL rules (admin only)',
+    description:
+      'Get the effective permissions of a user: the roles, the resolved permissions and the packed CASL rules'
   })
   @ApiParam({ name: 'id', description: 'The user ID' })
   @ApiOkResponse({ description: 'Effective permissions for the user' })
@@ -230,7 +242,11 @@ export class UsersController {
   @Patch(':id')
   @Authorize(['update', 'User'])
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Update a user (admin only)' })
+  @ApiOperation({
+    summary: 'Update a user (admin only)',
+    description:
+      "Update a user: the email, the name, the password, `isActive` to deactivate or reactivate, and `unlockAccount`. `isActive` and `unlockAccount` on the caller's own record answer 403 `errors.users.moderationSelf`, before the step-up. `password` and a changed `email` on the caller's own record answer 403 `errors.users.credentialSelf`, before the step-up; the profile flows change them. A password change, a real email move and a deactivation each revoke each session of the target. A real email move also writes a second audit row, `USER_EMAIL_CHANGE_COMPLETE` with `details: { oldEmail, newEmail, source: 'admin' }`, because the `USER_UPDATE` row records field names only. The server mails the previous address that the account moved, with the new address masked, because this path recovers an account whose old address an attacker can hold. A password change also clears `passwordResetToken`, `passwordResetExpiresAt` and the `pendingEmail` trio on the target, and a real email move or a deactivation clears the same five fields. A password change or an email change also removes every linked sign-in provider of the target, with one `OAUTH_UNLINK` audit row each (`source: 'admin'`). A password change or a change to a different email of another account needs a step-up of the CALLER in the same body: `currentPassword`, or `code` from the authenticator of the caller, and an email change mails the old address with the new one masked"
+  })
   @ApiParam({ name: 'id', description: 'The user ID' })
   @ApiBody({ type: UpdateUserDto })
   @ApiOkResponse({
@@ -420,7 +436,9 @@ export class UsersController {
   @Authorize(['update', 'User'])
   @ApiBearerAuth()
   @ApiOperation({
-    summary: 'Reset the two-factor enrolment of another user (admin only)'
+    summary: 'Reset the two-factor enrolment of another user (admin only)',
+    description:
+      "Reset the two-factor enrolment of another user who lost the authenticator and the recovery codes. Needs a step-up of the CALLER (`currentPassword` or `code`). Refused for the caller's own account and for an account with no factor. Ends every session of the target, audits `MFA_RESET_BY_ADMIN` and mails the owner"
   })
   @ApiParam({ name: 'id', description: 'The user ID' })
   @ApiOkResponse({
@@ -496,7 +514,9 @@ export class UsersController {
   @Authorize(['update', 'User'])
   @ApiBearerAuth()
   @ApiOperation({
-    summary: 'End every session of another user (admin only)'
+    summary: 'End every session of another user (admin only)',
+    description:
+      "End every session of another user on every device. No step-up and no body. Refused for the caller's own account, who uses `DELETE /auth/sessions`. Audits `SESSION_REVOKE` with `details: { scope: 'all', source: 'admin' }`"
   })
   @ApiParam({ name: 'id', description: 'The user ID' })
   @ApiOkResponse({ description: 'Every session of the user has ended' })
@@ -581,7 +601,11 @@ export class UsersController {
   @Delete(':id')
   @Authorize(['delete', 'User'])
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Soft-delete a user (admin only)' })
+  @ApiOperation({
+    summary: 'Soft-delete a user (admin only)',
+    description:
+      'Soft-delete a user. It sets `deleted_at` and revokes each active session'
+  })
   @ApiParam({ name: 'id', description: 'The user ID' })
   @ApiOkResponse({ description: 'The user has been successfully deleted' })
   @ApiNotFoundResponse({ description: 'User not found' })
@@ -620,7 +644,11 @@ export class UsersController {
   @HttpCode(HttpStatus.OK)
   @Authorize(['delete', 'User'])
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Restore a soft-deleted user (admin only)' })
+  @ApiOperation({
+    summary: 'Restore a soft-deleted user (admin only)',
+    description:
+      'Restore a soft-deleted user. Clears `deleted_at` and does not change `isActive`'
+  })
   @ApiParam({ name: 'id', description: 'The user ID' })
   @ApiOkResponse({
     description: 'The user has been successfully restored',

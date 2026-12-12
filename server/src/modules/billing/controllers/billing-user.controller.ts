@@ -75,7 +75,7 @@ export class BillingUserController {
   @Get('entitlements')
   @ApiOperation({
     summary:
-      "The access the caller's billing state grants: plan in force, capabilities (plan unioned with active one-time grants) and numeric limits."
+      'The plan in force, the capabilities and the numeric limits of the caller. The capabilities include each active one-time grant.'
   })
   @ApiOkResponse({ type: EntitlementsResponseDto })
   getEntitlements(@Req() req: JwtAuthRequest): Promise<EntitlementsResponse> {
@@ -202,7 +202,7 @@ export class BillingUserController {
   @HttpCode(200)
   @ApiOperation({
     summary:
-      'Switch the current subscription to another plan (tier and/or billing mode), instantly with proration.'
+      'Switch the current subscription to another plan (another tier, another billing mode, or both) at once, with proration.'
   })
   @ApiOkResponse({ type: SubscriptionResponseDto })
   changePlan(
@@ -241,7 +241,7 @@ export class BillingUserController {
   @Get('region')
   @ApiOperation({
     summary:
-      'Current billing region (override + detected geo default + effective provider).'
+      'The billing region of the caller: the override, the provider of the detected location and the provider in force.'
   })
   @ApiOkResponse({ type: BillingRegionResponseDto })
   getRegion(@Req() req: JwtAuthRequest) {
@@ -250,7 +250,8 @@ export class BillingUserController {
 
   @Put('region')
   @ApiOperation({
-    summary: 'Set the billing region for the next checkout (auto/ru/world).'
+    summary:
+      'Set the billing region for the next checkout: `auto`, `ru` or `world`.'
   })
   @ApiOkResponse({ type: BillingRegionResponseDto })
   setRegion(@Req() req: JwtAuthRequest, @Body() body: RegionRequestDto) {
@@ -261,7 +262,7 @@ export class BillingUserController {
   @RequireEntitlement('reports')
   @ApiOperation({
     summary:
-      'Worked example of entitlement enforcement: requires the "reports" capability (403 otherwise).'
+      'An example of an entitlement check: it requires the `reports` capability, and answers 403 without it.'
   })
   getPremiumContent() {
     return { available: true };

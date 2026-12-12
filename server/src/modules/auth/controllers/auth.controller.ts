@@ -116,7 +116,11 @@ export class AuthController {
   @Throttle({ default: { ttl: 3600000, limit: 5 } })
   @UseGuards(CaptchaRequiredGuard)
   @Post('register')
-  @ApiOperation({ summary: 'Register a new user' })
+  @ApiOperation({
+    summary: 'Register a new user',
+    description:
+      'Register a user and send a verification email. A taken address answers 409 and writes a `USER_REGISTER_CONFLICT` audit row. The existence of an account is intentionally discoverable here, thus the mitigation is detection. Refer to the "Account enumeration" row in the security section of the project spec'
+  })
   @ApiBody({ type: RegisterDto })
   @ApiCreatedResponse({
     description: 'User has been successfully registered'
@@ -134,7 +138,11 @@ export class AuthController {
   @UseGuards(LocalAuthGuard)
   @Post('login')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Log in with email and password' })
+  @ApiOperation({
+    summary: 'Log in with email and password',
+    description:
+      'Log in. Sets the `refresh_token` HttpOnly cookie and returns an access token'
+  })
   @ApiBody({ type: LoginDto })
   @ApiOkResponse({
     description: 'User has been successfully logged in',
@@ -166,7 +174,11 @@ export class AuthController {
   @Throttle({ default: { ttl: 60000, limit: 5 } })
   @Post('refresh-token')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Refresh access token using a refresh cookie' })
+  @ApiOperation({
+    summary: 'Refresh access token using a refresh cookie',
+    description:
+      'Refresh the access token. Reads the `refresh_token` cookie and rotates it'
+  })
   @ApiOkResponse({
     description: 'Tokens have been refreshed',
     type: AuthResponseDto
@@ -199,7 +211,11 @@ export class AuthController {
   @Post('logout')
   @HttpCode(HttpStatus.OK)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Logout and invalidate refresh tokens' })
+  @ApiOperation({
+    summary: 'Logout and invalidate refresh tokens',
+    description:
+      'Log out this device. It ends the session the `refresh_token` cookie belongs to, leaves the other devices signed in, and cancels a started OAuth link. It answers `Clear-Site-Data`'
+  })
   @ApiOkResponse({ description: 'Successfully logged out' })
   async logout(
     @Request() req: JwtAuthRequest,
@@ -232,7 +248,10 @@ export class AuthController {
 
   @Get('profile')
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Get the current user profile' })
+  @ApiOperation({
+    summary: 'Get the current user profile',
+    description: 'Get the profile of the current user'
+  })
   @ApiOkResponse({
     description: 'Current user profile',
     type: UserResponseDto
@@ -253,7 +272,11 @@ export class AuthController {
   @CountFailuresOnlyWhenBody('password')
   @Patch('profile')
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Update the current user profile' })
+  @ApiOperation({
+    summary: 'Update the current user profile',
+    description:
+      'Update your own profile: the name and the password. A password change needs a fresh proof of identity with whatever factor the account holds: `currentPassword` for an account that has one (a code does not replace it, as ASVS 6.2.3 asks), a `code` for an account with OAuth only that carries an authenticator, and a `reauth_proof` cookie minted for `password_set` for an account with OAuth only and no authenticator. The change also clears `passwordResetToken`, `passwordResetExpiresAt` and the `pendingEmail` trio, thus a reset link or a confirmation link mailed before it is dead. With `removeLinkedProviders: true` (the page sends it checked), a password that replaces an existing one also removes every linked sign-in provider; the password-changed mail names the providers that still sign in'
+  })
   @ApiBody({ type: UpdateProfileDto })
   @ApiOkResponse({
     description: 'Profile has been successfully updated',
@@ -368,7 +391,9 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @ApiBearerAuth()
   @ApiOperation({
-    summary: 'Declare the country of residence of an account that has none'
+    summary: 'Declare the country of residence of an account that has none',
+    description:
+      'Declare the country of residence of an account that has none (`residenceCountry: null` in the user). No grant is needed, so every account can answer. The region is checked first, as at registration (409 `residenceOtherRegion` or `residenceRegionNotServed`, nothing written); then the column is written only while it is empty: an account that has a country, or the second of two concurrent declarations, gets 409 `residenceAlreadyDeclared`. A first declaration grants nothing, so it needs no step-up. The client asks such an account on `/residence` before any other signed-in page; an account that can open the admin panel (staff) is not asked'
   })
   @ApiBody({ type: ResidenceDeclarationDto })
   @ApiOkResponse({
@@ -397,7 +422,11 @@ export class AuthController {
   @StepUpRoute(ChangeResidenceDto)
   @Patch('profile/residence')
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Change the declared country of residence' })
+  @ApiOperation({
+    summary: 'Change the declared country of residence',
+    description:
+      'Change the declared country. Needs `update:Profile` and a step-up with the operation `residence_change` (the current password, a code from the authenticator, or a provider proof). The region is checked before the step-up, so a refused country spends no factor. The write is keyed on the country the step-up read: a concurrent change gets 409 `residenceConflict`. The same country changes nothing. A change writes a `USER_UPDATE` audit row and mails a notice with both countries to the owner. The profile page offers it on the "Country of residence" card'
+  })
   @ApiOkResponse({
     description: 'The country is changed, or was already that country',
     type: UserResponseDto
@@ -436,7 +465,11 @@ export class AuthController {
   @Post('profile/email/initiate')
   @HttpCode(HttpStatus.OK)
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Initiate a self-service email change' })
+  @ApiOperation({
+    summary: 'Initiate a self-service email change',
+    description:
+      'Step 1 of the self-service email change, with a limit of 3 calls each hour. It needs `update:Profile`, as `PATCH /profile` does, and skips the two-factor enrolment gate. It requires a fresh proof of identity with whatever factor the account holds: `currentPassword` for an account that has one, a `code` for an account that carries an authenticator, and a `reauth_proof` cookie from a provider round trip for an account that has neither. It stores `pendingEmail` and `pendingEmailToken` with an expiry of 1 h. It sends a confirmation link to the new address, and a masked alert with no link to the old address. The response is enumeration-safe'
+  })
   @ApiBody({ type: InitiateEmailChangeDto })
   @ApiOkResponse({
     description:
@@ -466,7 +499,11 @@ export class AuthController {
   @Throttle({ default: { ttl: 60000, limit: 10 } })
   @Post('profile/email/confirm')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Confirm a self-service email change' })
+  @ApiOperation({
+    summary: 'Confirm a self-service email change',
+    description:
+      'Step 2. It confirms the new address with the token, applies the change atomically, revokes each refresh token, and notifies the old address'
+  })
   @ApiBody({ type: ConfirmEmailChangeDto })
   @ApiOkResponse({ description: 'Email has been updated' })
   confirmEmailChange(
@@ -481,7 +518,10 @@ export class AuthController {
 
   @Get('permissions')
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Get current user permissions' })
+  @ApiOperation({
+    summary: 'Get current user permissions',
+    description: 'Get the resolved permissions of the current user'
+  })
   @ApiOkResponse({ description: 'User permissions' })
   @ApiUnauthorizedResponse({ description: 'Unauthorized' })
   async getPermissions(
@@ -504,7 +544,11 @@ export class AuthController {
   @Throttle({ default: { ttl: 60000, limit: 10 } })
   @Post('verify-email')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Verify email address using token' })
+  @ApiOperation({
+    summary: 'Verify email address using token',
+    description:
+      'Verify an email address with a token. A completed verification writes an `EMAIL_VERIFIED` audit row'
+  })
   @ApiBody({ type: VerifyEmailDto })
   @ApiOkResponse({ description: 'Email verified successfully' })
   verifyEmail(
@@ -522,7 +566,11 @@ export class AuthController {
   @UseGuards(CaptchaRequiredGuard)
   @Post('resend-verification')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Resend email verification link' })
+  @ApiOperation({
+    summary: 'Resend email verification link',
+    description:
+      'Send the verification email again, with a limit of 3 calls each minute. A deactivated account gets no token and no mail, and reads the same enumeration-safe answer. A CAPTCHA token is necessary near the rate limit'
+  })
   @ApiBody({ type: ResendVerificationDto })
   @ApiOkResponse({ description: 'Verification email sent if account exists' })
   resendVerification(
@@ -540,7 +588,11 @@ export class AuthController {
   @UseGuards(CaptchaRequiredGuard)
   @Post('forgot-password')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Request a password reset link' })
+  @ApiOperation({
+    summary: 'Request a password reset link',
+    description:
+      'Request a password reset email, with a limit of 2 calls each 5 minutes. A CAPTCHA token is necessary near the rate limit'
+  })
   @ApiBody({ type: ForgotPasswordDto })
   @ApiOkResponse({ description: 'Password reset email sent if account exists' })
   forgotPassword(
@@ -554,7 +606,11 @@ export class AuthController {
   @Throttle({ default: { ttl: 60000, limit: 10 } })
   @Post('reset-password')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Reset password using token' })
+  @ApiOperation({
+    summary: 'Reset password using token',
+    description:
+      "Reset the password with a token. Ends every session and removes every linked sign-in provider, with one `OAUTH_UNLINK` audit row each (`source: 'password_reset'`)"
+  })
   @ApiBody({ type: ResetPasswordDto })
   @ApiOkResponse({ description: 'Password has been reset successfully' })
   resetPassword(@Body() dto: ResetPasswordDto, @Request() req: ExpressRequest) {

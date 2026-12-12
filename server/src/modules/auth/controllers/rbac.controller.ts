@@ -65,7 +65,11 @@ export class RbacController {
   @Get('resources')
   @Authorize(['read', 'Permission'])
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'List all registered resources' })
+  @ApiOperation({
+    summary: 'List all registered resources',
+    description:
+      'List each resource, ordered by name. The user permissions page reads the display names from it'
+  })
   @ApiOkResponse({ description: 'List of resources' })
   @ApiUnauthorizedResponse({ description: 'Unauthorized' })
   @ApiForbiddenResponse({ description: 'Forbidden' })
@@ -80,7 +84,9 @@ export class RbacController {
   @Authorize(['update', 'Permission'])
   @ApiBearerAuth()
   @ApiOperation({
-    summary: 'Restore an orphaned resource (re-enable its permissions)'
+    summary: 'Restore an orphaned resource (re-enable its permissions)',
+    description:
+      'Restore an orphaned resource. It answers 409 `errors.resources.cannotRestore` when no `@RegisterResource` controller exists'
   })
   @ApiParam({ name: 'id', description: 'The resource ID' })
   @ApiOkResponse({ description: 'Resource restored' })
@@ -107,7 +113,11 @@ export class RbacController {
   @Patch('resources/:id')
   @Authorize(['update', 'Permission'])
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Update resource display name or description' })
+  @ApiOperation({
+    summary: 'Update resource display name or description',
+    description:
+      'Update the display data and the offered actions of a resource. An action that the code does not check answers 422 `errors.resources.actionNotDeclared`'
+  })
   @ApiParam({ name: 'id', description: 'The resource ID' })
   @ApiBody({ type: UpdateResourceDto })
   @ApiOkResponse({ description: 'Resource updated' })

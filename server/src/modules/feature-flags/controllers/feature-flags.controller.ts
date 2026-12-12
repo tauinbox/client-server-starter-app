@@ -33,7 +33,9 @@ export class FeatureFlagsController {
   @ApiBearerAuth()
   @ApiOperation({
     summary:
-      'Evaluate feature flags for the caller. Authenticated → all flags; anonymous → public flags only.'
+      'Evaluate feature flags for the caller. Authenticated → all flags; anonymous → public flags only.',
+    description:
+      "The evaluated flags of the caller. An authenticated caller gets each flag that resolves `true` plus each `public` flag, and the server omits a disabled non-public flag. An anonymous caller gets the flags with `public: true`. It returns `{ flags: Record<string, boolean>, evaluatedAt: string }`. An anonymous call sets the `nxs_anon_id` cookie only when a live public flag has a percentage rule and the caller holds no valid one. A signed-in call sets it only when a live flag has a percentage rule with `bucketBy: 'device'` and the caller holds no valid one"
   })
   @ApiOkResponse({ type: EvaluateFlagsResponseDto })
   async evaluate(

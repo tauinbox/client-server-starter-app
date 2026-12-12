@@ -72,7 +72,11 @@ export class FeatureFlagsAdminController {
   @Get('cursor')
   @Authorize(['search', 'FeatureFlag'])
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Cursor-paginated feature flags for the list page' })
+  @ApiOperation({
+    summary: 'Cursor-paginated feature flags for the list page',
+    description:
+      'List the flags with their rules, cursor paginated. Filters: `q` (key or description), `enabled`, `public`, `environment` (one of `APP_ENVIRONMENTS`; a flag with no environments applies in every one)'
+  })
   @ApiOkResponse({ description: 'Cursor-paginated list of feature flags' })
   @ApiUnauthorizedResponse({ description: 'Unauthorized' })
   findAllCursor(
@@ -86,7 +90,9 @@ export class FeatureFlagsAdminController {
   @Authorize(['search', 'FeatureFlag'])
   @ApiBearerAuth()
   @ApiOperation({
-    summary: 'Custom attribute keys accepted in a rule payload'
+    summary: 'Custom attribute keys accepted in a rule payload',
+    description:
+      'List the `custom` attribute keys that a rule payload can reference. A reference load, not a list'
   })
   @ApiOkResponse({ description: 'Registered custom attribute keys' })
   @ApiUnauthorizedResponse({ description: 'Unauthorized' })
@@ -97,7 +103,10 @@ export class FeatureFlagsAdminController {
   @Get(':id')
   @Authorize(['read', 'FeatureFlag'])
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Get a feature flag by ID' })
+  @ApiOperation({
+    summary: 'Get a feature flag by ID',
+    description: 'Get a flag by ID'
+  })
   @ApiParam({ name: 'id' })
   @ApiOkResponse({ type: FeatureFlagResponseDto })
   @ApiNotFoundResponse({ description: 'Feature flag not found' })
@@ -117,7 +126,11 @@ export class FeatureFlagsAdminController {
   @Post()
   @Authorize(['create', 'FeatureFlag'])
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Create a feature flag' })
+  @ApiOperation({
+    summary: 'Create a feature flag',
+    description:
+      'Create a flag. An optional `rules` array is written in the same transaction. The audit action is `FEATURE_FLAG_CREATE`'
+  })
   @ApiBody({ type: CreateFeatureFlagDto })
   @ApiCreatedResponse({ type: FeatureFlagResponseDto })
   async create(
@@ -140,7 +153,11 @@ export class FeatureFlagsAdminController {
   @Patch(':id')
   @Authorize(['update', 'FeatureFlag'])
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Update a feature flag (optimistic locking)' })
+  @ApiOperation({
+    summary: 'Update a feature flag (optimistic locking)',
+    description:
+      'Update a flag. The key is immutable: a body with `key` gives HTTP 422. An optional `rules` array replaces the full rule set in the same transaction as the flag fields, with one version increase; without `rules` the stored rules stay. It **requires the `If-Match: "<version>"` header** (RFC 9110 grammar: `*`, a list, weak tags; GET, POST and PATCH send the `ETag`). A mismatch gives HTTP 412 with `errorKey: errors.featureFlags.versionConflict` and writes no rule. A missing header gives HTTP 428 with `errors.featureFlags.ifMatchRequired`. A value outside the grammar (for example a bare `1` or `1abc`) gives HTTP 400 `errors.featureFlags.ifMatchInvalid`'
+  })
   @ApiHeader({
     name: 'If-Match',
     required: true,
@@ -173,7 +190,11 @@ export class FeatureFlagsAdminController {
   @Delete(':id')
   @Authorize(['delete', 'FeatureFlag'])
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Delete a feature flag' })
+  @ApiOperation({
+    summary: 'Delete a feature flag',
+    description:
+      'Delete a flag with a cascade. The audit action is `FEATURE_FLAG_DELETE`'
+  })
   @ApiParam({ name: 'id' })
   @ApiNoContentResponse({ description: 'Deleted' })
   @HttpCode(HttpStatus.NO_CONTENT)
@@ -193,7 +214,7 @@ export class FeatureFlagsAdminController {
     summary:
       'Dry-run a feature flag against a synthetic context — non-mutating, no audit log',
     description:
-      'Evaluates the stored flag by default. A request that carries `rules`, `enabled` or `environments` evaluates those unsaved values instead, so an editor can verify a draft before it saves.'
+      'Evaluate the flag against a synthetic context and write nothing. The body can carry an unsaved `rules`, `enabled` and `environments` set, which the server evaluates in place of the stored flag. A supplied rule set goes through the validator of the `rules` field of a save, thus it gets the same 422. The `reason` field is one of `disabled`, `env-mismatch`, `excluded`, `included-by-rule`, `no-rules-default-on` and `not-included`. `excluded` says that an exclude rule matched. `not-included` says that include rules exist and that no rule matched'
   })
   @ApiParam({ name: 'id' })
   @ApiBody({ type: PreviewFlagContextDto })

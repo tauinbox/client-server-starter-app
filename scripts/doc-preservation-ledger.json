@@ -33,5 +33,10 @@
     "sentence": "It does this during the changelog generation, and again in `npm run release:publish`.",
     "kept": "It does this at the changelog generation (`postchangelog`) and again before the release body is published.",
     "file": "CONTRIBUTING.md"
+  },
+  {
+    "sentence": "Every reader of `contracts/routes/` (`check:routes`, `check:route-policy`, `check:scenarios`, the `check-auth-coverage` e2e suite and the mock `contract.spec.ts`) uses the one loader `shared/src/utils/route-contracts.ts`.",
+    "kept": "Every reader of `contracts/routes/` (`check:routes`, `check:route-policy`, `check:scenarios`, `docs:api`, the `check-auth-coverage` e2e suite and the mock `contract.spec.ts`) uses the one loader",
+    "file": "docs/server/authentication.md"
   }
 ]

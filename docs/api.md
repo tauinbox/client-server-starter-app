@@ -4,109 +4,173 @@ The Swagger documentation is at http://localhost:3000/swagger. It is available w
 in the `local` or `development` environment. To enable it in another environment, set
 `SWAGGER_ENABLED=true`.
 
-The base URL of the API is `/api/v1`.
+The base URL of the API is `/api/v1`. Each path in a table is below this base URL. The health
+probes are below `/api` and have no version.
+
+The OpenAPI document of the server writes each table of this page. The text of a row is the
+description of the `@ApiOperation` decorator of its route. A route with no description shows its
+summary. The Auth column comes from the route
+contracts in `contracts/routes/`. To change a row, change the decorator and run `npm run docs:api`
+in `server/`. CI fails when a table and the code are different.
 
 ## Config (`/api/v1/config`)
 
+<!-- openapi:tag=Config API -->
+
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
-| GET | `/region` | None | `{ region, publicRegions }`: `DATA_REGION` of this pool and the public regions of the settings registry (`core/region-registry/`, `RegionConfigController`) |
+| GET | `/config/region` | None | `{ region, publicRegions }`: `DATA_REGION` of this pool and the public regions of the settings registry (`core/region-registry/`, `RegionConfigController`) |
+
+<!-- /openapi -->
 
 ## Auth (`/api/v1/auth`)
 
+<!-- openapi:tag=Auth API -->
+
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
-| POST | `/register` | None | Register a user and send a verification email. A taken address answers 409 and writes a `USER_REGISTER_CONFLICT` audit row. The existence of an account is intentionally discoverable here, thus the mitigation is detection. Refer to the "Account enumeration" row in the security section of the project spec |
-| POST | `/login` | None | Log in. Sets the `refresh_token` HttpOnly cookie and returns an access token |
-| POST | `/refresh-token` | None | Refresh the access token. Reads the `refresh_token` cookie and rotates it |
-| POST | `/logout` | Bearer | Log out this device. It ends the session the `refresh_token` cookie belongs to, leaves the other devices signed in, and cancels a started OAuth link. It answers `Clear-Site-Data` |
-| GET | `/sessions` | Bearer | List the signed-in devices of the caller: session id, `current`, the User-Agent sent at sign-in, the IP address of the latest sign-in or refresh with its country code and city (null without a GeoIP database), start time and last refresh |
-| DELETE | `/sessions/:sessionId` | Bearer + step-up | End one other device. An unknown id and an id of another account both answer 404; the own session answers 403 |
-| DELETE | `/sessions` | Bearer + step-up | End every device of the account except the caller |
-| GET | `/profile` | Bearer | Get the profile of the current user |
-| PATCH | `/profile` | Bearer | Update your own profile: the name and the password. A password change needs a fresh proof of identity with whatever factor the account holds: `currentPassword` for an account that has one (a code does not replace it, as ASVS 6.2.3 asks), a `code` for an account with OAuth only that carries an authenticator, and a `reauth_proof` cookie minted for `password_set` for an account with OAuth only and no authenticator. The change also clears `passwordResetToken`, `passwordResetExpiresAt` and the `pendingEmail` trio, thus a reset link or a confirmation link mailed before it is dead. With `removeLinkedProviders: true` (the page sends it checked), a password that replaces an existing one also removes every linked sign-in provider; the password-changed mail names the providers that still sign in |
-| POST | `/profile/residence` | Bearer | Declare the country of residence of an account that has none (`residenceCountry: null` in the user). No grant is needed, so every account can answer. The region is checked first, as at registration (409 `residenceOtherRegion` or `residenceRegionNotServed`, nothing written); then the column is written only while it is empty: an account that has a country, or the second of two concurrent declarations, gets 409 `residenceAlreadyDeclared`. A first declaration grants nothing, so it needs no step-up. The client asks such an account on `/residence` before any other signed-in page; an account that can open the admin panel (staff) is not asked |
-| PATCH | `/profile/residence` | Bearer | Change the declared country. Needs `update:Profile` and a step-up with the operation `residence_change` (the current password, a code from the authenticator, or a provider proof). The region is checked before the step-up, so a refused country spends no factor. The write is keyed on the country the step-up read: a concurrent change gets 409 `residenceConflict`. The same country changes nothing. A change writes a `USER_UPDATE` audit row and mails a notice with both countries to the owner. The profile page offers it on the "Country of residence" card |
-| POST | `/profile/email/initiate` | Bearer | Step 1 of the self-service email change, with a limit of 3 calls each hour. It needs `update:Profile`, as `PATCH /profile` does, and skips the two-factor enrolment gate. It requires a fresh proof of identity with whatever factor the account holds: `currentPassword` for an account that has one, a `code` for an account that carries an authenticator, and a `reauth_proof` cookie from a provider round trip for an account that has neither. It stores `pendingEmail` and `pendingEmailToken` with an expiry of 1 h. It sends a confirmation link to the new address, and a masked alert with no link to the old address. The response is enumeration-safe |
-| POST | `/profile/email/confirm` | None | Step 2. It confirms the new address with the token, applies the change atomically, revokes each refresh token, and notifies the old address |
-| GET | `/permissions` | Bearer | Get the resolved permissions of the current user |
-| POST | `/verify-email` | None | Verify an email address with a token. A completed verification writes an `EMAIL_VERIFIED` audit row |
-| POST | `/resend-verification` | None | Send the verification email again, with a limit of 3 calls each minute. A deactivated account gets no token and no mail, and reads the same enumeration-safe answer. A CAPTCHA token is necessary near the rate limit |
-| POST | `/forgot-password` | None | Request a password reset email, with a limit of 2 calls each 5 minutes. A CAPTCHA token is necessary near the rate limit |
-| POST | `/reset-password` | None | Reset the password with a token. Ends every session and removes every linked sign-in provider, with one `OAUTH_UNLINK` audit row each (`source: 'password_reset'`) |
-| GET | `/captcha-config` | None | The public CAPTCHA configuration: the provider, the site key and the enabled flag |
+| POST | `/auth/register` | None | Register a user and send a verification email. A taken address answers 409 and writes a `USER_REGISTER_CONFLICT` audit row. The existence of an account is intentionally discoverable here, thus the mitigation is detection. Refer to the "Account enumeration" row in the security section of the project spec |
+| POST | `/auth/login` | None | Log in. Sets the `refresh_token` HttpOnly cookie and returns an access token |
+| POST | `/auth/refresh-token` | None | Refresh the access token. Reads the `refresh_token` cookie and rotates it |
+| POST | `/auth/logout` | Bearer | Log out this device. It ends the session the `refresh_token` cookie belongs to, leaves the other devices signed in, and cancels a started OAuth link. It answers `Clear-Site-Data` |
+| GET | `/auth/profile` | Bearer | Get the profile of the current user |
+| PATCH | `/auth/profile` | `update:Profile` | Update your own profile: the name and the password. A password change needs a fresh proof of identity with whatever factor the account holds: `currentPassword` for an account that has one (a code does not replace it, as ASVS 6.2.3 asks), a `code` for an account with OAuth only that carries an authenticator, and a `reauth_proof` cookie minted for `password_set` for an account with OAuth only and no authenticator. The change also clears `passwordResetToken`, `passwordResetExpiresAt` and the `pendingEmail` trio, thus a reset link or a confirmation link mailed before it is dead. With `removeLinkedProviders: true` (the page sends it checked), a password that replaces an existing one also removes every linked sign-in provider; the password-changed mail names the providers that still sign in |
+| POST | `/auth/profile/residence` | Bearer | Declare the country of residence of an account that has none (`residenceCountry: null` in the user). No grant is needed, so every account can answer. The region is checked first, as at registration (409 `residenceOtherRegion` or `residenceRegionNotServed`, nothing written); then the column is written only while it is empty: an account that has a country, or the second of two concurrent declarations, gets 409 `residenceAlreadyDeclared`. A first declaration grants nothing, so it needs no step-up. The client asks such an account on `/residence` before any other signed-in page; an account that can open the admin panel (staff) is not asked |
+| PATCH | `/auth/profile/residence` | `update:Profile` + step-up | Change the declared country. Needs `update:Profile` and a step-up with the operation `residence_change` (the current password, a code from the authenticator, or a provider proof). The region is checked before the step-up, so a refused country spends no factor. The write is keyed on the country the step-up read: a concurrent change gets 409 `residenceConflict`. The same country changes nothing. A change writes a `USER_UPDATE` audit row and mails a notice with both countries to the owner. The profile page offers it on the "Country of residence" card |
+| POST | `/auth/profile/email/initiate` | `update:Profile` | Step 1 of the self-service email change, with a limit of 3 calls each hour. It needs `update:Profile`, as `PATCH /profile` does, and skips the two-factor enrolment gate. It requires a fresh proof of identity with whatever factor the account holds: `currentPassword` for an account that has one, a `code` for an account that carries an authenticator, and a `reauth_proof` cookie from a provider round trip for an account that has neither. It stores `pendingEmail` and `pendingEmailToken` with an expiry of 1 h. It sends a confirmation link to the new address, and a masked alert with no link to the old address. The response is enumeration-safe |
+| POST | `/auth/profile/email/confirm` | None | Step 2. It confirms the new address with the token, applies the change atomically, revokes each refresh token, and notifies the old address |
+| GET | `/auth/permissions` | Bearer | Get the resolved permissions of the current user |
+| POST | `/auth/verify-email` | None | Verify an email address with a token. A completed verification writes an `EMAIL_VERIFIED` audit row |
+| POST | `/auth/resend-verification` | None | Send the verification email again, with a limit of 3 calls each minute. A deactivated account gets no token and no mail, and reads the same enumeration-safe answer. A CAPTCHA token is necessary near the rate limit |
+| POST | `/auth/forgot-password` | None | Request a password reset email, with a limit of 2 calls each 5 minutes. A CAPTCHA token is necessary near the rate limit |
+| POST | `/auth/reset-password` | None | Reset the password with a token. Ends every session and removes every linked sign-in provider, with one `OAUTH_UNLINK` audit row each (`source: 'password_reset'`) |
+| POST | `/auth/mfa/setup` | Bearer + step-up | Start a two-factor enrolment |
+| POST | `/auth/mfa/enable` | Bearer | Confirm the authenticator and turn two-factor on |
+| POST | `/auth/mfa/disable` | Bearer + step-up | Turn two-factor off |
+| POST | `/auth/mfa/recovery-codes` | Bearer + step-up | Replace the recovery codes with a fresh set |
+| POST | `/auth/mfa/verify` | None | Finish a sign-in with an authenticator code |
+| POST | `/auth/mfa/recovery` | None | Finish a sign-in with a recovery code |
+| GET | `/auth/sessions` | Bearer | List the signed-in devices of the caller: session id, `current`, the User-Agent sent at sign-in, the IP address of the latest sign-in or refresh with its country code and city (null without a GeoIP database), start time and last refresh |
+| DELETE | `/auth/sessions` | Bearer + step-up | End every device of the account except the caller |
+| DELETE | `/auth/sessions/:sessionId` | Bearer + step-up | End one other device. An unknown id and an id of another account both answer 404; the own session answers 403 |
+| GET | `/auth/captcha-config` | None | The public CAPTCHA configuration: the provider, the site key and the enabled flag |
+
+<!-- /openapi -->
 
 ## OAuth (`/api/v1/auth/oauth`)
 
+The providers are google, facebook and vk.
+
+<!-- openapi:tag=OAuth API -->
+
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
-| GET | `/:provider` | None | Start an OAuth login. The providers are google, facebook and vk |
-| GET | `/:provider/callback` | None | The callback of the OAuth provider. It redirects to the client |
-| POST | `/reauth-init` | Bearer | Start a step-up re-authentication for an account that holds no password. The body names the operation the proof is for. Sets a short-lived cookie tied to the authorization flow that starts next. The callback mints a `reauth_proof` cookie for that operation, and only when the provider identity already belongs to the caller |
-| POST | `/link-init` | Bearer + step-up | Start an OAuth account link. The body carries the current password, or the account proves itself with a `reauth_proof` minted for the operation `oauth_link`. A linked provider signs the account in and outlives every session, thus a stolen session must not plant one. Sets a cookie with a short life, thus the OAuth flow that starts next attaches the provider to the current user. The flow that starts next claims it, and no other flow can use it. A logout cancels it |
-| POST | `/exchange` | None | Exchange the OAuth-data cookie from the callback for the auth response: an access token and a refresh cookie. The session is issued here, not at the callback, after the session of the presented refresh cookie ends. An account that was deactivated or deleted since the callback gets the 401 of a bad cookie, and so does a cookie issued before the last session revocation of the account (a password change or reset, an email change, an administrator action, a role change). An account that carries a second factor gets the same challenge the login route gives, and no refresh cookie. The payload is spendable once, thus a replay inside its 60 seconds is refused |
-| POST | `/signup` | None | Create the account of a provider identity that no account holds, after the user declares the country of residence; the credential is the `oauth_signup` cookie from the callback. A country of another region is refused as at registration and keeps the cookie. Then signs the new account in |
-| GET | `/accounts` | Bearer | List the linked OAuth accounts |
-| DELETE | `/accounts/:provider` | Bearer | Unlink an OAuth provider |
+| POST | `/auth/oauth/link-init` | Bearer + step-up | Start an OAuth account link. The body carries the current password, or the account proves itself with a `reauth_proof` minted for the operation `oauth_link`. A linked provider signs the account in and outlives every session, thus a stolen session must not plant one. Sets a cookie with a short life, thus the OAuth flow that starts next attaches the provider to the current user. The flow that starts next claims it, and no other flow can use it. A logout cancels it |
+| POST | `/auth/oauth/reauth-init` | Bearer | Start a step-up re-authentication for an account that holds no password. The body names the operation the proof is for. Sets a short-lived cookie tied to the authorization flow that starts next. The callback mints a `reauth_proof` cookie for that operation, and only when the provider identity already belongs to the caller |
+| GET | `/auth/oauth/google` | None | Start an OAuth login with Google |
+| GET | `/auth/oauth/google/callback` | None | The callback of the OAuth provider. It redirects to the client |
+| GET | `/auth/oauth/facebook` | None | Start an OAuth login with Facebook |
+| GET | `/auth/oauth/facebook/callback` | None | The callback of the OAuth provider. It redirects to the client |
+| GET | `/auth/oauth/vk` | None | Start an OAuth login with VK |
+| GET | `/auth/oauth/vk/callback` | None | The callback of the OAuth provider. It redirects to the client |
+| GET | `/auth/oauth/accounts` | Bearer | List the linked OAuth accounts |
+| DELETE | `/auth/oauth/accounts/:provider` | Bearer + step-up | Unlink an OAuth provider |
+| POST | `/auth/oauth/exchange` | None | Exchange the OAuth-data cookie from the callback for the auth response: an access token and a refresh cookie. The session is issued here, not at the callback, after the session of the presented refresh cookie ends. An account that was deactivated or deleted since the callback gets the 401 of a bad cookie, and so does a cookie issued before the last session revocation of the account (a password change or reset, an email change, an administrator action, a role change). An account that carries a second factor gets the same challenge the login route gives, and no refresh cookie. The payload is spendable once, thus a replay inside its 60 seconds is refused |
+| POST | `/auth/oauth/signup` | None | Create the account of a provider identity that no account holds, after the user declares the country of residence; the credential is the `oauth_signup` cookie from the callback. A country of another region is refused as at registration and keeps the cookie. Then signs the new account in |
+
+<!-- /openapi -->
 
 ## Roles (`/api/v1/roles`)
 
+<!-- openapi:tag=Roles API -->
+
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
-| POST | `/` | `roles:create` | Create a role |
-| GET | `/` | `roles:read` | List each role with its permissions |
-| GET | `/:id` | `roles:read` | Get a role by ID |
-| PATCH | `/:id` | `roles:update` | Update a role |
-| DELETE | `/:id` | `roles:delete` | Delete a role |
-| GET | `/permissions` | `roles:read` | List each available permission |
-| GET | `/:id/permissions` | `roles:read` | Get the permissions of one role |
-| PUT | `/:id/permissions` | `roles:update` | Replace the full permission set of a role |
-| POST | `/:id/permissions` | `roles:update` | Assign permissions to a role |
-| DELETE | `/:id/permissions/:permissionId` | `roles:update` | Remove a permission from a role. It answers 404 when the role does not hold the permission |
-| POST | `/assign/:userId` | `roles:assign` | Assign a role to a user. It answers 404 when the user is unknown or soft-deleted |
-| DELETE | `/assign/:userId/:roleId` | `roles:assign` | Remove a role from a user. It answers 404 when the user is unknown or soft-deleted, or does not hold the role |
+| GET | `/roles/cursor` | `read:Role` | Cursor-paginated roles for the admin list page |
+| GET | `/roles` | `read:Role` | List each role with its permissions |
+| POST | `/roles` | `create:Role` | Create a role |
+| GET | `/roles/permissions` | `read:Role` | List each available permission |
+| GET | `/roles/:id` | `read:Role` | Get a role by ID |
+| PATCH | `/roles/:id` | `update:Role` | Update a role |
+| DELETE | `/roles/:id` | `delete:Role` | Delete a role |
+| GET | `/roles/:id/permissions` | `read:Role` | Get the permissions of one role |
+| POST | `/roles/:id/permissions` | `update:Role` | Assign permissions to a role |
+| PUT | `/roles/:id/permissions` | `update:Role` | Replace the full permission set of a role |
+| DELETE | `/roles/:id/permissions/:permissionId` | `update:Role` | Remove a permission from a role. It answers 404 when the role does not hold the permission |
+| POST | `/roles/assign/:userId` | `assign:Role` | Assign a role to a user. It answers 404 when the user is unknown or soft-deleted |
+| DELETE | `/roles/assign/:userId/:roleId` | `assign:Role` | Remove a role from a user. It answers 404 when the user is unknown or soft-deleted, or does not hold the role |
+
+<!-- /openapi -->
 
 ## RBAC (`/api/v1/rbac`)
 
+<!-- openapi:tag=RBAC Metadata -->
+
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
-| GET | `/resources` | `permissions:read` | List each resource, ordered by name. The user permissions page reads the display names from it |
-| PATCH | `/resources/:id` | `permissions:update` | Update the display data and the offered actions of a resource. An action that the code does not check answers 422 `errors.resources.actionNotDeclared` |
-| POST | `/resources/:id/restore` | `permissions:update` | Restore an orphaned resource. It answers 409 `errors.resources.cannotRestore` when no `@RegisterResource` controller exists |
+| GET | `/rbac/resources/cursor` | `read:Permission` | Cursor-paginated resources for the list page |
+| GET | `/rbac/resources` | `read:Permission` | List each resource, ordered by name. The user permissions page reads the display names from it |
+| POST | `/rbac/resources/:id/restore` | `update:Permission` | Restore an orphaned resource. It answers 409 `errors.resources.cannotRestore` when no `@RegisterResource` controller exists |
+| PATCH | `/rbac/resources/:id` | `update:Permission` | Update the display data and the offered actions of a resource. An action that the code does not check answers 422 `errors.resources.actionNotDeclared` |
+
+<!-- /openapi -->
 
 ## Notifications (`/api/v1/notifications`)
 
+<!-- openapi:tag=Notifications API -->
+
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
-| GET | `/` | Bearer | The caller's stored billing notices, newest first (`USER_NOTIFICATION_LIST_QUERY`, cursor paginated) |
-| GET | `/unread-count` | Bearer | `{ unread }`, the number of the caller's unread notices |
-| POST | `/:id/read` | Bearer | Mark one notice of the caller as read (204); a notice of another user answers 404 `errors.notifications.notFound` |
-| GET | `/stream` | Bearer | The SSE stream. It pushes `session_invalidated`, `permissions_updated`, `user_crud_events`, `user_list_stale`, `feature_flags_updated` and `notification_created`. `user_crud_events` goes only to a client whose `users:search` covers the changed user; `user_list_stale` (a role rename or delete) goes to each client that may search users. One user can hold at most 10 open streams; the next one gets 429 |
+| GET | `/notifications` | Bearer | The caller's stored billing notices, newest first (`USER_NOTIFICATION_LIST_QUERY`, cursor paginated) |
+| GET | `/notifications/unread-count` | Bearer | `{ unread }`, the number of the caller's unread notices |
+| POST | `/notifications/:id/read` | Bearer | Mark one notice of the caller as read (204); a notice of another user answers 404 `errors.notifications.notFound` |
+| GET | `/notifications/stream` | Bearer | The SSE stream. It pushes `session_invalidated`, `permissions_updated`, `user_crud_events`, `user_list_stale`, `feature_flags_updated` and `notification_created`. `user_crud_events` goes only to a client whose `users:search` covers the changed user; `user_list_stale` (a role rename or delete) goes to each client that may search users. One user can hold at most 10 open streams; the next one gets 429 |
+
+<!-- /openapi -->
 
 ## Audit log (`/api/v1/admin/audit-logs`)
 
+<!-- openapi:tag=Audit Log Admin API -->
+
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
-| GET | `/` | `audit:search` | The audit log of the region of the pool, newest first, cursor paginated (`AUDIT_LOG_LIST_QUERY`). Filters: `q` (actor email, target ID, IP or request ID), `action` (one value of `AuditAction`; any other value is a 400). No role has the grant by default, so only a super role sees it. `settingsOutcome` is not sent |
+| GET | `/admin/audit-logs` | `search:AuditLog` | The audit log of the region of the pool, newest first, cursor paginated (`AUDIT_LOG_LIST_QUERY`). Filters: `q` (actor email, target ID, IP or request ID), `action` (one value of `AuditAction`; any other value is a 400). No role has the grant by default, so only a super role sees it. `settingsOutcome` is not sent |
+
+<!-- /openapi -->
 
 ## Regions (`/api/v1/admin/regions`)
 
+<!-- openapi:tag=Regions Admin API -->
+
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
-| PUT | `/:region` | `regions:update` | Open or close a region for new accounts (`{ public }`). No role has the grant by default, so only a super administrator can call it. The home region answers 403 `errors.regions.cannotCloseHome`; a pool of another region answers 409 `errors.regions.settingsReadOnly`, as every settings write there; a repeat of the current status writes nothing |
+| PUT | `/admin/regions/:region` | `update:Region` | Open or close a region for new accounts (`{ public }`). No role has the grant by default, so only a super administrator can call it. The home region answers 403 `errors.regions.cannotCloseHome`; a pool of another region answers 409 `errors.regions.settingsReadOnly`, as every settings write there; a repeat of the current status writes nothing |
+
+<!-- /openapi -->
 
 ## Feature Flags (`/api/v1`)
+
+<!-- openapi:tag=Feature Flags API -->
 
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
 | GET | `/feature-flags` | Optional | The evaluated flags of the caller. An authenticated caller gets each flag that resolves `true` plus each `public` flag, and the server omits a disabled non-public flag. An anonymous caller gets the flags with `public: true`. It returns `{ flags: Record<string, boolean>, evaluatedAt: string }`. An anonymous call sets the `nxs_anon_id` cookie only when a live public flag has a percentage rule and the caller holds no valid one. A signed-in call sets it only when a live flag has a percentage rule with `bucketBy: 'device'` and the caller holds no valid one |
-| GET | `/admin/feature-flags/cursor` | `feature-flags:search` | List the flags with their rules, cursor paginated. Filters: `q` (key or description), `enabled`, `public`, `environment` (one of `APP_ENVIRONMENTS`; a flag with no environments applies in every one) |
-| GET | `/admin/feature-flags/:id` | `feature-flags:read` | Get a flag by ID |
-| GET | `/admin/feature-flags/attribute-keys` | `feature-flags:search` | List the `custom` attribute keys that a rule payload can reference. A reference load, not a list |
-| POST | `/admin/feature-flags` | `feature-flags:create` | Create a flag. An optional `rules` array is written in the same transaction. The audit action is `FEATURE_FLAG_CREATE` |
-| PATCH | `/admin/feature-flags/:id` | `feature-flags:update` | Update a flag. The key is immutable: a body with `key` gives HTTP 422. An optional `rules` array replaces the full rule set in the same transaction as the flag fields, with one version increase; without `rules` the stored rules stay. It **requires the `If-Match: "<version>"` header** (RFC 9110 grammar: `*`, a list, weak tags; GET, POST and PATCH send the `ETag`). A mismatch gives HTTP 412 with `errorKey: errors.featureFlags.versionConflict` and writes no rule. A missing header gives HTTP 428 with `errors.featureFlags.ifMatchRequired`. A value outside the grammar (for example a bare `1` or `1abc`) gives HTTP 400 `errors.featureFlags.ifMatchInvalid` |
-| DELETE | `/admin/feature-flags/:id` | `feature-flags:delete` | Delete a flag with a cascade. The audit action is `FEATURE_FLAG_DELETE` |
-| POST | `/admin/feature-flags/:id/preview` | `feature-flags:read` | Evaluate the flag against a synthetic context and write nothing. The body can carry an unsaved `rules`, `enabled` and `environments` set, which the server evaluates in place of the stored flag. A supplied rule set goes through the validator of the `rules` field of a save, thus it gets the same 422. The `reason` field is one of `disabled`, `env-mismatch`, `excluded`, `included-by-rule`, `no-rules-default-on` and `not-included`. `excluded` says that an exclude rule matched. `not-included` says that include rules exist and that no rule matched |
+
+<!-- /openapi -->
+
+<!-- openapi:tag=Feature Flags Admin API -->
+
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| GET | `/admin/feature-flags/cursor` | `search:FeatureFlag` | List the flags with their rules, cursor paginated. Filters: `q` (key or description), `enabled`, `public`, `environment` (one of `APP_ENVIRONMENTS`; a flag with no environments applies in every one) |
+| GET | `/admin/feature-flags/attribute-keys` | `search:FeatureFlag` | List the `custom` attribute keys that a rule payload can reference. A reference load, not a list |
+| GET | `/admin/feature-flags/:id` | `read:FeatureFlag` | Get a flag by ID |
+| PATCH | `/admin/feature-flags/:id` | `update:FeatureFlag` | Update a flag. The key is immutable: a body with `key` gives HTTP 422. An optional `rules` array replaces the full rule set in the same transaction as the flag fields, with one version increase; without `rules` the stored rules stay. It **requires the `If-Match: "<version>"` header** (RFC 9110 grammar: `*`, a list, weak tags; GET, POST and PATCH send the `ETag`). A mismatch gives HTTP 412 with `errorKey: errors.featureFlags.versionConflict` and writes no rule. A missing header gives HTTP 428 with `errors.featureFlags.ifMatchRequired`. A value outside the grammar (for example a bare `1` or `1abc`) gives HTTP 400 `errors.featureFlags.ifMatchInvalid` |
+| DELETE | `/admin/feature-flags/:id` | `delete:FeatureFlag` | Delete a flag with a cascade. The audit action is `FEATURE_FLAG_DELETE` |
+| POST | `/admin/feature-flags` | `create:FeatureFlag` | Create a flag. An optional `rules` array is written in the same transaction. The audit action is `FEATURE_FLAG_CREATE` |
+| POST | `/admin/feature-flags/:id/preview` | `read:FeatureFlag` | Evaluate the flag against a synthetic context and write nothing. The body can carry an unsaved `rules`, `enabled` and `environments` set, which the server evaluates in place of the stored flag. A supplied rule set goes through the validator of the `rules` field of a save, thus it gets the same 422. The `reason` field is one of `disabled`, `env-mismatch`, `excluded`, `included-by-rule`, `no-rules-default-on` and `not-included`. `excluded` says that an exclude rule matched. `not-included` says that include rules exist and that no rule matched |
+
+<!-- /openapi -->
 
 **Caching.** `featureflags:all:v<n>` holds the full set of flags and rules, with a TTL of 300 s.
 `<n>` is a version counter (`CacheVersionCounter`, Redis `INCR`), and an invalidation increments
@@ -236,18 +300,22 @@ name as the gate. Thus a later reader can go from the code to the configuration 
 
 ## Users (`/api/v1/users`)
 
+<!-- openapi:tag=Users API -->
+
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
-| POST | `/` | `users:create` | Create a user |
-| GET | `/cursor` | `users:search` | List the users with cursor (keyset) pagination. `includeDeleted=true` adds the soft-deleted rows |
-| GET | `/search/cursor` | `users:search` | Search the users with cursor pagination. The filters are `q` (a substring across the id, email and name), `email`, `name`, `role` (an exact role name), `ids` (a comma-separated list of at most 100 user ids), `isActive`, `isEmailVerified`, `mfaEnabled`, `hasPassword` and `isLocked` (`lockedUntil` later than now). `includeDeleted=true` adds the soft-deleted rows. A string filter has a cap of 255 characters. The boolean filters accept `true` or `false` only, and each other value is a 400 |
-| GET | `/:id` | `users:read` | Get a user by ID |
-| GET | `/:id/permissions` | `users:read` | Get the effective permissions of a user: the roles, the resolved permissions and the packed CASL rules |
-| PATCH | `/:id` | `users:update` | Update a user: the email, the name, the password, `isActive` to deactivate or reactivate, and `unlockAccount`. `isActive` and `unlockAccount` on the caller's own record answer 403 `errors.users.moderationSelf`, before the step-up. `password` and a changed `email` on the caller's own record answer 403 `errors.users.credentialSelf`, before the step-up; the profile flows change them. A password change, a real email move and a deactivation each revoke each session of the target. A real email move also writes a second audit row, `USER_EMAIL_CHANGE_COMPLETE` with `details: { oldEmail, newEmail, source: 'admin' }`, because the `USER_UPDATE` row records field names only. The server mails the previous address that the account moved, with the new address masked, because this path recovers an account whose old address an attacker can hold. A password change also clears `passwordResetToken`, `passwordResetExpiresAt` and the `pendingEmail` trio on the target, and a real email move or a deactivation clears the same five fields. A password change or an email change also removes every linked sign-in provider of the target, with one `OAUTH_UNLINK` audit row each (`source: 'admin'`). A password change or a change to a different email of another account needs a step-up of the CALLER in the same body: `currentPassword`, or `code` from the authenticator of the caller, and an email change mails the old address with the new one masked |
-| DELETE | `/:id` | `users:delete` | Soft-delete a user. It sets `deleted_at` and revokes each active session |
-| POST | `/:id/restore` | `users:delete` | Restore a soft-deleted user. Clears `deleted_at` and does not change `isActive` |
-| POST | `/:id/mfa/reset` | `users:update` | Reset the two-factor enrolment of another user who lost the authenticator and the recovery codes. Needs a step-up of the CALLER (`currentPassword` or `code`). Refused for the caller's own account and for an account with no factor. Ends every session of the target, audits `MFA_RESET_BY_ADMIN` and mails the owner |
-| POST | `/:id/sessions/revoke` | `users:update` | End every session of another user on every device. No step-up and no body. Refused for the caller's own account, who uses `DELETE /auth/sessions`. Audits `SESSION_REVOKE` with `details: { scope: 'all', source: 'admin' }` |
+| POST | `/users` | `create:User` | Create a user |
+| GET | `/users/cursor` | `search:User` | List the users with cursor (keyset) pagination. `includeDeleted=true` adds the soft-deleted rows |
+| GET | `/users/search/cursor` | `search:User` | Search the users with cursor pagination. The filters are `q` (a substring across the id, email and name), `email`, `name`, `role` (an exact role name), `ids` (a comma-separated list of at most 100 user ids), `isActive`, `isEmailVerified`, `mfaEnabled`, `hasPassword` and `isLocked` (`lockedUntil` later than now). `includeDeleted=true` adds the soft-deleted rows. A string filter has a cap of 255 characters. The boolean filters accept `true` or `false` only, and each other value is a 400 |
+| GET | `/users/:id` | `read:User` | Get a user by ID |
+| PATCH | `/users/:id` | `update:User` | Update a user: the email, the name, the password, `isActive` to deactivate or reactivate, and `unlockAccount`. `isActive` and `unlockAccount` on the caller's own record answer 403 `errors.users.moderationSelf`, before the step-up. `password` and a changed `email` on the caller's own record answer 403 `errors.users.credentialSelf`, before the step-up; the profile flows change them. A password change, a real email move and a deactivation each revoke each session of the target. A real email move also writes a second audit row, `USER_EMAIL_CHANGE_COMPLETE` with `details: { oldEmail, newEmail, source: 'admin' }`, because the `USER_UPDATE` row records field names only. The server mails the previous address that the account moved, with the new address masked, because this path recovers an account whose old address an attacker can hold. A password change also clears `passwordResetToken`, `passwordResetExpiresAt` and the `pendingEmail` trio on the target, and a real email move or a deactivation clears the same five fields. A password change or an email change also removes every linked sign-in provider of the target, with one `OAUTH_UNLINK` audit row each (`source: 'admin'`). A password change or a change to a different email of another account needs a step-up of the CALLER in the same body: `currentPassword`, or `code` from the authenticator of the caller, and an email change mails the old address with the new one masked |
+| DELETE | `/users/:id` | `delete:User` | Soft-delete a user. It sets `deleted_at` and revokes each active session |
+| GET | `/users/:id/permissions` | `read:User` | Get the effective permissions of a user: the roles, the resolved permissions and the packed CASL rules |
+| POST | `/users/:id/mfa/reset` | `update:User` + step-up | Reset the two-factor enrolment of another user who lost the authenticator and the recovery codes. Needs a step-up of the CALLER (`currentPassword` or `code`). Refused for the caller's own account and for an account with no factor. Ends every session of the target, audits `MFA_RESET_BY_ADMIN` and mails the owner |
+| POST | `/users/:id/sessions/revoke` | `update:User` | End every session of another user on every device. No step-up and no body. Refused for the caller's own account, who uses `DELETE /auth/sessions`. Audits `SESSION_REVOKE` with `details: { scope: 'all', source: 'admin' }` |
+| POST | `/users/:id/restore` | `delete:User` | Restore a soft-deleted user. Clears `deleted_at` and does not change `isActive` |
+
+<!-- /openapi -->
 
 **Cursor pagination query parameters** for `/cursor` and `/search/cursor`:
 - `cursor` is the opaque token from the previous response. Omit it for the first page.
@@ -269,3 +337,71 @@ name as the gate. Thus a later reader can go from the code to the configuration 
 
 Each list endpoint of this API uses cursor pagination. Offset pagination does not exist in this
 repository.
+
+## Billing
+
+The design of plans, subscriptions, credits and invoices is in the
+[billing design](design/billing-design.md).
+
+<!-- openapi:tag=Billing API -->
+
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| GET | `/billing/plans` | None | List active billing plans. Public catalog: each plan carries the price for every configured provider; the client shows the price for the resolved billing region. |
+| GET | `/billing/paddle-config` | None | Get the public Paddle.js configuration (client-side token and environment). The token is null while Paddle is not configured. |
+| GET | `/billing/entitlements` | Bearer | The plan in force, the capabilities and the numeric limits of the caller. The capabilities include each active one-time grant. |
+| GET | `/billing/subscription` | Bearer | The caller's current subscription, or null. |
+| GET | `/billing/invoices` | Bearer | The caller's invoices, newest first (cursor-paginated). |
+| GET | `/billing/usage` | Bearer | The caller's metered usage for the current billing period, or null. |
+| GET | `/billing/payment-method` | Bearer | The caller's default saved payment method, or null. |
+| POST | `/billing/payment-method` | Bearer | Start the payment-method update flow for the current subscription (hosted by the provider). |
+| DELETE | `/billing/payment-method` | Bearer | Refuse the saved card: delete it and end the subscription at the close of the period. A charge that read the card before the commit completes; every later charge is refused. |
+| GET | `/billing/products` | Bearer | One-time purchase catalog: active fixed-price products priced for the caller's resolved provider. |
+| GET | `/billing/credits` | Bearer | The caller's prepaid credit balance, or null when none was ever bought. |
+| POST | `/billing/purchase` | Bearer | Start a one-time purchase (fixed-price product, or a bounded custom amount) on the resolved provider. |
+| POST | `/billing/checkout` | Bearer | Start a hosted checkout for a plan on the resolved provider. |
+| POST | `/billing/subscription/change` | Bearer | Switch the current subscription to another plan (another tier, another billing mode, or both) at once, with proration. |
+| POST | `/billing/subscription/change/preview` | Bearer | Preview the prorated cost of a plan switch without applying it. |
+| POST | `/billing/subscription/cancel` | Bearer | Cancel the current subscription (end of period by default). |
+| GET | `/billing/region` | Bearer | The billing region of the caller: the override, the provider of the detected location and the provider in force. |
+| PUT | `/billing/region` | Bearer | Set the billing region for the next checkout: `auto`, `ru` or `world`. |
+| GET | `/billing/premium-content` | Bearer | An example of an entitlement check: it requires the `reports` capability, and answers 403 without it. |
+
+<!-- /openapi -->
+
+## Billing administration
+
+<!-- openapi:tag=Billing Admin API -->
+
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| GET | `/admin/billing/subscriptions` | `search:Billing` | List subscriptions, newest first (cursor-paginated). |
+| GET | `/admin/billing/invoices` | `search:Billing` | List invoices, newest first (cursor-paginated). |
+| POST | `/admin/billing/subscriptions/:id/cancel` | `update:Billing` | Cancel any subscription (end of period by default). |
+| POST | `/admin/billing/invoices/:id/refund` | `refund:Billing` | Refund any paid invoice (full, or a partial amount in minor units). |
+| POST | `/admin/billing/webhook-events/:id/replay` | `update:Billing` | Requeue a dead-lettered webhook delivery for the reconciliation sweep. |
+| POST | `/admin/billing/usage` | `create:Billing` | Record a metered use and take its units from the prepaid credit balance of the customer (idempotent). |
+
+<!-- /openapi -->
+
+## Billing webhooks
+
+<!-- openapi:tag=Billing Webhooks -->
+
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| POST | `/billing/webhooks/paddle` | None | Paddle webhook receiver |
+| POST | `/billing/webhooks/yookassa` | None | YooKassa webhook receiver |
+
+<!-- /openapi -->
+
+## Health
+
+<!-- openapi:tag=Health -->
+
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| GET | `/health/live` | None | Liveness: the process runs |
+| GET | `/health/ready` | None | Readiness: the service can accept traffic |
+
+<!-- /openapi -->

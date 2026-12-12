@@ -47,7 +47,9 @@ export class NotificationsController {
 
   @Get()
   @ApiOperation({
-    summary: "The caller's stored notices, newest first (cursor-paginated)."
+    summary: "The caller's stored notices, newest first (cursor-paginated).",
+    description:
+      "The caller's stored billing notices, newest first (`USER_NOTIFICATION_LIST_QUERY`, cursor paginated)"
   })
   @ApiOkResponse({
     description: "Cursor-paginated list of the caller's notices"
@@ -60,7 +62,10 @@ export class NotificationsController {
   }
 
   @Get('unread-count')
-  @ApiOperation({ summary: "The number of the caller's unread notices." })
+  @ApiOperation({
+    summary: "The number of the caller's unread notices.",
+    description: "`{ unread }`, the number of the caller's unread notices"
+  })
   @ApiOkResponse({ type: UserNotificationUnreadCountResponseDto })
   unreadCount(@Req() req: JwtAuthRequest) {
     return this.userNotifications.unreadCount(req.user.userId);
@@ -68,7 +73,11 @@ export class NotificationsController {
 
   @Post(':id/read')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: 'Mark one notice of the caller as read.' })
+  @ApiOperation({
+    summary: 'Mark one notice of the caller as read.',
+    description:
+      'Mark one notice of the caller as read (204); a notice of another user answers 404 `errors.notifications.notFound`'
+  })
   @ApiNoContentResponse({ description: 'The notice is read' })
   @ApiNotFoundResponse({ description: 'The caller has no notice with this id' })
   markRead(
@@ -80,7 +89,11 @@ export class NotificationsController {
 
   @Get('stream')
   @Sse()
-  @ApiOperation({ summary: 'Subscribe to real-time server-sent events' })
+  @ApiOperation({
+    summary: 'Subscribe to real-time server-sent events',
+    description:
+      'The SSE stream. It pushes `session_invalidated`, `permissions_updated`, `user_crud_events`, `user_list_stale`, `feature_flags_updated` and `notification_created`. `user_crud_events` goes only to a client whose `users:search` covers the changed user; `user_list_stale` (a role rename or delete) goes to each client that may search users. One user can hold at most 10 open streams; the next one gets 429'
+  })
   stream(
     @Req() req: JwtAuthRequest,
     @Res({ passthrough: true }) res: Response

@@ -69,6 +69,7 @@
     "graph:validate": "node scripts/likec4-validate.mjs",
     "docs:dev": "vitepress dev ../docs",
     "docs:build": "vitepress build ../docs",
+    "docs:api": "ts-node --transpile-only -r tsconfig-paths/register scripts/generate-api-doc.ts",
     "audit:ci": "node ../scripts/audit-ci.mjs"
   },
   "dependencies": {
