@@ -1,6 +1,6 @@
 # Client container
 
-Paths on this page are relative to `client/`.
+A path on this page that does not start with a workspace folder is relative to `client/`.
 
 The `Dockerfile` has 2 stages for a production build:
 

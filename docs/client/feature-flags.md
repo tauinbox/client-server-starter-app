@@ -1,6 +1,6 @@
 # Feature flags: use of the client primitives
 
-Paths on this page are relative to `client/`.
+A path on this page that does not start with a workspace folder is relative to `client/`.
 
 On the server, a flag is an entity with optional rules. A rule has the type user, role, percentage or
 attribute. A rule includes or excludes.

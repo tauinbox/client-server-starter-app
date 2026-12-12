@@ -1,6 +1,6 @@
 # State Management
 
-Paths on this page are relative to `client/`.
+A path on this page that does not start with a workspace folder is relative to `client/`.
 
 The project uses the NgRx Signal Store (`@ngrx/signals`).
 

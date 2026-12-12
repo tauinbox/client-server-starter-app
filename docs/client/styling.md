@@ -1,6 +1,6 @@
 # Styling
 
-Paths on this page are relative to `client/`.
+A path on this page that does not start with a workspace folder is relative to `client/`.
 
 - **Angular Material** and the Angular CDK supply the UI components.
 - The **SCSS architecture** has the abstracts, the base styles, the theme, the app shell and the
