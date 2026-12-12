@@ -47,7 +47,8 @@ const REQUIRED = [
   { file: 'README.md', kind: 'tree' },
   { file: 'server/README.md', kind: 'tree' },
   { file: 'server/README.md', kind: 'table' },
-  { file: 'client/README.md', kind: 'tree' }
+  { file: 'docs/client/structure.md', kind: 'tree' },
+  { file: 'client/README.md', kind: 'list' }
 ];
 
 /** The variables of `server/.env.example`, commented ones included. */

@@ -55,10 +55,21 @@ export default {
         ]
       },
       {
+        text: 'Client',
+        items: [
+          { text: 'Structure and routes', link: '/client/structure' },
+          { text: 'State and services', link: '/client/state' },
+          { text: 'Feature flags', link: '/client/feature-flags' },
+          { text: 'Styling', link: '/client/styling' },
+          { text: 'Tests', link: '/client/testing' }
+        ]
+      },
+      {
         text: 'Operations',
         items: [
           { text: 'Docker deployment', link: '/operations/deployment' },
           { text: 'Server container and boot steps', link: '/operations/server-boot' },
+          { text: 'Client container', link: '/operations/client-container' },
           { text: 'Data-region cells', link: '/operations/data-regions' },
           { text: 'Enabling CAPTCHA in production', link: '/operations/captcha' },
           { text: 'Observability', link: '/operations/observability' },
