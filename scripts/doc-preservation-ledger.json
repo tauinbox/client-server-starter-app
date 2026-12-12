@@ -193,5 +193,75 @@
     "sentence": "RBAC stays the true authorization gate.",
     "kept": "Never use it as the only authorization gate",
     "file": "docs/api.md"
+  },
+  {
+    "sentence": "The SPA host is the WebAuthn RP ID (R8), so the API hosts are its subdomains and stay in its site, and the `SameSite=strict` refresh cookie of each API host is sent.",
+    "kept": "Thus each API host gets its `SameSite=strict` refresh cookie.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "The same status decides the refusal of a resident of another region by a pool: `errors.auth.residenceOtherRegion` while that region is public, else `errors.auth.residenceRegionNotServed` (built 2026-11-29, `RegionRegistryService.assertServesCountry`; it replaced `PEER_REGIONS`, X4).",
+    "kept": "`RegionRegistryService.assertServesCountry` makes this decision (built 2026-11-29); it replaced `PEER_REGIONS`.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "It refuses when the regional database is on the same Postgres server (A19, compared by `system_identifier`), so stage 1, with one server, publishes nothing.",
+    "kept": "It refuses when the regional database is on the same Postgres server (compared by `system_identifier`), so stage 1, with one server, publishes nothing.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "Rejected: the publication in a migration (its role needs a secret, and stage 1 must not publish); `FOR TABLES IN SCHEMA` (a new table would leave the home pool with no review); a replica in a database of the server of the primary (A19).",
+    "kept": "Also rejected: a replica in a database of the server of the primary, because its replication role would read every table of that server.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "Rejected: the same `up` on the replica with its rows undone (it fires on live rows); DDL sent through a replicated table that a trigger executes (a write on the primary would run any DDL in each region, T3); a contract before the primary; a boot that waits for the primary (a node must also start while the primary is down)",
+    "kept": "Also rejected: DDL sent through a replicated table that a trigger executes, because a write on the primary would run any DDL in each region.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "Reason: the breach that R1 accepts holds the settings role, which can delete log rows (the retention uses that right).",
+    "kept": "Reason: an accepted breach of the settings database holds the settings role, which can delete log rows (the retention uses that right).",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "A debit that does not cross 0 emits nothing (GEN-19).",
+    "kept": "A debit that does not cross 0 emits nothing.",
+    "file": "docs/design/billing-design.md"
+  },
+  {
+    "sentence": "FF-001 shipped a pure function at `shared/src/utils/feature-flag-evaluator.ts`.",
+    "kept": "The evaluator is a pure function at `shared/src/utils/feature-flag-evaluator.ts`.",
+    "file": "docs/design/project-spec.md"
+  },
+  {
+    "sentence": "Every mutating endpoint is audited; entries land in `audit_logs` under the `FEATURE_FLAG_*` enum values (added by FF-001 migration `1773800000000-add-feature-flag-audit-actions.ts`).",
+    "kept": "(added by the migration `1773800000000-add-feature-flag-audit-actions.ts`)",
+    "file": "docs/design/project-spec.md"
+  },
+  {
+    "sentence": "`FeatureFlagService` commits the entry of the create, the update and the delete before the write, and sets it `applied` after the commit (§2.3).",
+    "kept": "`FeatureFlagService` commits the entry of the create, the update and the delete before the write, and sets it `applied` after the commit",
+    "file": "docs/design/project-spec.md"
+  },
+  {
+    "sentence": "Thus one IP cannot collect enough failed attempts to trip the account-lockout protection (SEC-6).",
+    "kept": "Thus one IP cannot collect enough failed attempts to trip the account-lockout protection.",
+    "file": "docs/server/rate-limiting.md"
+  },
+  {
+    "sentence": "A page of `docs/design/` names no backlog ID, no private tooling path and no lookup tool.",
+    "kept": "A page of `docs/` names no backlog ID, no private tooling path and no lookup tool.",
+    "file": "CONTRIBUTING.md"
+  },
+  {
+    "sentence": "These diagrams show the plan of sections 12.6 and 12.8.",
+    "kept": "These diagrams show the plan of section 12.6 and section 12.8.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "- **Resolution** (`resolveProvider`, which supersedes the order of sections 4 and 18.4):   `effective = providerOverride ??",
+    "kept": "which supersedes the order of section 4 and of item 4 of section 18",
+    "file": "docs/design/billing-design.md"
   }
 ]

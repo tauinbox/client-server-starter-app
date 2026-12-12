@@ -354,14 +354,14 @@ change, whatever wrote it. A settings write of a service takes the log lock firs
 (`lockSettingsLog`) and, after its commit, waits for `SettingsChangeLogService.applyPending`, so
 the request answers after the caches of the pool are dropped. A poll every 5 s applies the
 entries of seeders and direct SQL writes. With Redis one node of the pool applies each entry;
-with the memory cache each process applies every entry. `docs/design/architecture.md` section 12.8
-(MR-20, MR-D2) has the design.
+with the memory cache each process applies every entry. `docs/design/architecture.md` [section 12.8](../design/architecture.md#section-12-8)
+([MR-20](../design/architecture.md#mr-20), [MR-D2](../design/architecture.md#mr-d2)) has the design.
 
 `user-notifications.service.ts` owns the table `user_notifications`: `notify(userId, content)`
 stores a notice, pushes `notification_created` and sends the mail through
 `MailService.sendUserNotice`; `list`, `unreadCount` and `markRead` filter on the user of the
 token. `BillingNoticesListener` in the billing module is its caller (`docs/design/billing-design.md`
-section 25).
+[section 25](../design/billing-design.md#section-25)).
 
 `notifications.controller.ts` holds `GET /`, `GET /unread-count`, `POST /:id/read` and
 `GET /stream`. For the stream, the `@Sse()` decorator returns
@@ -505,7 +505,7 @@ are:
   `errors.billing.termsNotAccepted` before any write of the payment (only the customer row exists
   by then, because the check needs its provider), and an accepted version adds a
   `billing_consents` row and a `BILLING_TERMS_ACCEPT` audit row just before the provider call
-  (`docs/design/billing-design.md` section 23).
+  (`docs/design/billing-design.md` [section 23](../design/billing-design.md#section-23)).
 - `POST subscription/change` does an immediate prorated change of the plan or of the mode.
   `POST subscription/change/preview` gives the cost and applies nothing.
 - `POST subscription/cancel` cancels at the end of the period by default. A second period-end
@@ -516,9 +516,9 @@ are:
 - `DELETE payment-method` is the refusal of the saved card (consumer law, Article 16.1 p. 4.2). It
   deletes the local cards and ends the subscription at the close of its period: a self-managed row
   gets `cancelAtPeriodEnd`, a Paddle subscription is canceled at the provider. A first payment or
-  a re-bind that was created before the removal saves no card (section 24 of the billing design).
+  a re-bind that was created before the removal saves no card ([section 24](../design/billing-design.md#section-24) of the billing design).
 - `GET region` and `PUT region` read and write the `auto`, `ru` or `world` override. The write has an
-  active-subscription guard, as in section 19 of the billing design. Both responses carry
+  active-subscription guard, as in [section 19](../design/billing-design.md#section-19) of the billing design. Both responses carry
   `availableProviders`: the providers that `BillingService.isProviderAvailable` accepts now, and
   `termsVersion`: the terms version that a checkout or a purchase must accept, or null for a draft.
 - `GET products` returns the one-time catalog. It holds each active product that carries a price for
@@ -842,11 +842,11 @@ null when the provider is not configured.
 (`MeteringService.consume`).
 
 `ProrationCalculator` computes the split of a self-managed plan change. It uses a whole-day
-remainder. It refunds the old plan and charges the new plan, as in section 17.4 of the billing
+remainder. It refunds the old plan and charges the new plan, as in [section 17.4](../design/billing-design.md#section-17-4) of the billing
 design. The amounts come from `prorationAmounts` in `shared/src/utils/billing-rules.ts`, which the
 mock server also calls.
 
-**Renewals.** `RenewalService` is the renewal loop of the self-managed (YooKassa) provider. Section 8
+**Renewals.** `RenewalService` is the renewal loop of the self-managed (YooKassa) provider. [Section 8](../design/billing-design.md#section-8)
 of the billing design describes it.
 
 The scan skips a subscription whose owning user is soft-deleted, and it joins `billing_customers`
@@ -918,7 +918,7 @@ again, the charge key is per period, and the advance is a CAS.
 with more than one instance. Each tick runs `RenewalService.runDueRenewals` and then
 `RenewalNoticeService.sendRenewalNotices`, which tells the user 3 days
 (`RENEWAL_NOTICE_LEAD_MS`) before a self-managed charge, once for each period: a guarded update
-claims the row through `subscriptions.renewal_notice_for` (`docs/design/billing-design.md` section 25).
+claims the row through `subscriptions.renewal_notice_for` (`docs/design/billing-design.md` [section 25](../design/billing-design.md#section-25)).
 
 **Webhooks.** The `@Public()` routes are `POST webhooks/paddle` and `POST webhooks/yookassa`. They
 take a `RawBodyRequest` object.

@@ -1,5 +1,7 @@
 # Architecture
 
+<a id="section-1"></a>
+
 ## 1. High-Level Overview
 
 ```
@@ -63,16 +65,20 @@
 
 ---
 
+<a id="section-2"></a>
+
 ## 2. Server Architecture
+
+<a id="section-2-1"></a>
 
 ### 2.1 Module Dependency Graph
 
 The tree below is the Nest module wiring. The import graph between the modules of every workspace
-is generated from the code: `architecture/dependency-graph.md` (section 8, "Dependency graph"). The
+is generated from the code: `architecture/dependency-graph.md` ([section 8](#section-8), "Dependency graph"). The
 containers, their connections, the image builds and the delivery are generated as well:
-`architecture/docker-graph.md` (section 8, "Docker graph"). The regions, the pool, the entity
-links and the queues are in the fact file `architecture/system-model.json` (section 8, "System
-model"), and `architecture/README.md` draws them at one glance (section 8, "System overview").
+`architecture/docker-graph.md` ([section 8](#section-8), "Docker graph"). The regions, the pool, the entity
+links and the queues are in the fact file `architecture/system-model.json` ([section 8](#section-8), "System
+model"), and `architecture/README.md` draws them at one glance ([section 8](#section-8), "System overview").
 
 ```
 CoreModule.forRoot() (Dynamic Root Module)
@@ -891,6 +897,10 @@ CoreModule.forRoot() (Dynamic Root Module)
 │
 ```
 
+Rules in the block above: [MR-16](#mr-16), [MR-D16](#mr-d16), [MR-D17](#mr-d17), [MR-D12](#mr-d12), [MR-20](#mr-20), [MR-D2](#mr-d2), [MR-22](#mr-22), [MR-05](#mr-05), [MR-D7](#mr-d7).
+
+<a id="section-2-2"></a>
+
 ### 2.2 Request Pipeline
 
 ```
@@ -1012,6 +1022,8 @@ and weak tags are accepted. The client error interceptor reloads the
 permissions and repeats a request only for a 403 with
 `INSUFFICIENT_PERMISSIONS`; any other 403 goes to the caller at once.
 
+<a id="section-2-3"></a>
+
 ### 2.3 Observability Stack
 
 ```
@@ -1043,7 +1055,7 @@ permissions and repeats a request only for a 403 with
 ```
 
 The UI port is loopback only (`GRAFANA_HOST_PORT`, default 3001). An operator opens it through an
-SSH tunnel; no reverse-proxy route points to Grafana (MR-33).
+SSH tunnel; no reverse-proxy route points to Grafana ([MR-33](#mr-33)).
 
 **Logs:** the Docker daemon sends the stdout of each server node (`fluentd` log driver of `server`,
 async) to `log-collector` (Fluent Bit `fluent/fluent-bit:5.2.1`, `monitoring/fluent-bit/fluent-bit.yaml`)
@@ -1107,7 +1119,7 @@ The `uid` value is `nexus`, thus the URL is `/d/nexus`. Note that this value was
 
 The policy file is necessary and not cosmetic. Without a root policy, Grafana continues to route to its built-in email contact point. It would then try to deliver an alert about a dead SMTP server by email.
 
-There are fifteen rules, and `npm run check:alert-rules` tests each one with promtool (a firing case and a quiet case in `monitoring/alert-rules.test.yml`, and a reversed comparison that must fail them). **Billing webhook in dead letter** uses `max(billing_webhook_dead_letter_events) > 0` with `for: 0m` and `noDataState: KeepLast`: the reconciliation sweep quarantines a delivery that failed every replay and only logged one warning before, so a payment, refund or cancel event could have no effect with no signal. **Server errors** uses `sum(increase(http_server_errors_total[15m])) > 0` with `for: 0m` and `noDataState: OK`: the counter has no label, so its series is 0 from startup and the first 5xx fires; in 30 days of prod data no user route answered 5xx. **Server restarting in a loop** uses `max(changes(process_start_time_seconds{job="nestjs-server"}[15m])) > 3` with `for: 0m`: an OOM kill or a heap stop restarts the process at once, between two evaluations of the memory rules; a deploy starts it 1 or 2 times. **Heap near its ceiling** uses `max(nodejs_heap_size_used_bytes / nodejs_heap_size_limit_bytes) > 0.85` with `for: 10m` and `noDataState: OK`: at the ceiling V8 stops the process (in 30 days of prod data the heap stayed at or below 34 % of it). **Container memory near its limit** uses `max(cgroup_memory_bytes{kind="working_set"} / ignoring(kind) cgroup_memory_bytes{kind="limit"}) > 0.85` with `for: 2m` and `noDataState: OK`: memory outside the heap counts against `mem_limit` too, and the kernel kills the container at the limit. **Event loop blocked** uses `max(clamp_min(nodejs_eventloop_lag_p99_seconds - 0.01, 0)) > 0.1` with `for: 5m` and `noDataState: OK`: on the old 1-vCPU host five episodes of host starvation held a p99 delay above 100 ms for 5 minutes in 30 days; the new host had none. **DB pool exhausted** uses `sum by (pool) (db_pool_connections{state="waiting"}) > 0` with `for: 5m` and `noDataState: OK`: the pools set no `connectionTimeoutMillis`, so a request that finds every connection in use waits with no limit and no error, and this rule is the only signal of it; it fires for each `pool` label. **Billing catalog watch stopped** uses `max(billing_catalog_watch_age_seconds) > 60` with `for: 2m` and `noDataState: KeepLast`: no run of the watch ended, so the next rule cannot fire (MR-D17). **Billing catalog changed** uses `min(billing_catalog_change_age_seconds) < 900` with `for: 0m` and `noDataState: KeepLast`: this pool saw a change of a plan or a product in the last 15 minutes (MR-D17). **Settings out of date** uses `max(settings_heartbeat_age_seconds) > 60` with `for: 2m` and `noDataState: KeepLast`: the heartbeat of the settings primary does not reach this pool (MR-D16). **Redis memory near its cap** uses `max(redis_memory_used_ratio) > 0.8` with `for: 5m` and `noDataState: OK`: a full Redis still answers PING, so the dependency rule cannot see it, and at the cap it refuses every write (MR-D5). **Dependency degraded** uses `min_over_time(dependency_up[15m]) < 1` with `for: 10m` and `noDataState: KeepLast`. **Server unreachable** uses `up{job="nestjs-server"} < 1` with `for: 5m` and `noDataState: Alerting`. **Audit rows lost** uses `sum by (action) (increase(audit_write_failures_total[15m])) > 0` with `for: 0m` and `noDataState: OK`: the series exist from startup, so missing data means a dead server, which the second rule reports.
+There are fifteen rules, and `npm run check:alert-rules` tests each one with promtool (a firing case and a quiet case in `monitoring/alert-rules.test.yml`, and a reversed comparison that must fail them). **Billing webhook in dead letter** uses `max(billing_webhook_dead_letter_events) > 0` with `for: 0m` and `noDataState: KeepLast`: the reconciliation sweep quarantines a delivery that failed every replay and only logged one warning before, so a payment, refund or cancel event could have no effect with no signal. **Server errors** uses `sum(increase(http_server_errors_total[15m])) > 0` with `for: 0m` and `noDataState: OK`: the counter has no label, so its series is 0 from startup and the first 5xx fires; in 30 days of prod data no user route answered 5xx. **Server restarting in a loop** uses `max(changes(process_start_time_seconds{job="nestjs-server"}[15m])) > 3` with `for: 0m`: an OOM kill or a heap stop restarts the process at once, between two evaluations of the memory rules; a deploy starts it 1 or 2 times. **Heap near its ceiling** uses `max(nodejs_heap_size_used_bytes / nodejs_heap_size_limit_bytes) > 0.85` with `for: 10m` and `noDataState: OK`: at the ceiling V8 stops the process (in 30 days of prod data the heap stayed at or below 34 % of it). **Container memory near its limit** uses `max(cgroup_memory_bytes{kind="working_set"} / ignoring(kind) cgroup_memory_bytes{kind="limit"}) > 0.85` with `for: 2m` and `noDataState: OK`: memory outside the heap counts against `mem_limit` too, and the kernel kills the container at the limit. **Event loop blocked** uses `max(clamp_min(nodejs_eventloop_lag_p99_seconds - 0.01, 0)) > 0.1` with `for: 5m` and `noDataState: OK`: on the old 1-vCPU host five episodes of host starvation held a p99 delay above 100 ms for 5 minutes in 30 days; the new host had none. **DB pool exhausted** uses `sum by (pool) (db_pool_connections{state="waiting"}) > 0` with `for: 5m` and `noDataState: OK`: the pools set no `connectionTimeoutMillis`, so a request that finds every connection in use waits with no limit and no error, and this rule is the only signal of it; it fires for each `pool` label. **Billing catalog watch stopped** uses `max(billing_catalog_watch_age_seconds) > 60` with `for: 2m` and `noDataState: KeepLast`: no run of the watch ended, so the next rule cannot fire ([MR-D17](#mr-d17)). **Billing catalog changed** uses `min(billing_catalog_change_age_seconds) < 900` with `for: 0m` and `noDataState: KeepLast`: this pool saw a change of a plan or a product in the last 15 minutes ([MR-D17](#mr-d17)). **Settings out of date** uses `max(settings_heartbeat_age_seconds) > 60` with `for: 2m` and `noDataState: KeepLast`: the heartbeat of the settings primary does not reach this pool ([MR-D16](#mr-d16)). **Redis memory near its cap** uses `max(redis_memory_used_ratio) > 0.8` with `for: 5m` and `noDataState: OK`: a full Redis still answers PING, so the dependency rule cannot see it, and at the cap it refuses every write ([MR-D5](#mr-d5)). **Dependency degraded** uses `min_over_time(dependency_up[15m]) < 1` with `for: 10m` and `noDataState: KeepLast`. **Server unreachable** uses `up{job="nestjs-server"} < 1` with `for: 5m` and `noDataState: Alerting`. **Audit rows lost** uses `sum by (action) (increase(audit_write_failures_total[15m])) > 0` with `for: 0m` and `noDataState: OK`: the series exist from startup, so missing data means a dead server, which the second rule reports.
 The dependency rule and the server rule are complementary. The dependency rule keeps its last state on missing data, because a dead server is the subject of the other rule.
 
 The window of 10 minutes is above the 5-minute verify cache of `SmtpHealthIndicator`. Thus a stale sample cannot raise an alert for a dependency that already recovered.
@@ -1118,15 +1130,17 @@ The rule reads the minimum of a 15-minute window, and not the sample. One health
 
 **Security:** Prometheus scrapes `/metrics` over the internal Docker network. The endpoint is outside the global `/api` prefix, and no reverse proxy exposes it. `GRAFANA_ADMIN_PASSWORD` shell env var controls the Grafana admin password (set via GitHub Secret in production; defaults to `admin` in compose for local use only).
 
-**Grafana access:** Grafana publishes its UI on `127.0.0.1:${GRAFANA_HOST_PORT:-3001}` of the host only, and `GF_SERVER_ROOT_URL` is `http://localhost:<that port>/`. An operator opens it through an SSH tunnel (`ssh -L 3001:127.0.0.1:3001 <user>@<host>`, then `http://localhost:3001/`). No reverse-proxy route points to Grafana: on the origin of the SPA, a flaw in Grafana could read the session of the SPA (MR-33). Grafana is not on the `proxy` network: it posts alerts to the public URL of the receiver, and `scripts/sync-prod-env.sh` refuses an `ALERT_WEBHOOK_URL` whose host is a container name.
+**Grafana access:** Grafana publishes its UI on `127.0.0.1:${GRAFANA_HOST_PORT:-3001}` of the host only, and `GF_SERVER_ROOT_URL` is `http://localhost:<that port>/`. An operator opens it through an SSH tunnel (`ssh -L 3001:127.0.0.1:3001 <user>@<host>`, then `http://localhost:3001/`). No reverse-proxy route points to Grafana: on the origin of the SPA, a flaw in Grafana could read the session of the SPA ([MR-33](#mr-33)). Grafana is not on the `proxy` network: it posts alerts to the public URL of the receiver, and `scripts/sync-prod-env.sh` refuses an `ALERT_WEBHOOK_URL` whose host is a container name.
 
-**App reverse-proxy setup:** `server` and `client` also join the external `proxy` network (`nexus-<region>-proxy`, `nexus-intl-proxy` for the intl cell), with the aliases `nexus-<region>-server` and `-client`. Caddy reaches them by the alias (section 12.6a): it routes `<domain>/api/*` to the server nodes and `<domain>/nexus/*` to the client, where it removes the `/nexus` prefix (`deploy/caddy/cell.caddy`). The network holds only Caddy, the server and the client, and the compose default of `TRUSTED_PROXIES` trusts loopback and its subnets (`PROXY_SUBNET`, read from the network by `scripts/pool.sh`), so no container of another project on the host can choose the client address of a request.
+**App reverse-proxy setup:** `server` and `client` also join the external `proxy` network (`nexus-<region>-proxy`, `nexus-intl-proxy` for the intl cell), with the aliases `nexus-<region>-server` and `-client`. Caddy reaches them by the alias ([section 12.6a](#section-12-6a)): it routes `<domain>/api/*` to the server nodes and `<domain>/nexus/*` to the client, where it removes the `/nexus` prefix (`deploy/caddy/cell.caddy`). The network holds only Caddy, the server and the client, and the compose default of `TRUSTED_PROXIES` trusts loopback and its subnets (`PROXY_SUBNET`, read from the network by `scripts/pool.sh`), so no container of another project on the host can choose the client address of a request.
 
 The compose file must declare the membership of the proxy network. Without that declaration, a recreate of a container drops the service from the network. Each image deploy recreates a container. Caddy then answers 502 although the containers are healthy.
 
 `db` and `redis` stay on the `default` network only. Nothing on the shared proxy network can reach them.
 
 ---
+
+<a id="section-2-4"></a>
 
 ### 2.4 Authentication Flow (Server Side)
 
@@ -1224,7 +1238,7 @@ boot, in the Joi schema, as a configuration error.
 **The factor can be made mandatory for a super role.** `MFA_REQUIRED_FOR_ADMINS`
 is the opt-in and `MFA_ENCRYPTION_KEY` is the precondition: enrolment answers
 501 without the key, so a requirement in that state would be a lockout with no
-way out of it. Section 2.5 describes the guard that enforces it.
+way out of it. [Section 2.5](#section-2-5) describes the guard that enforces it.
 
 **The challenge carries a per-account brake, and the recovery route does not.**
 The `@Throttle` values on both challenge routes are keyed by client address plus
@@ -1237,7 +1251,7 @@ included. The state is `FailedAttemptCounter`
 (`server/src/common/utils/failed-attempt-counter.ts`): one Redis Lua script that
 runs `INCR` and sets the expiry on a key that has none, or one process map
 without Redis. It fails closed: when Redis refuses or cannot take the write, it
-reports an infinite count, so the user is barred for the window (MR-D1).
+reports an infinite count, so the user is barred for the window ([MR-D1](#mr-d1)).
 
 The check sits on `verifyChallenge` and not inside `signInFromPendingToken`,
 because that helper serves `POST /auth/mfa/recovery` as well, and the recovery
@@ -1612,7 +1626,7 @@ form to fall back to, so it restarts the sign-in at
 `/login?oauth_error=oauth_cancelled`.
 
 **A provider identity that no account holds creates no account at the callback**
-(data residency, section 12.4). The country of residence
+(data residency, [section 12.4](#section-12-4)). The country of residence
 decides which cell may keep the personal data, so the account waits for it.
 The callback runs the checks that do not depend on the country (no address:
 `no_email`; an address that an account holds or reserves:
@@ -1978,7 +1992,7 @@ under the prefix `reauth-proof:spent:`, for the 300 seconds of the proof. The
 claim runs after every other check, so a proof presented for the wrong
 operation, or before the last session revocation, is refused without burning the
 one the user still holds. A proof that carries no `jti` cannot be recorded, so it
-is refused. The ledger fails closed, as it does for `oauth_data` (MR-D1): a full
+is refused. The ledger fails closed, as it does for `oauth_data` ([MR-D1](#mr-d1)): a full
 Redis under `noeviction` refuses the write, and accepting the claim then would
 reopen every spent proof, so the step-up stops until Redis can write. The other
 bounds stay - the expiry, the `httpOnly` flag, the
@@ -2017,6 +2031,8 @@ there spreads a user entity - but both surface in specs.
 
 ---
 
+<a id="section-2-5"></a>
+
 ### 2.5 RBAC & ABAC
 
 The authorization stack is DB-driven: roles, permissions, resources, and actions live in Postgres; `@RegisterResource` decorators auto-sync subject names and action lists on boot; the display name and the description are admin fields, written on the first sync only. CASL (`@casl/ability`) evaluates rules in-process; nothing is checked against the DB at request time. Two enforcement layers coexist:
@@ -2043,13 +2059,13 @@ The refusal covers every caller, an administrator included: another administrato
 
 **Permission rows from several roles.** `PermissionService.getPermissionsForUser` merges the rows of all roles of the user. It removes a row only when an earlier row has the same effect, resource, action and conditions (key `effect:resource:action:<JSON of conditions>`). `role_permissions` is unique on `(role_id, permission_id)`, thus one role cannot hold an allow and a deny for one permission, and each deny comes from a separate restriction role. Two restriction roles on one permission therefore give two deny rows, and both apply. Two conditional allows give the union of both scopes. The merge is `dedupPermissions` (`shared/src/utils/ability-rules.ts`); the mock resolver `getResolvedPermissionsForUser` calls the same function.
 
-**The ceiling of the `user` role.** The `user` role reaches every account, so before the merge both resolvers drop each allow of that role that `isWithinUserRoleCeiling` (`shared/src/utils/grant-scope.ts`) refuses: an allow outside `USER_ROLE_PERMISSION_CEILING` (`update:Profile`, and `update:User` with `{ ownership: { userField: 'id' } }`, conditions compared exactly). A deny is always kept. The server logs a warning once for each dropped pair. The filter is at the flattening, not only at the write, because a row written straight to `role_permissions` skips every service check (MR-10). `RoleService.assertGrantsApplicable` refuses such a grant on `PUT` and `POST /roles/:id/permissions` with a 422 and `errors.roles.grantOutsideUserRole`, for each caller, a super caller included; the mock `findGrantError` does the same.
+**The ceiling of the `user` role.** The `user` role reaches every account, so before the merge both resolvers drop each allow of that role that `isWithinUserRoleCeiling` (`shared/src/utils/grant-scope.ts`) refuses: an allow outside `USER_ROLE_PERMISSION_CEILING` (`update:Profile`, and `update:User` with `{ ownership: { userField: 'id' } }`, conditions compared exactly). A deny is always kept. The server logs a warning once for each dropped pair. The filter is at the flattening, not only at the write, because a row written straight to `role_permissions` skips every service check ([MR-10](#mr-10)). `RoleService.assertGrantsApplicable` refuses such a grant on `PUT` and `POST /roles/:id/permissions` with a 422 and `errors.roles.grantOutsideUserRole`, for each caller, a super caller included; the mock `findGrantError` does the same.
 
 The user listing uses the SQL projection below instead. The RBAC catalog lists are intentionally unscoped. Refer to "Scope of the projection" below.
 
 The permission-set mutations of a role run the same `update:Role` instance check inside `RoleService`, as every role route does. Those routes are `PUT /roles/:id/permissions`, `POST /roles/:id/permissions` and `DELETE /roles/:id/permissions/:permissionId`. The check runs before the system-role lock and before the grant-scope check. Thus the server answers 403 for a role that is out of scope, whatever the request grants.
 
-Each of these mutations, and `DELETE /roles/:id`, clears the permission cache of each holder of the role after the commit, and not before it, through the settings change log (section 12.8, MR-20 and MR-D2): the write takes the log lock first, a trigger writes the log entry, and after the commit the request waits for the apply of the pool, which reads the holders, drops their lists and pushes `permissions_updated` to them. If the cache is cleared first, a request of a holder between the two steps loads the old rows and caches them again for the TTL (120 s). `user_roles` has no foreign key to `roles` since 2026-11-24: a role delete leaves the membership rows, the apply reads them as the holders and then deletes them (only an apply for the pool; with the memory cache every process reads them), and a row of a deleted role gives nothing in the meantime (the role is not found). `role-delete-permission-cache.e2e-spec.ts` puts a holder read inside the remove and asserts that the cache has no grant of the deleted role; `settings-change-log.e2e-spec.ts` asserts that the rows are gone when the delete answers.
+Each of these mutations, and `DELETE /roles/:id`, clears the permission cache of each holder of the role after the commit, and not before it, through the settings change log ([section 12.8](#section-12-8), [MR-20](#mr-20) and [MR-D2](#mr-d2)): the write takes the log lock first, a trigger writes the log entry, and after the commit the request waits for the apply of the pool, which reads the holders, drops their lists and pushes `permissions_updated` to them. If the cache is cleared first, a request of a holder between the two steps loads the old rows and caches them again for the TTL (120 s). `user_roles` has no foreign key to `roles` since 2026-11-24: a role delete leaves the membership rows, the apply reads them as the holders and then deletes them (only an apply for the pool; with the memory cache every process reads them), and a row of a deleted role gives nothing in the meantime (the role is not found). `role-delete-permission-cache.e2e-spec.ts` puts a holder read inside the remove and asserts that the cache has no grant of the deleted role; `settings-change-log.e2e-spec.ts` asserts that the rows are gone when the delete answers.
 
 **A creation endpoint also runs the check**, against the record that it makes and not against a loaded row. The three creation endpoints are `POST /users`, `POST /roles` and `POST /admin/feature-flags`. `UsersService.create`, `RoleService.create` and `FeatureFlagService.create` build the subject from the submitted DTO (the flag with the defaults that the create writes), then call `assertCan(ability, { action: 'create', subject: subject(<Subject>, dto) })` before any other check. `UsersService.create` removes `password` from the subject first, because no authorization condition can legitimately test that field. Thus the server enforces a `create` grant that carries a `fieldMatch` or `custom` condition. Without that call, the type-level guard check is the only gate, and the server ignores the conditions silently.
 
@@ -2230,7 +2246,11 @@ Operational tooling: `npm run check:role-conditions` (in `server/`) connects to 
 
 ---
 
+<a id="section-3"></a>
+
 ## 3. Client Architecture
+
+<a id="section-3-1"></a>
 
 ### 3.1 Component Tree
 
@@ -2326,6 +2346,8 @@ All components are standalone (no NgModules) and use `OnPush` change detection. 
 All routes use `loadComponent` for lazy loading.
 
 A deploy removes the lazy chunks of the previous build, and nginx answers a missing `.js` file with 404 (`try_files $uri =404`). A page that was loaded before the deploy then fails its first navigation into a route it has not fetched, and the router shows nothing. `reloadOnStaleChunk` (`core/navigation/stale-chunk-reload.ts`, registered with `withNavigationErrorHandler` in `app.config.ts`) catches the failed `import()` (the Chromium, Firefox and Safari messages) and loads the target URL in full, but only an app path (it starts with `/` and not with `//`); the refresh cookie restores the session. A mark in `sessionStorage` stops a second reload of the same URL inside 10 s, so a chunk that is missing from the current build is reported, not reloaded in a loop. `e2e/stale-chunk-reload.spec.ts` answers every chunk with 404 after the code step of a second-factor sign-in and asserts the profile page.
+
+<a id="section-3-2"></a>
 
 ### 3.2 Service & Store Layer
 
@@ -2566,6 +2588,8 @@ stores that happen to subscribe; and a store subscribing in its own initializer 
 something has constructed it, so a lazily-provided store would silently skip its own teardown. The
 trade-off is accepted while exactly two features need session-lifecycle notification; a third is
 the trigger to revisit it.
+
+<a id="section-3-3"></a>
 
 ### 3.3 State Management
 
@@ -2833,6 +2857,8 @@ capabilities from PlanResponse.entitlements disagrees with the server on all
 four.
 ```
 
+<a id="section-3-4"></a>
+
 ### 3.4 HTTP Interceptor Chain
 
 ```
@@ -2896,6 +2922,10 @@ HTTP Request
              ▼
          Response
 ```
+
+Rules in the block above: [MR-D11](#mr-d11).
+
+<a id="section-3-5"></a>
 
 ### 3.5 Authentication Flow (Client Side)
 
@@ -2964,6 +2994,8 @@ HTTP Request
 │           └── Navigate to /login?returnUrl=...       │
 └──────────────────────────────────────────────────────┘
 ```
+
+<a id="section-3-6"></a>
 
 ### 3.6 Guard Logic
 
@@ -3044,6 +3076,8 @@ reads the address bar (`Location.path(true)`) instead. After the first navigatio
 `router.url`. `client/e2e/auth/role-change-sign-out.spec.ts` holds the restore and the profile
 chunk in turn and expects `/login?returnUrl=%2Fprofile` from both windows.
 
+<a id="section-3-7"></a>
+
 ### 3.7 Page Reload Restoration Flow (Session Hydration)
 
 When the user reloads the page, the app must detect the login state and restore the session:
@@ -3092,7 +3126,11 @@ When the user reloads the page, the app must detect the login state and restore 
 
 ---
 
+<a id="section-4"></a>
+
 ## 4. Data Flow
+
+<a id="section-4-1"></a>
 
 ### 4.1 User CRUD (Admin) with Infinite Scroll
 
@@ -3138,6 +3176,8 @@ UserListComponent                           Server
        │  totalUsers -= 1 (inline, no reload)│
        │                                      │
 ```
+
+<a id="section-4-2"></a>
 
 ### 4.2 Profile Update
 
@@ -3191,6 +3231,8 @@ the emailed link is opened.
 
 ---
 
+<a id="section-5"></a>
+
 ## 5. Theming Architecture
 
 ```
@@ -3220,6 +3262,8 @@ the emailed link is opened.
 ```
 
 ---
+
+<a id="section-6"></a>
 
 ## 6. SCSS Architecture
 
@@ -3263,6 +3307,8 @@ namespace is never read.
 
 ---
 
+<a id="section-7"></a>
+
 ## 7. Testing Architecture
 
 ### Unit Tests (Vitest)
@@ -3290,7 +3336,7 @@ namespace is never read.
 
 ### Mock Server (Development & E2E Testing)
 - Location: `mock-server/` directory
-- Express server with in-memory state management. The state, the SSE connections and the region belong to one instance (`mock-server/src/instance.ts`): `createApp({ instance: createMockInstance(region), clientUrl })` serves one region (an instance of a region with an `apiSubdomain` needs `clientUrl`, answers CORS for that origin only and refuses a request other than GET, HEAD or OPTIONS with another `Origin`, as the server, MR-16), and each request runs in the async context of its instance, so several regions can run in one process. `createApp()` serves the instance of the home region. A token carries the issuer `nexus-api@<region>`, and an instance refuses a token of another region
+- Express server with in-memory state management. The state, the SSE connections and the region belong to one instance (`mock-server/src/instance.ts`): `createApp({ instance: createMockInstance(region), clientUrl })` serves one region (an instance of a region with an `apiSubdomain` needs `clientUrl`, answers CORS for that origin only and refuses a request other than GET, HEAD or OPTIONS with another `Origin`, as the server, [MR-16](#mr-16)), and each request runs in the async context of its instance, so several regions can run in one process. `createApp()` serves the instance of the home region. A token carries the issuer `nexus-api@<region>`, and an instance refuses a token of another region
 - API coverage: Auth (login, register, profile, refresh-token, verify-email, resend-verification, forgot-password, reset-password, OAuth), Users (CRUD, search), OAuth accounts
 - Business logic parity. The mock copies the login lockout: 5 attempts give a lock of 15 minutes and HTTP 423 with a `Retry-After` header. The mock also copies the order of the checks, that is the lock is tested after the password, thus a wrong password on a locked account answers 401. The end of the window clears it, and a password reset clears it too.
 
@@ -3416,6 +3462,8 @@ namespace is never read.
   The RBAC coverage includes `permission.service.spec.ts`, `role.service.spec.ts`, `permissions.guard.spec.ts`, `resolve-conditions.spec.ts`, `casl-ability.factory.spec.ts` and `permission-condition.dto.spec.ts`
 
 ---
+
+<a id="section-8"></a>
 
 ## 8. Tooling & Configuration
 
@@ -3679,7 +3727,7 @@ block. `systemLikeC4SelfTest()` runs before each graph run.
 project the name `architecture` and the title `Architecture`, so the browser tab shows
 `Regions - Architecture` and not `default`. `.github/workflows/pages.yml` publishes the site at
 <https://tauinbox.github.io/client-server-starter-app/architecture/>, a section of the documentation
-site (section 9).
+site ([section 9](#section-9)).
 
 `npm run graph:validate` (`server/scripts/likec4-validate.mjs`) fails on an exit code that is not
 0 and on each logged warning (`WRN`) or error (`ERR`). `likec4 validate --max-warnings 0` alone is
@@ -3694,7 +3742,7 @@ alias drops every edge into `shared/src` with no error too, so the script also f
 
 An HTTP call from the client to the server is not an import, so the graph does not show it
 (`contracts/routes.json` lists the routes). The planned multi-region topology is drawn by hand in
-section 12.9.
+[section 12.9](#section-12-9).
 
 Two module folders of the server can import each other (an entity relation such as `User` and
 `Role`, an `@Authorize` decorator, a shared metrics service) while their Nest modules form no
@@ -3729,6 +3777,8 @@ Rule: the `lib` of each workspace is the highest ECMAScript level that its runti
 - **When to check again.** On each Node, TypeScript or Angular major version, compare the levels with what the new runtime and the new TypeScript support.
 
 ---
+
+<a id="section-9"></a>
 
 ## 9. CI/CD
 
@@ -3981,7 +4031,7 @@ Three gates check the dependencies: `npm run audit:ci` in CI (high and critical,
 - On first deploy (no `.deployed-sha`), failure brings services down gracefully with no rollback attempted
 
 **Production secrets injection (`scripts/sync-prod-env.sh`):**
-- Each production credential is a GitHub secret of the environment of its pool, and that is the single source of truth. While the deploy list has one pool, a repository secret serves it too, because GitHub falls back to it; with several pools `deploy-pools.yml` refuses that (MR-D18). The deploy job exports them and runs `scripts/sync-prod-env.sh`. That script writes each one into the VPS file `server/.env`, and it writes `DB_PASSWORD` into the root `.env` file too; for a pool other than the home pool these are `cells/<region>/server/.env` and `cells/<region>/.env` (`scripts/cell.sh env`). It does this before `docker compose pull`. It writes each `$` of a value as `$$`, because Compose interpolates both files and would cut the value at an unescaped `$` (`--self-test`, run in the `Repo – Checks` CI job).
+- Each production credential is a GitHub secret of the environment of its pool, and that is the single source of truth. While the deploy list has one pool, a repository secret serves it too, because GitHub falls back to it; with several pools `deploy-pools.yml` refuses that ([MR-D18](#mr-d18)). The deploy job exports them and runs `scripts/sync-prod-env.sh`. That script writes each one into the VPS file `server/.env`, and it writes `DB_PASSWORD` into the root `.env` file too; for a pool other than the home pool these are `cells/<region>/server/.env` and `cells/<region>/.env` (`scripts/cell.sh env`). It does this before `docker compose pull`. It writes each `$` of a value as `$$`, because Compose interpolates both files and would cut the value at an unescaped `$` (`--self-test`, run in the `Repo – Checks` CI job).
 
   The env files on disk are a derived artifact. Thus a rebuild of the VPS from nothing restores the credentials. It does not drop the authentication, the database access or the email.
 - Managed keys: `JWT_PRIVATE_KEY`, `JWT_PUBLIC_KEY`, `DB_PASSWORD`, `GOOGLE_CLIENT_SECRET`, `FACEBOOK_CLIENT_SECRET`, `VK_CLIENT_SECRET`, `ADMIN_PASSWORD`, `SMTP_FROM`, `SMTP_DKIM_SELECTOR`, `SMTP_DKIM_PRIVATE_KEY`, `TURNSTILE_SITE_KEY/SECRET_KEY`; `MAIL_DOMAIN` (root `.env`) follows the domain of `SMTP_FROM`, and `SMTP_HOST/PORT/USER/PASS` are removed from `server/.env` because compose sets them. Each is written only when its secret is non-empty (a safe no-op otherwise). The config that is not a secret is written too, so no key of the two files is written by hand: the variables of the GitHub environment of the pool (`CLIENT_URL`, `DB_NAME` and `DB_USER` required, the script stops before any write when one is empty; `ADMIN_EMAIL` and the OAuth client IDs optional, an empty one removes its key), the production constants of the script (`REQUEST_LOG_LEVEL`, `DB_LOGGING`, `DB_SLOW_QUERY_THRESHOLD`, `JWT_ALGORITHM=RS256`, `JWT_EXPIRATION`, `JWT_REFRESH_EXPIRATION`) and the image names from the image owner. It removes the keys of `DEFAULT_KEYS`, whose value the server default or compose gives. `JWT_MIN_IAT` (`rotate-keys.yml`), `PROXY_SUBNET` (`pool.sh`), `CORS_ORIGINS` and the `SETTINGS_*` keys of a cell are never touched. `GRAFANA_ADMIN_PASSWORD` is injected separately via compose `${}` substitution (Grafana container env), not this script.
@@ -4124,7 +4174,7 @@ This quarterly workflow removes those blocks and scans again. A clean scan means
 
 ### GitHub Actions Workflow (`.github/workflows/pages.yml`)
 
-Deploys the documentation site to GitHub Pages at <https://tauinbox.github.io/client-server-starter-app/>. VitePress builds it from the Markdown pages of `docs/`, and the interactive LikeC4 site (section 8, "LikeC4 model") is its section at `/architecture/`.
+Deploys the documentation site to GitHub Pages at <https://tauinbox.github.io/client-server-starter-app/>. VitePress builds it from the Markdown pages of `docs/`, and the interactive LikeC4 site ([section 8](#section-8), "LikeC4 model") is its section at `/architecture/`.
 
 - **Trigger:** a push to `master` that changes `docs/**`, `architecture/likec4/**`, `server/package.json` (the `docs:build` and `graph:site` scripts), `server/package-lock.json` (the `vitepress` and `likec4` versions) or the workflow file, and `workflow_dispatch`. One `pages` concurrency group; a run in progress is not cancelled.
 - **Steps:** `npm ci` in `server/`, then `npm run docs:build -- --base "/$REPO/"`, then `npm run graph:site -- --use-hash-history --base "/$REPO/architecture/"` and a copy of `architecture/site` into `docs/.vitepress/dist/architecture`. `REPO` comes from `github.event.repository.name` through `env:`. Then `actions/configure-pages` and `actions/upload-pages-artifact` of `docs/.vitepress/dist`. These steps are the `build` job.
@@ -4137,6 +4187,8 @@ Deploys the documentation site to GitHub Pages at <https://tauinbox.github.io/cl
 - **Prerequisite:** the repository setting Pages, Source "GitHub Actions". `GITHUB_TOKEN` cannot enable Pages.
 
 ---
+
+<a id="section-10"></a>
 
 ## 10. Database Patterns
 
@@ -4163,7 +4215,7 @@ await withTransaction(this.dataSource, async (manager) => {
 
 ### Database Indexes
 
-Indexes added to improve query performance and prevent full-table scans. The "Migration" column names the migration of the frozen history that added the index. Since 2026-11-25 those files are gone: the regional baseline (`server/src/migrations/regional/1795600000000-regional-baseline.ts`) and the settings baseline create every index of this table (MR-D9).
+Indexes added to improve query performance and prevent full-table scans. The "Migration" column names the migration of the frozen history that added the index. Since 2026-11-25 those files are gone: the regional baseline (`server/src/migrations/regional/1795600000000-regional-baseline.ts`) and the settings baseline create every index of this table ([MR-D9](#mr-d9)).
 
 | Index | Columns | Type | Migration | Purpose |
 |-------|---------|------|-----------|---------|
@@ -4184,7 +4236,11 @@ Indexes added to improve query performance and prevent full-table scans. The "Mi
 
 ---
 
+<a id="section-11"></a>
+
 ## 11. Build & Deploy
+
+<a id="section-11-1"></a>
 
 ### 11.1 Local Development
 
@@ -4200,12 +4256,16 @@ Terminal 1: cd mock-server && npm run start:dev   (port 3000, in-memory data, wa
 Terminal 2: cd client && npm start                (port 4200, proxy to 3000)
 ```
 
+<a id="section-11-2"></a>
+
 ### 11.2 Production Build
 ```
 Server: cd server && npm run build           → dist/
 Client: cd client && npm run build           → dist/client/
         (prebuild auto-runs scripts/version.mjs → generates src/environments/version.ts)
 ```
+
+<a id="section-11-3"></a>
 
 ### 11.3 Database Setup
 ```
@@ -4233,9 +4293,11 @@ indexes. **Each other statement, that is a `CREATE TABLE`, an `ALTER TABLE`, a c
 or a constraint or FK, shows a true drift between an entity and the schema, to investigate.
 Never blind-commit a generated migration; it will propose dropping those baseline indexes.**
 
+<a id="section-11-4"></a>
+
 ### 11.4 Docker (Production)
 
-The generated `architecture/docker-graph.md` (section 8, "Docker graph") shows the whole layout: the
+The generated `architecture/docker-graph.md` ([section 8](#section-8), "Docker graph") shows the whole layout: the
 nine services (`redis`, `db`, `server`, `mail`, `client`, `prometheus`, `grafana`, `loki`,
 `log-collector`), their connections, start
 order, volumes, the build stages of each image, the delivery and the development and CI containers.
@@ -4276,7 +4338,9 @@ The volume is `external`, thus Compose never recreates it and never clears it. T
 2. exec node main          → start NestJS server
 ```
 
-**Deploy workflow** (`.github/workflows/deploy.yml`): it starts on `workflow_dispatch`, or on `workflow_run` when the `CI` workflow of a push to `master` in this repository succeeds. It builds both images, scans each with Trivy before any push, pushes `sha-<hash>` and `latest` to `ghcr.io/<owner>/nexus-{server,client}`, then deploys each pool of `.github/deploy-pools.json` over SSH (`deploy-pool.yml`, the home pool first, MR-D18 of 12.8.2): compose file pinned to the built commit, the region of the host checked, `sync-prod-env.sh`, `docker compose pull`, `scripts/pool.sh up` and `health`, and a rollback to the commit in `.deployed-sha` when the loop fails. `architecture/docker-graph.md` has the generated outline of the SSH script.
+**Deploy workflow** (`.github/workflows/deploy.yml`): it starts on `workflow_dispatch`, or on `workflow_run` when the `CI` workflow of a push to `master` in this repository succeeds. It builds both images, scans each with Trivy before any push, pushes `sha-<hash>` and `latest` to `ghcr.io/<owner>/nexus-{server,client}`, then deploys each pool of `.github/deploy-pools.json` over SSH (`deploy-pool.yml`, the home pool first, [MR-D18](#mr-d18) of 12.8.2): compose file pinned to the built commit, the region of the host checked, `sync-prod-env.sh`, `docker compose pull`, `scripts/pool.sh up` and `health`, and a rollback to the commit in `.deployed-sha` when the loop fails. `architecture/docker-graph.md` has the generated outline of the SSH script.
+
+<a id="section-12"></a>
 
 ## 12. Data residency: regional cells (design, 2026-11-13)
 
@@ -4312,7 +4376,7 @@ asks the country (`nxs-oauth-residence`). `POST /auth/oauth/signup` checks the r
 country first, as the registration does, and a refused country creates nothing and spends nothing;
 then `OAuthService.createOAuthUser` creates the account with `residence_country` and the route
 signs it in. The mock does the same (`POST /__control/oauth-signup` stands in for the provider
-round trip). Flow and refusals: section 2.4, "A provider identity that no account holds".
+round trip). Flow and refusals: [section 2.4](#section-2-4), "A provider identity that no account holds".
 
 Built (2026-11-16): the prompt for an account with no country (12.4).
 `UserResponse.residenceCountry` (`CountryCode | null`) tells the client. `ensureAuthenticated`, the
@@ -4322,7 +4386,7 @@ mailed links, the OAuth callback) and sign-out stay open. Staff is not sent ther
 `AuthStore.mustDeclareResidence` is false for an account whose ability grants one of
 `ADMIN_PANEL_CHECKS` (`features/auth/casl/admin-panel-checks.ts`, the same list that
 `canAccessAdminPanel` reads), because an administrator works in every region whatever the country
-of the administrator (decision of 2026-11-18, section 12.6). Such an account keeps no country. `POST /auth/profile/residence`
+of the administrator (decision of 2026-11-18, [section 12.6](#section-12-6)). Such an account keeps no country. `POST /auth/profile/residence`
 (`ResidenceDeclarationDto`, signed in, no `@Authorize`, so a role with no profile grant can answer)
 checks the region first, as the registration does, then writes the column if it is still empty:
 `UsersService.declareResidence` keys the UPDATE on the value its caller read (`IS NULL` here), so
@@ -4393,7 +4457,7 @@ is not `https`). A peer also changes the residence refusal of the mock from
 Removed (2026-11-29): `PEER_REGIONS`, the peer links of the sign-in page and of a refused
 declaration, `peers` of `GET /config/region` and `POST /__control/region-peers`. The region choice
 of the sign-in and the routing of a registration by the registry replace the links, and the
-registry decides between the two refusal keys (MR-D12).
+registry decides between the two refusal keys ([MR-D12](#mr-d12)).
 
 Built (2026-11-16): two cells on one host and the move (12.6a), with no second cell in
 production. One `docker-compose.yml` runs each cell; the variable `CELL` derives every name, and the
@@ -4435,6 +4499,8 @@ probe, which Docker does not guarantee); and `scripts/cell.sh` checks the env fi
 a wrong `CELL` composes another cell.
 Not built: the second cell and the user move (12.6).
 
+<a id="section-12-1"></a>
+
 ### 12.1 Requirement
 
 152-FZ Art. 18 p. 5 does not allow the recording and the storage of the personal data of Russian
@@ -4442,14 +4508,16 @@ citizens, collected through the Internet, in a database outside Russia. Personal
 email and the names of the user, the IP address and the user agent of each session and audit row,
 the billing customer and the invoices. The production host today is outside Russia.
 
+<a id="section-12-2"></a>
+
 ### 12.2 Decision: one cell for each jurisdiction, never one application with two databases
 
-**Partly replaced on 2026-11-18 (section 12.6, invariants of 12.8).** Still valid: no process reads
+**Partly replaced on 2026-11-18 ([section 12.6](#section-12-6), invariants of 12.8).** Still valid: no process reads
 the personal data of another region, and the `ru` region keeps every read and write of its
-personal data in Russia (MR-01, MR-05). Replaced: "one full deployment per jurisdiction" and
+personal data in Russia ([MR-01](#mr-01), [MR-05](#mr-05)). Replaced: "one full deployment per jurisdiction" and
 "cells share nothing" become one application with one settings database that holds no personal
-data (MR-03), a settings replica in each region (MR-04) and one public staff token key (MR-13);
-no secret is shared (MR-14). Where this section and 12.8 differ, 12.8 wins.
+data ([MR-03](#mr-03)), a settings replica in each region ([MR-04](#mr-04)) and one public staff token key ([MR-13](#mr-13));
+no secret is shared ([MR-14](#mr-14)). Where this section and 12.8 differ, 12.8 wins.
 
 A **cell** is a full deployment in one jurisdiction: the server, PostgreSQL, Redis, the mail
 queue, the logs, the metrics and the backups. Each cell runs the same build. A cell holds only the
@@ -4468,11 +4536,13 @@ user directory (email to cell). It is a database of Russian emails outside Russi
 Cells share nothing at run time: no database, no Redis, no queue, no log or metric store with
 personal data, no JWT key. A cell can fail, be restored or be moved without the other.
 
+<a id="section-12-3"></a>
+
 ### 12.3 Identity of a cell
 
 Built state. `PEER_REGIONS` was removed on 2026-11-29: the region constants of the code
-hold the API host of each region (MR-12, MR-D11), and the settings registry holds whether a region
-takes new accounts (MR-D12).
+hold the API host of each region ([MR-12](#mr-12), [MR-D11](#mr-d11)), and the settings registry holds whether a region
+takes new accounts ([MR-D12](#mr-d12)).
 
 - `DATA_REGION` (env, required, validated at boot) names the region of the cell. The values are
   a closed list `DATA_REGIONS` in `shared/src/constants` (`intl`, `ru`), so a third region is one
@@ -4482,7 +4552,9 @@ takes new accounts (MR-D12).
 - Cookies stay host-only (no `domain` attribute today), thus a cell never reads the cookie of
   another cell.
 - `GET /api/v1/config/region` answers `{ region, publicRegions }` for the client. One client
-  build serves every cell. `publicRegions` comes from the settings registry (MR-D12 of 12.8).
+  build serves every cell. `publicRegions` comes from the settings registry ([MR-D12](#mr-d12) of 12.8).
+
+<a id="section-12-4"></a>
 
 ### 12.4 The region of a user
 
@@ -4493,7 +4565,7 @@ takes new accounts (MR-D12).
 - A registration whose region is not the region of the cell is refused with 409:
   `errors.auth.residenceOtherRegion` while the registry lists that region as public,
   `errors.auth.residenceRegionNotServed` while it does not (`RegionRegistryService.assertServesCountry`,
-  MR-D12). The page shows the text of the key and no link. This also implements "no Russian
+  [MR-D12](#mr-d12)). The page shows the text of the key and no link. This also implements "no Russian
   sign-up until a Russian pool opens". The mock answers the same two keys from its
   `regionRegistry` state.
 - The client sends a registration to the API host of the region of the declared country while
@@ -4530,6 +4602,8 @@ takes new accounts (MR-D12).
   admin panel) is not asked. An administrator creates a user
   with no country too, and no administrator route sets or changes it.
 
+<a id="section-12-5"></a>
+
 ### 12.5 What leaves a cell (egress)
 
 Each region lists the integrations that receive personal data and may run there, in shared code
@@ -4555,6 +4629,8 @@ provider is also an entry of `REGION_INTEGRATIONS` and of the `integrations` of 
 it may run. A `ru` cell has no captcha until a provider in
 Russia is added; it is protected by the rate limiter only.
 
+<a id="section-12-6"></a>
+
 ### 12.6 Operation
 
 - Each cell has its own `docker-compose.yml` values, secrets, backups and Grafana. A dashboard
@@ -4564,9 +4640,9 @@ Russia is added; it is protected by the rate limiter only.
   that is an email, an IPv4 address or a UUID, after requests that put such values in a path.
 - **One application over regional node pools (decided 2026-11-18; replaces "each cell has its
   own administrators, no admin view aggregates users of two cells" and the one-deployment-per-cell
-  layout of section 12.6a).** One build, one deploy, one address for users, one settings database
+  layout of [section 12.6a](#section-12-6a)).** One build, one deploy, one address for users, one settings database
   with no personal data, and for each region its own personal-data database and node pool. The
-  rules of this design are the invariants of section 12.8, and only that section states them;
+  rules of this design are the invariants of [section 12.8](#section-12-8), and only that section states them;
   this paragraph and the code cite
   them by ID. Stage 1 (decided 2026-11-19) does the split in the code only: production keeps one
   `intl` pool and one Postgres on the current host, and CI proves the code on a topology built from
@@ -4577,10 +4653,12 @@ Russia is added; it is protected by the rate limiter only.
   export answers the access right of the subject (152-FZ Art. 14). It is designed now and built
   when the first move is needed.
 
+<a id="section-12-6a"></a>
+
 ### 12.6a Two cells on one host first, a fast move later (decided 2026-11-13)
 
 Built state, replaced as a plan on 2026-11-18: the next region is a pool of the one application
-(section 12.6, stage 1), not a second cell. `scripts/cell.sh` stays the backup, restore
+([section 12.6](#section-12-6), stage 1), not a second cell. `scripts/cell.sh` stays the backup, restore
 and move tool of one regional database.
 
 At the start both cells run on one server. Each cell is still a separate deployment, so a move is a
@@ -4607,6 +4685,8 @@ copy of one cell and a DNS change, not a split of shared parts:
   and tests, with no real Russian user: 152-FZ Art. 18 p. 5 is met only when the `ru` cell runs in
   Russia.
 
+<a id="section-12-7"></a>
+
 ### 12.7 Readiness now, with no second cell
 
 `DATA_REGION`, the region in the JWT issuer, the region config route, the declared
@@ -4616,9 +4696,11 @@ compose layout, the backup, the restore and the move of one cell (12.6a).
 Production runs as `intl` with only the home region public,
 so a Russian registration is refused until the `ru` region is opened.
 
+<a id="section-12-8"></a>
+
 ### 12.8 Invariants of the multi-region design
 
-Each rule of the design of section 12.6 has an ID. Code comments and docs cite a rule by its ID and do
+Each rule of the design of [section 12.6](#section-12-6) has an ID. Code comments and docs cite a rule by its ID and do
 not restate it.
 
 **Terms.**
@@ -4633,68 +4715,74 @@ not restate it.
 - *Admin session*: a short session of one staff account in one pool, opened by the passkey that
   the staff member registered in that region.
 
+<a id="section-12-8-1"></a>
+
 #### 12.8.1 Invariants
 
 | ID | Invariant |
 |----|-----------|
-| MR-01 | The personal data of a region (database, backups, Redis, uploads, logs, traces, mail queues, error reports) is stored and processed only in the country of that region. |
-| MR-02 | The traffic of a region is decrypted only in its country, and no CDN terminates API traffic. |
-| MR-03 | The settings database holds no personal data; no audit row is written there. |
-| MR-04 | The settings reach a region only through a logical publication of the settings tables, over TLS, with a read-only role. No physical replica of a cluster that holds personal data. |
-| MR-05 | No server reads or writes the personal-data database of another region, and no server calls the pool of another region for a user request. |
-| MR-06 | No staff credential secret (password hash, TOTP secret, its key) leaves the home pool. |
-| MR-10 | A region treats the settings as untrusted for access: no settings edit gives a regional account a permission above the `user` ceiling or a role with `isSuper`. |
-| MR-11 | An elevated permission works in a region only for a staff account with an admin session of that region and the clearances that the region requires. |
-| MR-12 | The identity of a region (countries, integrations, admin requirements, API host) is code; the settings hold only its public status. |
-| MR-13 | Tokens: a user token is signed by its region and refused elsewhere; a staff token is signed only by the home pool and carries the audience of one region; a staff token alone opens only the admin session start. |
-| MR-14 | No secret is shared between regions: JWT keys, `MFA_ENCRYPTION_KEY`, provider keys, database roles, break-glass credentials. |
-| MR-15 | A WebAuthn ceremony of a region is bound to that region and to the SPA origin. |
-| MR-16 | A request other than GET or HEAD to an API host that is not the SPA origin (every non-home host, and the home host after it leaves the SPA origin, MR-32) is accepted only with the SPA origin; a GET or HEAD route changes no state, except the OAuth start and callback, which the signed single-use state cookie protects. A request with no `Origin` and no cookie is not a browser session and passes, so a provider webhook reaches the pool of its region; a cookie with no `Origin` is refused. Reason (research of 2026-11-27): the Fetch standard appends `Origin` to every request other than GET or HEAD (HTTP-network-or-cache fetch, step 12, and "append a request `Origin` header"), with the value `null` in some cases, but Firefox 1 to 69 and Edge 12 to 78 sent none on a POST (MDN browser-compat-data, `http.headers.Origin`). The browser support list of the client already excludes them, but the guard does not rely on it. Rejected: a refusal of every request with no `Origin` and a list of webhook routes (a forgotten route loses the webhooks of a provider, and a client that is not a browser sets any `Origin` it likes, so the list adds no protection). |
-| MR-17 | Each entry point from outside the SPA that opens a flow with no session (mailed link, OAuth) carries its region, and the SPA accepts only a region of the code. A payment return opens a signed-in page and uses the region of the session. |
-| MR-20 | A settings change takes effect in every region through the settings change log, the home region included; no write path can skip the log. |
-| MR-21 | A region keeps serving its users when the settings primary or another region is down. |
-| MR-22 | Settings are written only on the home pool: migrations, resource sync, admin edits. A pool refuses to start on a settings schema older than its build. |
-| MR-23 | The number of regions has no limit, and no code step assumes a count. |
-| MR-24 | A pool scales out: any number of identical nodes behind the load balancer of its region, with no sticky sessions. A node keeps no state that another node needs; shared state is in the regional Postgres or Redis. A feature that stores files stores them in object storage in the country of the region, never on the disk of a node. |
-| MR-25 | A scheduled or boot job that writes shared data runs once per pool, with one code path with or without Redis. A boot step that a node needs before it serves (the migrations and the admin seed of the image entrypoint, the resource sync) waits for the step of another node and does not skip it. |
-| MR-26 | The infrastructure of a pool carries many nodes: the load balancer does not buffer the SSE stream and keeps it open longer than the heartbeat, the database connections of all nodes fit the Postgres limit, Postgres and Redis of the pool have a replica and a failover inside the country, and the monitoring of the pool scrapes each node as its own target and alerts when a node is lost, and the logs of every node go to one log store of the pool, in its country (MR-01). |
-| MR-27 | During a rolling deploy two builds share the Redis and the databases of a pool, so each format that one build writes and another build reads changes by expand then contract, as the schema does (MR-22). A queue job and the stored payload of a webhook delivery carry a format number, and a node that does not know the number leaves the job or the row for a newer node and spends no attempt. A cache entry of a new shape takes a new key. The key of a single-use ledger, a failed-attempt counter or a rate limit keeps its name while two builds run. |
-| MR-33 | No other service shares the origin of the SPA or of an API host. |
-| MR-30 | With one region the application works as today, and the existing e2e suites pass unchanged. Stage 1 adds no infrastructure. |
-| MR-31 | The two data sources use two database roles, each limited to its own schema, in production and in every test setup. |
-| MR-32 | The SPA is delivered by a host that only CI deploys and that no pool controls, before a second region opens; that host is also the one availability dependency of every region, so it has a CDN in front. |
+| <a id="mr-01"></a>MR-01 | The personal data of a region (database, backups, Redis, uploads, logs, traces, mail queues, error reports) is stored and processed only in the country of that region. |
+| <a id="mr-02"></a>MR-02 | The traffic of a region is decrypted only in its country, and no CDN terminates API traffic. |
+| <a id="mr-03"></a>MR-03 | The settings database holds no personal data; no audit row is written there. |
+| <a id="mr-04"></a>MR-04 | The settings reach a region only through a logical publication of the settings tables, over TLS, with a read-only role. No physical replica of a cluster that holds personal data. |
+| <a id="mr-05"></a>MR-05 | No server reads or writes the personal-data database of another region, and no server calls the pool of another region for a user request. |
+| <a id="mr-06"></a>MR-06 | No staff credential secret (password hash, TOTP secret, its key) leaves the home pool. |
+| <a id="mr-10"></a>MR-10 | A region treats the settings as untrusted for access: no settings edit gives a regional account a permission above the `user` ceiling or a role with `isSuper`. |
+| <a id="mr-11"></a>MR-11 | An elevated permission works in a region only for a staff account with an admin session of that region and the clearances that the region requires. |
+| <a id="mr-12"></a>MR-12 | The identity of a region (countries, integrations, admin requirements, API host) is code; the settings hold only its public status. |
+| <a id="mr-13"></a>MR-13 | Tokens: a user token is signed by its region and refused elsewhere; a staff token is signed only by the home pool and carries the audience of one region; a staff token alone opens only the admin session start. |
+| <a id="mr-14"></a>MR-14 | No secret is shared between regions: JWT keys, `MFA_ENCRYPTION_KEY`, provider keys, database roles, break-glass credentials. |
+| <a id="mr-15"></a>MR-15 | A WebAuthn ceremony of a region is bound to that region and to the SPA origin. |
+| <a id="mr-16"></a>MR-16 | A request other than GET or HEAD to an API host that is not the SPA origin (every non-home host, and the home host after it leaves the SPA origin, [MR-32](#mr-32)) is accepted only with the SPA origin; a GET or HEAD route changes no state, except the OAuth start and callback, which the signed single-use state cookie protects. A request with no `Origin` and no cookie is not a browser session and passes, so a provider webhook reaches the pool of its region; a cookie with no `Origin` is refused. Reason (research of 2026-11-27): the Fetch standard appends `Origin` to every request other than GET or HEAD (HTTP-network-or-cache fetch, step 12, and "append a request `Origin` header"), with the value `null` in some cases, but Firefox 1 to 69 and Edge 12 to 78 sent none on a POST (MDN browser-compat-data, `http.headers.Origin`). The browser support list of the client already excludes them, but the guard does not rely on it. Rejected: a refusal of every request with no `Origin` and a list of webhook routes (a forgotten route loses the webhooks of a provider, and a client that is not a browser sets any `Origin` it likes, so the list adds no protection). |
+| <a id="mr-17"></a>MR-17 | Each entry point from outside the SPA that opens a flow with no session (mailed link, OAuth) carries its region, and the SPA accepts only a region of the code. A payment return opens a signed-in page and uses the region of the session. |
+| <a id="mr-20"></a>MR-20 | A settings change takes effect in every region through the settings change log, the home region included; no write path can skip the log. |
+| <a id="mr-21"></a>MR-21 | A region keeps serving its users when the settings primary or another region is down. |
+| <a id="mr-22"></a>MR-22 | Settings are written only on the home pool: migrations, resource sync, admin edits. A pool refuses to start on a settings schema older than its build. |
+| <a id="mr-23"></a>MR-23 | The number of regions has no limit, and no code step assumes a count. |
+| <a id="mr-24"></a>MR-24 | A pool scales out: any number of identical nodes behind the load balancer of its region, with no sticky sessions. A node keeps no state that another node needs; shared state is in the regional Postgres or Redis. A feature that stores files stores them in object storage in the country of the region, never on the disk of a node. |
+| <a id="mr-25"></a>MR-25 | A scheduled or boot job that writes shared data runs once per pool, with one code path with or without Redis. A boot step that a node needs before it serves (the migrations and the admin seed of the image entrypoint, the resource sync) waits for the step of another node and does not skip it. |
+| <a id="mr-26"></a>MR-26 | The infrastructure of a pool carries many nodes: the load balancer does not buffer the SSE stream and keeps it open longer than the heartbeat, the database connections of all nodes fit the Postgres limit, Postgres and Redis of the pool have a replica and a failover inside the country, and the monitoring of the pool scrapes each node as its own target and alerts when a node is lost, and the logs of every node go to one log store of the pool, in its country ([MR-01](#mr-01)). |
+| <a id="mr-27"></a>MR-27 | During a rolling deploy two builds share the Redis and the databases of a pool, so each format that one build writes and another build reads changes by expand then contract, as the schema does ([MR-22](#mr-22)). A queue job and the stored payload of a webhook delivery carry a format number, and a node that does not know the number leaves the job or the row for a newer node and spends no attempt. A cache entry of a new shape takes a new key. The key of a single-use ledger, a failed-attempt counter or a rate limit keeps its name while two builds run. |
+| <a id="mr-33"></a>MR-33 | No other service shares the origin of the SPA or of an API host. |
+| <a id="mr-30"></a>MR-30 | With one region the application works as today, and the existing e2e suites pass unchanged. Stage 1 adds no infrastructure. |
+| <a id="mr-31"></a>MR-31 | The two data sources use two database roles, each limited to its own schema, in production and in every test setup. |
+| <a id="mr-32"></a>MR-32 | The SPA is delivered by a host that only CI deploys and that no pool controls, before a second region opens; that host is also the one availability dependency of every region, so it has a CDN in front. |
+
+<a id="section-12-8-2"></a>
 
 #### 12.8.2 Decisions
 
 | ID | Decision |
 |----|----------|
-| MR-D1 | The single-use ledger and the failed-attempt counters fail closed: a write that Redis refuses or cannot take refuses the claim or bars the subject (one `catch` covers both cases). The throttler storage logs, keeps a block that Redis still holds (a read is not refused) and counts the hit in a `MemoryThrottlerStorage` of the instance (an unreachable Redis gets one retry, `maxRetriesPerRequest: 1`: the default of 20 kept each request waiting about 74 s with ioredis 6, executed 2026-12-04): a throw there answered every throttled route with an internal error (executed 2026-11-19), and no limit would hand whoever filled Redis an unthrottled API. A blocked call records no hit and a key keeps the newest `limit + 1` hits, so a blocked caller cannot fill Redis; the hit is one `#!lua` script, which Redis refuses whole above `maxmemory` (executed 2026-11-19: without the shebang a first `ZREMRANGEBYSCORE` let the later writes through). A job schedule that cannot be written at boot is logged at error and the boot goes on. The cache keeps its own behaviour (a failed write is not stored). The version counter deletes the entries of the current version when Redis refuses its `INCR`: a full Redis accepts a `DEL`, and a failed `DEL` is logged at error. |
-| MR-D2 | A pool applies each settings change log entry once. The 5 s poll takes `runOncePerPool` (a node that finds the lock taken skips); a settings write, after its commit, takes `runSerializedInPool` on the same key and waits (at most `POOL_LOCK_WAIT_MS`, 10 s, then the request fails), so the request answers only after its own entries are applied. The holder reads the applied version of the pool from the regional database, applies each newer entry and writes the new version in the same transaction, all on the connection of the lock, so waiters that hold the other connections cannot starve it. The log and its epoch are settings rows: the apply reads them through the settings data source, one statement at a time (built 2026-11-25), so it holds no settings connection while it waits, and a waiter holds no settings connection (`writeSettings` releases it before it waits for the apply). A listener deletes the regional rows of a missing settings row in two reads and a delete (`deleteOrphanRows`): the regional ids first, then the settings rows, because a settings write commits its new row before the regional rows that name it (MR-D8), so each regional row that the first read sees names a committed settings row. The scope of the apply is the scope of the cache store: with Redis the pool; with the memory store (local runs and the CI e2e without Redis) each process applies every entry and keeps its applied version in memory. A trigger takes the log lock before its `nextval`, and a settings write of a service takes it first, so the versions commit in their order. An apply that fails (Redis refuses) does not advance the applied version, because the version is written in the same transaction; the next poll repeats it, and a repeat sends at most a duplicate SSE frame, which the reload jitter of the client absorbs. The same holds for a node that dies during the apply: its transaction rolls back, the next node applies the entry again, the cache drop and the row delete repeat harmlessly, and the pushes that the dead node already sent go out once more. A node keeps no settings state of its own (each settings cache of a pool is in its Redis), so an apply once per pool misses no node. A log entry of `plans` or `billing_products` raises a global entitlement version (`EntitlementService.invalidateCatalog`), so a catalog change of a seeder reaches cached users within one poll and not after their 60 s TTL. |
-| MR-D3 | A job that writes shared data takes a transaction advisory lock and skips when another node holds it (`runOncePerPool`); a boot step that a node needs before it serves takes a transaction advisory lock and waits (`runSerializedInPool`: the migrations and admin seed of `runBootSteps`, the resource sync). Each lock is held on one connection while the job runs on its own connections. Changed on 2026-11-23 from a session lock for the boot steps: one mechanism, and a pooler in transaction mode keeps it. The resource sync waits and does not skip, because a node that skips serves with an empty resource registry. |
-| MR-D4 | A production node refuses to start without `REDIS_URL`; the check runs in `main.ts`, not in the config schema, because the CI server e2e boots test apps in production mode without Redis. |
-| MR-D5 | Production Redis runs with `maxmemory` below its container cap and `maxmemory-policy noeviction`; no eviction policy, because it would evict single-use ledger keys silently and BullMQ requires `noeviction`. `docker-compose.yml` sets `--maxmemory 72mb` (75 % of `mem_limit: 96m`); the readiness probe exports `redis_memory_used_ratio`, and Grafana alerts above 0.8 for 5 minutes (`nexus-redis-memory-high`). |
-| MR-D7 | A settings write and its audit row cannot share a transaction after the split: the settings row is in the settings database, and the audit row (actor email, IP address) is in the regional database of the serving pool. The pool commits the audit row first, as `pending`, then runs the settings write, so no settings change exists without an audit row. Each change log entry of the write carries the id of that row (`audit_id`, set with `set_config('nexus.audit_id', ...)` in the write transaction; corrected 2026-11-24: the id of the row, not the request id, which a seeder or a job does not have). After the commit the row becomes `applied`; a refusal deletes it, a fault marks it `not_applied`; a pool that does not write settings refuses before the row (MR-22), so it leaves none; a row that a stopped pool left `pending` for 10 minutes is settled from the log (`applied` when an entry carries its id, else `not_applied`). The row committed first is built from the record read before the transaction, and the row of the locked record replaces it after the commit; a stop between the two keeps the first. Built 2026-11-24 in one pool (`writeSettings`, `SettingsWriteSettleService`, migration `add-settings-audit-outcome`; proof `server/test/settings-write-audit.e2e-spec.ts`). Rejected: the settings write first (a stop between the two steps leaves an unaudited change); the audit row in the settings database (personal data). |
-| MR-D6 | The operator sets the node count of a pool in its deploy config; no autoscaler. The code assumes no count (MR-24, MR-25), so an autoscaler (an orchestrator or a cloud instance group) can come later with no change of the application. |
-| MR-D8 | A unit of work that writes both data sources runs in `inBothSources` (`server/src/data-sources.ts`). It takes the regional connection first and the settings connection second, on every path, so two requests cannot hold the two pools in opposite orders. `commitFirst` names the side of the row that the other side points at: a new settings row commits before the regional rows that name it (`writeSettings`: else the apply of the change log can delete the new member rows of a `user` rule as orphans between the two commits); a locked settings row stays locked until the regional rows that name it commit (a role assign or unassign: the role lock covers the commit of the membership row). Inside a transaction no read takes a second connection of the same pool: the settings pool is a fifth of `DB_POOL_MAX`, two connections by default, so two requests that each hold one and wait for a second block each other until the connection timeout. Proof: `server/test/settings-pool-of-one.e2e-spec.ts` runs every settings write and read path on a settings pool of one connection; a repository read inside the transaction fails there with "timeout exceeded when trying to connect" (executed 2026-11-25 on `resolveGrantItems`). When the settings commit applies and the regional commit then fails, `inBothSources` throws `SettingsCommittedError`, and `writeSettings` records the audit row as `applied` and applies the change log before it rethrows. The RBAC entities and the feature flags move in one slice (decided 2026-11-25), because a role rename or delete rewrites the flag rules in the transaction of the role write. Rejected: two nested `DataSource.transaction` calls (the inner one always commits first, so the role lock would end before the membership commit); one shared connection for both sources (impossible after the split). |
-| MR-D9 | Two migration sets from 2026-11-25: `migrations/settings/` (the settings tables; table `settings_migrations`; the home pool only) and `migrations/regional/` (every other table; table `migrations`; every pool); `server/src/migrations/` holds no file. Each set starts with a baseline (`1795600000000-settings-baseline.ts`, `1795600000000-regional-baseline.ts`) that builds the schema and the seeded rows of the 92 migrations of the frozen history of one database (11 of them changed tables of both sets), whose files are gone (built 2026-11-25). The baselines come from `pg_dump` of a database that the whole history migrated: the `pg_dump --schema-only` of a database from the two baselines equals that of the history, and the seeded rows are equal except their timestamps. `server/test/migration-baseline.e2e-spec.ts` keeps the proof: a SHA-256 of each part of the catalog of the history (each table, the rows of each table, the enums, the functions, the sequences, the other object kinds; `server/test/schema-catalog.ts`) against the catalog that the two baselines build. A database that the history migrated was moved by the boot steps, not by hand (decided 2026-11-25): when `migrations` held all 92 names, the boot steps recorded the regional baseline, and on the home pool the settings baseline, with no run. That path was removed on 2026-11-26 (decided: no dump of the history is kept; production was read first and holds both baseline rows and the `settings` schema), so a database of the history with no baseline row is not supported. The 92 rows stay, because TypeORM skips a row with no migration class, so a rollback to a build before the baselines still starts (probe 2026-11-25: 92 throwing classes ran 0 migrations on a moved database). Production was read before the change: 92 rows, the same names in the same order, no `settings_migrations` table yet (the recorder creates it). The boot steps run the regional set, then the settings set on the home pool, then on every pool `assertSettingsSchemaCurrent` (`server/src/migration-sets.ts`): each settings migration of the build must be in `settings_migrations`, so a pool on an older settings schema does not start. The version of the settings schema is the set of applied settings migrations, not a constant that a person raises; the table is a settings table, so the replica of a region holds it too, and the check only reads. A newer settings schema is accepted (expand then contract). Each seeder starts with `assertSettingsWriter()`. Enforced: `npm run check:migration-sets` (a file at the top of `migrations/`, a set with no baseline or with a file older than it, a table of the other set, a seeder with no guard; `--self-test`). Proof: `server/test/settings-schema.e2e-spec.ts` (a non-home pool refuses a missing settings migration and runs none; the home pool applies it; the other pool then starts), `server/test/seeders-idempotency.e2e-spec.ts` (a non-home pool seeds nothing), `server/test/migration-baseline.e2e-spec.ts` (the catalog of the history; a new database migrates into the two schemas, once). Rejected: squash the history in the same change as the split (two risky steps on the live database at once); a settings schema constant raised by hand (it drifts from the migrations); a replace of the 92 rows by hand on production before the merge (an older container that restarts after it replays the history on the live schema, and a merge before it makes the new build run the baselines over the live schema); a delete of the 92 rows by the boot steps (a rollback would replay the history); a committed copy of the whole catalog as the CI reference (the digest names the same part on a difference and is 44 lines). |
-| MR-D10 | Each data source logs in with its own LOGIN role (built 2026-11-25): `app_regional` reads and writes only the rows of the tables and sequences of the regional schema, `app_settings` only those of the `settings` schema (`server/src/database-roles.ts`). Neither role owns an object, runs DDL or reads a migrations table. The settings tables, the change log and its trigger function are in the `settings` schema (`MoveSettingsToSchema1795700000000`; the function has its own search path, because a trigger runs with the search path of the writer). The migrations, the seeders and the role step keep the administrator login (`DB_USER`); the boot steps create the `settings` schema before the migrations, then create or update both roles with `DB_REGIONAL_PASSWORD` and `DB_SETTINGS_PASSWORD`, their privileges and their default privileges after them. The entrypoint starts `main` without `DB_PASSWORD`. Proof: `server/test/database-roles.e2e-spec.ts` (a read and a join of the other schema, a read of a migrations table, DDL: each refused), `server/test/migration-baseline.e2e-spec.ts` (a new database gets the regional tables in the regional schema and the settings tables in `settings`). Rejected: NOLOGIN roles that the administrator login enters with `-c role=` (a probe of 2026-11-25 shows the isolation works, but the session stays the superuser, so `SET ROLE` takes the rights back and the server still holds the superuser password); one LOGIN role for both sources (a join of the two schemas works until the physical split); `synchronize` on a schema of its own in a shared database (the settings entities name their schema, so `synchronize` changed the shared settings tables and dropped 6 indexes in a local run: refused by the server ESLint `no-restricted-syntax`). |
-| MR-D11 | The API host of a region is the first label `apiSubdomain` of its entry in `REGIONS` in front of the host of the SPA (`ru-api` gives `ru-api.<SPA host>`), with the protocol and the port of the SPA; `null` keeps the API on the origin of the SPA (the home region in stage 1). The CSP of `client/nginx.conf` allows `https://<apiSubdomain>.$host` in `connect-src` (the nginx variable, so the file holds no domain), and `check:regions` refuses a missing one. Reason: the repository holds no production domain (it is in the secrets), and one client build serves every region; the label is code, so an edit of the settings database cannot move the traffic of a region. The SPA host is the WebAuthn RP ID (R8), so the API hosts are its subdomains and stay in its site, and the `SameSite=strict` refresh cookie of each API host is sent. Client e2e: the SPA runs on `nexus.localhost` and each region host on `<apiSubdomain>.nexus.localhost`, which a host resolver rule of the browser maps to the mock instance of the region; under `localhost` itself the two hosts are two sites and the browser drops the cookie (executed 2026-11-26). Rejected: the full host in the code (puts the production domain in the repository); a build variable and an nginx template (a value outside the code that no compiler checks). |
-| MR-D12 | The public status of a region (it takes new accounts) is the only setting of a region: one row of `settings.region_registry` for each region, `region` and `public` (built 2026-11-27). A region with no row is not public; the home region is public in the code, and `PUT /admin/regions/:region` refuses it (`errors.regions.cannotCloseHome`), so a settings write cannot close every region. The write is a super administrator route (`update:Region`, no grant seeded, as the flag admin of v1) with a regional audit row `REGION_STATUS_UPDATE` (MR-D7); a repeat of the current status writes nothing and no row. `GET /config/region` gives `publicRegions` in the order of `DATA_REGIONS`, read from the settings source with no cache, and the client routes a registration to the host of the region of the country only when that region is public (built 2026-11-27, `RegionConfigService.registrationRegion`); otherwise the home pool answers, as today. The same status decides the refusal of a resident of another region by a pool: `errors.auth.residenceOtherRegion` while that region is public, else `errors.auth.residenceRegionNotServed` (built 2026-11-29, `RegionRegistryService.assertServesCountry`; it replaced `PEER_REGIONS`, X4). Reason: the pool of a region opens later than its code, and a client that routes a country to a host with no pool gives a network error in place of the refusal of today. Rejected: the status in `REGIONS` (a deploy for each opening, and the record of this entry placed it in the settings); a table that only a migration writes (a deploy too, for no gain over the code). |
-| MR-D13 | The boot steps publish and replicate the settings (built 2026-11-30, `server/src/settings-replication.ts`). The home pool, when `SETTINGS_REPLICATION_PASSWORD` is set, creates the role `app_replication` (REPLICATION, SELECT on the published tables) and the publication `app_settings` of a closed list of tables (`PUBLISHED_TABLES`), so a new table does not leave the home pool by accident; CI fails while the list and the schema differ. It refuses when the regional database is on the same Postgres server (A19, compared by `system_identifier`), so stage 1, with one server, publishes nothing. Another pool, when `SETTINGS_PRIMARY_URL` is set, builds the schema with the settings migrations of its build, empties it and subscribes it; it does so only in an empty schema, because a pool that points at the primary by mistake would empty the primary. A failed subscription leaves an empty schema again. Each start waits until every table is copied, because the tables are copied one by one; a complete replica needs no connection to the primary, so a node also starts while the primary is down. A table that the primary publishes later is added by a refresh; a table that it does not publish stops the start. The settings role of a replica only reads. The statement with the password runs with the statement log of the session off, and its error carries only the message of the database. Rejected: the publication in a migration (its role needs a secret, and stage 1 must not publish); `FOR TABLES IN SCHEMA` (a new table would leave the home pool with no review); a replica in a database of the server of the primary (A19). The DDL of a later settings migration on an existing replica: MR-D14. The copy of a replica again after a restore of the primary: MR-D15. It also refuses a server with no WAL limit for a slot (MR-D16) |
-| MR-D14 | A settings migration names its DDL and its rows apart (built 2026-11-30, `server/src/settings-migration.ts`). The primary runs `expand`, `rows` and `contract` in one transaction, which also writes the name of the migration. A replica runs `expand` (adds, loosens) before the primary and `contract` (removes, tightens) after it, and never `rows`: the subscription carries them, and a row that the replica wrote itself collides with it. The deploy of a release runs `run-expand-settings.js` on each pool with a replica, then the home pool, then the other pools. The boot steps of a pool with a replica run the missing `expand` DDL before the check of the settings schema, so a deploy in another order heals at that boot, and the `contract` DDL after it: the name of the migration is on the replica only together with its rows, so a tightened column finds them. `settings_replica_ddl`, a table of a replica only, holds what ran there, because `settings_migrations` comes from the primary. `npm run check:migration-sets` refuses a statement in the wrong part. Probes of 2026-11-30 on two Postgres 18 servers: a row stopped the apply when only the primary had dropped a NOT NULL column (so `expand` drops the NOT NULL first), when the replica lacked a newly published table (the rows of the other tables stopped too), and when only the replica had a constraint; a column with `DEFAULT gen_random_uuid()` had another value on each side. A settings migration that a replica ran is not reverted: a new migration goes forward. Rejected: the same `up` on the replica with its rows undone (it fires on live rows); DDL sent through a replicated table that a trigger executes (a write on the primary would run any DDL in each region, T3); a contract before the primary; a boot that waits for the primary (a node must also start while the primary is down) |
-| MR-D15 | After a restore of the settings primary each pool with a replica copies it again with a step of its own (built 2026-11-30, `server/src/settings-replication.ts`, `resyncSettingsReplica`; `npm run settings:resync`). A restored primary has no slot of a replica. Probe on two Postgres 18 servers: the worker failed every 5 s, the tables stayed in the state `r`, so a boot of the pool passed, and the replica kept the row that the restore removed; `apply_error_count` of `pg_stat_subscription_stats` does not count that failure. The step creates the new subscription disabled, with the slot name of the old one, so a primary that still has the slot refuses it with nothing changed, and it refuses a primary that does not publish each table. Then one transaction drops the old subscription, empties the replica, revokes SELECT from the settings role and enables the new one; the boot steps grant SELECT after the copy. Reason for the revoke: the tables are copied one by one, and a mutation without it deleted the membership row of a live role, because the new epoch came before the roles. The transaction sets `deadlock_timeout` to 1 minute: a join of a node takes the tables in another order than TRUNCATE, and without it the deadlock stopped the step (executed). Availability: the pool refuses what needs the settings for the time of the copy; a primary that stops in that time keeps it so until it returns and a node boots. A long transaction on the primary delays the slot, before the replica is emptied. Rejected: a boot that detects the restore (a node must also start while the primary is down, and the application does not connect to the primary); a stop of the nodes (no mechanism enforces it); a copy with the nodes reading (a flag without its rules is on for everyone) |
-| MR-D16 | The lag of the settings of a pool is the age of a heartbeat, and its limit is 60 s (built 2026-11-30). Every 10 s the home pool writes `heartbeat_at` into the one row of `settings_change_epoch` (`SettingsHeartbeatService`), which has no change log trigger; each node of each pool reports its age in its own settings database (`settings_heartbeat_age_seconds`), so the home pool runs the same path with no replica. The Grafana rule "Settings out of date" fires above 60 s for 2 minutes, with the last state kept while there is no series (a copy of the replica takes SELECT from the settings role). The alert does not stop the pool: MR-21 accepts the staleness. The age compares the clocks of two Postgres servers. Probe on two Postgres 18 servers: with a row that the replica could not apply, and with no slot on the primary, `pg_stat_subscription` gave no process and no time, `apply_error_count` grew in the first case and stayed at 9 in the second, and the age of the heartbeat grew in both. The home pool also refuses to publish from a server whose `max_slot_wal_keep_size` is -1 (the default), because the slot of a pool that is down keeps the WAL without a limit: 216, 440 and 664 MB after three writes in the probe, with `wal_status` still `reserved`. With a limit the primary drops the WAL of that slot (the same probe with 256 MB: `lost`), the subscription never continues, the age shows it, and the pool runs `settings:resync` after its slot is dropped. Rejected: `pg_stat_subscription` (no value for a failed subscription); a lag of the WAL position on the primary (the application of another pool does not connect to the primary, and the home pool cannot see whether a replica applies); a published table of its own (one more table for one value) |
-| MR-D17 | A pool records each change of the plans and products from the rows, and not from the settings change log (built 2026-12-01, `CatalogWatchService`). Every 10 s one node of each pool reads the two tables in one statement and compares them with `billing_catalog_snapshot` of its regional database. For each difference it writes one audit row `BILLING_CATALOG_CHANGE` with the operation and the changed values before and after, in the transaction that stores the new snapshot, so a change gives one row and a failed write is repeated. `created_at` and `updated_at` do not count, and neither does a column that only one side has (a migration). The first run of a pool only stores the snapshot. `billing_catalog_change_age_seconds` is the age of the last such row, read from the database; the Grafana rule "Billing catalog changed" fires below 900 s. Reason: the breach that R1 accepts holds the settings role, which can delete log rows (the retention uses that right). Probe of 2026-12-01: in one transaction of `app_settings` a plan changed and its log entry was deleted; the head of the log stayed at 35039. Rejected: a listener of the change log (the probe); no right to delete for the settings role (the owner of the tables can still do it, and a change of the epoch hides the entry as well); a counter (a change that a pool sees before the first scrape of a node gives no increase). Each run that ends writes `taken_at`, and the rule "Billing catalog watch stopped" fires when its age (`billing_catalog_watch_age_seconds`) is above 60 s for 2 minutes; without it, a settings side that makes the read fail also silences the alert. The read of the settings has a limit of 5 s. Blast radius: a watch that fails logs an error, changes nothing and stops no request. A release that changes the catalog (a seeder), the SQL of an operator and a restore also fire the alert |
-| MR-D18 | The deploy list is `.github/deploy-pools.json`, a list of pools (`region` and `serverNodes`; the node count since 2026-12-05, MR-D6), and each pool is a GitHub environment with the name of its region (built 2026-12-01). `deploy-pool.yml` deploys one build to one pool; `deploy.yml` and `rebuild.yml` call it for the home pool, then for the others. When the home pool fails, the others are not touched: their new build refuses settings older than itself. When another pool fails, it rolls back alone, the rest continue, and the run ends red, so `orphan-resources` does not run. `rollback.yml` gives every pool one build; `rotate-keys.yml` rotates one pool. `check:regions` refuses an entry that is no region of the code, a repeat, and a first entry that is not the home region; a region of the code with no pool is allowed (`ru` today). GitHub gives a job the repository secret when its environment lacks one of that name, so a forgotten secret would be shared by two pools with no error: `deploy-pools.yml` refuses a list of several pools while a repository secret other than `CI_JWT_SECRET` and `CI_SECRET_DIGEST_KEY` exists, and refuses a value that two pools hold under any name: a job in the environment of each pool writes an HMAC of each value with `CI_SECRET_DIGEST_KEY`, and a job with no environment compares them (`scripts/check-pool-secrets.mjs`, built 2026-12-02). The key is a repository secret because the digests are artifacts of a public repository, and a per-run key would reach the next job through `env:` or `run:`, which the public log prints. With one pool the repository secrets stay valid. Before the secrets reach its env files, the script of a pool compares the `DATA_REGION` that the host composes with the region of the pool. The env files of a pool other than the home pool are in `cells/<region>`; each SSH script loads them with `scripts/cell.sh env` (built 2026-12-01: before it, a deploy wrote the secrets of such a pool into the files of the home layout, which its containers do not read, and a key rotation reported success with the old keys), and `check:regions` refuses a script that composes without it. The host of such a pool has no `server/.env`, so a deploy of the home pool that reaches it is refused. Rejected: a matrix with `max-parallel: 1` (the second pool starts after a failed home pool); the list in the settings database (CI would need access to it); the region names as a closed input list in the workflows (a second list) |
-| MR-D19 | The nodes follow a failover of Postgres and of Redis in the application, with no proxy in front of either. Postgres: `DB_HOST` and `SETTINGS_DB_HOST` take a list `host[:port],...`; `src/postgres-hosts.ts` gives TypeORM a `pg` module whose pool connects to the first host that accepts writes, as libpq does with `target_session_attrs=read-write` (pg has no host list), resolves each host name with one lookup at a time, and the connection budget counts each host. Redis: `REDIS_URL` takes the form `redis-sentinel://[[user]:password@]host[:port],...[/db]?name=<master>` (`parseRedisSentinelUrl` of `common/utils/parse-redis-connection.ts`); each ioredis client (throttler storage, health check, notifications bus, BullMQ) and the cache client of `@keyv/redis` ask the sentinels for the master. One variable keeps every check that Redis is set unchanged. The credentials and the database are those of the Redis nodes; the sentinels take no credentials, so they are reachable only on the network of the pool, as Redis is today. A sentinel monitors the address of the master, and a replica follows the address of its master, not a container name: when a container stops, each lookup of its name waits seconds for the DNS of Docker, the sentinel enters TILT mode and the replica blocks, and no failover happens (probe of 2026-12-06). Rejected: HAProxy with Patroni and etcd in front of Postgres (three or four more containers on a host of 4 GB; a list of one host works behind a proxy or a managed endpoint too). The failover manager (Patroni or Sentinel) fences the old primary. |
+| <a id="mr-d1"></a>MR-D1 | The single-use ledger and the failed-attempt counters fail closed: a write that Redis refuses or cannot take refuses the claim or bars the subject (one `catch` covers both cases). The throttler storage logs, keeps a block that Redis still holds (a read is not refused) and counts the hit in a `MemoryThrottlerStorage` of the instance (an unreachable Redis gets one retry, `maxRetriesPerRequest: 1`: the default of 20 kept each request waiting about 74 s with ioredis 6, executed 2026-12-04): a throw there answered every throttled route with an internal error (executed 2026-11-19), and no limit would hand whoever filled Redis an unthrottled API. A blocked call records no hit and a key keeps the newest `limit + 1` hits, so a blocked caller cannot fill Redis; the hit is one `#!lua` script, which Redis refuses whole above `maxmemory` (executed 2026-11-19: without the shebang a first `ZREMRANGEBYSCORE` let the later writes through). A job schedule that cannot be written at boot is logged at error and the boot goes on. The cache keeps its own behaviour (a failed write is not stored). The version counter deletes the entries of the current version when Redis refuses its `INCR`: a full Redis accepts a `DEL`, and a failed `DEL` is logged at error. |
+| <a id="mr-d2"></a>MR-D2 | A pool applies each settings change log entry once. The 5 s poll takes `runOncePerPool` (a node that finds the lock taken skips); a settings write, after its commit, takes `runSerializedInPool` on the same key and waits (at most `POOL_LOCK_WAIT_MS`, 10 s, then the request fails), so the request answers only after its own entries are applied. The holder reads the applied version of the pool from the regional database, applies each newer entry and writes the new version in the same transaction, all on the connection of the lock, so waiters that hold the other connections cannot starve it. The log and its epoch are settings rows: the apply reads them through the settings data source, one statement at a time (built 2026-11-25), so it holds no settings connection while it waits, and a waiter holds no settings connection (`writeSettings` releases it before it waits for the apply). A listener deletes the regional rows of a missing settings row in two reads and a delete (`deleteOrphanRows`): the regional ids first, then the settings rows, because a settings write commits its new row before the regional rows that name it ([MR-D8](#mr-d8)), so each regional row that the first read sees names a committed settings row. The scope of the apply is the scope of the cache store: with Redis the pool; with the memory store (local runs and the CI e2e without Redis) each process applies every entry and keeps its applied version in memory. A trigger takes the log lock before its `nextval`, and a settings write of a service takes it first, so the versions commit in their order. An apply that fails (Redis refuses) does not advance the applied version, because the version is written in the same transaction; the next poll repeats it, and a repeat sends at most a duplicate SSE frame, which the reload jitter of the client absorbs. The same holds for a node that dies during the apply: its transaction rolls back, the next node applies the entry again, the cache drop and the row delete repeat harmlessly, and the pushes that the dead node already sent go out once more. A node keeps no settings state of its own (each settings cache of a pool is in its Redis), so an apply once per pool misses no node. A log entry of `plans` or `billing_products` raises a global entitlement version (`EntitlementService.invalidateCatalog`), so a catalog change of a seeder reaches cached users within one poll and not after their 60 s TTL. |
+| <a id="mr-d3"></a>MR-D3 | A job that writes shared data takes a transaction advisory lock and skips when another node holds it (`runOncePerPool`); a boot step that a node needs before it serves takes a transaction advisory lock and waits (`runSerializedInPool`: the migrations and admin seed of `runBootSteps`, the resource sync). Each lock is held on one connection while the job runs on its own connections. Changed on 2026-11-23 from a session lock for the boot steps: one mechanism, and a pooler in transaction mode keeps it. The resource sync waits and does not skip, because a node that skips serves with an empty resource registry. |
+| <a id="mr-d4"></a>MR-D4 | A production node refuses to start without `REDIS_URL`; the check runs in `main.ts`, not in the config schema, because the CI server e2e boots test apps in production mode without Redis. |
+| <a id="mr-d5"></a>MR-D5 | Production Redis runs with `maxmemory` below its container cap and `maxmemory-policy noeviction`; no eviction policy, because it would evict single-use ledger keys silently and BullMQ requires `noeviction`. `docker-compose.yml` sets `--maxmemory 72mb` (75 % of `mem_limit: 96m`); the readiness probe exports `redis_memory_used_ratio`, and Grafana alerts above 0.8 for 5 minutes (`nexus-redis-memory-high`). |
+| <a id="mr-d7"></a>MR-D7 | A settings write and its audit row cannot share a transaction after the split: the settings row is in the settings database, and the audit row (actor email, IP address) is in the regional database of the serving pool. The pool commits the audit row first, as `pending`, then runs the settings write, so no settings change exists without an audit row. Each change log entry of the write carries the id of that row (`audit_id`, set with `set_config('nexus.audit_id', ...)` in the write transaction; corrected 2026-11-24: the id of the row, not the request id, which a seeder or a job does not have). After the commit the row becomes `applied`; a refusal deletes it, a fault marks it `not_applied`; a pool that does not write settings refuses before the row ([MR-22](#mr-22)), so it leaves none; a row that a stopped pool left `pending` for 10 minutes is settled from the log (`applied` when an entry carries its id, else `not_applied`). The row committed first is built from the record read before the transaction, and the row of the locked record replaces it after the commit; a stop between the two keeps the first. Built 2026-11-24 in one pool (`writeSettings`, `SettingsWriteSettleService`, migration `add-settings-audit-outcome`; proof `server/test/settings-write-audit.e2e-spec.ts`). Rejected: the settings write first (a stop between the two steps leaves an unaudited change); the audit row in the settings database (personal data). |
+| <a id="mr-d6"></a>MR-D6 | The operator sets the node count of a pool in its deploy config; no autoscaler. The code assumes no count ([MR-24](#mr-24), [MR-25](#mr-25)), so an autoscaler (an orchestrator or a cloud instance group) can come later with no change of the application. |
+| <a id="mr-d8"></a>MR-D8 | A unit of work that writes both data sources runs in `inBothSources` (`server/src/data-sources.ts`). It takes the regional connection first and the settings connection second, on every path, so two requests cannot hold the two pools in opposite orders. `commitFirst` names the side of the row that the other side points at: a new settings row commits before the regional rows that name it (`writeSettings`: else the apply of the change log can delete the new member rows of a `user` rule as orphans between the two commits); a locked settings row stays locked until the regional rows that name it commit (a role assign or unassign: the role lock covers the commit of the membership row). Inside a transaction no read takes a second connection of the same pool: the settings pool is a fifth of `DB_POOL_MAX`, two connections by default, so two requests that each hold one and wait for a second block each other until the connection timeout. Proof: `server/test/settings-pool-of-one.e2e-spec.ts` runs every settings write and read path on a settings pool of one connection; a repository read inside the transaction fails there with "timeout exceeded when trying to connect" (executed 2026-11-25 on `resolveGrantItems`). When the settings commit applies and the regional commit then fails, `inBothSources` throws `SettingsCommittedError`, and `writeSettings` records the audit row as `applied` and applies the change log before it rethrows. The RBAC entities and the feature flags move in one slice (decided 2026-11-25), because a role rename or delete rewrites the flag rules in the transaction of the role write. Rejected: two nested `DataSource.transaction` calls (the inner one always commits first, so the role lock would end before the membership commit); one shared connection for both sources (impossible after the split). |
+| <a id="mr-d9"></a>MR-D9 | Two migration sets from 2026-11-25: `migrations/settings/` (the settings tables; table `settings_migrations`; the home pool only) and `migrations/regional/` (every other table; table `migrations`; every pool); `server/src/migrations/` holds no file. Each set starts with a baseline (`1795600000000-settings-baseline.ts`, `1795600000000-regional-baseline.ts`) that builds the schema and the seeded rows of the 92 migrations of the frozen history of one database (11 of them changed tables of both sets), whose files are gone (built 2026-11-25). The baselines come from `pg_dump` of a database that the whole history migrated: the `pg_dump --schema-only` of a database from the two baselines equals that of the history, and the seeded rows are equal except their timestamps. `server/test/migration-baseline.e2e-spec.ts` keeps the proof: a SHA-256 of each part of the catalog of the history (each table, the rows of each table, the enums, the functions, the sequences, the other object kinds; `server/test/schema-catalog.ts`) against the catalog that the two baselines build. A database that the history migrated was moved by the boot steps, not by hand (decided 2026-11-25): when `migrations` held all 92 names, the boot steps recorded the regional baseline, and on the home pool the settings baseline, with no run. That path was removed on 2026-11-26 (decided: no dump of the history is kept; production was read first and holds both baseline rows and the `settings` schema), so a database of the history with no baseline row is not supported. The 92 rows stay, because TypeORM skips a row with no migration class, so a rollback to a build before the baselines still starts (probe 2026-11-25: 92 throwing classes ran 0 migrations on a moved database). Production was read before the change: 92 rows, the same names in the same order, no `settings_migrations` table yet (the recorder creates it). The boot steps run the regional set, then the settings set on the home pool, then on every pool `assertSettingsSchemaCurrent` (`server/src/migration-sets.ts`): each settings migration of the build must be in `settings_migrations`, so a pool on an older settings schema does not start. The version of the settings schema is the set of applied settings migrations, not a constant that a person raises; the table is a settings table, so the replica of a region holds it too, and the check only reads. A newer settings schema is accepted (expand then contract). Each seeder starts with `assertSettingsWriter()`. Enforced: `npm run check:migration-sets` (a file at the top of `migrations/`, a set with no baseline or with a file older than it, a table of the other set, a seeder with no guard; `--self-test`). Proof: `server/test/settings-schema.e2e-spec.ts` (a non-home pool refuses a missing settings migration and runs none; the home pool applies it; the other pool then starts), `server/test/seeders-idempotency.e2e-spec.ts` (a non-home pool seeds nothing), `server/test/migration-baseline.e2e-spec.ts` (the catalog of the history; a new database migrates into the two schemas, once). Rejected: squash the history in the same change as the split (two risky steps on the live database at once); a settings schema constant raised by hand (it drifts from the migrations); a replace of the 92 rows by hand on production before the merge (an older container that restarts after it replays the history on the live schema, and a merge before it makes the new build run the baselines over the live schema); a delete of the 92 rows by the boot steps (a rollback would replay the history); a committed copy of the whole catalog as the CI reference (the digest names the same part on a difference and is 44 lines). |
+| <a id="mr-d10"></a>MR-D10 | Each data source logs in with its own LOGIN role (built 2026-11-25): `app_regional` reads and writes only the rows of the tables and sequences of the regional schema, `app_settings` only those of the `settings` schema (`server/src/database-roles.ts`). Neither role owns an object, runs DDL or reads a migrations table. The settings tables, the change log and its trigger function are in the `settings` schema (`MoveSettingsToSchema1795700000000`; the function has its own search path, because a trigger runs with the search path of the writer). The migrations, the seeders and the role step keep the administrator login (`DB_USER`); the boot steps create the `settings` schema before the migrations, then create or update both roles with `DB_REGIONAL_PASSWORD` and `DB_SETTINGS_PASSWORD`, their privileges and their default privileges after them. The entrypoint starts `main` without `DB_PASSWORD`. Proof: `server/test/database-roles.e2e-spec.ts` (a read and a join of the other schema, a read of a migrations table, DDL: each refused), `server/test/migration-baseline.e2e-spec.ts` (a new database gets the regional tables in the regional schema and the settings tables in `settings`). Rejected: NOLOGIN roles that the administrator login enters with `-c role=` (a probe of 2026-11-25 shows the isolation works, but the session stays the superuser, so `SET ROLE` takes the rights back and the server still holds the superuser password); one LOGIN role for both sources (a join of the two schemas works until the physical split); `synchronize` on a schema of its own in a shared database (the settings entities name their schema, so `synchronize` changed the shared settings tables and dropped 6 indexes in a local run: refused by the server ESLint `no-restricted-syntax`). |
+| <a id="mr-d11"></a>MR-D11 | The API host of a region is the first label `apiSubdomain` of its entry in `REGIONS` in front of the host of the SPA (`ru-api` gives `ru-api.<SPA host>`), with the protocol and the port of the SPA; `null` keeps the API on the origin of the SPA (the home region in stage 1). The CSP of `client/nginx.conf` allows `https://<apiSubdomain>.$host` in `connect-src` (the nginx variable, so the file holds no domain), and `check:regions` refuses a missing one. Reason: the repository holds no production domain (it is in the secrets), and one client build serves every region; the label is code, so an edit of the settings database cannot move the traffic of a region. The SPA host is the WebAuthn RP ID ([MR-15](#mr-15)), so the API hosts are its subdomains and stay in its site. Thus each API host gets its `SameSite=strict` refresh cookie. Client e2e: the SPA runs on `nexus.localhost` and each region host on `<apiSubdomain>.nexus.localhost`, which a host resolver rule of the browser maps to the mock instance of the region; under `localhost` itself the two hosts are two sites and the browser drops the cookie (executed 2026-11-26). Rejected: the full host in the code (puts the production domain in the repository); a build variable and an nginx template (a value outside the code that no compiler checks). |
+| <a id="mr-d12"></a>MR-D12 | The public status of a region (it takes new accounts) is the only setting of a region: one row of `settings.region_registry` for each region, `region` and `public` (built 2026-11-27). A region with no row is not public; the home region is public in the code, and `PUT /admin/regions/:region` refuses it (`errors.regions.cannotCloseHome`), so a settings write cannot close every region. The write is a super administrator route (`update:Region`, no grant seeded, as the flag admin of v1) with a regional audit row `REGION_STATUS_UPDATE` ([MR-D7](#mr-d7)); a repeat of the current status writes nothing and no row. `GET /config/region` gives `publicRegions` in the order of `DATA_REGIONS`, read from the settings source with no cache, and the client routes a registration to the host of the region of the country only when that region is public (built 2026-11-27, `RegionConfigService.registrationRegion`); otherwise the home pool answers, as today. The same status decides the refusal of a resident of another region by a pool: `errors.auth.residenceOtherRegion` while that region is public, else `errors.auth.residenceRegionNotServed`. `RegionRegistryService.assertServesCountry` makes this decision (built 2026-11-29); it replaced `PEER_REGIONS`. Reason: the pool of a region opens later than its code, and a client that routes a country to a host with no pool gives a network error in place of the refusal of today. Rejected: the status in `REGIONS` (a deploy for each opening, and the record of this entry placed it in the settings); a table that only a migration writes (a deploy too, for no gain over the code). |
+| <a id="mr-d13"></a>MR-D13 | The boot steps publish and replicate the settings (built 2026-11-30, `server/src/settings-replication.ts`). The home pool, when `SETTINGS_REPLICATION_PASSWORD` is set, creates the role `app_replication` (REPLICATION, SELECT on the published tables) and the publication `app_settings` of a closed list of tables (`PUBLISHED_TABLES`), so a new table does not leave the home pool by accident; CI fails while the list and the schema differ. It refuses when the regional database is on the same Postgres server (compared by `system_identifier`), so stage 1, with one server, publishes nothing. A replication role reads the changes of every table of its Postgres server, the personal data included. Another pool, when `SETTINGS_PRIMARY_URL` is set, builds the schema with the settings migrations of its build, empties it and subscribes it; it does so only in an empty schema, because a pool that points at the primary by mistake would empty the primary. A failed subscription leaves an empty schema again. Each start waits until every table is copied, because the tables are copied one by one; a complete replica needs no connection to the primary, so a node also starts while the primary is down. A table that the primary publishes later is added by a refresh; a table that it does not publish stops the start. The settings role of a replica only reads. The statement with the password runs with the statement log of the session off, and its error carries only the message of the database. Rejected: the publication in a migration, because its role needs a secret and stage 1 must not publish. Also rejected: `FOR TABLES IN SCHEMA`, because a new table would leave the home pool with no review. Also rejected: a replica in a database of the server of the primary, because its replication role would read every table of that server. The DDL of a later settings migration on an existing replica: [MR-D14](#mr-d14). The copy of a replica again after a restore of the primary: [MR-D15](#mr-d15). It also refuses a server with no WAL limit for a slot ([MR-D16](#mr-d16)) |
+| <a id="mr-d14"></a>MR-D14 | A settings migration names its DDL and its rows apart (built 2026-11-30, `server/src/settings-migration.ts`). The primary runs `expand`, `rows` and `contract` in one transaction, which also writes the name of the migration. A replica runs `expand` (adds, loosens) before the primary and `contract` (removes, tightens) after it, and never `rows`: the subscription carries them, and a row that the replica wrote itself collides with it. The deploy of a release runs `run-expand-settings.js` on each pool with a replica, then the home pool, then the other pools. The boot steps of a pool with a replica run the missing `expand` DDL before the check of the settings schema, so a deploy in another order heals at that boot, and the `contract` DDL after it: the name of the migration is on the replica only together with its rows, so a tightened column finds them. `settings_replica_ddl`, a table of a replica only, holds what ran there, because `settings_migrations` comes from the primary. `npm run check:migration-sets` refuses a statement in the wrong part. Probes of 2026-11-30 on two Postgres 18 servers: a row stopped the apply when only the primary had dropped a NOT NULL column (so `expand` drops the NOT NULL first), when the replica lacked a newly published table (the rows of the other tables stopped too), and when only the replica had a constraint; a column with `DEFAULT gen_random_uuid()` had another value on each side. A settings migration that a replica ran is not reverted: a new migration goes forward. Rejected: the same `up` on the replica with its rows undone, because it fires on live rows. Also rejected: DDL sent through a replicated table that a trigger executes, because a write on the primary would run any DDL in each region. Also rejected: a contract before the primary, and a boot that waits for the primary. A node must also start while the primary is down |
+| <a id="mr-d15"></a>MR-D15 | After a restore of the settings primary each pool with a replica copies it again with a step of its own (built 2026-11-30, `server/src/settings-replication.ts`, `resyncSettingsReplica`; `npm run settings:resync`). A restored primary has no slot of a replica. Probe on two Postgres 18 servers: the worker failed every 5 s, the tables stayed in the state `r`, so a boot of the pool passed, and the replica kept the row that the restore removed; `apply_error_count` of `pg_stat_subscription_stats` does not count that failure. The step creates the new subscription disabled, with the slot name of the old one, so a primary that still has the slot refuses it with nothing changed, and it refuses a primary that does not publish each table. Then one transaction drops the old subscription, empties the replica, revokes SELECT from the settings role and enables the new one; the boot steps grant SELECT after the copy. Reason for the revoke: the tables are copied one by one, and a mutation without it deleted the membership row of a live role, because the new epoch came before the roles. The transaction sets `deadlock_timeout` to 1 minute: a join of a node takes the tables in another order than TRUNCATE, and without it the deadlock stopped the step (executed). Availability: the pool refuses what needs the settings for the time of the copy; a primary that stops in that time keeps it so until it returns and a node boots. A long transaction on the primary delays the slot, before the replica is emptied. Rejected: a boot that detects the restore (a node must also start while the primary is down, and the application does not connect to the primary); a stop of the nodes (no mechanism enforces it); a copy with the nodes reading (a flag without its rules is on for everyone) |
+| <a id="mr-d16"></a>MR-D16 | The lag of the settings of a pool is the age of a heartbeat, and its limit is 60 s (built 2026-11-30). Every 10 s the home pool writes `heartbeat_at` into the one row of `settings_change_epoch` (`SettingsHeartbeatService`), which has no change log trigger; each node of each pool reports its age in its own settings database (`settings_heartbeat_age_seconds`), so the home pool runs the same path with no replica. The Grafana rule "Settings out of date" fires above 60 s for 2 minutes, with the last state kept while there is no series (a copy of the replica takes SELECT from the settings role). The alert does not stop the pool: [MR-21](#mr-21) accepts the staleness. The age compares the clocks of two Postgres servers. Probe on two Postgres 18 servers: with a row that the replica could not apply, and with no slot on the primary, `pg_stat_subscription` gave no process and no time, `apply_error_count` grew in the first case and stayed at 9 in the second, and the age of the heartbeat grew in both. The home pool also refuses to publish from a server whose `max_slot_wal_keep_size` is -1 (the default), because the slot of a pool that is down keeps the WAL without a limit: 216, 440 and 664 MB after three writes in the probe, with `wal_status` still `reserved`. With a limit the primary drops the WAL of that slot (the same probe with 256 MB: `lost`), the subscription never continues, the age shows it, and the pool runs `settings:resync` after its slot is dropped. Rejected: `pg_stat_subscription` (no value for a failed subscription); a lag of the WAL position on the primary (the application of another pool does not connect to the primary, and the home pool cannot see whether a replica applies); a published table of its own (one more table for one value) |
+| <a id="mr-d17"></a>MR-D17 | A pool records each change of the plans and products from the rows, and not from the settings change log (built 2026-12-01, `CatalogWatchService`). Every 10 s one node of each pool reads the two tables in one statement and compares them with `billing_catalog_snapshot` of its regional database. For each difference it writes one audit row `BILLING_CATALOG_CHANGE` with the operation and the changed values before and after, in the transaction that stores the new snapshot, so a change gives one row and a failed write is repeated. `created_at` and `updated_at` do not count, and neither does a column that only one side has (a migration). The first run of a pool only stores the snapshot. `billing_catalog_change_age_seconds` is the age of the last such row, read from the database; the Grafana rule "Billing catalog changed" fires below 900 s. Reason: an accepted breach of the settings database holds the settings role, which can delete log rows (the retention uses that right). Probe of 2026-12-01: in one transaction of `app_settings` a plan changed and its log entry was deleted; the head of the log stayed at 35039. Rejected: a listener of the change log (the probe); no right to delete for the settings role (the owner of the tables can still do it, and a change of the epoch hides the entry as well); a counter (a change that a pool sees before the first scrape of a node gives no increase). Each run that ends writes `taken_at`, and the rule "Billing catalog watch stopped" fires when its age (`billing_catalog_watch_age_seconds`) is above 60 s for 2 minutes; without it, a settings side that makes the read fail also silences the alert. The read of the settings has a limit of 5 s. Blast radius: a watch that fails logs an error, changes nothing and stops no request. A release that changes the catalog (a seeder), the SQL of an operator and a restore also fire the alert |
+| <a id="mr-d18"></a>MR-D18 | The deploy list is `.github/deploy-pools.json`, a list of pools (`region` and `serverNodes`; the node count since 2026-12-05, [MR-D6](#mr-d6)), and each pool is a GitHub environment with the name of its region (built 2026-12-01). `deploy-pool.yml` deploys one build to one pool; `deploy.yml` and `rebuild.yml` call it for the home pool, then for the others. When the home pool fails, the others are not touched: their new build refuses settings older than itself. When another pool fails, it rolls back alone, the rest continue, and the run ends red, so `orphan-resources` does not run. `rollback.yml` gives every pool one build; `rotate-keys.yml` rotates one pool. `check:regions` refuses an entry that is no region of the code, a repeat, and a first entry that is not the home region; a region of the code with no pool is allowed (`ru` today). GitHub gives a job the repository secret when its environment lacks one of that name, so a forgotten secret would be shared by two pools with no error: `deploy-pools.yml` refuses a list of several pools while a repository secret other than `CI_JWT_SECRET` and `CI_SECRET_DIGEST_KEY` exists, and refuses a value that two pools hold under any name: a job in the environment of each pool writes an HMAC of each value with `CI_SECRET_DIGEST_KEY`, and a job with no environment compares them (`scripts/check-pool-secrets.mjs`, built 2026-12-02). The key is a repository secret because the digests are artifacts of a public repository, and a per-run key would reach the next job through `env:` or `run:`, which the public log prints. With one pool the repository secrets stay valid. Before the secrets reach its env files, the script of a pool compares the `DATA_REGION` that the host composes with the region of the pool. The env files of a pool other than the home pool are in `cells/<region>`; each SSH script loads them with `scripts/cell.sh env` (built 2026-12-01: before it, a deploy wrote the secrets of such a pool into the files of the home layout, which its containers do not read, and a key rotation reported success with the old keys), and `check:regions` refuses a script that composes without it. The host of such a pool has no `server/.env`, so a deploy of the home pool that reaches it is refused. Rejected: a matrix with `max-parallel: 1` (the second pool starts after a failed home pool); the list in the settings database (CI would need access to it); the region names as a closed input list in the workflows (a second list) |
+| <a id="mr-d19"></a>MR-D19 | The nodes follow a failover of Postgres and of Redis in the application, with no proxy in front of either. Postgres: `DB_HOST` and `SETTINGS_DB_HOST` take a list `host[:port],...`; `src/postgres-hosts.ts` gives TypeORM a `pg` module whose pool connects to the first host that accepts writes, as libpq does with `target_session_attrs=read-write` (pg has no host list), resolves each host name with one lookup at a time, and the connection budget counts each host. Redis: `REDIS_URL` takes the form `redis-sentinel://[[user]:password@]host[:port],...[/db]?name=<master>` (`parseRedisSentinelUrl` of `common/utils/parse-redis-connection.ts`); each ioredis client (throttler storage, health check, notifications bus, BullMQ) and the cache client of `@keyv/redis` ask the sentinels for the master. One variable keeps every check that Redis is set unchanged. The credentials and the database are those of the Redis nodes; the sentinels take no credentials, so they are reachable only on the network of the pool, as Redis is today. A sentinel monitors the address of the master, and a replica follows the address of its master, not a container name: when a container stops, each lookup of its name waits seconds for the DNS of Docker, the sentinel enters TILT mode and the replica blocks, and no failover happens (probe of 2026-12-06). Rejected: HAProxy with Patroni and etcd in front of Postgres (three or four more containers on a host of 4 GB; a list of one host works behind a proxy or a managed endpoint too). The failover manager (Patroni or Sentinel) fences the old primary. |
+
+<a id="section-12-9"></a>
 
 ### 12.9 Target topology (diagrams, 2026-11-20)
 
-These diagrams show the plan of sections 12.6 and 12.8. They are drawn by hand from the
+These diagrams show the plan of [section 12.6](#section-12-6) and [section 12.8](#section-12-8). They are drawn by hand from the
 invariants, and each element names its invariant ID. When a row of 12.8 changes, change the
-diagram in the same edit. The built code is drawn by `npm run graph` (section 8, "Dependency
+diagram in the same edit. The built code is drawn by `npm run graph` ([section 8](#section-8), "Dependency
 graph"); these diagrams show the target that the code does not show yet. The same command refuses
-an entity import across the boundary between the two data sources (section 8, "Boundary of the
+an entity import across the boundary between the two data sources ([section 8](#section-8), "Boundary of the
 data sources").
 
 **Now (production, one `intl` cell).** One host outside Russia, one origin, one Postgres that holds
@@ -4718,8 +4806,8 @@ flowchart LR
 ```
 
 **Stage 1 (the split in the code only).** The same host and the same Postgres. Two
-schemas, two database roles and two TypeORM data sources (MR-30, MR-31). The settings change log
-already drives the caches of the home pool (MR-20), so one code path serves one region and many.
+schemas, two database roles and two TypeORM data sources ([MR-30](#mr-30), [MR-31](#mr-31)). The settings change log
+already drives the caches of the home pool ([MR-20](#mr-20)), so one code path serves one region and many.
 
 ```mermaid
 flowchart LR
@@ -4741,9 +4829,11 @@ flowchart LR
   server -->|"applies the change log to its caches (MR-20)"| redis
 ```
 
+Rules in the block above: [MR-31](#mr-31), [MR-20](#mr-20).
+
 **Target (any number of regions).** One SPA, one settings database, and one pool for each region
 in its country. The diagram shows the home region `intl` and one more region; each further region
-is one more copy of the right block (MR-23).
+is one more copy of the right block ([MR-23](#mr-23)).
 
 ```mermaid
 flowchart TB
@@ -4783,10 +4873,12 @@ flowchart TB
   nodesRu -.-x|"MR-05: no access to another region"| pgIntl
 ```
 
-The crossed line stands for every pair of regions: no node reaches the personal data of another
-region, in either direction (MR-05).
+Rules in the block above: [MR-32](#mr-32), [MR-02](#mr-02), [MR-12](#mr-12), [MR-17](#mr-17), [MR-24](#mr-24), [MR-01](#mr-01), [MR-26](#mr-26), [MR-03](#mr-03), [MR-06](#mr-06), [MR-22](#mr-22), [MR-20](#mr-20), [MR-16](#mr-16), [MR-04](#mr-04), [MR-21](#mr-21), [MR-05](#mr-05).
 
-**Inside one pool: the scale-out (MR-24 to MR-27).** Each pool of the target diagram has this
+The crossed line stands for every pair of regions: no node reaches the personal data of another
+region, in either direction ([MR-05](#mr-05)).
+
+**Inside one pool: the scale-out ([MR-24](#mr-24) to [MR-27](#mr-27)).** Each pool of the target diagram has this
 shape. Any number of identical nodes run behind the load balancer; a node keeps no state that
 another node needs.
 
@@ -4820,7 +4912,7 @@ flowchart TB
     primary -->|"physical replication"| replica
   end
   pooler --> primary
-  nodes -->|"boot steps and resource sync: one node at a time, advisory transaction lock (MR-25, R11)"| primary
+  nodes -->|"boot steps and resource sync: one node at a time, advisory transaction lock (MR-25)"| primary
   nodes -->|"scheduled jobs: once per pool, advisory transaction lock (MR-25)"| primary
   storage[("Object storage in the country, for a future file feature; never the disk of a node (MR-24)")]
   nodes -.-> storage
@@ -4830,17 +4922,19 @@ flowchart TB
   nodes -.->|"log collector"| logs
 ```
 
-The operator sets the node count N; there is no autoscaler (MR-D6).
+Rules in the block above: [MR-24](#mr-24), [MR-26](#mr-26), [MR-D5](#mr-d5), [MR-27](#mr-27), [MR-01](#mr-01), [MR-25](#mr-25).
+
+The operator sets the node count N; there is no autoscaler ([MR-D6](#mr-d6)).
 
 A rolling deploy runs two builds on one Redis and one database, so every stored format changes by
-expand then contract (MR-22, MR-27). Until a pool scales out, each pool has one Postgres and one Redis.
+expand then contract ([MR-22](#mr-22), [MR-27](#mr-27)). Until a pool scales out, each pool has one Postgres and one Redis.
 
-Tokens and staff access across regions (MR-11, MR-13, MR-15): a user token is signed by the pool
+Tokens and staff access across regions ([MR-11](#mr-11), [MR-13](#mr-13), [MR-15](#mr-15)): a user token is signed by the pool
 of its region and refused elsewhere; a staff token is signed only by the home pool, carries the
 audience of one region, and opens only the start of an admin session, which the regional passkey
 completes.
 
-**A settings change reaches every region (MR-20).** The primary never calls a region, so the cost
+**A settings change reaches every region ([MR-20](#mr-20)).** The primary never calls a region, so the cost
 of a change does not grow with the number of regions.
 
 ```mermaid
@@ -4859,3 +4953,5 @@ sequenceDiagram
   Pool->>Pool: Drop caches of settings, delete user_roles of a deleted role, push SSE
   Note over Pool: Lag limit with an alert. A missing or a higher version makes the pool rebase (MR-20).
 ```
+
+Rules in the block above: [MR-11](#mr-11), [MR-20](#mr-20), [MR-04](#mr-04).

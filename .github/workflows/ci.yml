@@ -129,10 +129,14 @@ jobs:
       # next change makes wrong. It reads tracked files only: no install needed.
       - run: node ../scripts/check-doc-counts.mjs --self-test
       - run: npm run check:doc-counts
-      # A public design doc holds no backlog ID, private tooling path or lookup
-      # tool name. It reads tracked files only: no install needed.
+      # A public doc holds no backlog ID, private tooling path, lookup tool name
+      # or ID of a private record. It reads tracked files only: no install needed.
       - run: node ../scripts/check-design-docs.mjs --self-test
       - run: npm run check:design-docs
+      # Each section number and multi-region rule ID in the docs is a link to an
+      # explicit anchor. It reads tracked files only: no install needed.
+      - run: node ../scripts/check-doc-links.mjs --self-test
+      - run: npm run check:doc-links
       # Reads client/src and mock-server/src as text only: no install needed.
       - run: npm run check:duplicate-functions -- --self-test
       - run: npm run check:duplicate-functions

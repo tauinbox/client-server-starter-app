@@ -311,7 +311,7 @@ malformed condition with a 422 at authoring time.
 record and runs `assertCan(ability, { action, subject: subject(<Subject>, entity) })` of
 `AccessRefusalService` BEFORE it returns or changes
 the record. The controller only passes `@CurrentAbility()`; the service method takes it as a
-required `AbilityOrSystem` (`docs/design/architecture.md` §2.5).
+required `AbilityOrSystem` (`docs/design/architecture.md` [§2.5](../design/architecture.md#section-2-5)).
 Those endpoints are `GET/PATCH/DELETE /users/:id`, `GET /users/:id/permissions`, `POST /users/:id/mfa/reset`, `POST /users/:id/sessions/revoke`,
 `GET/PATCH/DELETE /roles/:id`, `GET /roles/:id/permissions`, `PATCH /rbac/resources/:id` and
 `POST /rbac/resources/:id/restore`.

@@ -1,7 +1,7 @@
 # Data-region cells
 
 One copy of `docker-compose.yml` runs one data-region cell: its own database, Redis, volumes,
-networks, env files, secrets and Grafana. The design is in `docs/design/architecture.md`, section 12.
+networks, env files, secrets and Grafana. The design is in `docs/design/architecture.md`, [section 12](../design/architecture.md#section-12).
 
 **Names.** The variable `CELL` selects the cell. The intl cell runs with `CELL` unset and keeps the
 names that it had before cells existed. Another cell sets `CELL=<region>`, and each name then carries
@@ -133,7 +133,7 @@ and then exits 3 ("app deployed, monitoring unhealthy"). `pool.sh seen` runs the
 
 **Start a new region.** Do the steps in this order, and put the output of each check into the pull
 request that adds the region to the deploy list. The region is closed to new accounts until the last
-step. The IDs are the invariants of `docs/design/architecture.md`, section 12.8.1.
+step. The IDs are the invariants of `docs/design/architecture.md`, [section 12.8.1](../design/architecture.md#section-12-8-1).
 
 *Before the host.*
 
@@ -144,16 +144,16 @@ step. The IDs are the invariants of `docs/design/architecture.md`, section 12.8.
    its text in the `signInRegion` block of `client/src/app/features/auth/i18n/en.json` and
    `ru.json`. The `connect-src` of the CSP in `client/nginx.conf` allows the API host of the region.
    `npm run check:regions` (from `server/`) passes.
-2. The SPA is on a static host that only CI deploys and that no pool controls (MR-32). This host does
+2. The SPA is on a static host that only CI deploys and that no pool controls ([MR-32](../design/architecture.md#mr-32)). This host does
    not exist yet, and no second region opens before it does. When a CDN serves the SPA, the API of the
-   home region has a host of its own first (MR-02).
-3. The host, its disks and its backups are in the country of the region (MR-01). Write down the
+   home region has a host of its own first ([MR-02](../design/architecture.md#mr-02)).
+3. The host, its disks and its backups are in the country of the region ([MR-01](../design/architecture.md#mr-01)). Write down the
    provider, the data center and the address.
 4. The settings primary is on a Postgres server that holds no regional database, with
-   `max_slot_wal_keep_size` below its free disk (MR-04). The home pool has
+   `max_slot_wal_keep_size` below its free disk ([MR-04](../design/architecture.md#mr-04)). The home pool has
    `SETTINGS_REPLICATION_PASSWORD`, and its boot steps publish the settings.
 
-*Secrets (MR-14).*
+*Secrets ([MR-14](../design/architecture.md#mr-14)).*
 
 5. Make the GitHub environment of the region, and let only the `master` branch use it. Move the
    repository secrets as [Deploy list of the pools](./deployment.md#deploy-list-of-the-pools) says.
@@ -165,10 +165,10 @@ step. The IDs are the invariants of `docs/design/architecture.md`, section 12.8.
    pull request. The check sees GitHub secrets only. Generate the hand-maintained secrets of
    `cells/<region>/server/.env` (`JWT_SECRET`, `SETTINGS_DB_PASSWORD`) new as well, and compare them
    by hand. The password in `SETTINGS_PRIMARY_URL` is the one exception: it is the password of the
-   replication role of the home pool (MR-04), which the replica must give.
+   replication role of the home pool ([MR-04](../design/architecture.md#mr-04)), which the replica must give.
 7. Register an OAuth app for this pool with the callback
    `https://<API host>/api/v1/auth/oauth/<provider>/callback`. Use only the integrations that the entry
-   of `REGIONS` lists, or the server refuses the boot (MR-12).
+   of `REGIONS` lists, or the server refuses the boot ([MR-12](../design/architecture.md#mr-12)).
 
 *Host.*
 
@@ -188,8 +188,8 @@ step. The IDs are the invariants of `docs/design/architecture.md`, section 12.8.
     to the region of the cell. Give the host of the cell the DNS records of that domain (SPF with
     the IP of the host, an A record and a matching PTR, DKIM, DMARC).
 11. Route only `/api/` of the API host to `nexus-<region>-server:3000`, and answer every other path
-    with 404 (MR-33). The server also answers `/metrics` with no sign-in, so a proxy that routes every
-    path opens it. TLS ends on this host (MR-02). Grafana stays on loopback.
+    with 404 ([MR-33](../design/architecture.md#mr-33)). The server also answers `/metrics` with no sign-in, so a proxy that routes every
+    path opens it. TLS ends on this host ([MR-02](../design/architecture.md#mr-02)). Grafana stays on loopback.
 
 *First start.*
 
@@ -202,12 +202,12 @@ step. The IDs are the invariants of `docs/design/architecture.md`, section 12.8.
     reports every check `up`.
 14. From a network outside the host: `node scripts/check-region-host.mjs <region> <SPA origin>` prints
     `OK`. It checks the DNS, the TLS, the region, `Cache-Control: no-store`, CORS, the `Origin` guard
-    and that no path outside `/api/` answers (MR-02, MR-16, MR-33).
-15. `whois` of each address that step 14 prints names the country of the region (MR-02).
+    and that no path outside `/api/` answers ([MR-02](../design/architecture.md#mr-02), [MR-16](../design/architecture.md#mr-16), [MR-33](../design/architecture.md#mr-33)).
+15. `whois` of each address that step 14 prints names the country of the region ([MR-02](../design/architecture.md#mr-02)).
 16. The alert "Settings out of date" does not fire, and a role change on the home pool shows in this
-    pool (MR-20).
+    pool ([MR-20](../design/architecture.md#mr-20)).
 
-*Data (MR-01).* For each kind, write down where it is stored. Each place is in the country.
+*Data ([MR-01](../design/architecture.md#mr-01)).* For each kind, write down where it is stored. Each place is in the country.
 
 17. The database volume; the backups (`BACKUP_ROOT` and each copy of it); Redis; the container logs
     and each log store; the mail queue (it is in Redis) and the mail provider; the Prometheus volume;
