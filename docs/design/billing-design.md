@@ -6,6 +6,8 @@ Last updated: 2026-06-03.
 This document is the source of truth for the billing feature. A code comment or another doc refers to a section
 number here. It does not repeat the detail.
 
+<a id="section-1"></a>
+
 ## 1. Locked requirements
 
 | # | Decision | Value |
@@ -13,7 +15,7 @@ number here. It does not repeat the detail.
 | 1 | Tenancy | Per user: `User 1:1 Customer 1:1 Subscription`. There are no organizations and no seats. |
 | 2 | World provider | Merchant of Record: **Paddle**. Lemon Squeezy is an alternative with the same interface. The provider calculates the taxes. |
 | 3 | RU provider | **YooKassa**. The provider does the 54-FZ fiscalization. |
-| 4 | Pricing modes | **Both** modes are in the first mature release: `fixed` (flat tiers) and pay as you go. Since 2026-11-13 pay as you go is prepaid: a positive credit balance, with no subscription, opens every capability, and each use takes credits (section 22). |
+| 4 | Pricing modes | **Both** modes are in the first mature release: `fixed` (flat tiers) and pay as you go. Since 2026-11-13 pay as you go is prepaid: a positive credit balance, with no subscription, opens every capability, and each use takes credits ([section 22](#section-22)). |
 | 5 | Rollout | The two markets start in parallel. |
 | 6 | Entitlements | A dedicated `EntitlementService` owns them. Feature flags do NOT. A feature flag is a rollout tool and a kill switch only. |
 | 7 | Plan change | The change is immediate and has proration. |
@@ -29,6 +31,8 @@ end of the period by default, and an administrator can also cancel immediately. 
 or partial. Metering uses an internal service call and an authenticated internal endpoint. There is
 no public meter endpoint. Hybrid pricing (a fixed base with a usage overage) is out of v1.
 
+<a id="section-2"></a>
+
 ## 2. Three orthogonal pluggability axes
 
 ```
@@ -39,6 +43,8 @@ Axis C - Lifecycle owner : provider-managed | self-managed  (derived from A)
 
 `Subscription` is the single source of truth on the three axes. A change of the plan, of the mode or
 of the instrument is a first-class flow. It is never a delete and a new record.
+
+<a id="section-3"></a>
 
 ## 3. Domain model (server, TypeORM)
 
@@ -52,16 +58,16 @@ three such columns: `subscriptions.created_at`, `subscriptions.current_period_en
 `billing_invoices.created_at`. The cursor holds the sort value with millisecond precision. Thus a
 wider column drops or repeats rows between two pages, and it does this silently.
 
-- **Where the catalog is stored (2026-11-25):** `plans` and `billing_products` are settings tables, in the `settings` schema. The server reads them through the settings data source, on the login role `app_settings`; every other billing table is regional (`app_regional`), and no statement joins the two (MR-D10 of `architecture.md`).
-- **Plan** (`plans`): `id, key (unique), name, description, billing_mode ('fixed'|'usage'), interval ('month'|'year'), entitlements (text[]), limits (jsonb, nullable), trial_days (int), active (bool), prices (jsonb), created_at, updated_at`. The keys of `limits` come from the closed `EntitlementLimitKey` union, which currently holds `{sessions}`. Refer to section 6.2. `prices` holds one entry for each provider: `{ currency, amountMinor, providerPriceId? }`. The column `meter_key` and the price fields `unitPriceMinor` and `includedUnits` were dropped on 2026-11-17 (`1794891256028-drop-plan-meter-key.ts`, section 22.4): no code read them after the postpaid rating went. **Each tier has two prices: RUB through YooKassa and USD through Paddle. The two prices are in `prices` and are keyed by provider. They are not flat columns.** Thus the currency that the system charges and shows follows the resolved provider. Refer to section 19.
-- **Customer** (`billing_customers`): `id, user_id (unique FK), provider, provider_override (nullable), provider_customer_id (nullable), country, currency, default_payment_method_id (nullable), trial_used_at (nullable, @Exclude), created_at, updated_at`. `trial_used_at` is the moment a subscription of the customer first went to `trialing`. Refer to section 8, item 4 of the YooKassa loop. `provider_override` is the manual region override of section 19. `country` and `currency` come from the declared residence of the user (`billingGeo`, section 19), and `currency` is NOT a charging input: each charge and each invoice row takes the currency of the plan price (`RatedAmount.currency`, `ProrationQuote.currency`), because a customer can select a region whose prices are in a different currency.
+- **Where the catalog is stored (2026-11-25):** `plans` and `billing_products` are settings tables, in the `settings` schema. The server reads them through the settings data source, on the login role `app_settings`; every other billing table is regional (`app_regional`), and no statement joins the two ([MR-D10](./architecture.md#mr-d10) of `architecture.md`).
+- **Plan** (`plans`): `id, key (unique), name, description, billing_mode ('fixed'|'usage'), interval ('month'|'year'), entitlements (text[]), limits (jsonb, nullable), trial_days (int), active (bool), prices (jsonb), created_at, updated_at`. The keys of `limits` come from the closed `EntitlementLimitKey` union, which currently holds `{sessions}`. Refer to [section 6.2](#section-6-2). `prices` holds one entry for each provider: `{ currency, amountMinor, providerPriceId? }`. The column `meter_key` and the price fields `unitPriceMinor` and `includedUnits` were dropped on 2026-11-17 (`1794891256028-drop-plan-meter-key.ts`, [section 22.4](#section-22-4)): no code read them after the postpaid rating went. **Each tier has two prices: RUB through YooKassa and USD through Paddle. The two prices are in `prices` and are keyed by provider. They are not flat columns.** Thus the currency that the system charges and shows follows the resolved provider. Refer to [section 19](#section-19).
+- **Customer** (`billing_customers`): `id, user_id (unique FK), provider, provider_override (nullable), provider_customer_id (nullable), country, currency, default_payment_method_id (nullable), trial_used_at (nullable, @Exclude), created_at, updated_at`. `trial_used_at` is the moment a subscription of the customer first went to `trialing`. Refer to [section 8](#section-8), item 4 of the YooKassa loop. `provider_override` is the manual region override of [section 19](#section-19). `country` and `currency` come from the declared residence of the user (`billingGeo`, [section 19](#section-19)), and `currency` is NOT a charging input: each charge and each invoice row takes the currency of the plan price (`RatedAmount.currency`, `ProrationQuote.currency`), because a customer can select a region whose prices are in a different currency.
 - **PaymentMethod** (`billing_payment_methods`): `id, customer_id, provider, provider_method_ref, brand, last4, is_default, created_at, updated_at`. `@Exclude()` keeps `provider_method_ref` off the wire format.
-- **Subscription** (`subscriptions`): `id, customer_id, plan_key, provider, billing_mode, status (enum), lifecycle_owner ('provider'|'self'), current_period_start, current_period_end, billing_anchor_at (nullable, @Exclude), cancel_at_period_end, trial_end (nullable), provider_subscription_id (nullable, @Exclude), payment_method_id (nullable), created_at, updated_at`. `billing_anchor_at` is the billing day. Each boundary returns to that day. Only a self-managed row has this value. The postpaid columns `metered_from` and `usage_sealed_until` were dropped on 2026-11-13 (`1794591921618-drop-postpaid-usage-columns.ts`, section 22.4).
-- **Invoice** (`billing_invoices`): `id, customer_id, subscription_id (nullable), provider, provider_event_id (unique, @Exclude), provider_invoice_ref, amount_minor, refunded_minor (default 0, @Exclude), currency, status ('pending'|'paid'|'failed'|'refunded'), billing_mode, period_start, period_end, paid_at (nullable), receipt_ref (nullable), created_at, updated_at`. `provider_event_id` gives idempotency. `refunded_minor` holds the cumulative refunded units for partial-refund accounting. The postpaid columns `credit_units_applied` and `credits_released_at` were dropped on 2026-11-13 (section 22.4): no invoice holds credit units. `receipt_ref` holds the 54-FZ fiscal document.
+- **Subscription** (`subscriptions`): `id, customer_id, plan_key, provider, billing_mode, status (enum), lifecycle_owner ('provider'|'self'), current_period_start, current_period_end, billing_anchor_at (nullable, @Exclude), cancel_at_period_end, trial_end (nullable), provider_subscription_id (nullable, @Exclude), payment_method_id (nullable), created_at, updated_at`. `billing_anchor_at` is the billing day. Each boundary returns to that day. Only a self-managed row has this value. The postpaid columns `metered_from` and `usage_sealed_until` were dropped on 2026-11-13 (`1794591921618-drop-postpaid-usage-columns.ts`, [section 22.4](#section-22-4)).
+- **Invoice** (`billing_invoices`): `id, customer_id, subscription_id (nullable), provider, provider_event_id (unique, @Exclude), provider_invoice_ref, amount_minor, refunded_minor (default 0, @Exclude), currency, status ('pending'|'paid'|'failed'|'refunded'), billing_mode, period_start, period_end, paid_at (nullable), receipt_ref (nullable), created_at, updated_at`. `provider_event_id` gives idempotency. `refunded_minor` holds the cumulative refunded units for partial-refund accounting. The postpaid columns `credit_units_applied` and `credits_released_at` were dropped on 2026-11-13 ([section 22.4](#section-22-4)): no invoice holds credit units. `receipt_ref` holds the 54-FZ fiscal document.
 - **UsageRecord** (`billing_usage_records`): `id, customer_id, subscription_id, meter_key, quantity, occurred_at, idempotency_key, recorded_at`. The `idempotency_key` is unique for each customer. A producer keeps its own sequence for each tenant. Thus a globally unique key discards the event of a second customer as a replay.
-- **WebhookEvent** (`billing_webhook_events`): `id, provider, provider_event_id (unique), type, payload (jsonb, nullable), status, received_at, processed_at`. `payload` holds the verified `NormalizedEvent` and a `format` number (`BILLING_WEBHOOK_JOB_FORMAT`; a row with no number is format 1). The reconciliation sweep replays a stuck delivery from it and does not call the provider. A sweep on a node of an older build skips a row of a newer format and counts no failure, so a rolling deploy cannot move the row to `dead_letter` (MR-27 of `architecture.md`). The reduce job carries the same number: a worker that does not know it moves the job back to delayed and spends no attempt. The system keeps no form of the raw delivery body. A digest of the body has nothing to compare against, because the body itself is never stored. Also, only one of the two providers signs the body. Thus `payload` is the single record of the data that the system acted on.
+- **WebhookEvent** (`billing_webhook_events`): `id, provider, provider_event_id (unique), type, payload (jsonb, nullable), status, received_at, processed_at`. `payload` holds the verified `NormalizedEvent` and a `format` number (`BILLING_WEBHOOK_JOB_FORMAT`; a row with no number is format 1). The reconciliation sweep replays a stuck delivery from it and does not call the provider. A sweep on a node of an older build skips a row of a newer format and counts no failure, so a rolling deploy cannot move the row to `dead_letter` ([MR-27](./architecture.md#mr-27) of `architecture.md`). The reduce job carries the same number: a worker that does not know it moves the job back to delayed and spends no attempt. The system keeps no form of the raw delivery body. A digest of the body has nothing to compare against, because the body itself is never stored. Also, only one of the two providers signs the body. Thus `payload` is the single record of the data that the system acted on.
 
-- **BillingConsent** (`billing_consents`): `id, user_id (FK RESTRICT), kind ('terms'), jurisdiction ('ru'|'intl'), document_version, accepted_at`, unique `(user_id, kind, jurisdiction, document_version)`. Append-only: one row for each accepted version of a user. Refer to section 23.
+- **BillingConsent** (`billing_consents`): `id, user_id (FK RESTRICT), kind ('terms'), jurisdiction ('ru'|'intl'), document_version, accepted_at`, unique `(user_id, kind, jurisdiction, document_version)`. Append-only: one row for each accepted version of a user. Refer to [section 23](#section-23).
 
 **FK delete semantics.** `billing_invoices.customer_id` and `billing_credit_ledger.customer_id` use
 `ON DELETE RESTRICT`, and so does `billing_consents.user_id`. An invoice is a financial record, the
@@ -76,6 +82,8 @@ Each new entity gets a `*.entity-contract.ts` file with `_AssertNever`. It also 
 with the `WireType` and `StructuralDiff` checks, and shared wire types. This obeys the API-contract
 mandate of the project. The global `ClassSerializerInterceptor` of `CoreModule` serializes each
 response.
+
+<a id="section-4"></a>
 
 ## 4. Provider abstraction (Axis A)
 
@@ -130,11 +138,13 @@ still records the result locally.
 
 Each provider behind that token has a deadline-bound delegate
 (`BILLING_PROVIDER_TIMEOUT_MS`, default 20 s, maximum 120 s). The maximum exists because the lease
-of a plan change is sized from it (section 8). Neither SDK sets a transport timeout, and the renewal
+of a plan change is sized from it ([section 8](#section-8)). Neither SDK sets a transport timeout, and the renewal
 scan is sequential. Thus one stalled socket delays the renewal of each other customer. The deadline
 bounds the call of the core and not the request of the provider. The existing failure paths then
 continue the work. A poll error skips the cycle. A charge error books the period unpaid and advances
 dunning. The next attempt reconciles against the payment reference on that row.
+
+<a id="section-5"></a>
 
 ## 5. Rating abstraction (Axis B)
 
@@ -142,7 +152,7 @@ One class rates a subscription period. `FixedRating.amountForPeriod` returns a `
 (`{ amountMinor, currency, receiptItems }`, in the currency of the price) from the `amountMinor` of
 the plan price for the provider of the subscription. The renewal flow is its only caller.
 
-The postpaid rating of a `usage` subscription was deleted on 2026-11-13 (section 22.4):
+The postpaid rating of a `usage` subscription was deleted on 2026-11-13 ([section 22.4](#section-22-4)):
 `UsageRating`, `rateUsage`, the metered window (`metered_from`, `meteredWindowStart`), the ingest
 seal (`usage_sealed_until`, `usageIngestStart`), the usage close of a mode switch and of a cancel,
 `UsagePeriodClosedEvent`, `UsageInvoicingService`, the Paddle usage charge (`chargeUsage`,
@@ -150,7 +160,7 @@ seal (`usage_sealed_until`, `usageIngestStart`), the usage close of a mode switc
 `credits_released_at`, `availableUnitsForUpdate`, `releaseHolds`, `spendOnUsage`). The reasons for
 those rules are in the history of 2026-09-28 to 2026-10-20; they no longer describe code.
 
-**Ingest is prepaid (2026-11-13, section 22.2).** `MeteringService.consume` is the one writer of
+**Ingest is prepaid (2026-11-13, [section 22.2](#section-22-2)).** `MeteringService.consume` is the one writer of
 `UsageRecord`. It takes the units of each use from the credit balance at the moment of use, under
 the balance row lock, and the record and the debit commit in one transaction. A use that the balance
 does not cover is refused. The admin route `POST /admin/billing/usage` (`create:Billing`) calls it;
@@ -165,7 +175,7 @@ no feature meters itself yet. The answers:
   or `occurredAt` (the rule of 2026-11-12). A retry that omits `occurredAt` is not compared on time.
   The server and the mock both call `isSameUsage` (`shared/src/utils/billing-rules.ts`).
 - 409 `errors.billing.insufficientCredits`: the balance is below the units of the use. A balance
-  that a clawback made negative (section 20.5) is the same case.
+  that a clawback made negative ([section 20.5](#section-20-5)) is the same case.
 - 201 with `{ recordId, debited, replayed, balanceAfter }`: a debit; a replay of the same body
   (`replayed: true`, nothing debited again); or a free use of a subscriber whose plan has the
   capability of the meter (`debited: false`, a record with the subscription and no ledger row).
@@ -217,7 +227,7 @@ compare-and-swap that a change claims with (`RenewalService.takeFromStalledChang
 `{ id, version = <read>, plan_key = <read>, plan_change_started_at <= now - PLAN_CHANGE_LEASE_MS }`
 sets `version + 1`. The stalled change commits under the version it claimed, so its commit guard
 misses and it answers `409`; its refund reservation reads the same `version` under a row lock and
-reserves nothing (section 17.4). When the change commits first, the `plan_key` term makes the take
+reserves nothing ([section 17.4](#section-17-4)). When the change commits first, the `plan_key` term makes the take
 miss, and the next scan renews the row under the new plan. The two writes meet on the same row, so
 the database orders them: no clock or transaction duration decides the outcome. Rejected: a check of
 the lease time on the change side, with or without a margin before the expiry. The scan reads the
@@ -232,7 +242,7 @@ margin must be longer than a change.
 Proration is not a concern of rating. The M3 implementation has two paths. **Paddle delegates** to
 Paddle through `subscriptions.update` and `previewUpdate`. **The system computes the YooKassa
 values** in the dedicated `ProrationCalculator` (`rating/proration-calculator.ts`), with whole-day
-granularity as in section 17.4. Each leg (the charge and the refund) has its own 54-FZ receipt. The
+granularity as in [section 17.4](#section-17-4). Each leg (the charge and the refund) has its own 54-FZ receipt. The
 amounts and the rounding come from `prorationAmounts` (`shared/src/utils/billing-rules.ts`); the
 calculator adds the receipt items of the charge leg, and the provider builds the refund receipt from
 the paid payment. The mock server calls the same function, so the two cannot
@@ -246,8 +256,10 @@ a component or a template, so a new page cannot show it. It refuses each read fo
 keyed or destructured read in TypeScript, and a plain, safe or keyed read in a template. `CancelMode` is in `shared/src/types/billing.types.ts`, and its values are
 `CANCEL_MODES`.
 
-**Credits are spent only by `MeteringService.consume` (section 22.2).** No invoice spends or holds
+**Credits are spent only by `MeteringService.consume` ([section 22.2](#section-22-2)).** No invoice spends or holds
 credit units: the hold rule of 2026-10-20 served the postpaid rating and went with it.
+
+<a id="section-6"></a>
 
 ## 6. Entitlements (separate from feature flags)
 
@@ -273,6 +285,8 @@ resolver, a guard and listeners. An administrator toggles a flag as a rollout to
 a flag as an entitlement, an administrator could give or remove paid access with a flag. Thus
 billing owns its own capability axis.
 
+<a id="section-6-1"></a>
+
 ### 6.1 Client projection (shipped 2026-08-12)
 
 `GET /billing/entitlements` returns the full resolved set for the caller: `planKey`, `capabilities`
@@ -288,14 +302,14 @@ Second, an entry on `/auth/me` needs an `AuthModule -> BillingModule` edge. The 
 a cycle with events and not with `forwardRef`.
 
 Third, `/auth/me` must continue to work while the `billing` availability flag is off. Refer to
-section 18.
+[section 18](#section-18).
 
-**That cycle belongs to `BillingModule` and not to the entitlements.** Refer to section 6.2. The
+**That cycle belongs to `BillingModule` and not to the entitlements.** Refer to [section 6.2](#section-6-2). The
 resolver had no dependency on auth, thus the team extracted it and auth can now read it.
 
 The plan catalog is NOT a substitute, and you must not use it as one. The catalog cannot express the
 union with an active one-time grant. It cannot express the expiry of a grant, and the `report-pack`
-of section 20.3 is a 30-day grant. It cannot express the Free fallback. It cannot express the full
+of [section 20.3](#section-20-3) is a 30-day grant. It cannot express the Free fallback. It cannot express the full
 entitlements that the customer keeps through the `past_due` grace window.
 
 Invalidation: one listener binds to the billing events that change an entitlement. It invalidates
@@ -305,6 +319,8 @@ carried `userId`). Thus the mirror does not stay stale for the 60 s TTL. The sys
 starts a CASL refresh on a different axis. The server keeps no event history, thus a push sent while
 the tab is not connected is lost. To cover that gap, the client reloads a loaded mirror when a
 reopened stream sends its first frame, after a random wait of 0 to 5 s.
+
+<a id="section-6-2"></a>
 
 ### 6.2 The numeric axis: `limits` (shipped 2026-08-13)
 
@@ -388,12 +404,14 @@ A counter registry or a `@RequireQuota` decorator also waits. With one consumer,
 indirection with nothing to register.
 
 **The seeded values are illustrative defaults.** They have the same status as the seeded prices of
-section 17.1. Pro has `{sessions: 10}` and Business has `{sessions: 25}`. Free and usage have no
+[section 17.1](#section-17-1). Pro has `{sessions: 10}` and Business has `{sessions: 25}`. Free and usage have no
 value, thus they fall back to the constant. A paid tier only raises the limit, thus no existing
 account loses a session.
 
 Note that the seeders create and do not update, by design. An environment that was seeded before
 this change keeps its old `limits` row until an operator changes it.
+
+<a id="section-7"></a>
 
 ## 7. Subscription lifecycle
 
@@ -457,6 +475,8 @@ The consolidation exists because divergence between two hand-maintained copies i
 shipped here. The system once billed metered usage against a different subscription than the
 subscription that gave the entitlements of the caller.
 
+<a id="section-8"></a>
+
 ## 8. Lifecycle asymmetry (Axis C)
 
 ### Paddle (provider-managed)
@@ -489,7 +509,7 @@ declarations do not compile under the strict TypeScript settings of the client (
 `checkout.d.ts` of 1.6.5).
 
 Paddle bills no usage for us: pay as you go is a credit pack, which is a one-time transaction
-(section 22.1).
+([section 22.1](#section-22-1)).
 
 ### YooKassa (self-managed)
 
@@ -502,7 +522,7 @@ The core owns the loop.
    off-session with the saved token. It attaches the 54-FZ receipt, which holds the items, the VAT
    and the customer email for the OFD. Then it advances the period. On a failure the subscription
    goes to `past_due`, dunning retries, and then the subscription goes to `canceled`.
-3. **Usage.** The loop charges no usage. Pay as you go is a prepaid credit balance (section 22).
+3. **Usage.** The loop charges no usage. Pay as you go is a prepaid credit balance ([section 22](#section-22)).
 4. **Trial.** The core captures the card at the start of the trial by default. Thus the conversion at
    `trial_end` is an ordinary off-session charge. A customer gets one trial. The reducer sets
    `billing_customers.trial_used_at` when a row goes to `trialing` (the self-managed first payment, or
@@ -573,7 +593,7 @@ operator can see a charge that follows a cancel.
 **A cancellation charges nothing.** Each subscription period is prepaid, thus a cancel, immediate
 or at the boundary, closes the row and moves no money. When `cancel_at_period_end` reaches its
 boundary, the scan cancels the row and does not advance the period. The closing charge of a
-postpaid `usage` row (the `cancel:` keys) was deleted on 2026-11-13 (section 22.4).
+postpaid `usage` row (the `cancel:` keys) was deleted on 2026-11-13 ([section 22.4](#section-22-4)).
 
 Account deletion is intentionally out of scope. `BillingUserDeletedListener` stays best-effort and
 never moves money.
@@ -602,6 +622,8 @@ The core records the anchor at checkout. It anchors again to `trial_end` when a 
 a row that was written before the column existed, it falls back to `current_period_start`. A
 provider-managed row keeps the anchor NULL and takes each boundary from the snapshot of the provider.
 
+<a id="section-9"></a>
+
 ## 9. Webhooks
 
 - The routes are `POST /api/v1/billing/webhooks/paddle` and `POST /api/v1/billing/webhooks/yookassa`.
@@ -617,7 +639,7 @@ provider-managed row keeps the anchor NULL and takes each boundary from the snap
   the invoice insert uses `orIgnore` on `provider_event_id` and the subscription write is an upsert.
   Thus a second process applies the effect exactly one time. The key is only as strong as its
   source: a provider with no signature builds `provider_event_id` from the object that it read again,
-  not from the notification body (section 16.B).
+  not from the notification body ([section 16.B](#section-16-b)).
 - **Asynchronous work.** The receiver verifies and persists quickly. Then it puts the processing on
   BullMQ. Thus the acknowledgement stays inside the timeout of the provider. The core persists the
   verified event on the ledger row, thus it can replay the event without the provider.
@@ -644,12 +666,14 @@ provider-managed row keeps the anchor NULL and takes each boundary from the snap
   transaction on the reduce. It uses monotonic guards, and it never uses a bare `Date.now()` for a
   version.
 
+<a id="section-10"></a>
+
 ## 10. Domain events (EventEmitter2, no forwardRef)
 
 The new events are `SubscriptionActivated`, `SubscriptionRenewed`, `SubscriptionPastDue`,
 `SubscriptionCanceled`, `SubscriptionPlanChanged`, `InvoicePaid` and `PaymentFailed`. Since
 2026-10-13 there is also `InvoiceRefunded`: a full refund that revoked a one-time grant emits it.
-Refer to section 20.5. Each consumer
+Refer to [section 20.5](#section-20-5). Each consumer
 is a new listener. The listeners do entitlement-cache invalidation, mail receipts, dunning mail and
 audit.
 
@@ -666,12 +690,14 @@ soft-deleted user.
 This listener is additive to the three existing consumers, that is notifications, auth and feature
 flags. The side effect is desirable, and the three consumers do not change.
 
+<a id="section-11"></a>
+
 ## 11. API surface
 
 The user API is at `/api/v1/billing`. It uses JWT and the global `ClassSerializerInterceptor`. The routes are
 `GET plans`, `GET subscription`, `GET invoices` (paginated), `GET usage`, `POST checkout`,
 `POST subscription/change` (tier and mode, with proration), `POST subscription/cancel`,
-`POST payment-method` and `DELETE payment-method` (the refusal of the saved card, section 24).
+`POST payment-method` and `DELETE payment-method` (the refusal of the saved card, [section 24](#section-24)).
 
 The administrator API is at `/api/v1/admin/billing` and uses the CASL subject `Billing`. The routes
 are `GET subscriptions`, `GET invoices` (both paginated), `POST subscriptions/:id/cancel`,
@@ -715,7 +741,7 @@ controller builds the row and passes it to `MeteringService.consume(customerId, 
 id of the new record as `targetId`, for each new record. A replay and a refused use write no row.
 An in-process producer passes no `audit` and writes no row. This replaces the 2026-09 decision that
 a replay is audited too. Since 2026-11-16 a free use of a subscriber whose plan has the capability
-of the meter stores a record (section 22.2), so it writes a row too: before, it stored nothing and
+of the meter stores a record ([section 22.2](#section-22-2)), so it writes a row too: before, it stored nothing and
 wrote no row, and "changes nothing" was the only reason for that exception.
 
 The three list endpoints are **cursor (keyset) paginated**, as each other list of the project. They
@@ -756,7 +782,7 @@ checkout. The new keys: `webhookEventNotFound`, `webhookEventNotReplayable`, `su
 `invoiceNotFound`, `invoiceNotRefundable`, `refundAmountOutOfRange` (administrator service);
 `meterNotDeclared` and `usageInFuture` (the usage route; since 2026-11-13 `MeteringService` also
 answers `insufficientCredits`, and `creditsBlocked`, `customerNoActiveSubscription` and
-`usageBeforeOpenWindow` were removed with the postpaid ingest, section 5);
+`usageBeforeOpenWindow` were removed with the postpaid ingest, [section 5](#section-5));
 `providerCheckoutFailed`, `providerRefundFailed`, `providerStateUncertain`, `paymentMethodMissing`
 (providers). Since 2026-10-21 a provider failure also has a key: a declined charge
 (`ChargeDeclinedError`) answers 409 with `paymentDeclined`, and a call that outlives its deadline
@@ -823,15 +849,17 @@ reload their list after a refused refund or cancel. Each read again uses the nor
 failure of that read shows its own load message. Other failures (a provider error, a throttle,
 a network error) read nothing again: they do not show that the state changed.
 
+<a id="section-12"></a>
+
 ## 12. Client (Angular, i18n EN and RU)
 
 `features/billing/` holds the pricing page, the checkout return routes (success and cancel), and the
 billing settings. The settings page shows the current plan, the change-plan dialog with a proration
 preview, the cancel action, the payment method (with "Remove card" while a card is on file,
-section 24), the credits, the invoices and the usage meter.
+[section 24](#section-24)), the credits, the invoices and the usage meter.
 Since 2026-11-13 the usage meter shows the credit units that metered uses took in the current
 calendar month (`GET /billing/usage`, null with no billing customer); it shows when the caller has
-credits or spent some this month (section 22.5). The change-plan dialog offers subscription plans
+credits or spent some this month ([section 22.5](#section-22-5)). The change-plan dialog offers subscription plans
 only: Free is reached through a cancel, and pay as you go through a credit pack. The entry point
 to the settings page is the "Manage billing" link in the header of the pricing page, which shows
 for an authenticated user only. Since 2026-12-07 the sidenav "Billing" item is a branch with
@@ -850,15 +878,15 @@ The server refuses a refund of a `paid` invoice with no remaining amount with
 `errors.billing.invoiceNotRefundable`, the key of an unpaid invoice, before it checks the requested
 amount. `errors.billing.refundAmountOutOfRange` is only for an amount outside the range of a remainder
 above 0. `refunded_minor` is not on the wire, thus a `paid` invoice that a crash left fully reserved
-(section 11, the reconcile gap of `refundInvoice`) still shows the action and gets the same refusal.
+([section 11](#section-11), the reconcile gap of `refundInvoice`) still shows the action and gets the same refusal.
 
 Each string uses Transloco. The form-field rhythm rules apply. The wireframes and the design
-direction are in section 21.
+direction are in [section 21](#section-21).
 
 The name and the description of a plan or a product come from the database in one language. The
 client translates them by catalog key (decision of 2026-09-28, no schema change). The keys are
 `billing.catalog.plans.<key>.{name,description}` and `billing.catalog.products.<key>.{name,description}`
-in `features/billing/i18n/{en,ru}.json`. They exist for the seeded catalog only (section 17.1).
+in `features/billing/i18n/{en,ru}.json`. They exist for the seeded catalog only ([section 17.1](#section-17-1)).
 `catalogText` (`features/billing/utils/catalog-text.ts`) and the template form `CatalogTextPipe`
 (`features/billing/pipes/`) return the translation when the key exists. Otherwise they return the
 database text, so a plan or a product that an administrator adds shows its database text. The
@@ -875,6 +903,8 @@ that is `javascript:`, `data:` and cross-origin http. It shows a translated erro
 It loads the config and the CDN script on the first use only. It accepts only a `txn_` id. It
 resolves `completed`, `closed` or `unavailable`. `/billing/success` then polls, goes to
 `/billing/cancel`, or shows "Payment form unavailable". `/billing/settings` shows a snackbar.
+
+<a id="section-13"></a>
 
 ## 13. Mock-server parity
 
@@ -928,7 +958,7 @@ zero invoice and sets `trial_used_at`, as the server reducer does. A payment tha
 is refunded at the amount of its session: zero for a trial, the full price otherwise.
 
 The mock rates no usage period (2026-11-13): the renewal simulation charges the plan price, and a
-cancellation writes no invoice, as on the server. The mock debit is `consumeCredits` (section 22.5).
+cancellation writes no invoice, as on the server. The mock debit is `consumeCredits` ([section 22.5](#section-22-5)).
 
 The self-service and the administrator cancel routes call one mock function,
 `cancelOpenSubscription` (`mock-server/src/middleware/billing.middleware.ts`), the mirror of the
@@ -938,6 +968,8 @@ owner as the server does. Each mock push goes through the one `notifyEntitlement
 in `mock-server/src/helpers/billing-settle.helpers.ts`.
 
 The mock can differ only on a true provider call, on hashing and on fiscalization.
+
+<a id="section-14"></a>
 
 ## 14. Config, infrastructure and security
 
@@ -971,6 +1003,8 @@ The mock can differ only on a true provider call, on hashing and on fiscalizatio
   locked user and a soft-deleted user at checkout, and the consent and storage of the PII in a
   receipt. 54-FZ requires the customer email.
 
+<a id="section-15"></a>
+
 ## 15. Milestones
 
 - **M0, Foundations.** Shared types and enums. Entities, contracts, DTOs and the migration. The
@@ -989,7 +1023,7 @@ The mock can differ only on a true provider call, on hashing and on fiscalizatio
 - **M2, Usage.** `UsageRecord`, the metering ingest and its idempotency. `UsageRating` and the
   aggregation. Usage invoicing on the two providers, with YooKassa usage receipts. The usage UI. The
   mock parity. The E2E tests. *Superseded 2026-11-13: the postpaid rating and invoicing were deleted
-  (section 22.4); `UsageRecord` and the ingest stay, as the prepaid debit.*
+  ([section 22.4](#section-22-4)); `UsageRecord` and the ingest stay, as the prepaid debit.*
 - **M3, Switching and proration.** The plan-change and mode-change flow with `ProrationCalculator`.
   The calculator computes the YooKassa values, and Paddle delegates. The payment-method update flow.
   The proration receipts and the UI. The mock parity. The E2E tests.
@@ -1005,13 +1039,15 @@ The mock can differ only on a true provider call, on hashing and on fiscalizatio
   *M5 shipped in full.* The backend holds the schema, `CreditService`, the path from a purchase to a
   balance, the clawback, `GET /billing/credits` and the seeded packs. Until 2026-11-13 credits
   offset the billable units of a postpaid usage invoice; since then `MeteringService.consume` is
-  the one consumer (section 22.2). The UI holds the `CreditsCardComponent` wallet card in the billing settings, as in section
-  21.2. It has a zero state, a positive state and an overdrawn state. The overdrawn state uses the
+  the one consumer ([section 22.2](#section-22-2)). The UI holds the `CreditsCardComponent` wallet card in the billing settings, as in [section
+  21.2](#section-21-2). It has a zero state, a positive state and an overdrawn state. The overdrawn state uses the
   error palette and shows a usage-paused hint. The card has a top-up action to the packs on the
   pricing page, in EN and RU. The mock parity is complete. It holds the catalog, the path from a
   purchase to a balance, the credits read, the credit spend at an advance renewal, the 409 answer on
   a usage ingest with a negative balance, and the full-refund clawback with the SKU grant revocation
   on the administrator refund route.
+
+<a id="section-16"></a>
 
 ## 16. Provider and anchor verification (2026-06-03)
 
@@ -1026,11 +1062,13 @@ The Paddle SDK was at version 3.8.0 when a person wrote this section. It moved t
 the advisory of its transitive `uuid@8.3.2` as a documented dismissal and does not patch it. Refer to
 the changelog entry of 2026-08-24.
 
+<a id="section-16-a"></a>
+
 ### 16.A Paddle (verified against the `@paddle/paddle-node-sdk` sources)
 
 - **Webhook verification.** Use `paddle.webhooks.unmarshal(rawBody, secretKey, signature)`. The
   header is `paddle-signature`. The call **requires the raw body**, which confirms the `rawBody`
-  decision of section 9. `isSignatureValid()` verifies only.
+  decision of [section 9](#section-9). `isSignatureValid()` verifies only.
 - **Events that map to a `NormalizedEvent`.** These are
   `EventName.SubscriptionCreated`, `EventName.SubscriptionUpdated`, `EventName.SubscriptionCanceled`,
   `TransactionCompleted` and `TransactionPaymentFailed`.
@@ -1055,10 +1093,12 @@ the changelog entry of 2026-08-24.
 - **Trial.** The trial is native. `activate(id)` converts a `trialing` subscription.
 - **Usage.** Paddle metering is not equal to Stripe metering. There is no meter API, no automatic
   aggregation and no invoice grace. **Decision:** we aggregate the usage ourselves with `UsageRating`
-  (section 5). Then we post the period total with `createOneTimeCharge`, that is the Charges API.
+  ([section 5](#section-5)). Then we post the period total with `createOneTimeCharge`, that is the Charges API.
   Thus the Paddle path and the YooKassa path are symmetric: we aggregate, and we charge.
   *Superseded 2026-11-13: pay as you go is a prepaid credit pack, a one-time Paddle transaction
-  (section 22.1), and the usage charge was deleted.*
+  ([section 22.1](#section-22-1)), and the usage charge was deleted.*
+
+<a id="section-16-b"></a>
 
 ### 16.B YooKassa (verified at yookassa.ru/developers, SDK `@a2seven/yoo-checkout`)
 
@@ -1085,7 +1125,7 @@ the changelog entry of 2026-08-24.
   uses the event id that its HMAC signs.
 - **Idempotence.** A POST or a DELETE requires the `Idempotence-Key` header, with a window of 24 h.
   Thus an off-session charge and a refund MUST send a stable idempotency key. This reinforces the
-  double-charge prevention of section 14.
+  double-charge prevention of [section 14](#section-14).
 
   The key store expires long before a retry can arrive. Thus the two paths also deduplicate at the
   application level. A charge scans the payment list for the `chargeKey` in the metadata, through
@@ -1113,6 +1153,8 @@ the changelog entry of 2026-08-24.
   has the id reads the payment directly, through `getOffSessionCharge`. Thus the scan remains for one
   case only: an attempt that threw an error whose payment also produced no webhook.
 
+<a id="section-16-c"></a>
+
 ### 16.C Internal anchors (verified against the code)
 
 - **CASL.** A new subject registers automatically from `@RegisterResource`. `CaslAbilityFactory`
@@ -1134,13 +1176,15 @@ the changelog entry of 2026-08-24.
 - **Seeder.** A seeder extends `Seeder` from `@jorgebodega/typeorm-seeding`. It uses `repo.create()`
   and `repo.save()`. The pattern is in `seeders/feature-flags.seeder.ts`.
 
+<a id="section-16-d"></a>
+
 ### 16.D Adjustments folded back
 
 - **Webhook verification.** For YooKassa, `verifyAndParseWebhook` reads the object again by id and
   does not check a signature. For Paddle it uses `webhooks.unmarshal`.
 - **YooKassa trial and idempotency.** The trial uses a zero-amount binding. Each charge and each refund sends an
   `Idempotence-Key`. The code handles the `pending` status of a payment after a receipt.
-- **Paddle usage (superseded 2026-11-13 by section 22: no Paddle usage charge exists).** For Paddle usage, we aggregate the data and use `createOneTimeCharge`. We do not
+- **Paddle usage (superseded 2026-11-13 by [section 22](#section-22): no Paddle usage charge exists).** For Paddle usage, we aggregate the data and use `createOneTimeCharge`. We do not
   depend on Paddle metering.
 - **Proration.** Paddle proration is delegated, with `update` and `previewUpdate` for the preview. The
   system computes the YooKassa proration itself.
@@ -1149,10 +1193,14 @@ the changelog entry of 2026-08-24.
 - **SDK dependencies.** Add the SDK dependencies `@paddle/paddle-node-sdk@3.8.0` and
   `@a2seven/yoo-checkout@1.1.4` to the server `package.json`.
 
+<a id="section-17"></a>
+
 ## 17. Resolved product and policy decisions (2026-06-03)
 
 This section closes the five items that stayed open at grooming. The full epic is now ready for
 implementation from end to end.
+
+<a id="section-17-1"></a>
 
 ### 17.1 Plan catalog: demo defaults, editable in the seeder
 
@@ -1170,8 +1218,10 @@ The database keeps a price in minor units. The prices are in the `Plan.prices` j
 provider. `yookassa` holds RUB and `paddle` holds USD. An example is
 `{ yookassa: { currency:'RUB', amountMinor:99000 }, paddle: { currency:'USD', amountMinor:1200 } }`.
 
-The resolved provider of section 19 selects the price and the currency that the system charges and
+The resolved provider of [section 19](#section-19) selects the price and the currency that the system charges and
 shows. These values are illustrative starter defaults, and you can edit them in the seeder.
+
+<a id="section-17-2"></a>
 
 ### 17.2 Entitlement capabilities
 
@@ -1179,10 +1229,12 @@ The capability keys are `reports`, `api-access`, `data-export` and `priority-sup
 limit dimension travels beside the key set. Examples of a limit are the number of records and the
 number of seats.
 
-Free is empty and gives base access only. The resolution and the gating are exactly as in section 6.
+Free is empty and gives base access only. The resolution and the gating are exactly as in [section 6](#section-6).
 The worked example for the demo gating is the existing set of `feature/` module endpoints.
 
-### 17.3 Paddle usage cadence (superseded 2026-11-13 by section 22)
+<a id="section-17-3"></a>
+
+### 17.3 Paddle usage cadence (superseded 2026-11-13 by [section 22](#section-22))
 
 The text below records the decision of that time. The code that it describes was deleted.
 
@@ -1192,6 +1244,8 @@ just ended. Then the core posts one `createOneTimeCharge`.
 
 This agrees with the cycle of Paddle. Thus it is symmetric with the self-managed YooKassa scheduler.
 There is no fixed calendar cadence.
+
+<a id="section-17-4"></a>
 
 ### 17.4 YooKassa proration policy
 
@@ -1203,7 +1257,7 @@ the plan or of the mode, the core does two steps:
    receipt**.
 
 Thus a switch makes two fiscal documents. The core computes the remainder in whole days. The Paddle
-path stays delegated, with `update` and `previewUpdate` of section 16.A. v1 has no balance that
+path stays delegated, with `update` and `previewUpdate` of [section 16.A](#section-16-a). v1 has no balance that
 carries a credit forward.
 
 **The refund is capped, and the preview shows the capped value (2026-09-30).** The refund leg comes
@@ -1216,7 +1270,7 @@ preview showed the uncapped remainder: a user could confirm 1 273.33 RUB and pay
 
 **The refund leg comes only from the period that the quote priced (2026-11-15).** The reservation
 of a new leg reads the subscription row again under `pessimistic_write`. It reserves nothing when
-`version` differs from the one the change claimed (a renewal scan took the row, section 5), or when
+`version` differs from the one the change claimed (a renewal scan took the row, [section 5](#section-5)), or when
 `current_period_end` differs from
 the value that the change read. Before this change a renewal past an expired lease made its own
 invoice the latest `paid` `fixed` invoice, and the refund leg of a switch that was then refused took
@@ -1229,7 +1283,7 @@ source on `period_end`, because a YooKassa first payment has no period bounds an
 writes the payment time into them.
 
 **No switch of mode exists (2026-11-13).** A plan change never has the `usage` plan as its source
-or its target (section 22.4), thus proration moves only fixed prices. The metered-window rule of
+or its target ([section 22.4](#section-22-4)), thus proration moves only fixed prices. The metered-window rule of
 2026-09-28 was deleted with the postpaid code.
 
 **Rounding policy.** Each leg floors to whole minor units, through `Money.divFloor`. Thus the
@@ -1244,7 +1298,7 @@ the core refunds the day of the switch.
 
 **Execution guarantees.** An optimistic `version` compare-and-swap on the subscription serializes the
 change before any money moves. The same CAS takes the change lease `plan_change_started_at`
-(section 5). A concurrent change that read the same version, or that starts while the lease is live,
+([section 5](#section-5)). A concurrent change that read the same version, or that starts while the lease is live,
 loses the CAS and gets a 409. Thus the core never asks the provider for a second conflicting charge.
 The code does not hold a row lock across the HTTP call to the provider.
 
@@ -1307,7 +1361,7 @@ The condition stays a report and never a throw. A throw leaves the delivery in t
 and the reconciliation sweep then replays it forever.
 
 Since 2026-10-20 the renewal charge and the closing-cancel charge (`renewal:` and `cancel:`) also
-record before the provider is asked (section 8), so they have the alarm too. A row that is already
+record before the provider is asked ([section 8](#section-8)), so they have the alarm too. A row that is already
 settled with the same payment reference is a repeat delivery and stays silent. `isPlantedBeforeCharge`
 (`billing/utils/charge-keys.util.ts`) is the single place that says which flows have earned the
 alarm.
@@ -1380,14 +1434,14 @@ plus `current_period_end = <read>` on a self-managed row.
 The `billing_mode` term stays from the time of the postpaid mode switch; every subscription is now
 `fixed`, thus it always holds. The `current_period_end` term makes a switch lose to a renewal that ran past an expired lease,
 and the `version` term makes it lose to a renewal scan that took the row from that lease, even
-when the renewal has not advanced the period yet (section 5). Then the
+when the renewal has not advanced the period yet ([section 5](#section-5)). Then the
 code reads the row again for the response. A guard miss answers 409.
 
 There is one asymmetry. On the self-managed path the invoice legs still commit when the guard misses,
 because the money already left. The paid webhook only settles an invoice that this path planted.
 Thus a rollback of the legs leaves a true payment with no record. The proration charge is then
 recorded and refundable. A refund leg is reserved only while the change still owns the period it
-priced (section 17.4), so a refused switch never refunds from the invoice of a newer period.
+priced ([section 17.4](#section-17-4)), so a refused switch never refunds from the invoice of a newer period.
 
 The same reasoning applies to each cancel writer, that is the self-service route, the administrator
 route and the user-deleted listener. Each writer asks the provider first. Thus each writer writes
@@ -1437,6 +1491,8 @@ On the customer row, `PUT /billing/region` writes `provider_override` alone. Thu
 `default_payment_method_id` from a payment-method webhook is not lost. A loss of that value leaves
 the customer with no autopay token, and dunning then cancels a paying customer.
 
+<a id="section-17-5"></a>
+
 ### 17.5 YooKassa SDK coverage: confirmed, no gap
 
 In `@a2seven/yoo-checkout@1.1.4`, `ICreatePayment` exposes `save_payment_method`,
@@ -1446,6 +1502,8 @@ In `@a2seven/yoo-checkout@1.1.4`, `ICreatePayment` exposes `save_payment_method`
 
 Thus the SDK covers the first payment, the zero-amount binding, the off-session autopayment, the
 54-FZ receipts for a payment and a refund, and the idempotency. No direct-REST fallback is necessary.
+
+<a id="section-18"></a>
 
 ## 18. Availability gating: hide billing when no provider is configured
 
@@ -1462,7 +1520,7 @@ exactly:
 1. **Configured signals that come from the environment.** No secret leaks, because the signals are
    booleans. They are `paddleConfigured = !!(PADDLE_API_KEY && PADDLE_WEBHOOK_SECRET)` and
    `yookassaConfigured = !!(YOOKASSA_SHOP_ID && YOOKASSA_SECRET_KEY && REDIS_URL)`. YooKassa needs
-   Redis because its renewals run on the BullMQ queue (§14). A
+   Redis because its renewals run on the BullMQ queue ([§14](#section-14)). A
    `BillingConfiguredAttributesRegistrar` registers them as custom attributes. It mirrors the OAuth
    registrar.
 2. **A public feature flag `billing`** with `public: true`. The seeder gives it an attribute rule:
@@ -1472,7 +1530,7 @@ exactly:
    must stay the boolean `true`. The evaluator compares with `===`, so the string `"true"` hides the
    whole billing UI, and the server accepts that string because it is legal for another rule. The
    admin rule editor keeps the type of the value for this reason. This is a rollout use
-   and a kill-switch use, which section 6 permits for a flag. It is different from the per-provider
+   and a kill-switch use, which [section 6](#section-6) permits for a flag. It is different from the per-provider
    flags `billing-paddle` and `billing-yookassa`, which are an
    administrator kill switch that the geo-router reads. It is also different from an entitlement.
 3. **Client.** The billing navigation entry, the routes and the pages render only when the `billing`
@@ -1491,6 +1549,8 @@ all. `resolveProvider` shows a per-geography message at checkout. Thus a RU user
 Paddle is configured, but gets a clear error when YooKassa is not configured. A per-provider UI gate
 is possible later and needs no schema change.
 
+<a id="section-19"></a>
+
 ## 19. Billing region: automatic by default, with a manual override
 
 **Requirement.** The system selects the billing system (RU or the rest of the world) automatically by
@@ -1503,7 +1563,7 @@ additive and consistent, and not a reversal.
 
 - **Model.** `Customer.provider_override` is a nullable `BillingProviderId`. A `null` value means
   automatic.
-- **Resolution** (`resolveProvider`, which supersedes the order of sections 4 and 18.4):
+- **Resolution** (`resolveProvider`, which supersedes the order of [section 4](#section-4) and of item 4 of [section 18](#section-18)):
   `effective = providerOverride ?? geoDefault(country)`. `effectiveProviderId` in
   `shared/src/utils/billing-rules.ts` is the one owner of this rule. `resolveProvider`, the region view and the product catalog
   call it directly, and the mock calls the same function. `geoDefault` gives `yookassa` for RU and
@@ -1523,7 +1583,7 @@ additive and consistent, and not a reversal.
   residence, and no migration rewrites old rows. Production has no real user yet, and a change
   inside one cell does not change `geoDefault`. One residual case: a customer that an account with
   no country created keeps the locale geo after the declaration; the manual override corrects it.
-  The legal jurisdiction (section 23) still follows the effective provider, because a payment
+  The legal jurisdiction ([section 23](#section-23)) still follows the effective provider, because a payment
   accepts the terms of its provider.
 - **The manual switch endpoint.** `PUT /api/v1/billing/region` takes the body
   `{ region: 'auto' | 'ru' | 'world' }`. It sets `providerOverride` to `null`, `yookassa` or
@@ -1546,7 +1606,7 @@ additive and consistent, and not a reversal.
   shows it as no subscription. A region change to another provider cancels that row, as checkout
   does: the write is guarded on `{ id, status = 'incomplete' }`. If the first payment activated the
   row first, the write affects no row and the answer is `regionChangeBlocked`. A first payment that
-  arrives after the cancel activates nothing and is refunded (section 17.4). A provider-owned
+  arrives after the cancel activates nothing and is refunded ([section 17.4](#section-17-4)). A provider-owned
   `incomplete` row still blocks, because it has a subscription at the provider.
   Checkout applies the same rule (2026-11-10). It reuses or cancels only a self-managed `incomplete`
   row. Over a provider-owned `incomplete` row it answers 409 with `errors.billing.alreadySubscribed`,
@@ -1560,12 +1620,12 @@ additive and consistent, and not a reversal.
   with one available provider, so that the user can leave the region that checkout refuses.
   `GET` and `PUT /billing/region` return `availableProviders`, computed with
   `BillingService.isProviderAvailable`, and the client reads the rule from that list. The control
-  obeys the availability rule of section 18. When `availableProviders` does not contain
+  obeys the availability rule of [section 18](#section-18). When `availableProviders` does not contain
   `effectiveProvider`, the pricing page shows a notice above the plans and disables "Choose",
   "Buy" and the donation form, because checkout and purchase would answer 501 or 503. With no region
   loaded (an anonymous visitor), the actions stay enabled. The same response carries
   `termsVersion`, the terms version that a payment on `effectiveProvider` must accept, or null while
-  those terms are a draft (section 23).
+  those terms are a draft ([section 23](#section-23)).
 - **Defense in depth.** The server applies the resolution and the guard, and does not depend on the
   UI. The mock-server mirrors the endpoint and both guards, and the 503 of checkout and purchase for a disabled provider.
   The mock treats every provider as configured, so only the administrator flag makes a provider
@@ -1574,13 +1634,15 @@ additive and consistent, and not a reversal.
   the new provider. That flow permits a region change during a subscription. It is still not an
   in-place migration.
 
+<a id="section-20"></a>
+
 ## 20. One-time payments (SKU, credit packs, custom amount)
 
 **Requirement.** The system supports a standalone one-time payment, outside a subscription, in three
 forms: (a) a fixed SKU or product, (b) a credit pack, and (c) an arbitrary amount.
 
-The feature reuses the provider-agnostic core, the region gate of section 19 and the availability
-gate of section 18. It needs no rework.
+The feature reuses the provider-agnostic core, the region gate of [section 19](#section-19) and the availability
+gate of [section 18](#section-18). It needs no rework.
 
 **Milestone split.** Form (a) and form (c) are **M4**, which depends on **M1 only** and is fully
 **independent of usage**. A donation has `type 'custom'` and `grant null`, thus it never touches the
@@ -1593,14 +1655,16 @@ an amount and a `receipt`, and it has no `save_payment_method`. Paddle uses
 `transactions.create({ items, customerId, currencyCode, customData })`. A catalog SKU goes through
 `priceId`, and an arbitrary amount goes through an inline price in `items`. Paddle.js completes the
 payment in the browser with the returned transaction id. The `transaction.completed` webhook is
-already in our event set of section 10. `getInvoicePDF` is available.
+already in our event set of [section 10](#section-10). `getInvoicePDF` is available.
+
+<a id="section-20-1"></a>
 
 ### 20.1 Model (new tables; M4 extends the M0 `Invoice` with an ALTER)
 
 - **Product** (`billing_products`): `id, key (unique), name, description, type ('sku'|'credits'|'custom'), prices (jsonb), grant (jsonb nullable), active, created_at, updated_at`. `prices` holds one entry for each provider. An `sku` or a `credits` entry holds `{ currency, amountMinor, paddlePriceId? }`. A `custom` entry holds `{ currency, minAmountMinor, maxAmountMinor }`. `grant` holds `{ credits: N }` for credits, or `{ entitlement, durationDays? }` for an sku.
 - **Invoice** (an ALTER on `billing_invoices`): add `product_id (nullable FK)` and `kind ('subscription'|'one_time')`. Changed on 2026-11-24 (migration `add-settings-audit-outcome`): `product_id` is a plain id with no foreign key, because the product is a settings row and the settings move to another database. No route deletes a product; a reader that finds no product row (the refund clawback, `purchasedProduct`) grants and takes back nothing, as for `product_id NULL`. A one-time invoice has `subscription_id NULL` and `kind 'one_time'`. M0 does not change. The M4 migration adds the columns with the default `'subscription'`.
 - **CreditBalance** (`billing_credit_balances`): `customer_id (PK), balance_units (int), updated_at`.
-- **CreditLedger** (`billing_credit_ledger`): `id, customer_id, delta, reason ('purchase'|'usage'|'refund'), ref_invoice_id (nullable, SET NULL), created_at`. A customer spends credits as usage: `MeteringService.consume` debits each use (section 22.2). The column `ref_usage_record_id` (nullable, SET NULL) ties a debit to its record.
+- **CreditLedger** (`billing_credit_ledger`): `id, customer_id, delta, reason ('purchase'|'usage'|'refund'), ref_invoice_id (nullable, SET NULL), created_at`. A customer spends credits as usage: `MeteringService.consume` debits each use ([section 22.2](#section-22-2)). The column `ref_usage_record_id` (nullable, SET NULL) ties a debit to its record.
 
   *M5 implemented this with two changes against the sketch.* It dropped `ref_usage_id`, because the
   consumption is aggregated for each usage invoice and `ref_invoice_id` carries the link. It dropped
@@ -1609,6 +1673,8 @@ already in our event set of section 10. `getInvoicePDF` is available.
   the caller. The exactly-once property comes from the winning unique `provider_event_id` invoice
   insert of the caller. The clawback rides on the one-way flip of the invoice from paid to refunded.
 - **CustomerGrant** (`billing_customer_grants`): `id, customer_id, entitlement, source_invoice_id, expires_at (nullable), revoked_at (nullable), created_at`. This table serves form (a), that is an SKU that unlocks an entitlement. `EntitlementService.capabilitiesFor` gives the union of the subscription entitlements and the active grants. An active grant is not expired and not revoked.
+
+<a id="section-20-2"></a>
 
 ### 20.2 Provider interface extension
 
@@ -1630,7 +1696,7 @@ The product must come from a field that only our server writes:
   `productId`.
 - **Paddle, `sku` and `credits`.** The transaction custom data carries only `kind 'one_time'`, and the
   reducer finds the product whose `prices.paddle.paddlePriceId` is the paid `items[].price.id`. A
-  browser can write the transaction custom data (section 8), thus a `productId` there could buy the
+  browser can write the transaction custom data ([section 8](#section-8)), thus a `productId` there could buy the
   5000-unit pack at the 500-unit price. A fixed-price product with no `paddlePriceId` has no catalog
   price to match, thus `POST /billing/purchase` refuses it on Paddle with 500 `productNotConfigured`. This is
   the same kind of answer that `startCheckout` gives for a plan with no Paddle price id (500
@@ -1648,7 +1714,7 @@ granted. A `product_id` whose product row is gone takes back nothing (no foreign
 the plans (subscription snapshot) and the products (one-time payment) before the transaction that
 writes the subscription, the invoice, the grant or the credits. The refund reads the purchased
 product between its pricing and its settling transaction. The plans and the products are settings
-data, and the regional database split (section 12 of `architecture.md`) puts them in another database than those rows. No catalog
+data, and the regional database split ([section 12](./architecture.md#section-12) of `architecture.md`) puts them in another database than those rows. No catalog
 read took a lock, and the settling transaction still reads the invoice under its row lock, so the
 order changes no result.
 
@@ -1663,7 +1729,7 @@ until the split; the CI server e2e runs with the settings in a database of their
 **Each pool records a change of the catalog (2026-12-01).** Every 10 s one node of a pool compares
 `plans` and `billing_products` with `billing_catalog_snapshot`, a one-row regional table, and writes
 one audit row `BILLING_CATALOG_CHANGE` for each difference, in the transaction that stores the new
-snapshot (`CatalogWatchService`, MR-D17 of `architecture.md`). It reads the rows and not the
+snapshot (`CatalogWatchService`, [MR-D17](./architecture.md#mr-d17) of `architecture.md`). It reads the rows and not the
 settings change log, because the role that writes the catalog can also delete log entries. The
 Grafana rule "Billing catalog changed" fires for 15 minutes after a change. "Billing catalog watch
 stopped" fires when no run ended for 60 s. A seeder that adds a record and the SQL of the operator below fire it too: the operator expects that alert.
@@ -1674,7 +1740,7 @@ and the seeders only create rows. Before Paddle is turned on, the operator write
 (`docs/server/modules.md`, "Paddle needs catalog price ids"). Each active paid plan needs one, the usage
 plan included, because the checkout and the change-plan dialog offer each of them as a target.
 Paddle accepts a recurring price of 0 for the base of the usage plan. Free needs none: since
-2026-11-13 checkout and plan change refuse it (section 7). Until then, the Paddle checkout, the plan
+2026-11-13 checkout and plan change refuse it ([section 7](#section-7)). Until then, the Paddle checkout, the plan
 change, its preview and the purchase of each `sku` or `credits` product answer 500
 (`planNotConfigured`, `productNotConfigured`). This fails
 closed. An admin editor for prices is not in scope. The mock seed carries placeholder
@@ -1685,10 +1751,12 @@ The one-time marker also makes the providers drop a failed or canceled one-time 
 pending locally, and there is no dunning signal. The marker also stops the YooKassa success webhook
 from looking like a subscription first payment, thus there is no card save and no activation.
 
+<a id="section-20-3"></a>
+
 ### 20.3 API (user)
 
 - `GET /billing/products` returns the active products, priced for the resolved provider of the
-  caller. Refer to section 19. The list holds the fixed-price `sku` and `credits` entries, and the
+  caller. Refer to [section 19](#section-19). The list holds the fixed-price `sku` and `credits` entries, and the
   `custom` entries whose price carries the amount bounds.
 
   *The first specification did not have `custom`.* A later change folded it back in. The donation form takes
@@ -1698,9 +1766,9 @@ from looking like a subscription first payment, thus there is no card save and n
   the maximum. **The server is the authority on the price of an sku and of credits.** Never trust an
   amount from a client. The route calls `resolveProvider`, then `createOneTimePayment`, and then the
   checkout. Since 2026-11-14 it also takes `acceptedTermsVersion`, as `POST /billing/checkout` does
-  (section 23).
+  ([section 23](#section-23)).
 - `GET /billing/credits` returns the current balance.
-- `GET /billing/entitlements` returns the resolved entitlements of the caller. Refer to section 6.1.
+- `GET /billing/entitlements` returns the resolved entitlements of the caller. Refer to [section 6.1](#section-6-1).
 - Add each route to `routes.json` and run `check:routes`.
 
 *The implementation of the products and the purchase adds two notes.* The products read resolves the
@@ -1712,6 +1780,8 @@ and the code sanitizes it into the receipt line. `GET /billing/credits` shipped 
 null until the customer buys a pack. The demo seeder ships a `report-pack` sku, a bounded `donation`
 custom product, and three `credits` packs of 500, 1000 and 5000 units.
 
+<a id="section-20-4"></a>
+
 ### 20.4 Effects of a paid webhook
 
 Each effect is idempotent. It applies one time for each paid Invoice, through `provider_event_id` and
@@ -1721,18 +1791,20 @@ the transition to paid.
   applies this in the invoice transaction of the reducer, with the same idempotency as the sku
   grant.*
 - **A metered use.** `MeteringService.consume` spends the units as a `CreditLedger('usage')` row
-  with `ref_usage_record_id` (section 22.2). No invoice spends units since 2026-11-13.
+  with `ref_usage_record_id` ([section 22.2](#section-22-2)). No invoice spends units since 2026-11-13.
 - **An sku entitlement.** Insert a `CustomerGrant` row. The expiry comes from `grant.durationDays`.
   Without that value the grant is permanent.
 - **custom.** There is no grant. The system writes the paid Invoice and the receipt only. This is a
   donation or a payment by invoice.
 
+<a id="section-20-5"></a>
+
 ### 20.5 54-FZ, refunds and security
 
 - 54-FZ needs a `receipt` on each one-time payment and on each refund at YooKassa. Paddle is a
   Merchant of Record and supplies its own invoice, through `getInvoicePDF`. The subject and the
-  settlement method of each line are in section 22.6: a credit pack is a prepayment.
-- **Refund.** The administrator does the refund on the Invoice, and it reuses section 11.
+  settlement method of each line are in [section 22.6](#section-22-6): a credit pack is a prepayment.
+- **Refund.** The administrator does the refund on the Invoice, and it reuses [section 11](#section-11).
   For credits, the system writes a `CreditLedger('refund')` row and deducts the units. The balance can
   become negative, and a metered use is then refused until the customer adds credits:
   `MeteringService.consume` answers 409 `errors.billing.insufficientCredits` while the balance is
@@ -1758,7 +1830,7 @@ when the invoice flips to `refunded`. The credits clawback stayed in M5.
 invalidated the cache with a direct call to `EntitlementService.invalidateUser` and sent no push, so
 the client mirror kept the revoked capability until the next reload. Now, after the commit, the
 refund emits `InvoiceRefundedEvent(userId, invoiceId)` when it revoked a grant. The event is in
-`ENTITLEMENT_CHANGING_EVENTS`, thus the listener of section 6.1 invalidates the cache and then pushes
+`ENTITLEMENT_CHANGING_EVENTS`, thus the listener of [section 6.1](#section-6-1) invalidates the cache and then pushes
 `entitlements_updated`. The refund does not reuse `InvoicePaidEvent`, because the semantics of that
 event are wrong for a refund. A partial refund, a refund of a `custom` purchase and a refund of a
 credit pack revoke no grant, thus they emit nothing. The mock does the same.
@@ -1773,12 +1845,16 @@ This closes an earlier gap: two partial legs whose sum was the total left the in
 the grant and the credits. The idempotency key of the provider is keyed on the cumulative total after
 the leg. Thus two sequential partial legs are distinct, and a replayed leg deduplicates.
 
+<a id="section-20-6"></a>
+
 ### 20.6 Policies (defaults, which a flag can change)
 
 - An sku grant is permanent unless `grant.durationDays` has a value.
 - A custom amount requires a minimum and a maximum for each product. There is no unbounded charge.
 - A refund of credits that the customer already spent makes the balance negative. The system then
   blocks usage until the customer adds credits. There is no automatic write-off of the debt.
+
+<a id="section-21"></a>
 
 ## 21. UI wireframes and design direction
 
@@ -1794,7 +1870,7 @@ The distinctiveness comes from the composition and the clarity, and not from a n
 - **The featured plan gets the emphasis.** The recommended tier (Pro) is lifted. It has a raised
   elevation, a top accent in the primary color, and a "Most popular" chip. Thus the eye finds it
   first. The other tiers stay calm.
-- **The money is always unambiguous.** The currency follows the resolved provider of section 19. An
+- **The money is always unambiguous.** The currency follows the resolved provider of [section 19](#section-19). An
   amount is right-aligned and uses monospaced tabular figures. The proration shows as an itemized
   mini-ledger, with a credit line and a charge line, and it ends in a bold "Due now".
 - **A status is a semantic Material chip.** `active` is success. `trialing` is info. `past_due` is
@@ -1802,7 +1878,7 @@ The distinctiveness comes from the composition and the clarity, and not from a n
 - **A zero state or an empty state is confident.** Examples are "No subscription yet - explore plans"
   and "0 credits - top up". Each state has one clear primary action.
 - **The region and the availability stay quiet.** The region selector appears at the top right only
-  when two or more providers are configured. Refer to section 18 and section 19. If not, it stays
+  when two or more providers are configured. Refer to [section 18](#section-18) and [section 19](#section-19). If not, it stays
   hidden.
 - **The layout is responsive.** The plan cards go from 3 in a row to 1 in a row below a tablet in
   portrait orientation. The invoice table and the subscription table become stacked cards on a
@@ -1813,6 +1889,8 @@ The distinctiveness comes from the composition and the clarity, and not from a n
 
 The wireframes below assume a desktop of approximately 1200 px. The ASCII art shows the intent of the
 layout. It is not the final styling.
+
+<a id="section-21-1"></a>
 
 ### 21.1 Pricing page
 ```
@@ -1833,7 +1911,7 @@ layout. It is not the final styling.
 ```
 
 The wireframe shows a Free user on the subscription tiers. With "Pay as you go" the paid block
-shows the pay-as-you-go card and a "How pay as you go works" panel (2026-11-13, section 22.5). The
+shows the pay-as-you-go card and a "How pay as you go works" panel (2026-11-13, [section 22.5](#section-22-5)). The
 card shows "from &lt;the lowest unit price of a credit pack&gt; / unit" (0.80 RUB, or $0.008, with the seeded packs; `formatUnitPrice` keeps up to two digits below the minor unit)
 and the action "Top up credits", which scrolls to the credit packs of the one-time section. An
 anonymous visitor has no product catalog, so the card shows no price, and the action goes to the
@@ -1842,19 +1920,21 @@ balance is above 0, and they stop at 0. The page opens on "Pay as you go" and ma
 current while the balance is above 0 and no subscription is entitled. For a subscriber,
 each paid card that is not current shows "Change plan", which opens the billing settings (see the
 subscription status sets above), and the Free card shows "Switch to the free plan", which opens the cancel
-confirmation (section 7). Below a tablet in portrait orientation, the Free card, the paid header and
+confirmation ([section 7](#section-7)). Below a tablet in portrait orientation, the Free card, the paid header and
 the paid cards stack.
 
 Below the plans, "Purchase terms" links the terms, the refund policy and the contacts of the seller
 behind the prices on show (2026-11-14): the `ru` documents for YooKassa and the `intl` documents for
 Paddle, through `legalJurisdictionForProvider` on the display provider of this section and of
-section 19. YooKassa asks for the offer, the delivery of a digital product and the seller details
+[section 19](#section-19). YooKassa asks for the offer, the delivery of a digital product and the seller details
 on the site; Paddle asks for terms and a refund policy that the navigation reaches. `BillingStore`
 reports each region that it loads or sets, so the app footer links the same jurisdiction. The links
 show only for a published version (`LEGAL_DOCUMENTS`); a draft shows outside a
 production build only. While the terms of the effective provider are published, a checkbox
 "I accept the terms of service" with a link to the terms shows above the plans, and "Choose", "Buy"
-and the donation form stay disabled until the buyer checks it (section 23).
+and the donation form stay disabled until the buyer checks it ([section 23](#section-23)).
+
+<a id="section-21-2"></a>
 
 ### 21.2 Billing settings (with credits)
 ```
@@ -1873,12 +1953,14 @@ and the donation form stay disabled until the buyer checks it (section 23).
 +-----------------------------------------------------------------------+
 ```
 
-Pay as you go (2026-11-13, section 22.5): the credits card states the pay-as-you-go status from the
+Pay as you go (2026-11-13, [section 22.5](#section-22-5)): the credits card states the pay-as-you-go status from the
 balance: on (above 0, no entitled subscription), off (0 or below), or waiting (a subscriber's
 credits take over when the plan ends). With pay as you go on and no subscription, the current-plan
 card reads "Pay as you go" in place of the Free empty state. The usage meter shows the units that
 metered uses took this calendar month; it shows when the caller has credits or spent some this
 month.
+
+<a id="section-21-3"></a>
 
 ### 21.3 Change-plan dialog with a proration preview
 ```
@@ -1894,7 +1976,9 @@ month.
 ```
 
 The dialog shows no usage note since 2026-11-13: no subscription is on the `usage` plan, thus a
-switch closes no metered window (section 22.4). The cancel dialog shows one text for every plan.
+switch closes no metered window ([section 22.4](#section-22-4)). The cancel dialog shows one text for every plan.
+
+<a id="section-21-4"></a>
 
 ### 21.4 One-time: a donation (custom) and credit packs
 ```
@@ -1907,6 +1991,8 @@ switch closes no metered window (section 22.4). The cancel dialog shows one text
   (custom: grant=null, no usage)              (credits: +balance, spent as usage)
 ```
 
+<a id="section-21-5"></a>
+
 ### 21.5 Administrator subscriptions
 ```
 +-----------------------------------------------------------------------+
@@ -1916,6 +2002,8 @@ switch closes no metered window (section 22.4). The cancel dialog shows one text
 |   : -> View . Cancel . Refund                                          |
 +-----------------------------------------------------------------------+
 ```
+
+<a id="section-21-6"></a>
 
 ### 21.6 Checkout return
 
@@ -1931,10 +2019,12 @@ cannot open.
 These wireframes are the layout intent for the billing UI. The final styling comes from the live theme tokens. Verify each screen visually against
 the form-field rules and the responsive rules before a UI PR merges.
 
+<a id="section-22"></a>
+
 ## 22. Prepaid pay as you go (APPROVED, 2026-11-13)
 
 Status: **approved on 2026-11-13. The wallet (22.1 to 22.3 and 22.5) shipped on
-2026-11-13.** Section 1 (row 4), section 5 (the ingest) and section 8 (the YooKassa loop, "a
+2026-11-13.** [Section 1](#section-1) (row 4), [section 5](#section-5) (the ingest) and [section 8](#section-8) (the YooKassa loop, "a
 cancellation charges nothing") now point here. The postpaid code that the wallet left unreachable
 (22.4) was deleted on 2026-11-13 in a second change.
 
@@ -1942,26 +2032,30 @@ cancellation charges nothing") now point here. The postpaid code that the wallet
 Each use is counted and paid from the prepaid funds. The paid capabilities switch off when the funds
 end.
 
+<a id="section-22-1"></a>
+
 ### 22.1 Wallet model: pay as you go is a balance, not a subscription
 
-- Pay as you go is a positive credit balance (`billing_credit_balances`, section 20.1). The buyer
+- Pay as you go is a positive credit balance (`billing_credit_balances`, [section 20.1](#section-20-1)). The buyer
   tops it up with the existing credit packs (`POST /billing/purchase`, type `credits`). There is no
   pay-as-you-go subscription row, no card binding, no renewal and no off-session usage charge.
 - The `usage` plan row stays in the catalog as the definition of the pay-as-you-go tier: its
   `entitlements` and its `limits`. It is not purchasable, as Free is not
-  (section 7). Checkout, plan change and the preview refuse it with 422 and a new billing error key
+  ([section 7](#section-7)). Checkout, plan change and the preview refuse it with 422 and a new billing error key
   `payAsYouGoIsPrepaid`. Its `entitlements` become the full set: `reports`,
   `api-access`, `data-export`, `priority-support`.
 - The price of a unit comes from the credit packs (500 RUB for 500 units, 900 for 1000, 4000 for
   5000). The `usage` plan prices are 0 and carry no unit price. The pricing
   card shows "from &lt;the lowest unit price of a pack&gt; per unit".
 - Reason for this model: the credit balance, its row lock, its ledger, the purchase on both
-  providers and the clawback exist and are proven (section 20). A prepaid subscription row keeps
+  providers and the clawback exist and are proven ([section 20](#section-20)). A prepaid subscription row keeps
   the renewal, the metered window, the seal, the lease and the Paddle usage charge, which only
   postpaid billing needs. Paddle then needs no subscription for pay as you go, because a credit pack
   is a one-time transaction.
 - Rejected: keep the `usage` subscription and charge a top-up at each boundary. That keeps every
   postpaid mechanism and adds a second balance rule.
+
+<a id="section-22-2"></a>
 
 ### 22.2 Metering: `MeteringService.consume`
 
@@ -1972,7 +2066,7 @@ consume(customerId, { meterKey, units, idempotencyKey, occurredAt? }, { audit? }
 ```
 
 - It runs in one transaction. As shipped (2026-11-13):
-- Step 0, before the transaction: the meter catalog and the clock skew check (section 5).
+- Step 0, before the transaction: the meter catalog and the clock skew check ([section 5](#section-5)).
 - Step 1: read the balance row `FOR UPDATE` (`CreditService.lockedBalance`; 22.4: no usage invoice
   holds units any more). The lock exists only when the balance row exists. Two debits of one
   customer serialize on it. A covered use (step 3) of a customer with no balance row takes no
@@ -2022,7 +2116,7 @@ consume(customerId, { meterKey, units, idempotencyKey, occurredAt? }, { audit? }
 - The admin ingest route `POST /admin/billing/usage` calls `consume`. It is the only writer until a
   feature meters itself.
 - A decorator (`@MeteredRoute`) waits for the first metered feature route, as `@RequireQuota`
-  waits in section 6.2. The demo route `premium-content` stays gated by `reports` and is not
+  waits in [section 6.2](#section-6-2). The demo route `premium-content` stays gated by `reports` and is not
   metered: no meter measures `reports`.
 - The catalog row of the `usage` plan exists in every seeded database, and the seeder does not
   update a row. A migration sets its `entitlements` to the full set.
@@ -2047,11 +2141,13 @@ as a replay (one record, one audit row). Without the catch that case fails with 
 violation. Without `FOR UPDATE` the two race cases fail ("No second debit waited on the
 balance row lock").
 
+<a id="section-22-3"></a>
+
 ### 22.3 Entitlements
 
 `EntitlementService.resolve` gets one step between the subscription and Free:
 
-1. An entitled subscription (section 6) gives its plan.
+1. An entitled subscription ([section 6](#section-6)) gives its plan.
 2. Else a positive credit balance gives the `usage` plan (the full set).
 3. Else Free.
 
@@ -2060,19 +2156,21 @@ Grants are added on top, as today. A balance of 0 or below gives Free.
 The cache follows the crossings of 0. `CreditService` returns the balance before and after each
 delta. A delta that crosses from `<= 0` to `> 0`, or back, emits
 `CreditBalanceCrossedEvent(userId, balanceAfter)` after the commit; `balanceAfter` gives a listener
-the direction (section 25 stores a notice only at 0 or below). The event goes into `ENTITLEMENT_CHANGING_EVENTS`, thus the listener of section
-6.1 invalidates the cache and pushes `entitlements_updated`. A debit that does not cross 0 emits
-nothing (GEN-19). As shipped, the metering debit and the refund clawback emit it
+the direction ([section 25](#section-25) stores a notice only at 0 or below). The event goes into `ENTITLEMENT_CHANGING_EVENTS`, thus the listener of [section
+6.1](#section-6-1) invalidates the cache and pushes `entitlements_updated`. A debit that does not cross 0 emits
+nothing. As shipped, the metering debit and the refund clawback emit it
 (`crossesZero` in `shared/src/utils/billing-rules.ts`, which the mock calls too). A credit-pack purchase does not: every paid invoice already
 emits `InvoicePaidEvent`, which is in the same list, so a second event would only invalidate the
 cache twice. The client mirror (`BillingStore.payAsYouGoActive`) applies the same rule to the
 balance and the subscription that it loads.
 
+<a id="section-22-4"></a>
+
 ### 22.4 Plan change, cancel, renewal and refund
 
 - **Free to pay as you go:** buy a credit pack. **Pay as you go to a fixed plan:** an ordinary
   checkout, because no subscription exists. The unspent credits stay.
-- **Fixed plan to pay as you go:** cancel at the period end (section 7) and buy credits. At the end
+- **Fixed plan to pay as you go:** cancel at the period end ([section 7](#section-7)) and buy credits. At the end
   of the period the balance takes over the entitlements with no gap and no proration.
 - Pay as you go has no renewal, no dunning and no proration.
 - **No legacy rows (decided 2026-11-13).** The system has no customers yet, thus no postpaid `usage`
@@ -2088,10 +2186,12 @@ balance and the subscription that it loads.
   `Plan.meterKey` with its column (`1794891256028-drop-plan-meter-key.ts`).
 - **Unspent credits (decided 2026-11-13):** no automatic refund. An administrator can fully refund
   an unused pack invoice through the existing route, and the clawback takes the units back
-  (section 20.5).
+  ([section 20.5](#section-20-5)).
 - **Expiry (decided 2026-11-13):** credits never expire.
 - **A fixed subscriber with credits (decided 2026-11-13):** no debit. The credits wait, and they take
   over the entitlements when the subscription ends.
+
+<a id="section-22-5"></a>
 
 ### 22.5 Client and mock
 
@@ -2113,6 +2213,8 @@ balance and the subscription that it loads.
   ledger. The lab presets are `payg-empty` (balance 0) and `payg-funded` (balance 500); the
   postpaid `usage` and `usage-with-units` presets were removed.
 
+<a id="section-22-6"></a>
+
 ### 22.6 54-FZ receipt values (decided 2026-11-13, shipped)
 
 Each receipt line states `payment_subject` and `payment_mode`. Before this rule no line stated
@@ -2131,6 +2233,8 @@ before 2026-11-13) is refunded as `full_payment`.
 | Credit pack | `service` | `full_prepayment` |
 
 No offset receipt is issued when credits are spent. That is the open point for the accountant.
+
+<a id="section-23"></a>
 
 ## 23. Consent to the terms at checkout and purchase (shipped 2026-11-14)
 
@@ -2175,6 +2279,8 @@ and `POST /__control/billing/terms` publishes a version for a client e2e test.
 **Not in scope.** The plan change (`POST /billing/subscription/change`) and the payment-method
 update ask for no consent: the buyer accepted the terms at the first payment of the subscription.
 A new version of the terms asks for a new consent only at the next checkout or purchase.
+
+<a id="section-24"></a>
 
 ## 24. Refusal of the saved card (shipped 2026-11-14)
 
@@ -2232,10 +2338,12 @@ saves a local card for a Paddle subscription too, which the server does not do; 
 that case as the server handles a card left from YooKassa. The mock saves a card only when a
 payment settles, so it needs no removal time.
 
+<a id="section-25"></a>
+
 ## 25. Billing notices (stored notices shipped 2026-11-14, renewal notice 2026-11-15)
 
-**Why.** An decision of 2026-11-13; the law text of section 24 does not require them. The
-in-app push of section 6.1 reaches only the users that have a stream open, and the server keeps no
+**Why.** An decision of 2026-11-13; the law text of [section 24](#section-24) does not require them. The
+in-app push of [section 6.1](#section-6-1) reaches only the users that have a stream open, and the server keeps no
 event history, so a push alone is not a notice.
 
 **A notice is a row.** `user_notifications` (`id`, `user_id`, `kind` varchar(48), `payload` jsonb,
@@ -2276,7 +2384,7 @@ the row again and stores nothing when the schedule was taken back or the row alr
 
 **Refund legs.** `RefundIssuedEvent` is emitted once the provider accepted a leg, before the status
 flip, which can fail on its own: the admin refund (also used by the unclaimed first payment of
-section 20) and the plan-change proration refund. `InvoiceRefundedEvent` stays the narrower event of
+[section 20](#section-20)) and the plan-change proration refund. `InvoiceRefundedEvent` stays the narrower event of
 a full refund that revokes a grant.
 
 **Routes.** `GET /notifications` (cursor list, `USER_NOTIFICATION_LIST_QUERY`, sort `createdAt`),
