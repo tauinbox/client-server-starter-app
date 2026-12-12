@@ -49,7 +49,7 @@ The documentation site renders the pages of `docs/`. Each page is also readable 
 
 The design of each part is in its own document, so this file does not repeat it:
 
-- The client (components, routes, state, interceptors, guards): [`client/README.md`, "Architecture"](client/README.md#architecture).
+- The client (components, routes, state, interceptors, guards): the pages [Client structure](docs/client/structure.md) and [State Management](docs/client/state.md).
 - The server (modules, request pipeline, authentication, RBAC): [`server/README.md`, "Module Structure"](server/README.md#module-structure), and the pages [Server modules](docs/server/modules.md), [Server internals](docs/server/internals.md) and [Server authentication](docs/server/authentication.md).
 - The database tables: [Database](docs/server/database.md). The billing tables are in the same section.
 

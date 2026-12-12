@@ -228,3 +228,25 @@ a second request to the registry for a verdict that gates nothing.
   example `` `@Authorize` ``. commitlint rejects the bare form.
   `client/scripts/at-mentions.mjs` escapes a name that gets past the hook. It does this at the
   changelog generation (`postchangelog`) and again before the release body is published.
+
+In `client/`, `scripts/version.mjs` makes the version string at build time, at start time and at test time. The
+script does three steps:
+
+1. It reads `version` from `client/package.json`.
+2. It gets the short git hash with `git rev-parse --short HEAD`.
+3. It writes `src/environments/version.ts`, which is in `.gitignore`:
+
+```typescript
+export const APP_VERSION = '0.1.0';
+export const BUILD_HASH = 'abc1234';
+```
+
+`HeaderComponent` imports these values. It shows them as a `MatTooltip` on the application name in
+the toolbar. The name comes from `environment.appName`.
+
+To make a new release, run these commands in `client/`:
+
+```bash
+npm run release    # bumps client + server + mock-server package.json, writes repo CHANGELOG.md, tags commit
+git push --follow-tags
+```
