@@ -52,8 +52,11 @@ export function isPublicDoc(path, text) {
   return !text.split(/\r?\n/, HEAD_LINES).some((l) => l.includes(GENERATED));
 }
 
+// A link target and an HTML tag are not text: a sentence that gets a link keeps its form.
 export const normalize = (text) =>
   text
+    .replaceAll(/\]\([^)]*\)/g, ']')
+    .replaceAll(/<\/?[a-z][^>]*>/gi, ' ')
     .toLowerCase()
     .replaceAll(/[^\p{L}\p{N}]+/gu, ' ')
     .trim();
@@ -378,6 +381,16 @@ function selfTest() {
           'in Redis for seven days.\nA sign-out',
           'in Redis\nfor seven days. A sign-out'
         )
+      ),
+      lost: 0,
+      errors: 0
+    },
+    {
+      name: 'a sentence that gets a link and an anchor passes',
+      head: docs(
+        readme
+          .replace('for seven days', '[for seven days](#section-1)')
+          .replace('# App\n', '# App\n\n<a id="section-1"></a>\n')
       ),
       lost: 0,
       errors: 0
