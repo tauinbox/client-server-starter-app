@@ -8,8 +8,10 @@
  * The check splits the prose of each doc of the base into sentences of
  * `MIN_WORDS` words or more, outside code blocks and HTML comments, and
  * normalizes case, punctuation and white space. Each sentence of the base must
- * be in a public doc of the working tree. A move to another doc passes, and so
- * does a reflowed paragraph.
+ * be in a public doc of the working tree, in any block: a move to another doc
+ * passes, and so do a reflowed paragraph and a diagram that gets back its lost
+ * fence. A line that shows a lost fence fails (`fenceProblems`), so prose
+ * cannot hide in a code block.
  *
  * A sentence that a change rewrites needs an entry in `LEDGER_FILE`:
  *
@@ -57,6 +59,15 @@ export const normalize = (text) =>
 
 const wordCount = (norm) => (norm === '' ? 0 : norm.split(' ').length);
 
+const withoutComments = (text) => text.replaceAll(/<!--[\s\S]*?-->/g, '');
+
+/**
+ * The normalized text of a doc in every block, code included, padded so a
+ * match ends at a word. A sentence that moves between prose and a code block
+ * (a diagram that gets back its lost fence) stays in the doc.
+ */
+export const wholeText = (text) => ` ${normalize(withoutComments(text))} `;
+
 /** The prose blocks of a doc: paragraphs, list items, headings, table cells. */
 export function proseUnits(text) {
   const units = [];
@@ -68,7 +79,7 @@ export function proseUnits(text) {
     current = [];
   };
 
-  for (const line of text.replaceAll(/<!--[\s\S]*?-->/g, '').split(/\r?\n/)) {
+  for (const line of withoutComments(text).split(/\r?\n/)) {
     const open = line.match(/^\s*(`{3,}|~{3,})/);
 
     if (fence) {
@@ -97,6 +108,36 @@ export function proseUnits(text) {
   return units;
 }
 
+const BOX_DRAWING = /[\u2500-\u257F]/;
+const BOLD_LEAD = /^\s*\*\*[A-Z][^*]*[.!?]\*\*/;
+
+/**
+ * The lines that show a lost fence: a diagram line (a box-drawing character)
+ * outside a code block and not in a table row, or a prose line that starts
+ * with a bold lead inside a code block. One lost fence inverts every later
+ * block, so the checks would read the prose as code and the code as prose.
+ */
+export function fenceProblems(text) {
+  const problems = [];
+  let fence = null;
+
+  for (const [i, line] of text.split(/\r?\n/).entries()) {
+    const open = line.match(/^\s*(`{3,}|~{3,})/);
+
+    if (fence) {
+      if (open?.[1].startsWith(fence)) fence = null;
+      else if (BOLD_LEAD.test(line))
+        problems.push({ line: i + 1, kind: 'bold lead inside a code block' });
+    } else if (open) {
+      fence = open[1];
+    } else if (BOX_DRAWING.test(line) && !line.trim().startsWith('|')) {
+      problems.push({ line: i + 1, kind: 'diagram line outside a code block' });
+    }
+  }
+
+  return problems;
+}
+
 export function sentences(text) {
   return proseUnits(text)
     .flatMap((unit) => unit.split(/(?<=[.!?])\s+/))
@@ -107,17 +148,19 @@ export function sentences(text) {
 /** The normalized prose of each doc, padded so a match ends at a word. */
 function proseIndex(docs) {
   const full = new Map();
+  const whole = [];
   const known = new Set();
 
   for (const [file, text] of docs) {
     full.set(file, ` ${proseUnits(text).map(normalize).join(' ')} `);
+    whole.push(wholeText(text));
 
     for (const { norm } of sentences(text)) known.add(norm);
   }
 
   return {
     has: (norm) =>
-      known.has(norm) || full.values().some((t) => t.includes(` ${norm} `)),
+      known.has(norm) || whole.some((t) => t.includes(` ${norm} `)),
     fileHas: (file, norm) => full.get(file)?.includes(` ${norm} `) ?? false
   };
 }
@@ -242,6 +285,14 @@ function run(ref) {
   const head = docsOfTree();
   const ledger = JSON.parse(readFileSync(join(ROOT, LEDGER_FILE), 'utf8'));
   const { lost, errors, unused } = findLosses({ base, head, ledger });
+  const fences = [...head].flatMap(([file, text]) =>
+    fenceProblems(text).map((p) => ({ file, ...p }))
+  );
+
+  for (const { file, line, kind } of fences)
+    console.error(
+      `ERROR: ${file}:${line}: ${kind}. A code fence is missing: close or open the block of the diagram.`
+    );
 
   for (const error of errors) console.error(`ERROR: ${error}`);
 
@@ -256,10 +307,11 @@ function run(ref) {
     );
 
   console.log(
-    `check-doc-preservation: base ${commit.slice(0, 9)}, ${base.size} docs against ${head.size}, ${lost.length} lost sentence(s), ${errors.length} ledger error(s).`
+    `check-doc-preservation: base ${commit.slice(0, 9)}, ${base.size} docs against ${head.size}, ${lost.length} lost sentence(s), ${errors.length} ledger error(s), ${fences.length} fence problem(s).`
   );
 
-  if (lost.length > 0 || errors.length > 0) process.exit(1);
+  if (lost.length > 0 || errors.length > 0 || fences.length > 0)
+    process.exit(1);
 }
 
 function selfTest() {
@@ -383,6 +435,21 @@ function selfTest() {
       );
   }
 
+  const unfenced =
+    '# T\n\nIntro text of the page.\n\n    LocalStrategy validated the password\n    - refuse an inactive user here\n';
+  const refenced =
+    unfenced.replace('\n    Local', '\n```\n    Local') + '```\n';
+  const moved = findLosses({
+    base: new Map([['a.md', unfenced]]),
+    head: new Map([['a.md', refenced]]),
+    ledger: []
+  });
+
+  if (moved.lost.length !== 0)
+    fail(
+      `"a diagram that gets back its fence keeps its lines": got ${moved.lost.length} lost`
+    );
+
   const doc = (path, text = '# T\n') => isPublicDoc(path, text);
   const generated =
     '# Graph\n\nGenerated by a script. Do not edit this file.\n';
@@ -395,6 +462,33 @@ function selfTest() {
 
   if (doc('architecture/graph.md', generated))
     fail('"a generated doc is not a public doc" failed');
+
+  const fenceCases = [
+    {
+      name: 'a fenced diagram and a table row with a box character pass',
+      text: '# T\n\n```\n┌──┐\n│ A│\n└──┘\n```\n\n| a │ b | c |\n',
+      kinds: []
+    },
+    {
+      name: 'a diagram line outside a code block fails',
+      text: '# T\n\n```\nA\n```\n\n    │\n    ▼\n',
+      kinds: ['diagram line outside a code block']
+    },
+    {
+      name: 'a bold lead inside a code block fails',
+      text: '# T\n\n```\n  ┌─┐\n\n**The flow splits in two.** Then a sentence.\n```\n',
+      kinds: ['bold lead inside a code block']
+    }
+  ];
+
+  for (const { name, text, kinds } of fenceCases) {
+    const got = fenceProblems(text).map(({ kind }) => kind);
+
+    if (JSON.stringify(got) !== JSON.stringify(kinds))
+      fail(
+        `"${name}": expected ${JSON.stringify(kinds)}, got ${JSON.stringify(got)}`
+      );
+  }
 
   if (failed) process.exit(1);
 

@@ -4,9 +4,10 @@
  * docs, their sentences and the base are those of
  * `check-doc-preservation.mjs`, so the two checks read one text.
  *
- * Only a sentence that no public doc of the base holds is checked. A section
- * that moves verbatim passes, and the text that the base holds is not a debt
- * of the change.
+ * Only a sentence that no public doc of the base holds, in any block, is
+ * checked. A section that moves verbatim passes, and so does prose that a
+ * lost fence had put in a code block: the text that the base holds is not a
+ * debt of the change.
  *
  * The rules:
  *   - A sentence that starts with a verb of `PROCEDURAL_VERBS` has at most
@@ -29,7 +30,8 @@ import {
   docsOfTree,
   normalize,
   proseUnits,
-  resolveBase
+  resolveBase,
+  wholeText
 } from './check-doc-preservation.mjs';
 
 const MAX_WORDS = 25;
@@ -146,6 +148,7 @@ export function styleSentences(text) {
 /** The new sentences of `head` that break a rule. */
 export function findProblems({ base, head }) {
   const known = new Set();
+  const whole = [...base.values()].map(wholeText);
 
   for (const text of base.values())
     for (const { norm } of styleSentences(text)) known.add(norm);
@@ -154,7 +157,8 @@ export function findProblems({ base, head }) {
 
   for (const [file, text] of head)
     for (const { raw, norm } of styleSentences(text)) {
-      if (known.has(norm)) continue;
+      if (known.has(norm) || whole.some((t) => t.includes(` ${norm} `)))
+        continue;
 
       known.add(norm);
 
@@ -248,6 +252,22 @@ function selfTest() {
 
   if (found.length !== 1 || !found[0].raw.includes('bus'))
     fail('only a sentence that the base does not hold is checked');
+
+  const longProse = `The ${filler(30)}.`;
+  const fenced = new Map([['d.md', `# T\n\n\`\`\`\n${longProse}\n\`\`\`\n`]]);
+  const unfenced = (extra) =>
+    new Map([['d.md', `# T\n\n${longProse}\n\n${extra}\n`]]);
+  const outOfFence = findProblems({ base: fenced, head: unfenced('') });
+  const besideIt = findProblems({
+    base: fenced,
+    head: unfenced(`The new ${filler(30)} text.`)
+  });
+
+  if (outOfFence.length !== 0)
+    fail('a sentence that leaves a code block of the base is not new');
+
+  if (besideIt.length !== 1 || !besideIt[0].raw.includes('new'))
+    fail('a new long sentence beside a sentence that left a code block fails');
 
   const leadIn = `**Skips and CI runs.** The ${filler(22)}.`;
 

@@ -1162,6 +1162,7 @@ The compose file must declare the membership of the proxy network. Without that 
                       │
                       ▼
               { tokens, user }
+```
 
 **The second factor splits this flow in two.** An account carrying a verified
 TOTP enrolment (`users.totp_enabled_at`) never reaches `AuthService.login` from
@@ -1361,7 +1362,7 @@ paths. The client uses the same function: `ProfileComponent` compares the form's
 address against the loaded one through it, so an account stored with uppercase
 does not read as an e-mail change on an untouched form.
 
-
+```
                  Protected Route
                        │
                        ▼
@@ -1395,8 +1396,9 @@ does not read as an e-mail change on an untouched form.
                       │ { userId, email, sessionId }
                       ▼
               req.user = payload
+```
 
-
+```
           OAuth Login Flow
 
          GET /api/v1/auth/oauth/:provider
@@ -1564,6 +1566,7 @@ does not read as an e-mail change on an untouched form.
          │ - then navigates to  │
          │   the intent URL     │
          └──────────────────────┘
+```
 
 The await is load-bearing: `permissionGuard` denies without issuing a request,
 so navigating before the permissions land bounces the user to `/forbidden`. If
@@ -1711,7 +1714,7 @@ repeats the state of its flow (RFC 6749 4.1.2.1), so it is a fault only when
 browser. The filter logs a fault at error with its reason and a refusal at
 warn, the level rule of `GlobalExceptionFilter`.
 
-
+```
           OAuth "Connect" (Link) Flow
 
          POST /api/v1/auth/oauth/link-init
@@ -1762,6 +1765,7 @@ warn, the level rule of `GlobalExceptionFilter`.
                     ▼
          Redirect to client:
          /profile?oauth_linked=<provider>
+```
 
 **A link is a credential change, so the route demands a step-up first.** A
 linked provider signs the account in on its own and outlives every session. A
@@ -1998,7 +2002,7 @@ from an object-spread type, and `Object.assign` onto a real `User` instance
 throws when the source carries the key. Neither reaches production - nothing
 there spreads a user entity - but both surface in specs.
 
-
+```
                   Token Cleanup
               ┌────────────────────────┐
               │  TokenCleanupService   │
