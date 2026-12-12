@@ -1,6 +1,6 @@
-import { Controller, Get, Module, Sse, VersioningType } from '@nestjs/common';
+import { Controller, Get, Module, Sse } from '@nestjs/common';
 import type { MessageEvent } from '@nestjs/common';
-import { RequestMethod } from '@nestjs/common';
+import { configureRouting } from '../src/openapi';
 import { Test, TestingModule } from '@nestjs/testing';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { DataSource } from 'typeorm';
@@ -125,10 +125,7 @@ describe('HTTP metrics record each answer once, with the status that was sent', 
     }).compile();
 
     app = moduleFixture.createNestApplication<NestExpressApplication>();
-    app.setGlobalPrefix('api', {
-      exclude: [{ path: 'metrics', method: RequestMethod.GET }]
-    });
-    app.enableVersioning({ type: VersioningType.URI });
+    configureRouting(app);
     await app.init();
     await app.listen(0, '127.0.0.1');
     server = app.getHttpServer();

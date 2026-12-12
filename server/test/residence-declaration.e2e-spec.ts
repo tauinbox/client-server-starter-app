@@ -1,4 +1,5 @@
-import { INestApplication, VersioningType } from '@nestjs/common';
+import { INestApplication } from '@nestjs/common';
+import { configureRouting } from '../src/openapi';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import cookieParser from 'cookie-parser';
@@ -34,8 +35,7 @@ runWithInfra('Residence declaration (e2e)', () => {
     app = moduleRef.createNestApplication();
     app.use(cookieParser());
     app.useGlobalPipes(new ApiValidationPipe());
-    app.setGlobalPrefix('api');
-    app.enableVersioning({ type: VersioningType.URI });
+    configureRouting(app);
     await app.init();
 
     dataSource = app.get(DataSource);

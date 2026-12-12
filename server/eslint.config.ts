@@ -21,10 +21,19 @@ const synchronizeSyntax: RestrictedSyntax = {
   message:
     'Change the schema with a migration. A test that needs synchronize runs it on a database of its own: disable this line and name that database.'
 };
+// A test app that sets the prefix by hand drifts from production: it can drop
+// the exclusion of /metrics or the URI versioning.
+const routingSyntax: RestrictedSyntax = {
+  selector:
+    'CallExpression[callee.property.name=/^(setGlobalPrefix|enableVersioning)$/]',
+  message:
+    'Call configureRouting(app) from src/openapi. It sets the prefix and the versioning of production.'
+};
 const restrictedSyntax: RestrictedSyntax[] = [
   ...baseRestrictedSyntax,
   errorKeyLiteralSyntax,
   synchronizeSyntax,
+  routingSyntax,
   {
     selector: "CallExpression[callee.name='forwardRef']",
     message:
@@ -287,7 +296,8 @@ export default defineConfig(
         ...baseRestrictedSyntax,
         errorKeyLiteralSyntax,
         ...isolatedConfigSyntax,
-        synchronizeSyntax
+        synchronizeSyntax,
+        routingSyntax
       ]
     }
   },

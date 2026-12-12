@@ -1,4 +1,3 @@
-import { RequestMethod, VersioningType } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { DataSource } from 'typeorm';
@@ -6,6 +5,7 @@ import request from 'supertest';
 import { Server } from 'http';
 import { CoreModule } from '../src/modules/core/core.module';
 import { applyTrustProxy } from '../src/modules/core/trust-proxy.util';
+import { configureRouting } from '../src/openapi';
 
 // Bootstrap mirrors check-auth-coverage.e2e-spec.ts: DataSource.initialize is
 // stubbed so the app boots without PostgreSQL. Trust proxy trusts the test
@@ -27,10 +27,7 @@ describe('Metrics endpoint — internal-network gating', () => {
     }).compile();
 
     app = moduleFixture.createNestApplication<NestExpressApplication>();
-    app.setGlobalPrefix('api', {
-      exclude: [{ path: 'metrics', method: RequestMethod.GET }]
-    });
-    app.enableVersioning({ type: VersioningType.URI });
+    configureRouting(app);
     applyTrustProxy(app, 'loopback,uniquelocal');
     await app.init();
     server = app.getHttpServer();

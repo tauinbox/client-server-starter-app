@@ -6,7 +6,8 @@
 
 import { Test } from '@nestjs/testing';
 import { repositoryToken } from '../src/common/testing/repository-token';
-import { VersioningType, type INestApplication } from '@nestjs/common';
+import type { INestApplication } from '@nestjs/common';
+import { configureRouting } from '../src/openapi';
 import request from 'supertest';
 import type { Server } from 'http';
 import { Plan } from '../src/modules/billing/entities/plan.entity';
@@ -94,8 +95,7 @@ describe('Billing plan catalog (e2e)', () => {
     }).compile();
 
     app = moduleRef.createNestApplication();
-    app.setGlobalPrefix('api');
-    app.enableVersioning({ type: VersioningType.URI });
+    configureRouting(app);
     await app.init();
     server = app.getHttpServer() as Server;
   }

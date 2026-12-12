@@ -1,4 +1,5 @@
-import { Logger, VersioningType } from '@nestjs/common';
+import { Logger } from '@nestjs/common';
+import { configureRouting } from '../src/openapi';
 import type { INestApplication } from '@nestjs/common';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -72,8 +73,7 @@ runWithInfra('Audit of a callback refused at the provider guard (e2e)', () => {
     app = expressApp;
     app.use(cookieParser());
     app.useGlobalPipes(new ApiValidationPipe());
-    app.setGlobalPrefix('api');
-    app.enableVersioning({ type: VersioningType.URI });
+    configureRouting(app);
     await app.init();
 
     dataSource = app.get(DataSource);

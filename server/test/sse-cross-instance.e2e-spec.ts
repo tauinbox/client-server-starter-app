@@ -1,7 +1,8 @@
 import { randomUUID } from 'crypto';
 import type { Server } from 'http';
 import type { AddressInfo } from 'net';
-import { INestApplication, VersioningType } from '@nestjs/common';
+import { INestApplication } from '@nestjs/common';
+import { configureRouting } from '../src/openapi';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Test } from '@nestjs/testing';
 import Redis from 'ioredis';
@@ -80,8 +81,7 @@ runWithRedis('server pushes across instances (e2e)', () => {
       .compile();
     const app = moduleRef.createNestApplication();
 
-    app.setGlobalPrefix('api');
-    app.enableVersioning({ type: VersioningType.URI });
+    configureRouting(app);
     await app.listen(0);
     stopSettingsPoll(app);
 

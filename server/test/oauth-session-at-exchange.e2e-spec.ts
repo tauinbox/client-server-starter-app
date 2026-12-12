@@ -5,9 +5,9 @@
 import {
   CanActivate,
   ExecutionContext,
-  INestApplication,
-  VersioningType
+  INestApplication
 } from '@nestjs/common';
+import { configureRouting } from '../src/openapi';
 import { ApiValidationPipe } from '../src/common/pipes/api-validation.pipe';
 import { ConfigService } from '@nestjs/config';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -75,8 +75,7 @@ runWithInfra(
       app = moduleRef.createNestApplication();
       app.use(cookieParser());
       app.useGlobalPipes(new ApiValidationPipe());
-      app.setGlobalPrefix('api');
-      app.enableVersioning({ type: VersioningType.URI });
+      configureRouting(app);
       await app.init();
 
       dataSource = app.get(DataSource);

@@ -3,9 +3,9 @@ import {
   Get,
   MessageEvent,
   SerializeOptions,
-  Sse,
-  VersioningType
+  Sse
 } from '@nestjs/common';
+import { configureRouting } from '../src/openapi';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
@@ -71,8 +71,7 @@ describe('Global response serializer', () => {
     }).compile();
 
     app = moduleRef.createNestApplication<NestExpressApplication>();
-    app.setGlobalPrefix('api');
-    app.enableVersioning({ type: VersioningType.URI });
+    configureRouting(app);
     await app.init();
     server = app.getHttpServer();
   });

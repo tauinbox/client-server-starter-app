@@ -1,8 +1,5 @@
-import {
-  INestApplication,
-  RequestMethod,
-  VersioningType
-} from '@nestjs/common';
+import { INestApplication } from '@nestjs/common';
+import { configureRouting } from '../src/openapi';
 import { ApiValidationPipe } from '../src/common/pipes/api-validation.pipe';
 import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
@@ -39,10 +36,7 @@ describe('Auth coverage — every protected route rejects unauthenticated access
 
     app = moduleFixture.createNestApplication();
     app.useGlobalPipes(new ApiValidationPipe());
-    app.setGlobalPrefix('api', {
-      exclude: [{ path: 'metrics', method: RequestMethod.GET }]
-    });
-    app.enableVersioning({ type: VersioningType.URI });
+    configureRouting(app);
     await app.init();
     server = app.getHttpServer() as Server;
   });

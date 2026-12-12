@@ -6,7 +6,7 @@
 import { Test } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
 import { repositoryToken } from '../src/common/testing/repository-token';
-import { VersioningType } from '@nestjs/common';
+import { configureRouting } from '../src/openapi';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
 import type { Server } from 'http';
@@ -143,8 +143,7 @@ async function makeApp(options: {
     rawBody: true
   });
 
-  app.setGlobalPrefix('api');
-  app.enableVersioning({ type: VersioningType.URI });
+  configureRouting(app);
 
   if (options.trustProxy !== undefined) {
     app.set('trust proxy', options.trustProxy);
