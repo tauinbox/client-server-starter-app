@@ -3,7 +3,10 @@
  * server, so the API reference cannot drift from the controllers.
  *
  * The app starts in preview mode: Nest builds the module graph and calls no
- * constructor, so no database, Redis or environment is needed. Each OpenAPI
+ * constructor, so no database or Redis is needed. `ConfigModule.forRoot` still
+ * validates the environment when the module is imported, so each required key
+ * that is not set gets a placeholder (`PREVIEW_CONFIG`); no constructor reads
+ * it, and the set of routes does not depend on it. Each OpenAPI
  * tag gets one table between `<!-- openapi:tag=<tag> -->` and
  * `<!-- /openapi -->`; the prose around the regions stays as it is written.
  *
@@ -25,10 +28,26 @@ import * as fs from 'fs';
 import * as path from 'path';
 import type { OpenAPIObject } from '@nestjs/swagger';
 import {
+  HOME_DATA_REGION,
+  MIN_JWT_EXPIRATION_SECONDS
+} from '@app/shared/constants';
+import {
   type LoadedRoute,
   loadRouteContracts,
   ROUTE_ACCESS_KEYWORDS
 } from '@app/shared/utils/route-contracts';
+
+/** A value for each key that `configValidationSchema` requires. */
+const PREVIEW_CONFIG: Record<string, string> = {
+  DATA_REGION: HOME_DATA_REGION,
+  DB_HOST: 'preview',
+  DB_NAME: 'preview',
+  DB_REGIONAL_PASSWORD: 'preview',
+  DB_SETTINGS_PASSWORD: 'preview',
+  JWT_SECRET: 'preview'.repeat(8),
+  JWT_EXPIRATION: String(MIN_JWT_EXPIRATION_SECONDS),
+  JWT_REFRESH_EXPIRATION: String(MIN_JWT_EXPIRATION_SECONDS)
+};
 
 const API_DOC = path.resolve(__dirname, '../../docs/api.md');
 const API_PREFIX = '/api';
@@ -260,6 +279,10 @@ export function fillRegions(
 }
 
 async function openApiDocument(): Promise<OpenAPIObject> {
+  for (const [key, value] of Object.entries(PREVIEW_CONFIG)) {
+    process.env[key] ??= value;
+  }
+
   // Loaded here, so the self-test does not import the whole app.
   const { NestFactory } = await import('@nestjs/core');
   const { CoreModule } = await import('../src/modules/core/core.module');
