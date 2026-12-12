@@ -78,6 +78,26 @@ the caller. The delete is the existence check: `deleteUserSession` is one `DELET
 writes the audit row. `deleteOtherSessions` counts the live sessions in the rows that its own
 delete returns. The list is bounded by the plan session allowance, so it is not cursor paginated.
 
+**Two-factor authentication.** TOTP, optional for every account and forced on none. The profile
+page shows a QR code and a manual key, and the factor stays off until a code from the
+authenticator proves the setup worked. Enrolment answers with ten single-use recovery codes,
+stored as hashes and readable exactly once. The card can replace that set at any time, which is
+what an account that spent all ten needs; the replacement retires every earlier code. After the
+enrolment, a correct password no longer signs the account in. It returns a 300 second
+`mfa_pending` token, which the bearer strategy refuses, and only a code or a recovery code turns
+it into a session.
+
+An owner who lost the recovery codes as well is reset by an administrator, who proves their
+identity outside the system and then confirms with their own factor on the user edit page
+(`POST /users/:id/mfa/reset`). The reset ends every session of the account. The shared secret is
+encrypted at rest with `MFA_ENCRYPTION_KEY`; while that key is empty, enrolment answers HTTP 501
+and every other path is unchanged. An account created through a provider holds no password, so
+the card takes it through a round trip at that provider and picks the enrolment up on the return,
+and it turns the factor off with a code from the authenticator instead of a password.
+`MFA_REQUIRED_FOR_ADMINS=true` makes the factor mandatory for an account that holds a super role:
+it still signs in and still reaches its profile, but every route behind an authorization check
+answers 403 until the enrolment is complete.
+
 **Two-factor codes are single use.** `MfaService.consumeTotp` is the one funnel for every path
 that reads a code: the enrolment, the sign-in challenge and the step-up. It reads the account row
 under a write lock, hands `users.totp_last_used_step` to the verifier as `afterTimeStep`, which
@@ -575,8 +595,8 @@ the intent when it verifies and with no actor when it does not (an expired inten
 
 The guard selects the two halves of that redirect from a fixed set, and never from the request. The
 query `?error=access_denied`, which is how each provider reports a declined consent screen, becomes
-`oauth_error=oauth_cancelled`. An `oauth_link` intent that this flow claimed makes the target
-`/profile` instead of `/login`. Thus a link attempt that started on the profile page ends there. The
+`oauth_error=oauth_cancelled`, which the login page shows with its own message. An `oauth_link`
+intent that this flow claimed makes the target `/profile` instead of `/login`. Thus a link attempt that started on the profile page ends there. The
 filter also clears that cookie, because the attempt is over. An intent that another flow claimed, or
 that no flow claimed, leaves the failure a plain sign-in, and the cookie stays for its own flow. The
 guard, the filter, the callback and the audit read the intents through one method,
@@ -617,6 +637,15 @@ action and the reuse detector. The per-device logout writes none, so there the c
 The two session legs do not fire when the session does not end, which is why the flow binding above
 exists. Without all three, an abandoned link attempt attaches the next provider identity in that
 browser to the account that started it.
+
+**The callback page belongs to one tab.** The callback page finishes only a round trip that this browser tab started with a click on a provider button. A provider that already
+has consent returns with no screen, so without this rule any page could send a browser through the
+provider and sign its owner in with no action from them.
+
+A provider proves one credential. An account that carries a second factor is therefore not signed
+in by the round trip: the callback page asks for a code, exactly as the login card does after a
+correct password, and no session exists until the code is accepted. The application never reads
+`amr` or `acr` from a provider, so it cannot know whether a second factor was presented there.
 
 A provider that nobody configured still returns 404. The validated `CLIENT_URL` value comes from one
 provider (`auth/providers/client-url.provider.ts`), which the controller and the filter share.
