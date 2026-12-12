@@ -128,6 +128,37 @@ The providers are google, facebook and vk.
 
 <!-- /openapi -->
 
+**The events of the stream.**
+- `session_invalidated` forces a logout and keeps the current page as the return URL. It is the
+  last frame of a stream whose session has ended: each heartbeat (30 s) checks the session, and the
+  server then ends the stream. This is the one source of the event, so an administrator password
+  change, a user delete and a role change reach the client the same way.
+- `permissions_updated` starts a silent permissions read. The server sends it when the permission
+  set or the row of a role changes. It goes to each connected holder of that role. A change of a
+  resource (its labels, the actions that it offers, or the restore of an orphaned resource) sends it
+  to every connected user. Each push comes from the settings change log, so a change that a seeder
+  or a direct SQL write makes is pushed too, within 5 s. The client first waits a random 0 to 5 s,
+  thus the holders do not all read their permissions at the same moment.
+- `user_crud_events` keeps the administrator user list current after a create, update, delete or
+  restore, with no reload of the loaded pages. An update or a restore of a loaded row reads that
+  user with `GET /users/:id` and replaces the row. A delete removes a loaded row, and a create shows
+  the banner "The user list has changed." with a Refresh action. An event for a row that is not
+  loaded changes nothing. This includes a self-registration, a provider sign-up, a role assign or
+  remove, an own name change and a confirmed email change. The server sends it only to a connected
+  client whose current abilities permit `users:search` on the changed user. Thus an ordinary user
+  never sees these events, and a grant with a condition sees only the users that its list shows.
+- `user_list_stale` shows the same banner after a role create, change or delete, which can change
+  the role chip of every holder or the role filter. It names no user and goes to each client that
+  may search users. A reopened stream shows the same banner, because an event sent while the stream
+  was down is lost.
+
+**The client connection.** The client uses `HttpClient` with `observe: 'events'`, thus the existing
+JWT interceptor attaches the Bearer token. `NotificationsService` connects at login and disconnects
+at logout, and it reconnects with exponential backoff and jitter. After a reconnect it reloads the
+feature flags, the permissions and the entitlements, because the server keeps no event history. It
+also recycles the connection each 4 h to 8 h, with jitter. Angular keeps the transport buffers for
+the life of a request, thus the recycle stops unbounded growth on a tab that stays open.
+
 ## Audit log (`/api/v1/admin/audit-logs`)
 
 <!-- openapi:tag=Audit Log Admin API -->
@@ -171,6 +202,28 @@ The providers are google, facebook and vk.
 | POST | `/admin/feature-flags/:id/preview` | `read:FeatureFlag` | Evaluate the flag against a synthetic context and write nothing. The body can carry an unsaved `rules`, `enabled` and `environments` set, which the server evaluates in place of the stored flag. A supplied rule set goes through the validator of the `rules` field of a save, thus it gets the same 422. The `reason` field is one of `disabled`, `env-mismatch`, `excluded`, `included-by-rule`, `no-rules-default-on` and `not-included`. `excluded` says that an exclude rule matched. `not-included` says that include rules exist and that no rule matched |
 
 <!-- /openapi -->
+
+**The administrator API.** The administrator CRUD is at `/api/v1/admin/feature-flags`. An attribute
+rule can reference a `custom` key. The set of valid keys is not a constant: a module registers its
+keys in `onModuleInit`, thus the set is a property of the deployment.
+`GET /api/v1/admin/feature-flags/attribute-keys` reports it, and the rule editor offers it as an
+autocomplete. The editor also blocks a save
+that names an unregistered key, thus the administrator does not learn the valid set from a 422
+after the flag itself was written.
+
+The `environments` of a flag are restricted to the names that the server can run as, and the server
+normalizes them on a write. The `value` of an `attribute` rule must have a shape that its operator
+can compare. Without these two rules, the system stores a rule that looks active but can never
+match.
+
+**The client.** The Angular client mirrors the surface. `FeatureFlagsStore` uses NgRx Signals. It
+loads at bootstrap on the authenticated path and on the rehydration path. It also does a
+non-blocking load for an anonymous visitor, thus a public flag can gate a preview on the landing
+page. The other pieces are `featureFlagGuard(key, redirectTo?)` for a route gate, the
+`*nxsHasFeature="'key'"` structural directive with an optional `nxsHasFeatureElse` template, and the
+`{{ 'key' | featureEnabled }}` pipe for an attribute binding. An SSE event starts `reload()`, thus an
+administrator toggle reaches a connected client with no refresh. `permissionsUpdated$` also starts
+`reload()`, thus a role-bound flag stays correct after a role change.
 
 **Caching.** `featureflags:all:v<n>` holds the full set of flags and rules, with a TTL of 300 s.
 `<n>` is a version counter (`CacheVersionCounter`, Redis `INCR`), and an invalidation increments
@@ -266,6 +319,10 @@ export class TenantModule implements OnModuleInit {
   }
 }
 ```
+`AttributeRegistryService` is the extensibility seam. Another module calls
+`registerAttribute('tenantId', resolver)` from `onModuleInit`. Thus it gives a tenant, an
+organization, a region or a subscription-tier attribute to the evaluator.
+
 An administrator UI can then write a rule such as
 `{ field: 'custom', customKey: 'tenantId', op: 'in', value: ['acme', 'globex'] }`. The validator at
 write time rejects a `customKey` value that nobody registered.

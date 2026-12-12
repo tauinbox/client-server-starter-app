@@ -38,5 +38,155 @@
     "sentence": "Every reader of `contracts/routes/` (`check:routes`, `check:route-policy`, `check:scenarios`, the `check-auth-coverage` e2e suite and the mock `contract.spec.ts`) uses the one loader `shared/src/utils/route-contracts.ts`.",
     "kept": "Every reader of `contracts/routes/` (`check:routes`, `check:route-policy`, `check:scenarios`, `docs:api`, the `check-auth-coverage` e2e suite and the mock `contract.spec.ts`) uses the one loader",
     "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "A code from the authenticator is single use as well: the account records the time step of the code it spent, and any code at or below that step is refused, so an observed code cannot be replayed inside its window.",
+    "kept": "records the RFC 6238 step the code matched at",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "After that a correct password no longer signs the account in: it returns a 300 second `mfa_pending` token, which the bearer strategy refuses, and only a code or a recovery code turns it into a session.",
+    "kept": "After the enrolment, a correct password no longer signs the account in",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "Wrong codes are counted against the account, not against the caller: five of them shut the code step for 15 minutes, which is the same budget the password gets, while the recovery code stays accepted so the owner always keeps a way back in.",
+    "kept": "therefore counts refused codes against the account itself",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "For an email address with no account, the server makes an OAuth-only user.",
+    "kept": "`createOAuthUser` creates the user, the link and the role in one transaction",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "A failed callback returns the browser to `/login?oauth_error=auth_failed`.",
+    "kept": "answers with `302 CLIENT_URL/login?oauth_error=auth_failed`",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "It does not leave the browser on an API error page.",
+    "kept": "The browser is in the middle of a navigation here, and it is not calling an API",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "An expired state cookie and a failed code exchange are two such failures.",
+    "kept": "Three examples are a denied consent screen, a missing or expired state cookie, and a failed code exchange",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "The server separates a declined consent screen from a true failure.",
+    "kept": "which is how each provider reports a declined consent screen, becomes `oauth_error=oauth_cancelled`",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "A declined screen gives `oauth_error=oauth_cancelled` and its own message.",
+    "kept": "`oauth_error=oauth_cancelled`, which the login page shows with its own message",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "A canceled **link** attempt and a failed link attempt return to `/profile`, which is where the attempt started.",
+    "kept": "An `oauth_link` intent that this flow claimed makes the target `/profile` instead of `/login`",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "They do not leave an authenticated user on the login page.",
+    "kept": "Thus a link attempt that started on the profile page ends there",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "A canceled or failed **step-up** attempt does the same, and gives `oauth_error=reauth_failed` so the profile page can say that nothing was changed.",
+    "kept": "A claimed `oauth_reauth` intent of a step-up selects the same target, and the key `reauth_failed`, which is the message the profile page holds for a change that did not happen",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "It pushes three event types:",
+    "kept": "It pushes `session_invalidated`, `permissions_updated`, `user_crud_events`, `user_list_stale`, `feature_flags_updated` and `notification_created`",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "`GET /api/v1/feature-flags` evaluates the flag set for the caller.",
+    "kept": "The evaluated flags of the caller",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "An anonymous caller gets the `public: true` flags only.",
+    "kept": "An anonymous caller gets the flags with `public: true`",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "It uses optimistic locking through the `ETag` and `If-Match` headers (RFC 9110): a stale version answers 412.",
+    "kept": "It **requires the `If-Match: \"<version>\"` header** (RFC 9110 grammar",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "An anonymous user goes into a bucket by the `nxs_anon_id` cookie.",
+    "kept": "The bucket key of an anonymous caller is the `nxs_anon_id` cookie",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "`GET /feature-flags` sets it only when a live public flag has a percentage rule, because nothing else reads it.",
+    "kept": "issues a new `nxs_anon_id` only when the caller holds no valid one and a public flag that is enabled in the current environment has a percentage rule",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "Thus a 10 % rollout of a public flag converges on the same 10 % of anonymous browsers across reloads, and a visitor gets no long-lived identifier while no such flag exists.",
+    "kept": "Thus a 10 % rollout of a public flag converges on the same 10 % of anonymous browsers across reloads",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "A percentage rule with `bucketBy: 'device'` hashes the same cookie for a signed-in user, so a guest keeps the bucket across sign-in on that browser.",
+    "kept": "A rule with `bucketBy: 'device'` keys on the cookie for a signed-in caller too. It keeps the bucket of a guest across sign-in",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "The default, `user`, hashes the user id.",
+    "kept": "a percentage rule with `bucketBy: 'user'` (the default). The bucketing then keys on the `userId` value",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "`FeatureFlagChangedListener` invalidates the cache on each change.",
+    "kept": "The system invalidates the cache at each change",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "It also coalesces the SSE broadcast of `{ type: 'feature_flags_updated' }`, thus a burst of changes causes one client refetch.",
+    "kept": "It coalesces the broadcast in a window of 500 ms. Thus a burst of changes causes one refetch on the client",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "Each client waits a random 0 to 5 s before it refetches, thus the refetches of all connected clients do not start at the same time.",
+    "kept": "Each client waits a random 0 to 5 s before it refetches, thus the refetches of all clients do not arrive at the same time",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "The flag-list reload behind those refetches is single-flight.",
+    "kept": "A reload is single-flight per version",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "The server does not cache an evaluated result.",
+    "kept": "The system does not cache an evaluated result",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "The registered set reaches the administrator through `GET /api/v1/admin/feature-flags/attribute-keys`, thus a newly registered key shows in the rule editor with no client change.",
+    "kept": "reports the registered set, thus the new key appears in the rule editor of the client with no change there",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "`@RequireFeature('key')` with `FeatureFlagGuard` is a convenience decorator that hides a route completely.",
+    "kept": "The `@RequireFeature('key')` decorator** is a convenience",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "It returns HTTP 404 against enumeration.",
+    "kept": "`FeatureFlagGuard` returns HTTP 404 against enumeration when the flag is disabled for the caller",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "RBAC stays the true authorization gate.",
+    "kept": "Never use it as the only authorization gate",
+    "file": "docs/api.md"
   }
 ]
