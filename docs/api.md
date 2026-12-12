@@ -8,7 +8,8 @@ The base URL of the API is `/api/v1`. Each path in a table is below this base UR
 probes are below `/api` and have no version.
 
 The OpenAPI document of the server writes each table of this page. The text of a row is the
-description of the `@ApiOperation` decorator of its route. The Auth column comes from the route
+description of the `@ApiOperation` decorator of its route. A route with no description shows its
+summary. The Auth column comes from the route
 contracts in `contracts/routes/`. To change a row, change the decorator and run `npm run docs:api`
 in `server/`. CI fails when a table and the code are different.
 
