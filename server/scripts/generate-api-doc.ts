@@ -36,6 +36,7 @@ import {
   loadRouteContracts,
   ROUTE_ACCESS_KEYWORDS
 } from '@app/shared/utils/route-contracts';
+import { configValidationSchema } from '../src/modules/core/config-validation.schema';
 
 /** A value for each key that `configValidationSchema` requires. */
 const PREVIEW_CONFIG: Record<string, string> = {
@@ -423,6 +424,18 @@ function selfTest(): void {
       rows
     ).errors.some((e) => e.includes('two regions'))
   );
+
+  for (const environment of ['local', 'production']) {
+    const { error } = configValidationSchema.validate(
+      { ...PREVIEW_CONFIG, ENVIRONMENT: environment },
+      { allowUnknown: true, abortEarly: false }
+    );
+
+    expect(
+      `PREVIEW_CONFIG passes the config schema in ${environment}${error ? `: ${error.message}` : ''}`,
+      error === undefined
+    );
+  }
 
   if (failures.length > 0) {
     fail(failures.map((f) => `generate-api-doc self-test: ${f}`));
