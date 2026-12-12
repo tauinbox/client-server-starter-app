@@ -205,7 +205,9 @@ the life of a request, thus the recycle stops unbounded growth on a tab that sta
 
 **The administrator API.** The administrator CRUD is at `/api/v1/admin/feature-flags`. An attribute
 rule can reference a `custom` key. The set of valid keys is not a constant: a module registers its
-keys in `onModuleInit`, thus the set is a property of the deployment. The editor also blocks a save
+keys in `onModuleInit`, thus the set is a property of the deployment.
+`GET /api/v1/admin/feature-flags/attribute-keys` reports it, and the rule editor offers it as an
+autocomplete. The editor also blocks a save
 that names an unregistered key, thus the administrator does not learn the valid set from a 422
 after the flag itself was written.
 

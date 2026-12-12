@@ -120,11 +120,6 @@
     "file": "docs/api.md"
   },
   {
-    "sentence": "`GET /api/v1/admin/feature-flags/attribute-keys` reports it, and the rule editor offers it as an autocomplete.",
-    "kept": "reports the registered set, thus the new key appears in the rule editor of the client with no change there",
-    "file": "docs/api.md"
-  },
-  {
     "sentence": "An anonymous user goes into a bucket by the `nxs_anon_id` cookie.",
     "kept": "The bucket key of an anonymous caller is the `nxs_anon_id` cookie",
     "file": "docs/api.md"
