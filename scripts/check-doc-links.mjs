@@ -9,12 +9,13 @@
  * A reference names the doc of a code span or a doc name right before it
  * (`docs/design/project-spec.md` §8, architecture §2.5) or right after it
  * (section 12 of `architecture.md`); else it names its own doc. A reference
- * after "RFC <number>" is outside the docs and stays text. Code and diagrams
- * cannot hold a link, so the check skips them.
+ * after "RFC <number>" is outside the docs and stays text. A code block or a
+ * diagram cannot hold a link, so a block that names rule IDs has a legend line
+ * after it ("Rules in the block above: MR-05, MR-16."), whose IDs are links.
  *
- * `--fix` writes the anchors and the links. `--self-test` runs planted cases.
- * Exit code 1 if a reference is not a link, a link names no anchor, or a doc
- * repeats a section number.
+ * `--fix` writes the anchors, the legends and the links. `--self-test` runs
+ * planted cases. Exit code 1 if a reference is not a link, a link names no
+ * anchor, a block with rule IDs has no legend, or a doc repeats a section number.
  */
 
 import { execFileSync } from 'node:child_process';
@@ -37,6 +38,7 @@ const NAME_BEFORE = /(?<![\w/-])([\w-]+?)(?:\.md)?[\s,]*$/;
 const DOC_AFTER =
   /^\s+of\s+(?:`?[\w./-]*?([\w-]+)\.md`?|the\s+(\w+)\s+design\b)/;
 const LINK = /\[([^\]]*)\]\(([^)\s]+)((?:\s+"[^"]*")?)\)/g;
+const LEGEND = 'Rules in the block above:';
 
 const sectionId = (number) =>
   `section-${number.toLowerCase().replaceAll('.', '-')}`;
@@ -67,6 +69,52 @@ function fencedLines(lines) {
 
     return false;
   });
+}
+
+/**
+ * The text with a legend line after each fenced block that names rule IDs.
+ * `errors` lists each legend that was missing or named other IDs.
+ */
+function legendDoc({ path, text }) {
+  const lines = text.split('\n');
+  const fenced = fencedLines(lines);
+  const out = [];
+  const errors = [];
+  let ids = [];
+
+  for (let i = 0; i < lines.length; i += 1) {
+    out.push(lines[i]);
+
+    if (!fenced[i]) continue;
+
+    for (const [id] of lines[i].matchAll(RULE_REF))
+      if (!ids.includes(id)) ids.push(id);
+
+    if (fenced[i + 1]) continue;
+
+    const block = ids;
+
+    ids = [];
+
+    if (block.length === 0) continue;
+
+    const legend = lines[i + 1] === '' && lines[i + 2]?.startsWith(LEGEND);
+    const named = legend
+      ? [...lines[i + 2].matchAll(RULE_REF)].map(([id]) => id)
+      : [];
+
+    if (named.join() === block.join()) continue;
+
+    const want = `${LEGEND} ${block.join(', ')}.`;
+
+    errors.push(`${path}:${i + 1}: the block above has no legend "${want}"`);
+    out.push('', want);
+
+    if (legend) i += 2;
+    else if (lines[i + 1] !== '') out.push('');
+  }
+
+  return { text: out.join('\n'), errors };
 }
 
 /**
@@ -341,10 +389,11 @@ export function checkDocs(files) {
   const errors = [];
 
   for (const [path, text] of files) {
-    const anchored = anchorDoc({ path, text });
+    const legend = legendDoc({ path, text });
+    const anchored = anchorDoc({ path, text: legend.text });
 
     docs.set(path, anchored);
-    errors.push(...anchored.errors);
+    errors.push(...legend.errors, ...anchored.errors);
   }
 
   const fixed = new Map();
@@ -453,9 +502,23 @@ function selfTest() {
       0
     ],
     [
-      'a reference in code passes',
-      doc('Run `MR-01` and:\n\n```\nsection 9 MR-09\n```'),
+      'a reference in code with a legend passes',
+      doc(
+        'Run `MR-01` and:\n\n```\nsection 9 MR-01\n```\n\nRules in the block above: [MR-01](./design/architecture.md#mr-01).'
+      ),
       0
+    ],
+    [
+      'a block with a rule ID and no legend fails',
+      doc('Run:\n\n```\nMR-01\n```\n\nNext.'),
+      2
+    ],
+    [
+      'a legend that names other IDs fails',
+      doc(
+        '```\nMR-01\n```\n\nRules in the block above: [MR-01](./design/architecture.md#mr-01), MR-02.'
+      ),
+      2
     ],
     ['an RFC section passes', doc('RFC 6238 section 5.2 holds.'), 0]
   ];
@@ -487,6 +550,11 @@ function selfTest() {
       '--fix links a rule',
       doc('See MR-01.'),
       'See [MR-01](./design/architecture.md#mr-01).'
+    ],
+    [
+      '--fix writes the legend of a block',
+      doc('```mermaid\na -->|"MR-01"| b\n```\nNext.'),
+      '```\n\nRules in the block above: [MR-01](./design/architecture.md#mr-01).\n\nNext.'
     ]
   ];
 

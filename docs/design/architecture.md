@@ -897,6 +897,8 @@ CoreModule.forRoot() (Dynamic Root Module)
 │
 ```
 
+Rules in the block above: [MR-16](#mr-16), [MR-D16](#mr-d16), [MR-D17](#mr-d17), [MR-D12](#mr-d12), [MR-20](#mr-20), [MR-D2](#mr-d2), [MR-22](#mr-22), [MR-05](#mr-05), [MR-D7](#mr-d7).
+
 <a id="section-2-2"></a>
 
 ### 2.2 Request Pipeline
@@ -2921,6 +2923,8 @@ HTTP Request
          Response
 ```
 
+Rules in the block above: [MR-D11](#mr-d11).
+
 <a id="section-3-5"></a>
 
 ### 3.5 Authentication Flow (Client Side)
@@ -4825,6 +4829,8 @@ flowchart LR
   server -->|"applies the change log to its caches (MR-20)"| redis
 ```
 
+Rules in the block above: [MR-31](#mr-31), [MR-20](#mr-20).
+
 **Target (any number of regions).** One SPA, one settings database, and one pool for each region
 in its country. The diagram shows the home region `intl` and one more region; each further region
 is one more copy of the right block ([MR-23](#mr-23)).
@@ -4866,6 +4872,8 @@ flowchart TB
   settingsPrimary -->|"logical publication, TLS, read-only role (MR-04)"| settingsReplica
   nodesRu -.-x|"MR-05: no access to another region"| pgIntl
 ```
+
+Rules in the block above: [MR-32](#mr-32), [MR-02](#mr-02), [MR-12](#mr-12), [MR-17](#mr-17), [MR-24](#mr-24), [MR-01](#mr-01), [MR-26](#mr-26), [MR-03](#mr-03), [MR-06](#mr-06), [MR-22](#mr-22), [MR-20](#mr-20), [MR-16](#mr-16), [MR-04](#mr-04), [MR-21](#mr-21), [MR-05](#mr-05).
 
 The crossed line stands for every pair of regions: no node reaches the personal data of another
 region, in either direction ([MR-05](#mr-05)).
@@ -4914,6 +4922,8 @@ flowchart TB
   nodes -.->|"log collector"| logs
 ```
 
+Rules in the block above: [MR-24](#mr-24), [MR-26](#mr-26), [MR-D5](#mr-d5), [MR-27](#mr-27), [MR-01](#mr-01), [MR-25](#mr-25).
+
 The operator sets the node count N; there is no autoscaler ([MR-D6](#mr-d6)).
 
 A rolling deploy runs two builds on one Redis and one database, so every stored format changes by
@@ -4943,3 +4953,5 @@ sequenceDiagram
   Pool->>Pool: Drop caches of settings, delete user_roles of a deleted role, push SSE
   Note over Pool: Lag limit with an alert. A missing or a higher version makes the pool rebase (MR-20).
 ```
+
+Rules in the block above: [MR-11](#mr-11), [MR-20](#mr-20), [MR-04](#mr-04).
