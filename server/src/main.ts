@@ -1,10 +1,10 @@
 import * as dotenv from 'dotenv';
 import { NestFactory } from '@nestjs/core';
 import { CoreModule } from './modules/core/core.module';
-import { RequestMethod, VersioningType } from '@nestjs/common';
 import { ApiValidationPipe } from './common/pipes/api-validation.pipe';
 import { Logger } from 'nestjs-pino';
-import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import { SwaggerModule } from '@nestjs/swagger';
+import { buildOpenApiDocument, configureRouting } from './openapi';
 import compression from 'compression';
 import helmet from 'helmet';
 import { NestExpressApplication } from '@nestjs/platform-express';
@@ -77,31 +77,13 @@ async function bootstrap() {
     })
   );
   app.enableCors(corsOptions(app.get(RegionService).requiredOrigin));
-  app.setGlobalPrefix('api', {
-    exclude: [{ path: 'metrics', method: RequestMethod.GET }]
-  });
-  app.enableVersioning({ type: VersioningType.URI });
+  configureRouting(app);
   app.use(compression());
   app.use(cookieParser()); // this wil allow to get parsed cookie from req.cookies instead of req.get('Cookie')
   applyBodyParsers(app);
 
   if (swaggerEnabled) {
-    const config = new DocumentBuilder()
-      .setTitle('Swagger')
-      .setDescription('Starter Project API')
-      .setContact(
-        'Alexander Tupavov',
-        'https://github.com/tauinbox',
-        'tauinbox@gmail.com'
-      )
-      .setVersion('1.0')
-      .addBearerAuth()
-      .addServer('/')
-      .build();
-
-    const document = SwaggerModule.createDocument(app, config);
-
-    SwaggerModule.setup('swagger', app, document, {
+    SwaggerModule.setup('swagger', app, buildOpenApiDocument(app), {
       swaggerOptions: {},
       customCss: ''
     });

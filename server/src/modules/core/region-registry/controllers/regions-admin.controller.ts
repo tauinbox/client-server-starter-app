@@ -39,7 +39,9 @@ export class RegionsAdminController {
   @Authorize(['update', 'Region'])
   @ApiBearerAuth()
   @ApiOperation({
-    summary: 'Open or close a region for new accounts'
+    summary: 'Open or close a region for new accounts',
+    description:
+      'Open or close a region for new accounts (`{ public }`). No role has the grant by default, so only a super administrator can call it. The home region answers 403 `errors.regions.cannotCloseHome`; a pool of another region answers 409 `errors.regions.settingsReadOnly`, as every settings write there; a repeat of the current status writes nothing'
   })
   @ApiParam({ name: 'region' })
   @ApiBody({ type: SetRegionStatusDto })

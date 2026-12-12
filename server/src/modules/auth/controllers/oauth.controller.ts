@@ -228,7 +228,11 @@ export class OAuthController {
   @StepUpRoute(StepUpFactorsDto)
   @Post('link-init')
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Initiate OAuth account linking for current user' })
+  @ApiOperation({
+    summary: 'Initiate OAuth account linking for current user',
+    description:
+      'Start an OAuth account link. The body carries the current password, or the account proves itself with a `reauth_proof` minted for the operation `oauth_link`. A linked provider signs the account in and outlives every session, thus a stolen session must not plant one. Sets a cookie with a short life, thus the OAuth flow that starts next attaches the provider to the current user. The flow that starts next claims it, and no other flow can use it. A logout cancels it'
+  })
   async initOAuthLink(
     @Request() req: JwtAuthRequest,
     @Body() dto: StepUpFactorsDto,
@@ -278,7 +282,9 @@ export class OAuthController {
   @Post('reauth-init')
   @ApiBearerAuth()
   @ApiOperation({
-    summary: 'Initiate a step-up re-authentication through a linked provider'
+    summary: 'Initiate a step-up re-authentication through a linked provider',
+    description:
+      'Start a step-up re-authentication for an account that holds no password. The body names the operation the proof is for. Sets a short-lived cookie tied to the authorization flow that starts next. The callback mints a `reauth_proof` cookie for that operation, and only when the provider identity already belongs to the caller'
   })
   @ApiBody({ type: ReauthInitDto })
   initOAuthReauth(
@@ -312,7 +318,10 @@ export class OAuthController {
   @Public()
   @Get('google')
   @UseGuards(GoogleOAuthGuard)
-  @ApiOperation({ summary: 'Initiate Google OAuth login' })
+  @ApiOperation({
+    summary: 'Initiate Google OAuth login',
+    description: 'Start an OAuth login with Google'
+  })
   googleLogin(): void {
     // Guard redirects to Google
   }
@@ -320,7 +329,11 @@ export class OAuthController {
   @Public()
   @Get('google/callback')
   @UseGuards(GoogleOAuthGuard)
-  @ApiOperation({ summary: 'Google OAuth callback' })
+  @ApiOperation({
+    summary: 'Google OAuth callback',
+    description:
+      'The callback of the OAuth provider. It redirects to the client'
+  })
   async googleCallback(
     @Request() req: ExpressRequest & { user: OAuthUserProfile },
     @Res() res: Response
@@ -333,7 +346,10 @@ export class OAuthController {
   @Public()
   @Get('facebook')
   @UseGuards(FacebookOAuthGuard)
-  @ApiOperation({ summary: 'Initiate Facebook OAuth login' })
+  @ApiOperation({
+    summary: 'Initiate Facebook OAuth login',
+    description: 'Start an OAuth login with Facebook'
+  })
   facebookLogin(): void {
     // Guard redirects to Facebook
   }
@@ -341,7 +357,11 @@ export class OAuthController {
   @Public()
   @Get('facebook/callback')
   @UseGuards(FacebookOAuthGuard)
-  @ApiOperation({ summary: 'Facebook OAuth callback' })
+  @ApiOperation({
+    summary: 'Facebook OAuth callback',
+    description:
+      'The callback of the OAuth provider. It redirects to the client'
+  })
   async facebookCallback(
     @Request() req: ExpressRequest & { user: OAuthUserProfile },
     @Res() res: Response
@@ -354,7 +374,10 @@ export class OAuthController {
   @Public()
   @Get('vk')
   @UseGuards(VkOAuthGuard)
-  @ApiOperation({ summary: 'Initiate VK OAuth login' })
+  @ApiOperation({
+    summary: 'Initiate VK OAuth login',
+    description: 'Start an OAuth login with VK'
+  })
   vkLogin(): void {
     // Guard redirects to VK
   }
@@ -362,7 +385,11 @@ export class OAuthController {
   @Public()
   @Get('vk/callback')
   @UseGuards(VkOAuthGuard)
-  @ApiOperation({ summary: 'VK OAuth callback' })
+  @ApiOperation({
+    summary: 'VK OAuth callback',
+    description:
+      'The callback of the OAuth provider. It redirects to the client'
+  })
   async vkCallback(
     @Request() req: ExpressRequest & { user: OAuthUserProfile },
     @Res() res: Response
@@ -374,7 +401,10 @@ export class OAuthController {
 
   @Get('/accounts')
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Get linked OAuth accounts for current user' })
+  @ApiOperation({
+    summary: 'Get linked OAuth accounts for current user',
+    description: 'List the linked OAuth accounts'
+  })
   @ApiOkResponse({ description: 'List of linked OAuth accounts' })
   async getOAuthAccounts(@Request() req: JwtAuthRequest) {
     const accounts = await this.oauthAccountService.findByUserId(
@@ -396,7 +426,10 @@ export class OAuthController {
   @StepUpRoute(StepUpFactorsDto)
   @Delete('/accounts/:provider')
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Unlink an OAuth provider from current user' })
+  @ApiOperation({
+    summary: 'Unlink an OAuth provider from current user',
+    description: 'Unlink an OAuth provider'
+  })
   @ApiParam({
     name: 'provider',
     enum: OAuthProvider,
@@ -460,7 +493,11 @@ export class OAuthController {
   @Public()
   @Throttle({ default: { ttl: 60000, limit: 10 } })
   @Post('exchange')
-  @ApiOperation({ summary: 'Exchange OAuth data cookie for auth response' })
+  @ApiOperation({
+    summary: 'Exchange OAuth data cookie for auth response',
+    description:
+      'Exchange the OAuth-data cookie from the callback for the auth response: an access token and a refresh cookie. The session is issued here, not at the callback, after the session of the presented refresh cookie ends. An account that was deactivated or deleted since the callback gets the 401 of a bad cookie, and so does a cookie issued before the last session revocation of the account (a password change or reset, an email change, an administrator action, a role change). An account that carries a second factor gets the same challenge the login route gives, and no refresh cookie. The payload is spendable once, thus a replay inside its 60 seconds is refused'
+  })
   @ApiOkResponse({
     description:
       'Auth response from OAuth login, or a challenge when the account carries a second factor'
@@ -569,7 +606,9 @@ export class OAuthController {
   @Throttle({ default: { ttl: 60000, limit: 10 } })
   @Post('signup')
   @ApiOperation({
-    summary: 'Create the account of a provider identity with its residence'
+    summary: 'Create the account of a provider identity with its residence',
+    description:
+      'Create the account of a provider identity that no account holds, after the user declares the country of residence; the credential is the `oauth_signup` cookie from the callback. A country of another region is refused as at registration and keeps the cookie. Then signs the new account in'
   })
   @ApiOkResponse({ description: 'Auth response of the new account' })
   async signUpWithOAuth(

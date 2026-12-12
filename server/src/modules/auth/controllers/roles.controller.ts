@@ -102,7 +102,10 @@ export class RolesController {
   @Get()
   @Authorize(['read', 'Role'])
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'List all roles' })
+  @ApiOperation({
+    summary: 'List all roles',
+    description: 'List each role with its permissions'
+  })
   @ApiOkResponse({ description: 'List of roles' })
   @ApiUnauthorizedResponse({ description: 'Unauthorized' })
   @ApiForbiddenResponse({ description: 'Forbidden - insufficient permissions' })
@@ -115,7 +118,10 @@ export class RolesController {
   @Get('permissions')
   @Authorize(['read', 'Role'])
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'List all available permissions' })
+  @ApiOperation({
+    summary: 'List all available permissions',
+    description: 'List each available permission'
+  })
   @ApiOkResponse({ description: 'List of permissions' })
   findAllPermissions() {
     // Admin catalog, deliberately unscoped by ABAC; see findAll().
@@ -140,7 +146,10 @@ export class RolesController {
   @Get(':id/permissions')
   @Authorize(['read', 'Role'])
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Get permissions assigned to a role' })
+  @ApiOperation({
+    summary: 'Get permissions assigned to a role',
+    description: 'Get the permissions of one role'
+  })
   @ApiParam({ name: 'id', description: 'The role ID' })
   @ApiOkResponse({ description: 'List of role permissions' })
   @ApiNotFoundResponse({ description: 'Role not found' })
@@ -159,7 +168,7 @@ export class RolesController {
   @Post()
   @Authorize(['create', 'Role'])
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Create a new role' })
+  @ApiOperation({ summary: 'Create a new role', description: 'Create a role' })
   @ApiBody({ type: CreateRoleDto })
   @ApiCreatedResponse({ description: 'Role created' })
   create(
@@ -238,7 +247,8 @@ export class RolesController {
   @Authorize(['update', 'Role'])
   @ApiBearerAuth()
   @ApiOperation({
-    summary: 'Set the full permission set for a role (replaces existing)'
+    summary: 'Set the full permission set for a role (replaces existing)',
+    description: 'Replace the full permission set of a role'
   })
   @ApiParam({ name: 'id', description: 'The role ID' })
   @ApiBody({ type: SetPermissionsDto })
@@ -294,7 +304,11 @@ export class RolesController {
   @Delete(':id/permissions/:permissionId')
   @Authorize(['update', 'Role'])
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Remove a permission from a role' })
+  @ApiOperation({
+    summary: 'Remove a permission from a role',
+    description:
+      'Remove a permission from a role. It answers 404 when the role does not hold the permission'
+  })
   @ApiParam({ name: 'id', description: 'The role ID' })
   @ApiParam({ name: 'permissionId', description: 'The permission ID' })
   @ApiOkResponse({ description: 'Permission removed' })
@@ -322,7 +336,11 @@ export class RolesController {
   @Post('assign/:userId')
   @Authorize(['assign', 'Role'])
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Assign a role to a user' })
+  @ApiOperation({
+    summary: 'Assign a role to a user',
+    description:
+      'Assign a role to a user. It answers 404 when the user is unknown or soft-deleted'
+  })
   @ApiParam({ name: 'userId', description: 'The user ID' })
   @ApiBody({ type: AssignRoleDto })
   @ApiOkResponse({ description: 'Role assigned' })
@@ -351,7 +369,11 @@ export class RolesController {
   @Delete('assign/:userId/:roleId')
   @Authorize(['assign', 'Role'])
   @ApiBearerAuth()
-  @ApiOperation({ summary: 'Remove a role from a user' })
+  @ApiOperation({
+    summary: 'Remove a role from a user',
+    description:
+      'Remove a role from a user. It answers 404 when the user is unknown or soft-deleted, or does not hold the role'
+  })
   @ApiParam({ name: 'userId', description: 'The user ID' })
   @ApiParam({ name: 'roleId', description: 'The role ID' })
   @ApiOkResponse({ description: 'Role removed' })

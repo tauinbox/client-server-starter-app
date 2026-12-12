@@ -152,6 +152,10 @@ jobs:
       # LikeC4 ignores an unsupported view rule with a warning and exit code 0.
       - run: npm run graph:validate -- --self-test
       - run: npm run graph:validate
+      # The endpoint tables of docs/api.md equal the OpenAPI document. The app
+      # starts in preview mode, so no database, Redis or env file is needed.
+      - run: npm run docs:api -- --self-test
+      - run: npm run docs:api -- --check
       # The documentation site builds, and no page has a dead link: VitePress
       # fails the build on a link to a page that does not exist.
       - run: npm run docs:build
