@@ -8,7 +8,8 @@ import { APP_GUARD } from '@nestjs/core';
 import { ConfigService } from '@nestjs/config';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { repositoryToken } from '../src/common/testing/repository-token';
-import { VersioningType, type INestApplication } from '@nestjs/common';
+import type { INestApplication } from '@nestjs/common';
+import { configureRouting } from '../src/openapi';
 import request from 'supertest';
 import type { Server } from 'http';
 import { LoginThrottlerGuard } from '../src/modules/core/login-throttler.guard';
@@ -158,8 +159,7 @@ describe('Billing webhook throttle exemption (e2e)', () => {
     }).compile();
 
     app = moduleRef.createNestApplication({ rawBody: true });
-    app.setGlobalPrefix('api');
-    app.enableVersioning({ type: VersioningType.URI });
+    configureRouting(app);
     await app.init();
     server = app.getHttpServer() as Server;
   });

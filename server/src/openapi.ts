@@ -7,9 +7,11 @@ import { DocumentBuilder, OpenAPIObject, SwaggerModule } from '@nestjs/swagger';
 
 /** The `/api` prefix and the URI versioning of every route. */
 export function configureRouting(app: INestApplication): void {
+  // eslint-disable-next-line no-restricted-syntax -- the one routing setup of the app
   app.setGlobalPrefix('api', {
     exclude: [{ path: 'metrics', method: RequestMethod.GET }]
   });
+  // eslint-disable-next-line no-restricted-syntax -- the one routing setup of the app
   app.enableVersioning({ type: VersioningType.URI });
 }
 

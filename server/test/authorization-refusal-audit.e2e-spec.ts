@@ -1,4 +1,4 @@
-import { VersioningType } from '@nestjs/common';
+import { configureRouting } from '../src/openapi';
 import { ApiValidationPipe } from '../src/common/pipes/api-validation.pipe';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -61,8 +61,7 @@ runWithInfra('Audit row of an authorization refusal (e2e)', () => {
     );
     applyBodyParsers(app);
     app.useGlobalPipes(new ApiValidationPipe());
-    app.setGlobalPrefix('api');
-    app.enableVersioning({ type: VersioningType.URI });
+    configureRouting(app);
     await app.init();
 
     dataSource = app.get(DataSource);

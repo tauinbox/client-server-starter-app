@@ -9,9 +9,9 @@ import {
   CanActivate,
   ExecutionContext,
   ForbiddenException,
-  VersioningType,
   type INestApplication
 } from '@nestjs/common';
+import { configureRouting } from '../src/openapi';
 import { ApiValidationPipe } from '../src/common/pipes/api-validation.pipe';
 import { APP_INTERCEPTOR, Reflector } from '@nestjs/core';
 import type { NextFunction, Request, Response } from 'express';
@@ -137,8 +137,7 @@ describe('Billing admin (e2e)', () => {
       .compile();
 
     app = moduleRef.createNestApplication();
-    app.setGlobalPrefix('api');
-    app.enableVersioning({ type: VersioningType.URI });
+    configureRouting(app);
     app.useGlobalPipes(new ApiValidationPipe());
     app.use((req: Request, _res: Response, next: NextFunction) => {
       (req as Request & { user: { userId: string } }).user = {

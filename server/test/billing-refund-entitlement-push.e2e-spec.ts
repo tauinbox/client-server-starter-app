@@ -1,6 +1,7 @@
 import type { Server } from 'http';
 import type { AddressInfo } from 'net';
-import { INestApplication, VersioningType } from '@nestjs/common';
+import { INestApplication } from '@nestjs/common';
+import { configureRouting } from '../src/openapi';
 import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
 import { Money } from '@app/shared/utils/money';
@@ -44,8 +45,7 @@ runWithInfra(
       }).compile();
 
       app = moduleRef.createNestApplication();
-      app.setGlobalPrefix('api');
-      app.enableVersioning({ type: VersioningType.URI });
+      configureRouting(app);
       await app.listen(0);
       port = ((app.getHttpServer() as Server).address() as AddressInfo).port;
       dataSource = app.get(DataSource);

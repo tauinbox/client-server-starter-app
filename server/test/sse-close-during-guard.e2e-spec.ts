@@ -1,6 +1,7 @@
 import { get, type ClientRequest, type Server } from 'http';
 import type { AddressInfo, Socket } from 'net';
-import { INestApplication, VersioningType } from '@nestjs/common';
+import { INestApplication } from '@nestjs/common';
+import { configureRouting } from '../src/openapi';
 import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
 import { MAX_SSE_STREAMS_PER_USER } from '@app/shared/constants';
@@ -46,8 +47,7 @@ runWithInfra('An SSE client that leaves during the auth guard (e2e)', () => {
     }).compile();
 
     app = moduleRef.createNestApplication();
-    app.setGlobalPrefix('api');
-    app.enableVersioning({ type: VersioningType.URI });
+    configureRouting(app);
     await app.listen(0);
     server = app.getHttpServer() as Server;
     port = (server.address() as AddressInfo).port;

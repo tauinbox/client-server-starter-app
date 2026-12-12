@@ -1,7 +1,8 @@
 import { randomUUID } from 'crypto';
 import type { Server } from 'http';
 import type { AddressInfo } from 'net';
-import { INestApplication, VersioningType } from '@nestjs/common';
+import { INestApplication } from '@nestjs/common';
+import { configureRouting } from '../src/openapi';
 import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource, In } from 'typeorm';
 import { settingsDataSourceOf } from './settings-data-source';
@@ -64,8 +65,7 @@ runWithInfra('user_crud_events follow the search:User grant (e2e)', () => {
     }).compile();
 
     app = moduleRef.createNestApplication();
-    app.setGlobalPrefix('api');
-    app.enableVersioning({ type: VersioningType.URI });
+    configureRouting(app);
     await app.listen(0);
     port = ((app.getHttpServer() as Server).address() as AddressInfo).port;
 

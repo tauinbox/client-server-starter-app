@@ -8,7 +8,8 @@
 
 import { expect } from '@jest/globals';
 import { Test } from '@nestjs/testing';
-import { VersioningType, type INestApplication } from '@nestjs/common';
+import type { INestApplication } from '@nestjs/common';
+import { configureRouting } from '../src/openapi';
 import { ApiValidationPipe } from '../src/common/pipes/api-validation.pipe';
 import { Reflector } from '@nestjs/core';
 import type { NextFunction, Request, Response } from 'express';
@@ -121,8 +122,7 @@ describe('Billing user self-service (e2e)', () => {
     }).compile();
 
     app = moduleRef.createNestApplication();
-    app.setGlobalPrefix('api');
-    app.enableVersioning({ type: VersioningType.URI });
+    configureRouting(app);
     // Mirrors the prod pipe so the DTO validation contract is exercised.
     app.useGlobalPipes(new ApiValidationPipe());
     // Inject the authenticated user (set by the global JwtAuthGuard in prod).

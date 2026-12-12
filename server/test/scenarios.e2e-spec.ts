@@ -1,9 +1,9 @@
 import {
   CanActivate,
   ExecutionContext,
-  INestApplication,
-  VersioningType
+  INestApplication
 } from '@nestjs/common';
+import { configureRouting } from '../src/openapi';
 import { ConfigService } from '@nestjs/config';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -232,8 +232,7 @@ runWithInfra('Request scenarios (e2e)', () => {
     app = expressApp;
     app.use(cookieParser());
     app.useGlobalPipes(new ApiValidationPipe());
-    app.setGlobalPrefix('api');
-    app.enableVersioning({ type: VersioningType.URI });
+    configureRouting(app);
     await app.init();
 
     dataSource = app.get(DataSource);

@@ -5,9 +5,9 @@ import {
   BeforeApplicationShutdown,
   INestApplication,
   Injectable,
-  Logger,
-  VersioningType
+  Logger
 } from '@nestjs/common';
+import { configureRouting } from '../src/openapi';
 import { Test } from '@nestjs/testing';
 import Redis from 'ioredis';
 import { DataSource, EntityManager } from 'typeorm';
@@ -127,8 +127,7 @@ runWithInfra('Shutdown with open SSE streams (e2e)', () => {
     }).compile();
     const app = moduleRef.createNestApplication();
 
-    app.setGlobalPrefix('api');
-    app.enableVersioning({ type: VersioningType.URI });
+    configureRouting(app);
     await app.listen(0);
     stopSettingsPoll(app);
     jest.spyOn(app.get(AuditService), 'log').mockResolvedValue(undefined);

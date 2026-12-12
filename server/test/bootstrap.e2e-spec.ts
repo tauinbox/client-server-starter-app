@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication, Logger } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { CoreModule } from '../src/modules/core/core.module';
+import { configureRouting } from '../src/openapi';
 
 // DI resolution test — does NOT require a running PostgreSQL instance.
 // Catches UnknownDependenciesException, circular deps, and other wiring
@@ -68,7 +69,7 @@ describe('Application bootstrap', () => {
         }).compile();
 
         app = moduleFixture.createNestApplication();
-        app.setGlobalPrefix('api');
+        configureRouting(app);
         await app.init();
 
         const legacyPathWarnings = warnSpy.mock.calls.filter(([message]) =>

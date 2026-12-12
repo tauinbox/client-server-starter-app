@@ -1,7 +1,8 @@
 import { randomUUID } from 'crypto';
 import type { Server } from 'http';
 import type { AddressInfo } from 'net';
-import { INestApplication, VersioningType } from '@nestjs/common';
+import { INestApplication } from '@nestjs/common';
+import { configureRouting } from '../src/openapi';
 import { Test, TestingModule } from '@nestjs/testing';
 import { decode } from 'jsonwebtoken';
 import { DataSource } from 'typeorm';
@@ -59,8 +60,7 @@ runWithInfra('An SSE stream ends with its session (e2e)', () => {
       .compile();
 
     app = moduleRef.createNestApplication();
-    app.setGlobalPrefix('api');
-    app.enableVersioning({ type: VersioningType.URI });
+    configureRouting(app);
     await app.listen(0);
     // The poll would apply the settings writes of parallel suites, and their
     // broadcasts would reach the streams that these tests read frame by frame.

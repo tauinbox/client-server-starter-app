@@ -1,4 +1,5 @@
-import { INestApplication, VersioningType } from '@nestjs/common';
+import { INestApplication } from '@nestjs/common';
+import { configureRouting } from '../src/openapi';
 import { ApiValidationPipe } from '../src/common/pipes/api-validation.pipe';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
@@ -44,8 +45,7 @@ runWithInfra('Audit rows carry the sanitised request id (e2e)', () => {
 
     app = moduleRef.createNestApplication();
     app.useGlobalPipes(new ApiValidationPipe());
-    app.setGlobalPrefix('api');
-    app.enableVersioning({ type: VersioningType.URI });
+    configureRouting(app);
     await app.init();
 
     dataSource = app.get(DataSource);

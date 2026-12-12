@@ -1,12 +1,5 @@
-import {
-  Controller,
-  Get,
-  Module,
-  Param,
-  ParseUUIDPipe,
-  RequestMethod,
-  VersioningType
-} from '@nestjs/common';
+import { Controller, Get, Module, Param, ParseUUIDPipe } from '@nestjs/common';
+import { configureRouting } from '../src/openapi';
 import { Test, TestingModule } from '@nestjs/testing';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { DataSource } from 'typeorm';
@@ -87,10 +80,7 @@ describe('Metric labels hold no user id, email or IP address', () => {
     }).compile();
 
     app = moduleFixture.createNestApplication<NestExpressApplication>();
-    app.setGlobalPrefix('api', {
-      exclude: [{ path: 'metrics', method: RequestMethod.GET }]
-    });
-    app.enableVersioning({ type: VersioningType.URI });
+    configureRouting(app);
     await app.init();
     server = app.getHttpServer();
   });

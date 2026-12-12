@@ -12,7 +12,8 @@ import { ConfigService } from '@nestjs/config';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { getDataSourceToken } from '@nestjs/typeorm';
 import { repositoryToken } from '../src/common/testing/repository-token';
-import { VersioningType, type INestApplication } from '@nestjs/common';
+import type { INestApplication } from '@nestjs/common';
+import { configureRouting } from '../src/openapi';
 import request from 'supertest';
 import { FindOperator } from 'typeorm';
 import type { NextFunction, Request, Response } from 'express';
@@ -478,8 +479,7 @@ describe('Billing Paddle webhook (e2e)', () => {
     reducer = moduleRef.get(BillingEventReducer);
 
     app = moduleRef.createNestApplication({ rawBody: true });
-    app.setGlobalPrefix('api');
-    app.enableVersioning({ type: VersioningType.URI });
+    configureRouting(app);
     // Injects the authenticated user the global JwtAuthGuard sets in prod, so
     // the self-service reads can be exercised without a live PostgreSQL.
     app.use((req: Request, _res: Response, next: NextFunction) => {

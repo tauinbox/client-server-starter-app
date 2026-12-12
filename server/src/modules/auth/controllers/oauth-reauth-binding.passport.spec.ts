@@ -1,5 +1,5 @@
 import type { INestApplication } from '@nestjs/common';
-import { Logger, VersioningType } from '@nestjs/common';
+import { Logger } from '@nestjs/common';
 import type { Server } from 'http';
 import { createServer } from 'http';
 import type { AddressInfo } from 'net';
@@ -27,6 +27,7 @@ import { MailService } from '../../mail/mail.service';
 import { CLIENT_URL } from '../providers/client-url.provider';
 import { CookieStateStore } from '../utils/cookie-state-store';
 import { createMockCache } from '../../../common/testing/cache.mock';
+import { configureRouting } from '../../../openapi';
 import { OAuthProvider } from '../enums/oauth-provider.enum';
 import { STEP_UP_OPERATION, TOKEN_PURPOSE } from '@app/shared/constants';
 import { AuthCookies } from '../utils/auth-cookies';
@@ -233,8 +234,7 @@ describe('OAuth step-up re-authentication (real Passport pipeline)', () => {
     }).compile();
 
     app = moduleRef.createNestApplication();
-    app.setGlobalPrefix('api');
-    app.enableVersioning({ type: VersioningType.URI });
+    configureRouting(app);
     app.use(cookieParser());
     await app.init();
     server = app.getHttpServer() as Server;

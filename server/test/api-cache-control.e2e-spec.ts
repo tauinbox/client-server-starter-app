@@ -1,6 +1,7 @@
 import { get, type Server } from 'http';
 import type { AddressInfo } from 'net';
-import { INestApplication, VersioningType } from '@nestjs/common';
+import { INestApplication } from '@nestjs/common';
+import { configureRouting } from '../src/openapi';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
@@ -29,8 +30,7 @@ runWithInfra('API answers carry Cache-Control: no-store (e2e)', () => {
     }).compile();
 
     app = moduleRef.createNestApplication();
-    app.setGlobalPrefix('api');
-    app.enableVersioning({ type: VersioningType.URI });
+    configureRouting(app);
     await app.listen(0);
     ({ port } = (app.getHttpServer() as Server).address() as AddressInfo);
 
