@@ -1,20 +1,34 @@
 import { fileURLToPath } from 'node:url';
 
 // VitePress is installed in server/, and nothing resolves a package from docs/:
-// the config imports no package, and Vue resolves from server/node_modules.
-const vue = fileURLToPath(new URL('../../server/node_modules/vue', import.meta.url));
+// the config imports each package by its path in server/node_modules.
+const serverModules = new URL('../../server/node_modules/', import.meta.url);
+const vue = fileURLToPath(new URL('vue', serverModules));
+const { withMermaid } = await import(
+  new URL('vitepress-plugin-mermaid/dist/vitepress-plugin-mermaid.es.mjs', serverModules).href
+);
+// A diagram with no renderer stays a code block. Mermaid also runs on each element
+// of the class mermaid at page load and shows a syntax error there until the plugin draws.
+const mermaidDefect = /\blanguage-mermaid\b|class="(?:[^"]*\s)?mermaid(?:\s[^"]*)?"/;
 const repository = 'https://github.com/tauinbox/client-server-starter-app';
 
 // The LikeC4 site is a separate build that the Pages workflow copies into
 // architecture/, so its links leave the VitePress router (target _self).
 const architecture = { text: 'Architecture', link: '/architecture/', target: '_self' };
 
-export default {
+export default withMermaid({
   title: 'Fullstack Starter App',
   description: 'Documentation of the Fullstack Starter App: an Angular and NestJS SaaS platform.',
   lang: 'en-US',
   lastUpdated: true,
   ignoreDeadLinks: [/^\/architecture\//, /^https?:\/\/localhost[:/]/],
+  // SVG text labels: the page style of p makes an HTML label taller than its box.
+  mermaid: { htmlLabels: false },
+  mermaidPlugin: { class: 'vp-mermaid' },
+  transformHtml(html, id) {
+    if (mermaidDefect.test(html))
+      throw new Error(`${id}: a Mermaid diagram is a code block or has the class "mermaid".`);
+  },
   vite: { resolve: { alias: [{ find: /^vue(?=$|\/)/, replacement: vue }] } },
   // Inline code such as `${{ secrets.* }}` must not compile as a Vue interpolation.
   markdown: {
@@ -90,4 +104,4 @@ export default {
     socialLinks: [{ icon: 'github', link: repository }],
     editLink: { pattern: `${repository}/edit/master/docs/:path`, text: 'Edit this page on GitHub' }
   }
-};
+});

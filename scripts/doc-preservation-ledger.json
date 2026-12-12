@@ -1,5 +1,10 @@
 [
   {
+    "sentence": "Node resolves no package from `docs/`, so `docs/.vitepress/config.mjs` imports no package, and it points the `vue` imports of the pages at `server/node_modules/vue` through a Vite alias.",
+    "kept": "A Vite alias points the `vue` imports of the pages at `server/node_modules/vue`.",
+    "file": "docs/design/architecture.md"
+  },
+  {
     "sentence": "- The client (components, routes, state, interceptors, guards): [`client/README.md`, \"Architecture\"](client/README.md#architecture).",
     "kept": "The client (components, routes, state, interceptors, guards): the pages [Client structure](docs/client/structure.md) and [State Management](docs/client/state.md).",
     "file": "README.md"
