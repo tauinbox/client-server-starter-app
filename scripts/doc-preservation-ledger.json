@@ -1,5 +1,10 @@
 [
   {
+    "sentence": "`services/` holds `RoleService`, `PermissionService` and `PolicyEvaluatorService`.",
+    "kept": "`services/` holds `RoleService` and `PermissionService`.",
+    "file": "docs/server/modules.md"
+  },
+  {
     "sentence": "Node resolves no package from `docs/`, so `docs/.vitepress/config.mjs` imports no package, and it points the `vue` imports of the pages at `server/node_modules/vue` through a Vite alias.",
     "kept": "A Vite alias points the `vue` imports of the pages at `server/node_modules/vue`.",
     "file": "docs/design/architecture.md"

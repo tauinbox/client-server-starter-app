@@ -146,6 +146,10 @@ jobs:
       # tracked files only.
       - run: node ../scripts/check-code-width.mjs --self-test
       - run: npm run check:code-width
+      # Each class name of a public doc is in a source file, or in the allow
+      # list with its reason. It reads tracked files only.
+      - run: node ../scripts/check-doc-identifiers.mjs --self-test
+      - run: npm run check:doc-identifiers
       # The CVE patcher of the weekly rebuild writes the Dockerfiles; it runs
       # only when a scan fails, so its self-test runs here.
       - run: node ../scripts/patch-dockerfile.mjs --self-test
