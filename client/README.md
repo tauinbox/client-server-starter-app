@@ -7,7 +7,8 @@ light theme and a dark theme.
 
 ```bash
 npm install
-npm start             # Dev server at http://localhost:4200 (proxies /api to backend)
+npm start             # Dev server at http://localhost:4200
+                      # (proxies /api to backend)
 ```
 
 The dev proxy (`proxy.conf.mjs`) sends `/api` requests to `BACKEND_URL`. The default value

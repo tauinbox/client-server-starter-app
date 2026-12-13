@@ -41,14 +41,19 @@ A path on this page that does not start with a workspace folder is relative to `
 src/styles/
 ├── abstracts/        # Variables, functions, mixins
 ├── base/             # Reset, typography
-├── theme/            # One Material theme for light and dark, the CSS variables, density
-├── layout/           # The sidenav shell; .spacer, the flex filler of toolbars and card headers
-└── material/         # Overrides of Material components and their app- variants:
-                      # card overrides; the select overlay in _select.scss.
+├── theme/            # One Material theme for light and dark, the CSS
+│                     # variables, density
+├── layout/           # The sidenav shell; .spacer, the flex filler of toolbars
+│                     # and card headers
+└── material/         # Overrides of Material components and their app-
+                      # variants: card overrides; the select overlay in
+                      # _select.scss.
                       # _dialogs.scss holds the global dialog overrides.
-                      # _buttons.scss holds .app-btn-danger, the destructive utility, with
-                      # the colour of the progress indicator of a filled danger button.
-                      # _chips.scss holds .app-chip-danger, the destructive utility.
+                      # _buttons.scss holds .app-btn-danger, the destructive
+                      # utility, with the colour of the progress indicator of a
+                      # filled danger button.
+                      # _chips.scss holds .app-chip-danger, the destructive
+                      # utility.
 ```
 
 A style of one component stays in its component SCSS, and a mixin with one user goes into that

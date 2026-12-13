@@ -111,7 +111,9 @@ groups:
       # block "you do not own this row", so a sudden rise often means the UI
       # is showing rows that must not be visible.
       - alert: RbacInstanceDenialSpike
-        expr: sum(rate(rbac_permission_denied_total{level="instance"}[5m])) * 60 > 5
+        expr: >-
+          sum(rate(rbac_permission_denied_total{level="instance"}[5m]))
+          * 60 > 5
         for: 5m
         labels:
           severity: warning
@@ -127,7 +129,8 @@ groups:
         labels:
           severity: info
         annotations:
-          summary: "RBAC denials above 2/min for 30 min (likely a UI bug, not abuse)"
+          summary: >-
+            RBAC denials above 2/min for 30 min (likely a UI bug, not abuse)
 ```
 
 For a deployment with low traffic, replace `rate(...)` with

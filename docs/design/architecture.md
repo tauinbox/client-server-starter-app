@@ -1245,72 +1245,128 @@ AppComponent
 │   ├── ThemeToggleComponent
 │   │    └── ThemeService (signal: 'light' | 'dark')
 │   └── LanguageSwitcherComponent
-│        └── LanguageService (signal: 'en' | 'ru', localStorage, Transloco active lang;
-│                 setLanguage loads the new language and every scope loaded so far before the switch)
+│        └── LanguageService (signal: 'en' | 'ru', localStorage,
+│                 Transloco active lang; setLanguage loads the new language
+│                 and every scope loaded so far before the switch)
 │
 ├── SidenavComponent  (shown only when authenticated)
-│   └── SidenavStateService (signals: isWide, isMobile, sidenavOpened, width, navLinks, defaultRoute)
-│       │  navLinks: the visible part of a tree of at most three levels (NavRoot > NavBranch > NavLeaf in
-│       │         core/services/nav-tree.ts; a fourth level does not compile), filtered by visibleNavItems.
-│       │         Each node is a route; a tab of a page is a child route shown in a mat-tab-nav-bar.
-│       │         The admin pages come from ADMIN_SECTIONS. SidenavComponent opens them in a CDK overlay
-│       │         panel (inline popover) in the narrow rail, and as a tree in the wide rail and the drawer.
-│       │         e2e/nav-tree-routes.spec.ts opens each URL of the tree in a fresh load.
-│       │  defaultRoute: first accessible nav link route, or /profile fallback — consumed by app.routes.ts root redirectTo
-│       │  width: returns var(--nav-width-narrow|wide) — the tokens published by styles/layout/_sidenav.scss from
-│       │         $nav-width-* in _variables.scss, so the drawer, the content offset and the rail share one definition
-│       └── LayoutService (signals: isHandset, isTablet, isWeb — central CDK BreakpointObserver source)
+│   └── SidenavStateService (signals: isWide, isMobile, sidenavOpened,
+│       │                    width, navLinks, defaultRoute)
+│       │  navLinks: the visible part of a tree of at most three levels
+│       │         (NavRoot > NavBranch > NavLeaf in core/services/nav-tree.ts;
+│       │         a fourth level does not compile), filtered by
+│       │         visibleNavItems.
+│       │         Each node is a route; a tab of a page is a child route
+│       │         shown in a mat-tab-nav-bar.
+│       │         The admin pages come from ADMIN_SECTIONS. SidenavComponent
+│       │         opens them in a CDK overlay panel (inline popover) in the
+│       │         narrow rail, and as a tree in the wide rail and the drawer.
+│       │         e2e/nav-tree-routes.spec.ts opens each URL of the tree in a
+│       │         fresh load.
+│       │  defaultRoute: first accessible nav link route, or /profile
+│       │         fallback — consumed by app.routes.ts root redirectTo
+│       │  width: returns var(--nav-width-narrow|wide) — the tokens published
+│       │         by styles/layout/_sidenav.scss from $nav-width-* in
+│       │         _variables.scss, so the drawer, the content offset and the
+│       │         rail share one definition
+│       └── LayoutService (signals: isHandset, isTablet, isWeb — central CDK
+│                          BreakpointObserver source)
 │
 └── <router-outlet>
     │
     ├── /login            → LoginComponent           [guestGuard]
     │                        ├── PasswordToggleComponent
-    │                        └── MfaChallengeComponent (shown when the password buys a challenge)
+    │                        └── MfaChallengeComponent
+    │                            (shown when the password buys a challenge)
     ├── /register         → RegisterComponent        [guestGuard]
     │                        └── PasswordToggleComponent
     ├── /forgot-password  → ForgotPasswordComponent  [guestGuard]
     ├── /reset-password   → ResetPasswordComponent   [guestGuard]
     │                        └── PasswordToggleComponent
     ├── /verify-email     → MailedTokenComponent     (data.action: verifyEmail)
-    ├── /confirm-email-change → MailedTokenComponent (data.action: confirmEmailChange)
+    ├── /confirm-email-change → MailedTokenComponent
+    │                        (data.action: confirmEmailChange)
     ├── /profile          → ProfileComponent         [authGuard]
     │                        └── PasswordToggleComponent
-    ├── /users            → UserListComponent         [permissionGuard('search', 'User')]
-    │                        (/users, /users/:id and /users/:id/edit come from `userRoutes` in
-    │                        `features/users/users.routes.ts`; /admin/users uses the same array)
+    ├── /users            → UserListComponent
+    │                        [permissionGuard('search', 'User')]
+    │                        (/users, /users/:id and /users/:id/edit come
+    │                        from `userRoutes` in
+    │                        `features/users/users.routes.ts`; /admin/users
+    │                        uses the same array)
     │                        ├── UserTableComponent    (shown on tablet/desktop)
-    │                        └── UserCardListComponent (shown on handset via LayoutService.isHandset())
-    ├── /users/:id        → UserDetailComponent       [permissionGuard('read', 'User')]
-    ├── /users/:id/edit   → UserEditComponent          [permissionGuard('update', 'User')]
+    │                        └── UserCardListComponent (shown on handset
+    │                            via LayoutService.isHandset())
+    ├── /users/:id        → UserDetailComponent
+    │                        [permissionGuard('read', 'User')]
+    ├── /users/:id/edit   → UserEditComponent
+    │                        [permissionGuard('update', 'User')]
     │                        ├── PasswordToggleComponent
-    │                        └── mat-select (roles, shown if assign:Role permission; a role
-    │                            that hasPermissions('assign', Role, role) refuses, or a super role, is a
-    │                            disabled option; a mat-hint says why when the catalog holds a super role)
-    ├── /admin            → AdminPanelComponent        [adminPanelGuard: mustEnrolMfa() → /profile, else canAccessAdminPanel — any of ADMIN_PANEL_CHECKS: search/User OR read/Role OR read/Permission OR search/FeatureFlag OR search/Billing OR search/AuditLog]
-    │                        No tabs: the sections are the pages of the sidenav tree. ADMIN_SECTIONS (features/auth/casl/
-    │                        admin-panel-checks.ts) lists each section with its segment, label key, check and flag;
-    │                        ADMIN_PANEL_CHECKS, the default redirect of /admin and the sidenav entries are built from it.
-    │                        AdminPanelComponent has an `effect()` calling the shared `canAccessAdminPanel(authStore)` helper
-    │                        (in `features/admin/utils/`); when it flips false WHILE the user is still authenticated (SSE-driven
-    │                        RBAC update) the user is auto-redirected to /forbidden. The isAuthenticated() gate prevents the
-    │                        same effect from firing during logout. The admin entry in SidenavStateService.navLinks uses the
-    │                        same helper for its visible Signal.
-    │   ├── /admin/users  → UserListComponent          [permissionGuard('search', 'User')]
-    │   ├── /admin/users/:id              → UserDetailComponent       [permissionGuard('read', 'User')]
-    │   ├── /admin/users/:id/edit         → UserEditComponent          [permissionGuard('update', 'User')]
-    │   ├── /admin/users/:id/permissions  → UserPermissionsComponent   [permissionGuard('read', 'User')]
-    │   │                                     └── mat-accordion (resource-grouped, deny indicator + allow/deny/conditional summary chips, expandable CASL condition JSON)
-    │   ├── /admin/roles  → RoleListComponent          [permissionGuard('read', 'Role')]
-    │   │                      ├── RoleFormDialogComponent      (create / edit role; saves through RolesStore and stays open with an inline error when the save fails)
-    │   │                      └── RolePermissionsDialogComponent (assign permissions + CASL conditions; one mat-expansion-panel per checked permission, its header shows the deny and condition chips)
-    │   └── /admin/resources → ResourceListComponent  [permissionGuard('read', 'Permission')]
-    │                          ├── ResourceFormDialogComponent  (edit displayName / description + offered-actions picker over resource.actionNames)
-    │                          └── restore button (inline) — shown only when `isOrphaned && isRegistered`; calls POST /rbac/resources/:id/restore
+    │                        └── mat-select (roles, shown if assign:Role
+    │                            permission; a role that
+    │                            hasPermissions('assign', Role, role) refuses,
+    │                            or a super role, is a disabled option; a
+    │                            mat-hint says why when the catalog holds a
+    │                            super role)
+    ├── /admin            → AdminPanelComponent
+    │                        [adminPanelGuard: mustEnrolMfa() → /profile,
+    │                        else canAccessAdminPanel — any of
+    │                        ADMIN_PANEL_CHECKS: search/User OR read/Role OR
+    │                        read/Permission OR search/FeatureFlag OR
+    │                        search/Billing OR search/AuditLog]
+    │                        No tabs: the sections are the pages of the
+    │                        sidenav tree. ADMIN_SECTIONS
+    │                        (features/auth/casl/admin-panel-checks.ts) lists
+    │                        each section with its segment, label key, check
+    │                        and flag; ADMIN_PANEL_CHECKS, the default
+    │                        redirect of /admin and the sidenav entries are
+    │                        built from it.
+    │                        AdminPanelComponent has an `effect()` calling the
+    │                        shared `canAccessAdminPanel(authStore)` helper
+    │                        (in `features/admin/utils/`); when it flips false
+    │                        WHILE the user is still authenticated (SSE-driven
+    │                        RBAC update) the user is auto-redirected to
+    │                        /forbidden. The isAuthenticated() gate prevents
+    │                        the same effect from firing during logout. The
+    │                        admin entry in SidenavStateService.navLinks uses
+    │                        the same helper for its visible Signal.
+    │   ├── /admin/users  → UserListComponent
+    │   │                    [permissionGuard('search', 'User')]
+    │   ├── /admin/users/:id → UserDetailComponent
+    │   │                    [permissionGuard('read', 'User')]
+    │   ├── /admin/users/:id/edit → UserEditComponent
+    │   │                    [permissionGuard('update', 'User')]
+    │   ├── /admin/users/:id/permissions → UserPermissionsComponent
+    │   │                    [permissionGuard('read', 'User')]
+    │   │                    └── mat-accordion (resource-grouped, deny
+    │   │                        indicator + allow/deny/conditional summary
+    │   │                        chips, expandable CASL condition JSON)
+    │   ├── /admin/roles  → RoleListComponent
+    │   │                    [permissionGuard('read', 'Role')]
+    │   │                    ├── RoleFormDialogComponent (create / edit role;
+    │   │                    │   saves through RolesStore and stays open with
+    │   │                    │   an inline error when the save fails)
+    │   │                    └── RolePermissionsDialogComponent (assign
+    │   │                        permissions + CASL conditions; one
+    │   │                        mat-expansion-panel per checked permission,
+    │   │                        its header shows the deny and condition
+    │   │                        chips)
+    │   └── /admin/resources → ResourceListComponent
+    │                        [permissionGuard('read', 'Permission')]
+    │                        ├── ResourceFormDialogComponent (edit
+    │                        │   displayName / description + offered-actions
+    │                        │   picker over resource.actionNames)
+    │                        └── restore button (inline) — shown only when
+    │                            `isOrphaned && isRegistered`; calls
+    │                            POST /rbac/resources/:id/restore
     ├── /oauth/callback   → OAuthCallbackComponent
-    │                        └── MfaChallengeComponent (shown when the provider buys a challenge)
-    ├── /legal/:jurisdiction/:kind → LegalDocumentComponent   [legalDocumentGuard (canMatch)]
-    │                        (public; a JSON asset per jurisdiction, kind and locale; a draft
-    │                         version is matched only outside a production build)
+    │                        └── MfaChallengeComponent
+    │                            (shown when the provider buys a challenge)
+    ├── /legal/:jurisdiction/:kind → LegalDocumentComponent
+    │                        [legalDocumentGuard (canMatch)]
+    │                        (public; a JSON asset per jurisdiction, kind and
+    │                        locale; a draft version is matched only outside a
+    │                        production build)
     ├── /forbidden        → ForbiddenComponent
     └── /**               → PageNotFoundComponent
 ```
@@ -1597,9 +1653,10 @@ AuthStore (signalStore, providedIn: 'root') — pure state
 ├── Methods: getAccessToken (in-memory only),
 │   isAccessTokenExpired, getTokenExpiryTime,
 │   saveAuthResponse, updateCurrentUser, clearSession,
-│   setRules(rules), setMfaMandatory(flag), hasPermissions(check: PermissionCheck
-│   | PermissionCheck[]), mustEnrolMfa() (mfaMandatory AND the profile carries
-│   no factor - guards send such a session to /profile)
+│   setRules(rules), setMfaMandatory(flag),
+│   hasPermissions(check: PermissionCheck | PermissionCheck[]),
+│   mustEnrolMfa() (mfaMandatory AND the profile carries no factor -
+│   guards send such a session to /profile)
 │   (ability built from CASL packed rules via unpackRules();
 │    an empty check array denies - [].every() would grant)
 │
@@ -1753,11 +1810,11 @@ FeatureFlagsStore (signalStore, providedIn: 'root')
     ├── Anonymous path: non-blocking load() so a public landing page
     │   can render `*nxsHasFeature` placeholders for public:true flags
     └── Neither the logout teardown (clear()) nor a failed rehydration
-        (authService.clearSession() in the catch, which never reaches load()) leaves
-        the store populated, and both land on /login, whose OAuth buttons
-        are flag-gated — so LoginComponent.ngOnInit calls load() itself,
-        the same "the consumer ensures its own data" contract the billing
-        and feature-flag guards follow
+        (authService.clearSession() in the catch, which never reaches
+        load()) leaves the store populated, and both land on /login,
+        whose OAuth buttons are flag-gated — so LoginComponent.ngOnInit
+        calls load() itself, the same "the consumer ensures its own data"
+        contract the billing and feature-flag guards follow
 
 FeatureFlagsModule client surface (features/feature-flags/)
 │
@@ -1796,7 +1853,8 @@ FeatureFlagsModule client surface (features/feature-flags/)
 
 SSE reactivity wiring (AuthService constructor)
 │
-├── notificationsService.sessionInvalidated$ → tokenService.forceLogout(currentReturnUrl(...)),
+├── notificationsService.sessionInvalidated$
+│   → tokenService.forceLogout(currentReturnUrl(...)),
 │   so /login gets the current page as returnUrl
 ├── notificationsService.permissionsUpdated$ → random wait 0-5 s (switchMap,
 │   a newer event replaces a waiting one; skipped if the session ended)
@@ -2113,7 +2171,7 @@ the emailed link is opened.
 │  Components use M3 system tokens + app tokens:           │
 │  color: var(--mat-sys-on-surface)                        │
 │  background: var(--mat-sys-background)                   │
-│  status: var(--app-success / --app-info / --app-warning)                        │
+│  status: var(--app-success / --app-info / --app-warning) │
 └─────────────────────────────────────────────────────────┘
 ```
 
@@ -2128,18 +2186,22 @@ the emailed link is opened.
 src/styles/
 ├── (../styles.scss)       (entry point, imports all)
 ├── abstracts/
-│   ├── _variables.scss    (spacing scale + semantic tokens, M3 type scale aliases, $width-* breakpoints)
+│   ├── _variables.scss    (spacing scale + semantic tokens, M3 type scale
+│   │                       aliases, $width-* breakpoints)
 │   ├── _functions.scss    (rem() conversion)
 │   └── _mixins.scss       (reusable patterns)
 ├── base/
 │   ├── _reset.scss        (CSS reset, focus ring, skip link)
-│   └── _typography.scss   (font imports, Material Icons, M3 type scale on headings)
+│   └── _typography.scss   (font imports, Material Icons, M3 type scale on
+│                           headings)
 ├── theme/
-│   ├── _theme.scss        (one M3 theme, light and dark through light-dark() + app tokens)
+│   ├── _theme.scss        (one M3 theme, light and dark through light-dark()
+│   │                       + app tokens)
 │   └── _density.scss      (runtime density levels)
 ├── layout/
 │   ├── _sidenav.scss      (sidenav width tokens and the app shell)
-│   └── _spacer.scss       (.spacer, the flex filler of toolbars and card headers)
+│   └── _spacer.scss       (.spacer, the flex filler of toolbars and card
+│                           headers)
 └── material/
     ├── _buttons.scss      (.app-btn-danger)
     ├── _cards.scss        (Material card overrides)
@@ -2327,117 +2389,146 @@ namespace is never read.
 
 ```
 Root-level Configuration
-├── .prettierrc                   # Shared Prettier config (single quotes, no trailing commas)
-├── .editorconfig                 # Shared EditorConfig (indentation, line endings, charset)
-├── eslint.base.config.mjs        # Shared ESLint rules:
-│                                 #   - @typescript-eslint/explicit-function-return-type: off
-│                                 #   - @typescript-eslint/explicit-module-boundary-types: off
-│                                 #   - @typescript-eslint/no-explicit-any: warn
-│                                 #   - @typescript-eslint/no-unused-vars: warn (ignore _* and rest)
-│                                 #   - prefer-destructuring (declarations only), object-shorthand: error
-│                                 #   - @stylistic/padding-line-between-statements and
-│                                 #     @stylistic/lines-between-class-members: error. Prettier keeps
-│                                 #     blank lines but never adds one. Each config that spreads the
-│                                 #     base rules registers @stylistic. The server turns both off for
-│                                 #     src/migrations/, which Prettier also skips.
-├── eslint.base.config.d.mts      # Types of the base rules, for the server and mock-server
-│                                 # eslint.config.ts and server/eslint.shared.config.ts
-└── shared/                       # Shared types and constants for all 3 workspaces
-    ├── tsconfig.json             # Solution config for the editor (no build step): references
-    │                             # the two configs below, so each file gets its project
-    ├── tsconfig.browser.json     # Every src/ file except the Node-only ones, types: [] - a
-    │                             # Node import or a Node global is a compile error
-    ├── tsconfig.node.json        # The Node-only files (utils/cursor, feature-flag-evaluator,
-    │                             # request-scenarios, time), @types/node from server/node_modules
+├── .prettierrc
+│     # Shared Prettier config (single quotes, no trailing commas)
+├── .editorconfig
+│     # Shared EditorConfig (indentation, line endings, charset)
+├── eslint.base.config.mjs
+│     # Shared ESLint rules:
+│     #   - @typescript-eslint/explicit-function-return-type: off
+│     #   - @typescript-eslint/explicit-module-boundary-types: off
+│     #   - @typescript-eslint/no-explicit-any: warn
+│     #   - @typescript-eslint/no-unused-vars: warn (ignore _* and rest)
+│     #   - prefer-destructuring (declarations only), object-shorthand: error
+│     #   - @stylistic/padding-line-between-statements and
+│     #     @stylistic/lines-between-class-members: error. Prettier keeps
+│     #     blank lines but never adds one. Each config that spreads the
+│     #     base rules registers @stylistic. The server turns both off for
+│     #     src/migrations/, which Prettier also skips.
+├── eslint.base.config.d.mts
+│     # Types of the base rules, for the server and mock-server
+│     # eslint.config.ts and server/eslint.shared.config.ts
+└── shared/
+    │ # Shared types and constants for all 3 workspaces
+    ├── tsconfig.json
+    │     # Solution config for the editor (no build step): references
+    │     # the two configs below, so each file gets its project
+    ├── tsconfig.browser.json
+    │     # Every src/ file except the Node-only ones, types: [] - a
+    │     # Node import or a Node global is a compile error
+    ├── tsconfig.node.json
+    │     # The Node-only files (utils/cursor, feature-flag-evaluator,
+    │     # request-scenarios, time), @types/node from server/node_modules
     └── src/
-        ├── types/                # UserResponse (public), AdminUserResponse (privileged superset),
-        │                         # OAuthAccountResponse, TokensResponse, AuthResponse,
-        │                         # CursorPaginationMeta, CursorPaginatedResponse<T>, SortOrder
-        │                         # RoleResponse (public), RoleAdminResponse (privileged superset),
-        │                         # PermissionResponse, RolePermissionResponse,
-        │                         # RoleWithPermissionsResponse, PermissionCondition,
-        │                         # ResolvedPermission, UserPermissionsResponse
-        │                         # WireType<T>, StructuralDiff<A, B>, _AssertNever<T> — compile-time contract utilities
-        ├── constants/            # MIN_PASSWORD_LENGTH,
-        │                         # MAX_PASSWORD_LENGTH (every password field),
-        │                         # MAX_EMAIL_LENGTH, MAX_NAME_LENGTH (255, every email and name field),
-        │                         # MAX_FAILED_ATTEMPTS,
-        │                         # LOCKOUT_DURATION_MS, MAX_CONCURRENT_SESSIONS,
-        │                         # pagination defaults, user sort columns, SYSTEM_ROLES, SystemRole
-        │                         # ENTITLED/OPEN/CHANGEABLE_SUBSCRIPTION_STATUSES + isOpenStatus —
-        │                         # the one definition of each status set, read by server and mock
-        │                         # FEATURE_FLAG_RULE_TYPES / _RULE_EFFECTS / _ATTRIBUTE_FIELDS /
-        │                         # _ATTRIBUTE_OPS / _PREVIEW_REASONS — as const arrays whose unions
-        │                         # are derived with (typeof X)[number], so each feature-flag
-        │                         # vocabulary has exactly one definition
-        │                         # (PERMISSIONS + Permission removed — typed tuples in app-ability.ts)
-        ├── test-fixtures/        # email-address-corpus.ts — the twenty addresses, with the verdict,
-        │                         # that the server `@IsEmail()` spec and the mock format-parity spec
-        │                         # both run. Test data only, imported by no production module
-        └── (barrels)             # types/index.ts and constants/index.ts only — there is no
-                                  # shared/src/index.ts. Both are on the ALLOWED_BARRELS list in
-                                  # scripts/check-imports.mjs: they are the cross-workspace public
-                                  # API, and nothing inside shared/ imports them, so neither can
-                                  # close a dependency cycle. Import through them, never by deep
-                                  # path — a symbol missing from a barrel is a barrel to fix, not
-                                  # a deep import to write. utils/ and enums/ have no barrel and
-                                  # are still imported by full path.
+        ├── types/
+        │     # UserResponse (public), AdminUserResponse (privileged superset),
+        │     # OAuthAccountResponse, TokensResponse, AuthResponse,
+        │     # CursorPaginationMeta, CursorPaginatedResponse<T>, SortOrder
+        │     # RoleResponse (public), RoleAdminResponse (privileged superset),
+        │     # PermissionResponse, RolePermissionResponse,
+        │     # RoleWithPermissionsResponse, PermissionCondition,
+        │     # ResolvedPermission, UserPermissionsResponse
+        │     # WireType<T>, StructuralDiff<A, B>, _AssertNever<T> —
+        │     # compile-time contract utilities
+        ├── constants/
+        │     # MIN_PASSWORD_LENGTH,
+        │     # MAX_PASSWORD_LENGTH (every password field),
+        │     # MAX_EMAIL_LENGTH, MAX_NAME_LENGTH (255, every email and name
+        │     # field), MAX_FAILED_ATTEMPTS,
+        │     # LOCKOUT_DURATION_MS, MAX_CONCURRENT_SESSIONS,
+        │     # pagination defaults, user sort columns, SYSTEM_ROLES, SystemRole
+        │     # ENTITLED/OPEN/CHANGEABLE_SUBSCRIPTION_STATUSES + isOpenStatus —
+        │     # the one definition of each status set, read by server and mock
+        │     # FEATURE_FLAG_RULE_TYPES / _RULE_EFFECTS / _ATTRIBUTE_FIELDS /
+        │     # _ATTRIBUTE_OPS / _PREVIEW_REASONS — as const arrays whose unions
+        │     # are derived with (typeof X)[number], so each feature-flag
+        │     # vocabulary has exactly one definition
+        │     # (PERMISSIONS + Permission removed — typed tuples in
+        │     # app-ability.ts)
+        ├── test-fixtures/
+        │     # email-address-corpus.ts — the twenty addresses, with the
+        │     # verdict, that the server `@IsEmail()` spec and the mock
+        │     # format-parity spec both run. Test data only, imported by no
+        │     # production module
+        └── (barrels)
+              # types/index.ts and constants/index.ts only — there is no
+              # shared/src/index.ts. Both are on the ALLOWED_BARRELS list in
+              # scripts/check-imports.mjs: they are the cross-workspace public
+              # API, and nothing inside shared/ imports them, so neither can
+              # close a dependency cycle. Import through them, never by deep
+              # path — a symbol missing from a barrel is a barrel to fix, not
+              # a deep import to write. utils/ and enums/ have no barrel and
+              # are still imported by full path.
 
 Workspace-level Extends
-├── client/eslint.config.mjs      # Imports base + adds angular-eslint, unused-imports, import cycles.
-│                                 # The cycle rule (eslint-plugin-import-x) needs
-│                                 # settings['import-x/parsers'] to map .ts to
-│                                 # @typescript-eslint/parser — without it the plugin cannot parse an
-│                                 # imported .ts file under flat config, builds an empty graph and
-│                                 # passes on everything, with no error.
-│   └── tsconfig.json             # Includes "@app/shared/*": ["../shared/src/*"]
-├── server/eslint.config.ts       # Imports base + adds @typescript-eslint/recommendedTypeChecked
-│                                 # and import cycles, with the same import-x/parsers setting.
-│                                 # Ignores **/*.entity.ts for the rule — TypeORM bidirectional
-│                                 # relations need the class as a value inside a lazy arrow, so
-│                                 # import type is unavailable and the cycle is inherent.
-│   └── tsconfig.json             # Includes "@app/shared/*": ["../shared/src/*"]
-│                                 # NestJS build compiles shared/ to dist/shared/
-└── mock-server/eslint.config.ts  # Imports base + adds @typescript-eslint/recommended and
-    │                             # import cycles (same settings; no entities here to exempt)
-    ├── tsconfig.json             # Includes "@app/shared/*": ["../shared/src/*"]
-    └── package.json              # Scripts use -r tsconfig-paths/register
+├── client/eslint.config.mjs
+│     # Imports base + adds angular-eslint, unused-imports, import cycles.
+│     # The cycle rule (eslint-plugin-import-x) needs
+│     # settings['import-x/parsers'] to map .ts to
+│     # @typescript-eslint/parser — without it the plugin cannot parse an
+│     # imported .ts file under flat config, builds an empty graph and
+│     # passes on everything, with no error.
+│   └── tsconfig.json
+│         # Includes "@app/shared/*": ["../shared/src/*"]
+├── server/eslint.config.ts
+│     # Imports base + adds @typescript-eslint/recommendedTypeChecked
+│     # and import cycles, with the same import-x/parsers setting.
+│     # Ignores **/*.entity.ts for the rule — TypeORM bidirectional
+│     # relations need the class as a value inside a lazy arrow, so
+│     # import type is unavailable and the cycle is inherent.
+│   └── tsconfig.json
+│         # Includes "@app/shared/*": ["../shared/src/*"]
+│         # NestJS build compiles shared/ to dist/shared/
+└── mock-server/eslint.config.ts
+    │ # Imports base + adds @typescript-eslint/recommended and
+    │ # import cycles (same settings; no entities here to exempt)
+    ├── tsconfig.json
+    │     # Includes "@app/shared/*": ["../shared/src/*"]
+    └── package.json
+          # Scripts use -r tsconfig-paths/register
 
 None of the three reaches shared/src — ESLint only lints below its own config
 directory — so scripts/check-imports.mjs remains the only cycle check that sees
 the shared package, and the only one CI depends on for enforcement.
 
 Husky + lint-staged
-├── client/.husky/pre-commit      # Runs on all staged files:
-│                                 #   - ESLint (client src + e2e + templates, server src + test
-│                                 #     + scripts, root scripts, mock-server, shared); runs from the
-│                                 #     root, so a config block with a relative pattern has basePath
-│                                 #   - Stylelint (client SCSS)
-│                                 #   - Prettier (all), after the linters, so a fix of a linter
-│                                 #     is formatted
-│                                 #   - scripts/check-lint-staged.mjs (CI) keeps these globs equal to
-│                                 #     the lint and format gates, the ESLint rules equal, and
-│                                 #     Prettier last in each entry
-│                                 # ESLint never runs Prettier (no eslint-plugin-prettier);
-│                                 # eslint-config-prettier turns off the conflicting rules.
-└── client/.husky/commit-msg      # Enforces Conventional Commits via commitlint
+├── client/.husky/pre-commit
+│     # Runs on all staged files:
+│     #   - ESLint (client src + e2e + templates, server src + test
+│     #     + scripts, root scripts, mock-server, shared); runs from the
+│     #     root, so a config block with a relative pattern has basePath
+│     #   - Stylelint (client SCSS)
+│     #   - Prettier (all), after the linters, so a fix of a linter
+│     #     is formatted
+│     #   - scripts/check-lint-staged.mjs (CI) keeps these globs equal to
+│     #     the lint and format gates, the ESLint rules equal, and
+│     #     Prettier last in each entry
+│     # ESLint never runs Prettier (no eslint-plugin-prettier);
+│     # eslint-config-prettier turns off the conflicting rules.
+└── client/.husky/commit-msg
+      # Enforces Conventional Commits via commitlint
 
 Versioning
-├── client/scripts/version.mjs    # Reads client/package.json + git short hash
-│                                 # Writes client/src/environments/version.ts (gitignored)
-│                                 # Runs via prestart, prebuild, pretest, postinstall
-├── client/commitlint.config.mjs  # Extends @commitlint/config-conventional
-│                                 #   + no-bare-at-mention: rejects a bare @name
-│                                 #     in the subject/body (backtick identifiers)
-├── client/scripts/at-mentions.mjs        # Single owner of the mention pattern:
-│                                         #   findMentions / escapeMentions
-├── client/scripts/changelog-escape-mentions.mjs  # postchangelog hook - escapes
-│                                                 # mentions before the release commit
-└── client/.versionrc.json        # commit-and-tag-version config:
-                                  #   Bumps client + server + mock-server package.json
-                                  #   Writes CHANGELOG.md at repo root
-                                  #   postchangelog: changelog-escape-mentions.mjs
-                                  #   Run via: cd client && npm run release
+├── client/scripts/version.mjs
+│     # Reads client/package.json + git short hash
+│     # Writes client/src/environments/version.ts (gitignored)
+│     # Runs via prestart, prebuild, pretest, postinstall
+├── client/commitlint.config.mjs
+│     # Extends @commitlint/config-conventional
+│     #   + no-bare-at-mention: rejects a bare @name
+│     #     in the subject/body (backtick identifiers)
+├── client/scripts/at-mentions.mjs
+│     # Single owner of the mention pattern:
+│     #   findMentions / escapeMentions
+├── client/scripts/changelog-escape-mentions.mjs
+│     # postchangelog hook - escapes
+│     # mentions before the release commit
+└── client/.versionrc.json
+      # commit-and-tag-version config:
+      #   Bumps client + server + mock-server package.json
+      #   Writes CHANGELOG.md at repo root
+      #   postchangelog: changelog-escape-mentions.mjs
+      #   Run via: cd client && npm run release
 ```
 
 ### Dependency graph
@@ -2647,36 +2738,56 @@ Triggers on push to `master` and pull requests targeting `master`. Uses concurre
 push/PR to master
        │
        ├── Repo – Checks     (~1-2 min, no postgres)
-       │   npm ci → audit:ci → lint → lint:shared → lint:scripts → typecheck:shared → format:check → typecheck → check:routes → check:route-policy → check:scenarios → check:accepted-risks → check:enums → check:controllers → check:permissions → check:i18n → check:error-status → check:race → check:regex-modifiers → check:session-sql → check:status-comments → check:jsdoc-placement → check:deploy-mounts → check:duplicate-functions → check:imports → graph:check → graph:validate → check:versions → check:unused-deps
+       │   npm ci → audit:ci → lint → lint:shared → lint:scripts
+       │   → typecheck:shared → format:check → typecheck → check:routes
+       │   → check:route-policy → check:scenarios → check:accepted-risks
+       │   → check:enums → check:controllers → check:permissions → check:i18n
+       │   → check:error-status → check:race → check:regex-modifiers
+       │   → check:session-sql → check:status-comments
+       │   → check:jsdoc-placement → check:deploy-mounts
+       │   → check:duplicate-functions → check:imports → graph:check
+       │   → graph:validate → check:versions → check:unused-deps
        │
-       ├── Server – Tests & Build   (~3-4 min, needs: repo-checks, with postgres, postgres-settings, mailpit, redis, redis-full)
+       ├── Server – Tests & Build   (~3-4 min, needs: repo-checks, with
+       │   postgres, postgres-settings, mailpit, redis, redis-full)
        │   npm ci → test:cov → build → migrations:run → test:e2e (no Redis)
-       │   → test:e2e of the runWithRedis suites except region-topology + email-delivery (REDIS_URL set, REDIS_FULL_URL for the 8 MB noeviction Redis, no skip allowed;
-       │     two-node.e2e-spec.ts starts two dist/main.js processes in production mode on one Postgres and one Redis)
+       │   → test:e2e of the runWithRedis suites except region-topology
+       │     + email-delivery (REDIS_URL set, REDIS_FULL_URL for the 8 MB
+       │     noeviction Redis, no skip allowed; two-node.e2e-spec.ts starts
+       │     two dist/main.js processes in production mode on one Postgres
+       │     and one Redis)
        │   Uploads: server-coverage artifact (7 days)
        │
-       ├── Server – Region topology   (~6 min, needs: repo-checks, the same containers through .github/actions/start-server-e2e-services)
-       │   npm ci → build → migrations:run → test:e2e of region-topology (REDIS_URL set, E2E_SETTINGS_PORT for the settings primary, no skip allowed)
+       ├── Server – Region topology   (~6 min, needs: repo-checks, the same
+       │   containers through .github/actions/start-server-e2e-services)
+       │   npm ci → build → migrations:run → test:e2e of region-topology
+       │   (REDIS_URL set, E2E_SETTINGS_PORT for the settings primary, no skip
+       │   allowed)
        │
        ├── Pool – two nodes   (needs: repo-checks, Docker on the runner)
-       │   npm ci → build the server image → start a pool of two nodes behind the balancer
-       │   → e2e through the balancer → client address from the proxy network only
-       │   → roll both nodes under load → Postgres failover under load → Redis failover under load → stop the pool
+       │   npm ci → build the server image → start a pool of two nodes behind
+       │   the balancer → e2e through the balancer → client address from the
+       │   proxy network only → roll both nodes under load → Postgres failover
+       │   under load → Redis failover under load → stop the pool
        │
        ├── Mock Server         (~1 min)
        │   npm ci → audit:ci → lint → format:check → typecheck → test
        │
        ├── Client              (~3-4 min)
-       │   npm ci → audit:ci → lint → format:check → typecheck → test:cov → build
+       │   npm ci → audit:ci → lint → format:check → typecheck → test:cov
+       │   → build
        │   Uploads: client-coverage artifact (7 days)
        │
        ├── Client E2E          (~4-5 min, needs: mock-server)
-       │   npm ci (client + mock-server) → typecheck:e2e → install Playwright Chromium
-       │   → test:e2e (pretest:e2e = npm run build; serve -s dist/client/browser)
+       │   npm ci (client + mock-server) → typecheck:e2e
+       │   → install Playwright Chromium
+       │   → test:e2e (pretest:e2e = npm run build;
+       │     serve -s dist/client/browser)
        │   Uploads: playwright-report (always), test-results (on failure)
        │
        └── Docker Images       (~4 min)
-           build server/Dockerfile → build client/Dockerfile (push: false, reads the Deploy GHA cache)
+           build server/Dockerfile → build client/Dockerfile (push: false,
+           reads the Deploy GHA cache)
 ```
 
 **Docker image gate (`Docker Images` job):** the other jobs build from the full checkout. The Dockerfiles copy only `server/`, `shared/` and `client/`, so a build input outside them is present in CI and absent in the image. The job builds both images the same way as the Deploy workflow and does not push them. Example (PR #958): `server/eslint.shared.config.ts` imported the root `eslint.base.config.mjs`, `nest build` compiled that file, and the first build that failed was the Deploy run after the merge.
@@ -2761,9 +2872,9 @@ Manual dispatch OR push to master
               then check docker-compose.yml and deploy/caddy out at the SHA
               whose images this run built; when deploy/caddy changed, reload
               the host Caddy (container `caddy`)
-           1a. Load the env files of the pool (scripts/cell.sh env) when the host
-               has cells/<region>, then refuse a host whose DATA_REGION is not
-               the region of the pool
+           1a. Load the env files of the pool (scripts/cell.sh env) when the
+               host has cells/<region>, then refuse a host whose DATA_REGION
+               is not the region of the pool
            2. Read .deployed-sha (previous successful SHA)
            3. Sync managed secrets → the two env files of the pool
               (scripts/sync-prod-env.sh)
@@ -2796,10 +2907,11 @@ Manual dispatch OR push to master
               check out its compose file, pool.sh up + health. A rebuild of
               the SHA that the pool runs pulls :pre-rebuild instead
        │
-       └── Orphan removed resources (orphan-resources job, every pool deployed; home pool)
-           The runner reads RESOURCE_NAMES of the deployed commit, then the host runs
-           scripts/cell.sh orphan-resources <home> <names> (psql in the db container):
-           is_orphaned on each resource outside that list.
+       └── Orphan removed resources (orphan-resources job, every pool
+           deployed; home pool)
+           The runner reads RESOURCE_NAMES of the deployed commit, then the
+           host runs scripts/cell.sh orphan-resources <home> <names> (psql in
+           the db container): is_orphaned on each resource outside that list.
            A rolled-back deploy fails a job above, so this job does not run
 ```
 
@@ -2898,7 +3010,8 @@ Three gates check the dependencies: `npm run audit:ci` in CI (high and critical,
 Manual `workflow_dispatch` workflow for safe, atomic JWT key rotation on the VPS. It needs no new deployment. It rotates the credentials in place and restarts the server container.
 
 ```
-workflow_dispatch (inputs: invalidate_sessions = boolean, default false; region = text, default the home pool)
+workflow_dispatch (inputs: invalidate_sessions = boolean, default false;
+                   region = text, default the home pool)
        │
        ├── Resolve the pool: the input `region`, else the home pool
        │   a region outside .github/deploy-pools.json fails the run
@@ -2910,13 +3023,16 @@ workflow_dispatch (inputs: invalidate_sessions = boolean, default false; region 
        └── SSH to VPS (refuses a host of another region)
            1. Backup the server env file of the pool → .env.bak
            2. Build new .env atomically:
-              grep -v strips JWT_SECRET/JWT_ALGORITHM/JWT_PRIVATE_KEY/JWT_PUBLIC_KEY/JWT_MIN_IAT
-              printf appends JWT_ALGORITHM=RS256, new key pair, optional JWT_MIN_IAT
+              grep -v strips JWT_SECRET/JWT_ALGORITHM/JWT_PRIVATE_KEY/
+                JWT_PUBLIC_KEY/JWT_MIN_IAT
+              printf appends JWT_ALGORITHM=RS256, new key pair, optional
+                JWT_MIN_IAT
               written to .env.new first, then mv (atomic, same filesystem)
            3. docker compose restart server
            4. Health check: wget /api/health/ready every 5s (60s timeout)
            5. On success: rm .env.bak, exit 0
-           6. On failure: mv .env.bak → .env, restart server, exit 1 (manual review)
+           6. On failure: mv .env.bak → .env, restart server, exit 1
+              (manual review)
 ```
 
 **Key rotation procedure:**
@@ -2951,7 +3067,8 @@ workflow_dispatch (inputs: version = short commit SHA, optional)
            docker compose pull (gets the retagged :latest)
            scripts/pool.sh up (the other services, then a roll of the nodes)
            scripts/pool.sh health
-           on success: rotate .deployed-sha → .prev-deployed-sha, write version to .deployed-sha
+           on success: rotate .deployed-sha → .prev-deployed-sha, write
+           version to .deployed-sha
 ```
 
 **Usage:**
@@ -2974,7 +3091,8 @@ schedule: Sunday 03:00 UTC (+ workflow_dispatch for manual trigger)
        │   For server and client:
        │     docker build (no-cache, load: true)
        │     → Trivy scan local image (HIGH/CRITICAL)
-       │   If a scan FAILS → scripts/auto-patch-cves.sh (see below), exit 1 (deploy blocked)
+       │   If a scan FAILS → scripts/auto-patch-cves.sh (see below), exit 1
+       │     (deploy blocked)
        │   After BOTH scans pass:
        │     → push :latest AND :sha-<HEAD-sha> to ghcr.io
        │
@@ -3108,7 +3226,8 @@ Terminal 2: cd client && npm start            (port 4200, proxy to 3000)
 
 **Option 2: Mock server (no database required)**
 ```
-Terminal 1: cd mock-server && npm run start:dev   (port 3000, in-memory data, watch mode)
+Terminal 1: cd mock-server && npm run start:dev   (port 3000, in-memory data,
+                                                   watch mode)
 Terminal 2: cd client && npm start                (port 4200, proxy to 3000)
 ```
 
@@ -3118,7 +3237,8 @@ Terminal 2: cd client && npm start                (port 4200, proxy to 3000)
 ```
 Server: cd server && npm run build           → dist/
 Client: cd client && npm run build           → dist/client/
-        (prebuild auto-runs scripts/version.mjs → generates src/environments/version.ts)
+        (prebuild auto-runs scripts/version.mjs
+         → generates src/environments/version.ts)
 ```
 
 <a id="section-11-3"></a>
@@ -3190,7 +3310,16 @@ The volume is `external`, thus Compose never recreates it and never clears it. T
 
 **Server entrypoint** (`docker-entrypoint.sh`):
 ```
-1. node run-boot-steps.js  → apply pending regional migrations, then the settings migrations on the home pool only (a pool with SETTINGS_PRIMARY_URL creates or completes its settings replica and runs the expand DDL of the settings migrations there instead), refuse a settings schema older than the build, run the contract DDL on the replica, publish the settings on the home pool if SETTINGS_REPLICATION_PASSWORD set, then create the admin user if ADMIN_EMAIL/ADMIN_PASSWORD set
+1. node run-boot-steps.js
+   → apply pending regional migrations, then the settings migrations on the
+     home pool only (a pool with SETTINGS_PRIMARY_URL creates or completes its
+     settings replica and runs the expand DDL of the settings migrations there
+     instead)
+   → refuse a settings schema older than the build
+   → run the contract DDL on the replica
+   → publish the settings on the home pool if SETTINGS_REPLICATION_PASSWORD
+     set
+   → create the admin user if ADMIN_EMAIL/ADMIN_PASSWORD set
 2. exec node main          → start NestJS server
 ```
 

@@ -33,7 +33,8 @@ and `SMTP_PORT` to capture mail in Mailpit. Refer to [Email](../docs/server/emai
 ```bash
 cd mock-server
 npm install
-npm run start:dev          # Starts in-memory Express API on port 3000 (watch mode)
+npm run start:dev          # Starts in-memory Express API on port 3000
+                           # (watch mode)
 ```
 
 ## Commands
@@ -198,7 +199,8 @@ Copy `.env.example` to `.env`, and then configure it:
 ```
 src/
 ├── common/
-│   ├── dtos/               # CursorPaginationQueryDto, CursorPaginatedResponseDto<T>,
+│   ├── dtos/               # CursorPaginationQueryDto,
+│   │                       #   CursorPaginatedResponseDto<T>,
 │   │                       #   EntityCursorQueryDto
 │   ├── utils/              # escapeLikePattern, hashToken, withTransaction,
 │   │                       #   extractAuditContext, cursor encode/decode,
@@ -209,18 +211,19 @@ src/
 │   └── validators/         # is-safe-mongo-query, permission-condition-shape,
 │                           #   property-is-defined
 └── modules/
-    ├── core/               # Dynamic root module: config, cache, database, filters,
-    │                       #   health, metrics, schedule
-    ├── auth/               # Authentication, OAuth, RBAC: roles, permissions, resource
-    │                       #   catalog, CASL ability factory, guards
+    ├── core/               # Dynamic root module: config, cache, database,
+    │                       #   filters, health, metrics, schedule
+    ├── auth/               # Authentication, OAuth, RBAC: roles, permissions,
+    │                       #   resource catalog, CASL ability factory, guards
     ├── audit/              # Audit log service, decorator, interceptor, entity
     ├── mail/               # Email delivery
     ├── notifications/      # SSE push hub and the stored notices of each user
-    ├── feature-flags/      # Flag entities, resolver, admin API, guard, middleware
-    ├── billing/            # Subscriptions, invoices, providers, rating, renewals,
-    │                       #   webhooks, credits, one-time purchases
-    ├── entitlements/       # EntitlementService and EntitlementGuard, a peer of auth
-    │                       #   and billing
+    ├── feature-flags/      # Flag entities, resolver, admin API, guard,
+    │                       #   middleware
+    ├── billing/            # Subscriptions, invoices, providers, rating,
+    │                       #   renewals, webhooks, credits, one-time purchases
+    ├── entitlements/       # EntitlementService and EntitlementGuard, a peer of
+    │                       #   auth and billing
     └── users/              # User CRUD
 ```
 

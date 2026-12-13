@@ -63,83 +63,116 @@ The command table of each workspace is in its README: [`server/README.md`, "Comm
 fullstack-starter-app/
 ├── .github/workflows/      # CI/CD pipeline (GitHub Actions)
 │   ├── ci.yml              # Lint, test, build on push/PR to master
-│   ├── deploy*.yml         # Deploy of each regional pool after a green CI on master
+│   ├── deploy*.yml         # Deploy of each regional pool after a green CI on
+│   │                       # master
 │   ├── rollback.yml        # Manual rollback to an earlier version
 │   ├── rebuild.yml         # Weekly rebuild and push of the images
 │   ├── rotate-keys.yml     # Manual JWT key rotation
 │   ├── security-watch.yml  # Daily dependency advisory scan on master
-│   ├── monitoring-watch.yml # Check of Grafana and Prometheus on the host (cron every 15 min)
+│   ├── monitoring-watch.yml # Check of Grafana and Prometheus on the host (cron
+│   │                        # every 15 min)
 │   ├── edge-patch-cleanup.yml # Quarterly check and cleanup of the CVE patches
-│   └── pages.yml           # Deploy of the documentation site, with the LikeC4 site under /architecture/
-├── CONTRIBUTING.md         # Code quality, git hooks, testing, CI/CD and versioning
+│   └── pages.yml           # Deploy of the documentation site, with the LikeC4
+│                           # site under /architecture/
+├── CONTRIBUTING.md         # Code quality, git hooks, testing, CI/CD and
+│                           # versioning
 ├── SECURITY.md             # Vulnerability reporting and the security measures
-├── docs/                   # Pages of the documentation site (VitePress, npm run docs:build in server/)
+├── docs/                   # Pages of the documentation site (VitePress, npm
+│   │                       # run docs:build in server/)
 │   ├── features/           # Authentication, administration, billing, UI
 │   ├── operations/         # Docker deployment, data-region cells, alerting
-│   ├── design/             # Architecture, project specification, billing design, ASVS coverage
+│   ├── design/             # Architecture, project specification, billing
+│   │                       # design, ASVS coverage
 │   └── api.md              # API documentation and the endpoint table
 ├── shared/                 # Shared types and constants (no build step)
 │   ├── tsconfig.json       # Minimal config for IDE support
 │   └── src/
-│       ├── types/          # UserResponse, AdminUserResponse, AuthResponse, CursorPaginatedResponse<T>,
-│       │                   # RoleResponse (public) / RoleAdminResponse (with isSystem/isSuper),
+│       ├── types/          # UserResponse, AdminUserResponse, AuthResponse,
+│       │                   # CursorPaginatedResponse<T>, RoleResponse (public)
+│       │                   # / RoleAdminResponse (with isSystem/isSuper),
 │       │                   # PermissionResponse, UserPermissionsResponse, etc.
-│       ├── constants/      # MIN/MAX_PASSWORD_LENGTH, cursor page size, SYSTEM_ROLES,
-│       │                   # MAX_CONCURRENT_SESSIONS, MAX_EMAIL_LENGTH, MAX_NAME_LENGTH,
-│       │                   # ENTITLED/OPEN/CHANGEABLE_SUBSCRIPTION_STATUSES (one definition each), etc.
-│       ├── utils/          # feature-flag-evaluator (needs node:crypto, server + mock only),
-│       │                   # feature-flag-attribute-value + feature-flag-timestamp (also imported by
-│       │                   # the client, thus free of node built-ins), mongo-query-safety,
-│       │                   # time (Temporal barrel), money (BigInt value object)
-│       └── test-fixtures/  # email-address-corpus - the address verdicts the server and the mock
-│                           # must agree on (test data, imported by no production module)
+│       ├── constants/      # MIN/MAX_PASSWORD_LENGTH, cursor page size,
+│       │                   # SYSTEM_ROLES, MAX_CONCURRENT_SESSIONS,
+│       │                   # MAX_EMAIL_LENGTH, MAX_NAME_LENGTH,
+│       │                   # ENTITLED/OPEN/CHANGEABLE_SUBSCRIPTION_STATUSES
+│       │                   # (one definition each), etc.
+│       ├── utils/          # feature-flag-evaluator (needs node:crypto, server
+│       │                   # + mock only), feature-flag-attribute-value +
+│       │                   # feature-flag-timestamp (also imported by the
+│       │                   # client, thus free of node built-ins),
+│       │                   # mongo-query-safety, time (Temporal barrel), money
+│       │                   # (BigInt value object)
+│       └── test-fixtures/  # email-address-corpus - the address verdicts the
+│                           # server and the mock must agree on (test data,
+│                           # imported by no production module)
 ├── client/                 # Angular 22 SPA
 │   ├── src/app/
 │   │   ├── core/           # Header, theme, storage, error interceptor, 404
 │   │   ├── features/
-│   │   │   ├── auth/       # Login, register, profile, verify-email, forgot/reset-password, guards, JWT interceptor
+│   │   │   ├── auth/       # Login, register, profile, verify-email,
+│   │   │   │               # forgot/reset-password, guards, JWT interceptor
 │   │   │   ├── users/      # User list (with inline filters), detail, edit
-│   │   │   ├── admin/      # Admin panel shell, role/resource management dialogs, RolesStore, ResourcesStore
-│   │   │   ├── billing/    # Pricing, checkout, plan change, credits, usage, billing settings
+│   │   │   ├── admin/      # Admin panel shell, role/resource management
+│   │   │   │               # dialogs, RolesStore, ResourcesStore
+│   │   │   ├── billing/    # Pricing, checkout, plan change, credits, usage,
+│   │   │   │               # billing settings
 │   │   │   ├── feature-flags/ # Feature flag administration
 │   │   │   └── legal/      # Legal documents
-│   │   └── shared/         # Shared components, directives, forms, pipes, services, stores
+│   │   └── shared/         # Shared components, directives, forms, pipes,
+│   │                       # services, stores
 │   ├── src/styles/         # SCSS architecture (themes, utilities, components)
 │   └── e2e/                # Playwright E2E tests (uses mock-server)
 ├── server/                 # NestJS 12 API
 │   ├── src/modules/
-│   │   ├── core/           # Config, caching, database, scheduling, health, metrics, regions
-│   │   ├── auth/           # JWT + refresh token auth, lockout, verification, reset, MFA, OAuth, CAPTCHA;
-│   │   │                   # RBAC: Role/Permission/RolePermission entities, RolesController, PermissionsGuard (CASL)
-│   │   ├── audit/          # Audit log, access-refusal records, retention cleanup
-│   │   ├── billing/        # Plans, subscriptions, invoices, credits, renewals, Paddle/YooKassa webhooks
-│   │   ├── entitlements/   # Plan entitlements: EntitlementService, EntitlementGuard, @RequireEntitlement
+│   │   ├── core/           # Config, caching, database, scheduling, health,
+│   │   │                   # metrics, regions
+│   │   ├── auth/           # JWT + refresh token auth, lockout, verification,
+│   │   │                   # reset, MFA, OAuth, CAPTCHA; RBAC:
+│   │   │                   # Role/Permission/RolePermission entities,
+│   │   │                   # RolesController, PermissionsGuard (CASL)
+│   │   ├── audit/          # Audit log, access-refusal records, retention
+│   │   │                   # cleanup
+│   │   ├── billing/        # Plans, subscriptions, invoices, credits, renewals,
+│   │   │                   # Paddle/YooKassa webhooks
+│   │   ├── entitlements/   # Plan entitlements: EntitlementService,
+│   │   │                   # EntitlementGuard, @RequireEntitlement
 │   │   ├── feature-flags/  # Feature flags and their evaluation
-│   │   ├── mail/           # Email delivery (nodemailer, console/SMTP transports)
+│   │   ├── mail/           # Email delivery (nodemailer, console/SMTP
+│   │   │                   # transports)
 │   │   ├── users/          # User CRUD
-│   │   └── notifications/  # SSE push: NotificationsService, NotificationsListener, NotificationsController;
-│   │                       # stored notices: UserNotificationsService, UserNotification entity
+│   │   └── notifications/  # SSE push: NotificationsService,
+│   │                       # NotificationsListener, NotificationsController;
+│   │                       # stored notices: UserNotificationsService,
+│   │                       # UserNotification entity
 │   ├── src/common/
-│   │   ├── dtos/           # CursorPaginationQueryDto, CursorPaginatedResponseDto<T>, EntityCursorQueryDto
-│   │   └── utils/          # escapeLikePattern, hashToken, withTransaction, extractAuditContext, cursor encode/decode, applyKeysetPagination
+│   │   ├── dtos/           # CursorPaginationQueryDto,
+│   │   │                   # CursorPaginatedResponseDto<T>,
+│   │   │                   # EntityCursorQueryDto
+│   │   └── utils/          # escapeLikePattern, hashToken, withTransaction,
+│   │                       # extractAuditContext, cursor encode/decode,
+│   │                       # applyKeysetPagination
 │   ├── src/migrations/     # TypeORM migrations
 │   └── src/seeders/        # Database seeders
 └── mock-server/            # In-memory Express server for dev/testing
     └── src/
         ├── index.ts        # Server entry point
         ├── app.ts          # Express app factory (createApp)
-        ├── instance.ts     # One mock server of one region: store, SSE connections, region
+        ├── instance.ts     # One mock server of one region: store, SSE
+        │                   # connections, region
         ├── state.ts        # In-memory state management
         ├── seed.ts         # Faker-based seed data (70 users)
         ├── factories.ts    # createMockUser, createOAuthAccount
         ├── jwt.utils.ts    # JWT generation/validation
-        ├── middleware/     # Route handlers (auth, users, roles, MFA, sessions, OAuth, billing,
-        │                   # feature flags, notifications, regions) + guards
+        ├── middleware/     # Route handlers (auth, users, roles, MFA, sessions,
+        │                   # OAuth, billing, feature flags, notifications,
+        │                   # regions) + guards
         ├── routes/         # Config, health and mock billing checkout pages
         ├── sse-hub.ts      # SSE connection registry and push helpers
         ├── helpers/        # Auth helper utilities + requireUuid param guard
-        ├── utils/          # mockId (slug -> stable UUID), cursor, period, listen, validation (class-validator mirrors)
-        └── control.routes.ts  # Test control API (reset, seed, invalidate-access-tokens, change-user-roles)
+        ├── utils/          # mockId (slug -> stable UUID), cursor, period,
+        │                   # listen, validation (class-validator mirrors)
+        └── control.routes.ts  # Test control API (reset, seed,
+                               # invalidate-access-tokens, change-user-roles)
 ```
 
 Each seed entity has a UUID id. `mockId()` (`utils/mock-id.ts`) makes the id from a readable slug,

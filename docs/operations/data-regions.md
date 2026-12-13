@@ -31,7 +31,8 @@ recreates the containers of that cell. The script refuses such a file before Doc
 scripts/cell.sh compose ru up -d --wait     # any docker compose command
 scripts/cell.sh backup ru                    # online backup
 scripts/cell.sh backup ru --stop-writers     # stops the server first (a move)
-scripts/cell.sh scheduled-backup ru          # the daily job (a deploy installs it)
+scripts/cell.sh scheduled-backup ru          # the daily job (a deploy installs
+                                             # it)
 scripts/cell.sh restore ru <backup dir>      # only on a host without the cell
 ```
 
