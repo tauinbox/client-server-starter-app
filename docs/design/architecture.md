@@ -4,64 +4,20 @@
 
 ## 1. High-Level Overview
 
-```
-┌─────────────────────────────────────────────────────────┐
-│                        Client                           │
-│                    Angular 22 SPA                       │
-│  ┌──────────┐  ┌──────────┐  ┌────────┐                  │
-│  │  Auth    │  │  Users   │  │  Core  │                  │
-│  │ Feature  │  │ Feature  │  │        │                  │
-│  └────┬─────┘  └────┬─────┘  └───┬────┘                  │
-│       │             │            │                       │
-│       └─────────────┼────────────┘                       │
-│                     │    imports @app/shared/*          │
-│                     │    (types, constants)             │
-└─────────────────────┼───────────────────────────────────┘
-                      │
-        ┌─────────────┴─────────────┐
-        │    Shared Module          │
-        │  (root shared/ directory) │
-        │  - Common types           │
-        │  - Constants              │
-        │  - No build step          │
-        └─────────────┬─────────────┘
-                      │
-┌─────────────────────┼───────────────────────────────────┐
-│   Server + Mock Server imports @app/shared/*            │
-└─────────────────────┬───────────────────────────────────┘
-                      │ /api/v1/*
-            ┌──────────┴──────────┐
-            │    Dev Proxy        │  (proxy.conf.mjs)
-            │  localhost:4200 ->  │
-            │  localhost:3000     │
-            └──────────┬──────────┘
-                       │
-┌──────────────────────┼───────────────────────────────────┐
-│                      │          Server                   │
-│                NestJS 12 API                             │
-│  ┌───────────────────┴───────────────────────────────┐   │
-│  │              Global Middleware                    │   │
-│  │  Helmet · Compression · CookieParser              │   │
-│  │  RequestIdMiddleware (X-Request-Id) · JSON parser │   │
-│  │  ValidationPipe · CORS · ThrottlerGuard           │   │
-│  │  GlobalExceptionFilter · API Versioning (/api/v1) │   │
-│  └───────────────────┬───────────────────────────────┘   │
-│                      │                                   │
-│  ┌──────────┐  ┌─────┴────┐                               │
-│  │   Auth   │  │  Users   │                               │
-│  │  Module  │  │  Module  │                               │
-│  └────┬─────┘  └─────┬────┘                               │
-│       └──────────────┘                                   │
-│                      │                                   │
-│               ┌──────┴──────┐                            │
-│               │   TypeORM   │                            │
-│               └──────┬──────┘                            │
-└──────────────────────┼───────────────────────────────────┘
-                       │
-                ┌──────┴──────┐
-                │ PostgreSQL  │
-                └─────────────┘
-```
+The client is an Angular 22 single-page application. The server is a NestJS 12 API at `/api/v1/`,
+and it keeps its data in PostgreSQL through TypeORM. The client, the server and the mock server
+import the root `shared/` directory through the `@app/shared/*` alias. That module holds common
+types and constants, and it has no build step. In development, the dev proxy of the client
+(`client/proxy.conf.mjs`) sends `/api/v1/*` requests from `localhost:4200` to `localhost:3000`.
+The global middleware and the request pipeline are in [section 2.2](#section-2-2).
+
+`npm run graph` generates the views of the system from the code, thus this section draws no
+diagram. The interactive LikeC4 site
+<https://tauinbox.github.io/client-server-starter-app/architecture/> shows the containers, the
+server modules and the regions. The
+[system overview](https://github.com/tauinbox/client-server-starter-app/blob/master/architecture/README.md)
+shows the topology of each region and the server modules ([section 8](#section-8), "System
+overview").
 
 ---
 
