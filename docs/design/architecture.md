@@ -220,9 +220,9 @@ flowchart TB
     response["Interceptors (response phase)<br>@LogAudit row, serialization"]
   end
   res(["Response"])
-  filter["GlobalExceptionFilter<br>HttpException → original<br>QueryFailedError → PG error code mapping<br>EntityNotFoundError → 404<br>Unknown → 500 generic<br>Logs: 5xx error, 4xx warn"]
+  filter["GlobalExceptionFilter<br>(on exception at any stage)<br>HttpException → original<br>QueryFailedError → PG error code mapping<br>EntityNotFoundError → 404<br>Unknown → 500 generic<br>Logs: 5xx error, 4xx warn"]
   req --> global --> module --> guards --> interceptors --> pipes --> handler --> response --> res
-  stages -.->|"on exception at any stage"| filter
+  stages -.-> filter
 ```
 
 The envelope is closed: the filter copies `message`, `errors`, `errorKey`,
@@ -3150,8 +3150,8 @@ This quarterly workflow removes those blocks and scans again. A clean scan means
 
 Deploys the documentation site to GitHub Pages at <https://tauinbox.github.io/client-server-starter-app/>. VitePress builds it from the Markdown pages of `docs/`, and the interactive LikeC4 site ([section 8](#section-8), "LikeC4 model") is its section at `/architecture/`.
 
-- **Trigger:** a push to `master` that changes `docs/**`, `architecture/likec4/**`, `server/package.json` (the `docs:build` and `graph:site` scripts), `server/package-lock.json` (the `vitepress` and `likec4` versions) or the workflow file, and `workflow_dispatch`. One `pages` concurrency group; a run in progress is not cancelled.
-- **Steps:** `npm ci` in `server/`, then `npm run docs:build -- --base "/$REPO/"`, then `npm run graph:site -- --use-hash-history --base "/$REPO/architecture/"` and a copy of `architecture/site` into `docs/.vitepress/dist/architecture`. `REPO` comes from `github.event.repository.name` through `env:`. Then `actions/configure-pages` and `actions/upload-pages-artifact` of `docs/.vitepress/dist`. These steps are the `build` job.
+- **Trigger:** a push to `master` that changes `docs/**`, `architecture/likec4/**`, `server/package.json` (the `docs:build` and `graph:site` scripts), `server/package-lock.json` (the `vitepress` and `likec4` versions) or the workflow file, and `workflow_dispatch`. A change of `scripts/likec4-site-links.mjs` also starts the workflow. One `pages` concurrency group; a run in progress is not cancelled.
+- **Steps:** `npm ci` in `server/`, then `npm run docs:build -- --base "/$REPO/"`, then `npm run graph:site -- --use-hash-history --base "/$REPO/architecture/"` and a copy of `architecture/site` into `docs/.vitepress/dist/architecture`. Before the copy, `scripts/likec4-site-links.mjs` adds the page title and a fixed "Documentation" link to the `index.html` of the LikeC4 site. LikeC4 has no option for a header link. `REPO` comes from `github.event.repository.name` through `env:`. Then `actions/configure-pages` and `actions/upload-pages-artifact` of `docs/.vitepress/dist`. These steps are the `build` job.
 - **Deploy:** the `deploy` job (`needs: build`) runs `actions/deploy-pages` in the environment `github-pages`. It reads the artifact after the `build` job ends. A deploy step in the job that uploads the artifact can read the artifact list before the upload shows in it. Then the step fails with "Fetching artifact metadata failed".
 - **Packages:** VitePress is a dev dependency of `server/`, beside `likec4`. Node resolves no package from `docs/`. Thus `docs/.vitepress/config.mjs` imports each package by its path in `server/node_modules`. A Vite alias points the `vue` imports of the pages at `server/node_modules/vue`.
 - **Diagrams:** `vitepress-plugin-mermaid` draws each `mermaid` code block as an SVG diagram in the browser. It accepts `mermaid` 10 or 11. The diagram containers have the class `vp-mermaid`. Mermaid also runs on each element of the class `mermaid` at page load, and it shows a syntax error there until the plugin draws. The labels are SVG text (`htmlLabels: false`), because the page style of a paragraph makes an HTML label taller than its box. The build fails when a page holds a Mermaid code block that is not drawn, or a container of the class `mermaid`.

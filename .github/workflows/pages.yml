@@ -13,6 +13,7 @@ on:
       - 'architecture/likec4/**'
       - 'server/package.json'
       - 'server/package-lock.json'
+      - 'scripts/likec4-site-links.mjs'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -57,6 +58,7 @@ jobs:
           REPO: ${{ github.event.repository.name }}
         run: |
           npm run graph:site -- --use-hash-history --base "/$REPO/architecture/"
+          node ../scripts/likec4-site-links.mjs ../architecture/site/index.html
           cp -r ../architecture/site ../docs/.vitepress/dist/architecture
 
       - uses: actions/configure-pages@v6

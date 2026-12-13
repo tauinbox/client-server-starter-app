@@ -38,9 +38,8 @@ export default withMermaid({
     }
   },
   themeConfig: {
-    // The home page has no sidebar, so the nav links into the pages.
     nav: [
-      { text: 'Docs', link: '/features/authentication', activeMatch: '^/(?!architecture/)[^/]+' },
+      { text: 'Docs', link: '/', activeMatch: '^/(?!architecture/)' },
       architecture,
       { text: 'Changelog', link: `${repository}/blob/master/CHANGELOG.md` }
     ],
