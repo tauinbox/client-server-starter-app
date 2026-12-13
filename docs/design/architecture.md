@@ -37,823 +37,170 @@ links and the queues are in the fact file `architecture/system-model.json` ([sec
 model"), and `architecture/README.md` draws them at one glance ([section 8](#section-8), "System overview").
 
 ```
-CoreModule.forRoot() (Dynamic Root Module)
-│
-├── ConfigModule.forRoot({ isGlobal: true, validationSchema: configValidationSchema })
-│     ├── Reads .env (no custom `load` factory - values come straight from the environment)
-│     └── Joi schema (config-validation.schema.ts) validates DB_*, JWT_*, APPLICATION_PORT, ENVIRONMENT at startup;
-│           coerced values + defaults are what ConfigService.get() returns, so a malformed env var aborts bootstrap
-│
-├── CacheModule.registerAsync({ isGlobal: true })
-│     ├── REDIS_URL set → @keyv/redis adapter passed as `stores: [...]` (shared Redis store)
-│     │     └── built by redis-cache.store.ts; a singular `store` key is silently
-│     │           ignored by the provider factory and degrades to in-memory
-│     │     └── raw commands (CacheVersionCounter, FailedAttemptCounter, SingleUseTokenLedger)
-│     │           take the client from redisClientOf: it opens the lazy adapter connection
-│     │           first, and after a failed connect returns the closed client for 5 s, so the
-│     │           command fails at once and the caller falls back
-│     └── REDIS_URL absent → in-memory store (local dev fallback)
-│
-├── ScheduleModule.forRoot()
-│     └── Enables @Cron decorators
-│
-├── ShutdownWaitService (core/shutdown-wait.service.ts; provided and exported by CoreModule)
-│     ├── run(job) — each @Cron and @Interval method runs its body through it; a job that fires after the shutdown starts does not run
-│     ├── track(work) — a write that no request awaits (AuditService.logFireAndForget), and the close of each SSE response (NotificationsController.stream)
-│     ├── stopping$ — emits once at the start of the shutdown (a replay, so a late subscriber sees it); each SSE stream completes on it (NotificationsService.openStream)
-│     └── beforeApplicationShutdown() — emits stopping$ first, then one wait for all open runs, writes and stream closes, at most SHUTDOWN_WAIT_MS (5 s, below the Docker stop grace of 10 s),
-│           before TypeORM destroys the data sources in onApplicationShutdown; logs at error the count of tasks that did not end.
-│           The resources that a job uses close after it: the Redis bus publisher and the flag broadcast timer in onApplicationShutdown
-│
-├── TypeOrmModule.forRootAsync()
-│     └── postgres.config.ts → pg driver
-│
-├── ThrottlerModule.forRootAsync([
-│     { ttl: 60000, limit: 120 },                              // default: 120 req/min globally (SPA-wide soft ceiling; sensitive routes tightened per-route)
-│     { name: 'login-long-window', ttl: 900000, limit: 5000 } // effectively disabled globally; login overrides to 3 req/min (default) + 4 req/15min (long window, below the 5-attempt lockout); every mfa route and the profile password branch take the same 4 req/15min
-│   ])
-│     ├── Options built by buildThrottlerOptions(REDIS_URL) (throttler-options.ts)
-│     ├── REDIS_URL set → RedisThrottlerStorage (sorted-set sliding window, shared across instances)
-│     ├── REDIS_URL absent → MemoryThrottlerStorage (own sliding window, the same algorithm as RedisThrottlerStorage, single instance)
-│     │     └── both satisfy DecrementableThrottlerStorage; the library's own storage does not declare decrement, so wiring one that lacks it is a compile error rather than a silently skipped refund
-│     ├── LoginThrottlerGuard via APP_GUARD (global rate limiting; refunds the login-long-window increment on any response < 400, so only failed attempts spend that budget)
-│     │     └── @CountFailuresOnlyWhenBody('password') on PATCH /auth/profile (failure-counter.decorator.ts): the counter reads only the requests that carry the field, so a name edit keeps the SPA-wide ceiling and never spends the password budget; every step-up route (a StepUpFactorsDto or MfaSetupDto body) gets it from @StepUpRoute (step-up-route.decorator.ts), with 'currentPassword' and 'code' ('currentPassword' for MfaSetupDto), so a request that presents only a reauth_proof spends nothing
-│     └── @SkipThrottle() on billing webhook receivers (providers deliver from few egress IPs → one shared per-IP bucket; authenticity = signature/re-fetch, ingestion idempotent)
-│           └── WebhookIpAllowlistGuard bounds the now-unthrottled receivers: 403 unless req.ip matches BILLING_WEBHOOK_IP_ALLOWLIST (IP/CIDR CSV, IPv6 ok; empty = disabled for dev/e2e; malformed entry fails bootstrap; prod default = published Paddle + YooKassa egress ranges in docker-compose.yml). Runs before the YooKassa payment re-fetch, closing the forced-outbound-call hole (unsigned YooKassa notifications); defense in depth for HMAC-verified Paddle
-│
-├── LoggerModule (nestjs-pino, @Global)
-│     ├── Structured JSON logging via Pino for all NestJS Logger instances
-│     ├── autoLogging: false (HTTP request logging delegated to RequestLoggingMiddleware)
-│     ├── Options built by buildLoggerOptions (core/logger-options.ts)
-│     ├── hooks.logMethod: moves an Error passed after the message into `err` (pino drops a printf value with no placeholder)
-│     ├── serializers.err: allowlist type/message/stack/code, email addresses masked (no QueryFailedError.parameters, no axios config)
-│     ├── serializers.req: allowlist id/method/url/remoteAddress + user-agent/x-request-id/content-type headers, url through redactSensitiveQuery (no Authorization, no Cookie, no query)
-│     └── Non-production: pino-pretty with color + single-line output; production: raw JSON
-│
-├── middleware/
-│     ├── RequestIdMiddleware (applied globally)
-│     │     ├── Accepts incoming X-Request-Id only if it matches `^[A-Za-z0-9_-]{1,64}$`
-│     │     ├── Generates UUID v4 when header is absent, empty, oversize, malformed, or repeated (array)
-│     │     ├── Propagates X-Request-Id in response headers for tracing
-│     │     └── Writes the validated value to req.requestId, which extractAuditContext reads
-│     ├── RequestLoggingMiddleware (applied globally, skips /api/v1/health)
-│     │     ├── Logs HTTP method, URL, status code, duration, X-Request-Id on response finish
-│     │     ├── redactSensitiveQuery (shared/src/utils/redact-url.ts) replaces the code, state and token query values (OAuth callback) with REDACTED
-│     │     ├── Log level: error (5xx), warn (4xx), log (2xx/3xx)
-│     │     └── Filterable via REQUEST_LOG_LEVEL env var (all | warn | error)
-│     ├── NoStoreMiddleware (applied globally)
-│     │     ├── Sets Cache-Control: no-store before the handler, so refusals carry it too
-│     │     └── The SSE stream replaces it in writeHead with the Nest value (private, no-cache, no-store, ...); a route with another policy uses @Header
-│     └── OriginGuardMiddleware (applied globally; on only when the region of the pool has an apiSubdomain, MR-16)
-│           ├── RegionService.requiredOrigin: the origin of CLIENT_URL; a pool with an API host of its own and no CLIENT_URL refuses to start
-│           ├── A request other than GET, HEAD or OPTIONS with another Origin (also "null") gets a keyless 403 "Origin not allowed" before the handler
-│           └── A request with no Origin passes only with no Cookie header (a provider webhook); a cookie with no Origin is refused, because Firefox before 70 and Edge before 79 sent no Origin on a POST
-│
-├── MetricsModule (@Global)
-│     ├── PrometheusModule — exposes GET /metrics (excluded from /api prefix, internal Docker network only)
-│     │     └── Default Node.js metrics: heap, GC, event loop lag (eventLoopMonitoringPrecision = EVENT_LOOP_RESOLUTION_MS, 10 ms), process CPU
-│     ├── providers:
-│     │     ├── nodejs_heap_size_limit_bytes Gauge — collect callback reads v8.getHeapStatistics().heap_size_limit (runtime.gauges.ts)
-│     │     ├── cgroup_memory_bytes Gauge {kind=working_set|limit} — async collect callback reads the cgroup v2 (else v1) memory files; no series outside a container (runtime.gauges.ts)│     │     ├── MetricsService — starts each closed-label counter series at 0 in its constructor; startPermissionDenials(pairs) (called by ResourceSyncService with the @RegisterResource pairs); recordHttpRequest({ method, route, statusCode }, durationMs | null), recordAuthEvent(event), recordMailJob(outcome), recordCacheAccess(cache, outcome), recordUnmatchedOffSessionCharge(provider), recordBreachLookup(outcome), recordAuditWriteFailure(action)
-│     │     ├── http_requests_total Counter {method, route, status_code}
-│     │     ├── http_request_duration_seconds Histogram {method, route, status_code} — 10 buckets 5ms–5s
-│     │     ├── auth_events_total Counter {event} — login_success, login_failure, token_refresh_*, logout, register
-│     │     ├── SseConnectionsRef (SSE_CONNECTIONS_REF token) — shared ref overridden by NotificationsService constructor
-│     │     ├── sse_connections_active Gauge — collect callback reads SseConnectionsRef.getCount() at each scrape
-│     │     ├── MailQueueRef (MAIL_QUEUE_REF token) — shared ref wired by MailProcessor to queue.getJobCounts(); no-ops when no queue (REDIS_URL unset)
-│     │     ├── mail_queue_jobs Gauge {state} — async collect callback reads MailQueueRef.getJobCounts() at each scrape
-│     │     ├── mail_jobs_processed_total Counter {outcome=completed|retried|failed} — incremented by MailProcessor @OnWorkerEvent('completed'|'failed'); a failed attempt that BullMQ retries is `retried`
-│     │     ├── http_server_errors_total Counter — no label; each answer with a status of 500 or above
-│     │     ├── billing_off_session_charges_unmatched_total Counter {provider} — incremented by BillingEventReducer when a confirmed off-session charge matches no pending invoice; no customer label (cardinality)
-│     │     ├── password_breach_lookups_total Counter {outcome=clean|breached|unavailable} — incremented by BreachedPasswordService on every set-password path; `unavailable` is the fail-open branch and is the only signal that the check went dark
-│     │     ├── audit_write_failures_total Counter {action} — incremented by AuditService.logFireAndForget when a row is lost; every AuditAction value starts at 0 so the first loss is an increase
-│     │     ├── settings_heartbeat_age_seconds Gauge — collect callback reads the age of the settings heartbeat in the settings database of the pool; no series while it cannot be read (MR-D16)
-│     │     ├── billing_catalog_change_age_seconds Gauge — collect callback reads the age of the last BILLING_CATALOG_CHANGE audit row of the pool; no series before the first one (MR-D17)
-│     │     ├── billing_catalog_watch_age_seconds Gauge — collect callback reads the age of `taken_at` of billing_catalog_snapshot (MR-D17)
-│     │     └── db_pool_connections Gauge {pool=regional|settings, state=total|idle|waiting} — collect callback reads the pg pool (DataSource.driver.master) of each of the two data sources at each scrape, after one setImmediate; emits nothing for a pool that is uninitialized or not pg
-│     ├── middleware (applied by CoreModule.configure):
-│     │     └── HttpMetricsMiddleware (global, after RequestLoggingMiddleware)
-│     │           ├── Records each answer on res 'close': the sent status, so guard, middleware and filter refusals and 404s count; 499 when the client closed before the answer
-│     │           ├── Skips health probes and /metrics (isObservabilityPoll, shared with RequestLoggingMiddleware)
-│     │           ├── A server-sent event stream counts once and records no duration
-│     │           └── route label = the Express route template (req.route.path, e.g. /api/v1/users/:id),
-│     │               never the raw path: a path value can be an email or an IP address and has no bound
-│     └── exports: MetricsService, SSE_CONNECTIONS_REF, MAIL_QUEUE_REF
-│
-├── RegionModule (core/region/)
-│     └── RegionService — DATA_REGION of the pool (validated at boot, section 12.3)
-│
-├── RegionRegistryModule (core/region-registry/; section 12.8, MR-D12)
-│     ├── RegionRegistryEntry — settings table region_registry: the public status of each region
-│     ├── RegionRegistryService — publicRegions() (the home region always), setPublic() (a settings
-│     │     write through writeSettings, audit REGION_STATUS_UPDATE; a repeat writes nothing),
-│     │     assertServesCountry() (residenceOtherRegion while the region is public, else
-│     │     residenceRegionNotServed; AuthModule imports this module)
-│     └── RegionRegistryApiModule — the controllers, a module of their own because they need AuthModule
-│           ├── RegionConfigController — GET /api/v1/config/region, public: { region, publicRegions }
-│           └── RegionsAdminController — PUT /api/v1/admin/regions/:region { public }, update:Region
-│                 (@RegisterResource 'regions', no grant seeded: super administrators only)
-│
-├── SettingsChangeLogModule (core/settings-change-log/; imported by CaslModule, which
-│     re-exports it, and by FeatureFlagsModule; section 12.8, MR-20 and MR-D2)
-│     ├── triggers of migration add-settings-change-log write `settings_change_log` (version,
-│     │     table, operation, the key of each row) for each change of the 9 tables of
-│     │     SETTINGS_TABLES; an update that changes nothing, or only `updated_at` or
-│     │     `last_synced_at`, writes nothing; `settings_change_epoch` holds the epoch
-│     │     and the heartbeat of the primary, `settings_change_applied` the applied version of the pool
-│     ├── lockSettingsLog(em) — the first statement of every settings write of a service
-│     ├── SettingsHeartbeatService.beat() — @Interval 10 s, on the home pool only, once per pool:
-│     │     writes `heartbeat_at` (MR-D16)
-│     └── SettingsChangeLogService
-│           ├── applyPending() — after the commit of a settings write: waits for the apply
-│           │     lock (10 s at most) and applies on its connection; reads the log and the
-│           │     epoch through the settings data source
-│           ├── deleteOrphanRows(managers, kind) (data-sources.ts) — used by the listeners:
-│           │     regional ids first, settings rows second, then the delete of the missing
-│           ├── poll() — @Interval 5 s, skips when another node applies
-│           ├── removeOldEntries() — @Cron daily, entries older than 7 days; only on the
-│           │     home pool (`RegionService.writesSettings`, MR-22)
-│           └── emits SettingsChangedEvent for each batch; listeners: RbacSettingsChangedListener
-│                 (holder lists, subject map, membership rows of a deleted role),
-│                 FeatureFlagChangedListener, CatalogChangedListener (entitlements),
-│                 NotificationsListener. A first apply, another epoch or entries lost to the
-│                 retention drop every settings cache (a rebase)
-│
-├── interceptors/
-│     └── RESPONSE_SERIALIZER: ClassSerializerInterceptor via APP_INTERCEPTOR (global; applies @Exclude and the @SerializeOptions groups of the controller to every JSON response and every SSE event; no controller registers its own)
-│
-├── filters/
-│     └── GlobalExceptionFilter via APP_FILTER
-│           ├── Standardized error response shape
-│           ├── TypeORM error mapping (QueryFailedError → PG codes)
-│           ├── EntityNotFoundError → 404
-│           └── Centralized logging (5xx error, 4xx warn)
-│
-├── common/
-│     ├── dtos/
-│     │     ├── cursor-pagination-query.dto.ts → CursorPaginationQueryDto (cursor, limit, sortBy, sortOrder)
-│     │     ├── cursor-paginated-response.dto.ts → CursorPaginatedResponseDto<T> (data, meta)
-│     │     ├── list-query.dto.ts → ListQueryDto(spec), ListCursorQueryDto(spec): a list DTO from its shared definition
-│     │     ├── entity-cursor-query.dto.ts → the admin catalog DTOs, each ListCursorQueryDto(<definition>)
-│     │     └── index.ts → barrel export
-│     ├── utils/
-│     │     ├── escape-like.ts → escapeLikePattern() for LIKE queries
-│     │     ├── hash-token.ts → hashToken() SHA-256 for refresh tokens
-│     │     ├── with-transaction.util.ts → withTransaction<T>(dataSource, fn) wrapper
-│     │     └── audit-context.util.ts → extractAuditContext(req) → { ip, requestId }
-│     │           reads req.requestId (the sanitised value RequestIdMiddleware wrote), never the raw header
-│
-├── MailModule (@Global)
-│     ├── providers: MailService (nodemailer; Handlebars layout, EN/RU per user.locale)
-│     │     ├── Console transport (local env — logs to stdout)
-│     │     └── SMTP transport (prod — the `mail` relay of the cell, DKIM signed by the server with SMTP_DKIM_*; STARTTLS required on 587 when authenticated, implicit TLS on 465 or SMTP_SECURE=true; an unauthenticated relay or local sink exempt)
-│     ├── Transactional messages (the complete set; each caller sends fire-and-forget)
-│     │     ├── Verification link - register, resend, OAuth-created account, admin email change
-│     │     ├── Password-reset link - forgot-password request
-│     │     ├── Email change - confirmation to the new address, alert and completion notice to the old address
-│     │     ├── Password changed - self-service change, administrator change, completed reset (the body names the source)
-│     │     └── Sign-in provider linked / unlinked - the body names the provider
-│     │           The notices above carry no action link, and the unlink notice is sent after the transaction commits
-│     └── exports: MailService
-│
-├── AuditModule (@Global)
-│     ├── imports: TypeOrmModule.forFeature([AuditLog])
-│     ├── providers:
-│     │     ├── AuditService
-│     │     │     ├── log(params, manager?) — awaited, throws on error; with a manager it writes in that transaction
-│     │     │     └── logFireAndForget(...) — not awaited; a lost row is logged and increments audit_write_failures_total (self-service actions, refusals, billing-admin @LogAudit, a new usage record);
-│     │     │           the shutdown waits for the open writes (ShutdownWaitService.track)
-│     │     └── AuditCleanupService
-│     │           └── @Cron(EVERY_DAY_AT_MIDNIGHT) — deletes entries older than AUDIT_LOG_RETENTION_DAYS days (default 90)
-│     ├── exports: AuditService
-│     └── Entity: AuditLog (id, action, actorId, actorEmail, targetId, targetType, details JSONB, ipAddress, requestId, createdAt)
-│           AuditService.log truncates actorEmail, targetId, targetType, ipAddress and requestId to 255 characters
-│           (AUDIT_FIELD_MAX_LENGTH) before the insert, because the columns are unbounded varchar.
-│           createdAt is timestamptz(3): the audit log list sorts and pages on it
-│
-├── AuditApiModule (the read API of the log; apart from the global AuditModule, which every module imports)
-│     ├── imports: TypeOrmModule.forFeature([AuditLog]), AuthModule (for @Authorize)
-│     ├── providers: AuditLogListService — list(query): applyList over AUDIT_LOG_LIST_QUERY
-│     └── controllers: AuditLogsAdminController
-│           └── GET /admin/audit-logs — @RegisterResource 'audit' (subject AuditLog, action search),
-│                 @Authorize(['search', 'AuditLog']); the rows of the region of the pool (MR-05);
-│                 settingsOutcome is @Exclude, so the response is AuditLogResponse
-│
-├── EventEmitterModule.forRoot() (@Global)
-│     └── Provides EventEmitter2 globally; used for cross-module events — preferred pattern over
-│         forwardRef for side effects that cross module boundaries. Events: UserDeletedEvent,
-│         UserCreatedEvent, UserUpdatedEvent, UserRestoredEvent
-│         (from UsersController; UserCreatedEvent also from AuthService.register and OAuthService,
-│         UserUpdatedEvent also from AuthService.confirmEmailChange, AuthController.updateProfile
-│         and RolesController), UserRoleChangedEvent (from RolesController). Consumed by
-│         NotificationsListener (SSE push) and BillingUserDeletedListener — all best-effort,
-│         dispatched with emit() and never awaited.
-│         The two session-revocation events are the exception: both are emitted with emitAsync()
-│         and awaited — UserSessionRevocationRequiredEvent by UsersController (admin password
-│         change, admin email move, deactivation, soft delete), UserRoleChangedEvent by RolesController (role assign, role
-│         unassign). Their revocation handlers, SessionRevocationListener and
-│         UserRoleChangedListener, are registered with { suppressErrors: false } so a failed
-│         revocation fails the request instead of returning 200 with the target's tokens alive.
-│         Nest's subscriber loader swallows listener errors by default, so both halves — emitAsync
-│         and suppressErrors: false — are required for the failure to surface.
-│         RoleRenamedEvent and RoleDeletedEvent are emitted with emitAsync() by RoleService INSIDE
-│         the transaction that renames or deletes the role, and carry its EntityManager.
-│         RoleRulesListener ({ suppressErrors: false }) rewrites the flag role rules through that
-│         manager, so a failed rewrite rolls the role write back and fails the request. The flag
-│         caches are reset by the settings change log, which applies only committed rows.
-│         UserRoleChangedListener is the only handler of UserRoleChangedEvent; the client learns
-│         of the change from the heartbeat check of its stream (session_invalidated)
-│
-├── AuthModule
-│     ├── imports: UsersModule, CaslModule, CaptchaModule,
-│     │           BreachedPasswordModule, EntitlementsModule,
-│     │           PassportModule, JwtModule,
-│     │           TypeOrmModule.forFeature([RefreshToken, OAuthAccount, Role,
-│     │           Permission, RolePermission, Resource, Action, User])
-│     │     └── The EntitlementsModule edge is one-way and exists so the
-│     │         concurrent-session allowance can be plan-driven. It does not
-│     │         close a cycle with BillingModule → AuthModule: EntitlementService
-│     │         injects five billing repositories, the cache and metrics, and
-│     │         nothing from auth. It appeared unreachable from auth only because
-│     │         the file sat under modules/billing/; it now lives at
-│     │         modules/entitlements/, a peer of auth and billing, so the path
-│     │         matches the role. Its only remaining reach into billing is
-│     │         billing/entities/ for the five rows it reads — a schema
-│     │         dependency, the same kind AuthModule already has on
-│     │         users/entities/user.entity
-│     ├── providers:
-│     │     ├── AuthService (login, register, loginWithOAuth, verifyEmail, forgotPassword, resetPassword)
-│     │     ├── LocalStrategy (email/password → Passport)
-│     │     ├── JwtStrategy (Bearer token → Passport; extracts roles; requires the
-│     │     │   `access` token purpose + non-empty sub; pins issuer/audience/algorithm;
-│     │     │   requires a `sid` naming a session that still holds a live refresh row)
-│     │     ├── jwt-module-options.factory.ts — single source of sign + verify options,
-│     │     │   so issuer/audience/algorithm cannot drift between the two;
-│     │     │   JwtStrategy reads buildJwtVerification + readJwtMinIat from it;
-│     │     │   readJwtExpirationSeconds is the one reader of JWT_EXPIRATION, and
-│     │     │   issuedBeforeMinIat is the one JWT_MIN_IAT compare (strategy,
-│     │     │   purpose tokens, refresh)
-│     │     ├── PurposeTokenService (verify(token, purpose) for the five non-access
-│     │     │   tokens: OAuth link/data/re-auth, step-up proof, two-factor pending;
-│     │     │   checks the purpose, requires iat, refuses iat below JWT_MIN_IAT)
-│     │     ├── GoogleStrategy (conditional, if GOOGLE_CLIENT_ID set)
-│     │     ├── FacebookStrategy (conditional, if FACEBOOK_CLIENT_ID set)
-│     │     ├── VkStrategy (conditional, if VK_CLIENT_ID set)
-│     │     ├── RefreshTokenService (the one reader of JWT_REFRESH_EXPIRATION on the
-│     │     │   row side, as lifetimeSeconds; buildRow hashes the token and sets
-│     │     │   expires_at for the sign-in row and the rotation row alike;
-│     │     │   createRefreshToken stamps session_started_at,
-│     │     │   the anchor of the absolute session lifetime; deleteBySessionId ends
-│     │     │   one session with its revoked ancestors, which is what the cap uses;
-│     │     │   pruneOldestTokens deletes the oldest sessions whole in the same way;
-│     │   findLiveSessions, deleteUserSession and deleteOtherSessions back the
-│     │   session list and never touch another account)
-│     │     ├── SessionIssuerService (issueSession(user, userAgent) — the single place a
-│     │     │   sign-in becomes a session: generateTokens → createRefreshToken →
-│     │     │   pruneOldestTokens(maxSessionsFor). AuthService.login delegates to
-│     │     │   it and carries no session logic of its own. The session the
-│     │     │   browser replaces ends outside it:
-│     │     │   AuthService.endPresentedSession(refresh cookie) runs before
-│     │     │   AuthService.login in SignInCompletionService.complete, the shared
-│     │     │   last step of the password, second-factor and provider paths (so the
-│     │     │   prune never evicts another device for it). A provider sign-in
-│     │     │   reaches it at POST /auth/oauth/exchange (POST /auth/oauth/signup
-│     │     │   for a new account), never at the callback,
-│     │     │   because only the exchange carries the refresh cookie. Token rotation
-│     │     │   deliberately does NOT go through it: it replaces one session inside a
-│     │     │   revoke-then-insert transaction and runs no prune, because the session
-│     │     │   count is unchanged. The revoke is conditional on the row still being
-│     │     │   unrevoked and the loser of a concurrent rotation is answered 401, so
-│     │     │   one presented token can never yield two live successors.
-│     │     │   The reuse detector has one exception: a replay of the immediate
-│     │     │   predecessor of an unused successor, at any age, is a lost rotation
-│     │     │   response. It deletes that one session
-│     │     │   (RefreshTokenService.findLostResponseSuccessor, the ordering and
-│     │     │   the age run in SQL), answers 401 and writes TOKEN_REFRESH_FAILURE
-│     │     │   'lost_response_replay' with sessionId, replayAgeMs and sameIp.
-│     │     │   AuthService.refreshTokens also enforces the absolute session
-│     │     │   lifetime: SESSION_ABSOLUTE_MAX_MS (30 days by default, or the
-│     │   refresh window when that is longer; 0 disables)
-│     │     │   against tokenDoc.sessionStartedAt, which the rotation carries over
-│     │     │   unchanged. Past the cap the route answers 401
-│     │     │   errors.auth.sessionExpired and deletes the whole session. The check
-│     │     │   sits after the reuse detector, so a replay is still reported as a
-│     │     │   possible compromise, and before the JWT_MIN_IAT branch. That
-│     │     │   branch deletes the whole session too, so a replay of a cookie
-│     │     │   refused for key rotation is an unknown token, not a reuse signal.
-│     │     │   The refusal of a deactivated account deletes the whole session
-│     │     │   the same way)
-│     │     ├── SessionLimitService (maxSessionsFor(userId) →
-│     │     │   EntitlementService.limitFor(userId, 'sessions') ?? MAX_CONCURRENT_SESSIONS,
-│     │     │   so a paid allowance survives whichever sign-in path the user takes.
-│     │     │   Fails open by design: a rejection from the
-│     │     │   resolver is caught and degrades to the constant, because a billing
-│     │     │   outage must never become a login outage, and never resolves to 0)
-│     │     ├── OAuthAccountService (unlinkProvider runs the last-login-method check
-│     │     │   and the delete in one transaction holding a FOR UPDATE lock on the user
-│     │     │   row, so concurrent unlinks serialize instead of both passing the check;
-│     │     │   returns the address and locale it read, so the caller notifies the owner
-│     │     │   after the commit)
-│     │     ├── TokenCleanupService (@Cron daily)
-│     │     ├── PermissionService (getPermissionsForUser cached 2min, hasPermission,
-│     │     │   getRoleNamesForUser cached 2min, both keyed by a CacheVersionCounter of
-│     │     │   the user, invalidateUserCache increments it; each entry also stores a
-│     │     │   global version, which invalidateAll increments on a rebase of the
-│     │     │   settings change log; findHolderIds reads the holders of roles on the
-│     │     │   manager of the apply; rows of all roles
-│     │     │   dedup only when effect, resource, action AND conditions are equal, so two
-│     │     │   deny roles on one permission both apply)
-│     │     ├── RoleService (CRUD, assign/remove role to user with instance-level check +
-│     │     super-role escalation prevention, assign/remove permissions). Every public
-│     │     method that reads or writes one role takes a REQUIRED `ability: AbilityOrSystem`
-│     │     and runs the instance check itself (§2.5). Membership
-│     │     changes resolve the target user first (404 when missing or soft-deleted),
-│     │     so the instance check always runs and the raw user_roles write can never
-│     │     reach a deleted account
-│     │     ├── CaslAbilityFactory (resolveForUser(userId) is the one entry point for
-│     │     │   PermissionsGuard, AuthController, UsersController and NotificationsService:
-│     │     │   it loads the roles + permissions of the user through PermissionService and
-│     │     │   calls createForUser; createForUser loads the resource subject maps and builds
-│     │     │   AppAbility from roles + permissions through the pure buildAbility() in
-│     │     │   casl/build-ability.ts, which check:grant-scope also calls. buildAbility passes
-│     │     │   the raw rules of compileAbilityRules() (shared/src/utils/ability-rules.ts,
-│     │     │   also called by the mock buildAbilityForUser) to createMongoAbility; it delegates
-│     │     │   condition translation to resolveConditions() in shared/src/utils/resolve-conditions.ts —
-│     │     │   one pure function that merges each branch of PermissionCondition into a single
-│     │     │   MongoQuery in a fixed order ownership → fieldMatch → userAttr → custom via
-│     │     │   Object.assign (later writes win, except the protected ownership.userField key —
-│     │     │   a later branch writing it would widen the owner scoping, so the collision
-│     │     │   vetoes the permission). The custom branch applies the runtime
-│     │     │   operator allow-list via validateMongoQueryKeys() — the same check the DTO
-│     │     │   validator runs, so any $-key outside ALLOWED_MONGO_OPERATORS (including
-│     │     │   $where/$function/$expr) and any prototype-pollution key vetoes the entire
-│     │     │   permission; also vetoes
-│     │     │   fail-closed any malformed branch shape (validated by the shared finders in
-│     │     │   shared/utils/permission-condition-shape.ts — non-array/empty-array fieldMatch
-│     │     │   values, non-string userAttr attributes, invalid ownership.userField, any
-│     │     │   $-prefixed key or attribute name), an unknown
-│     │     │   userAttr attribute, invalid/non-object custom JSON, and restriction branches
-│     │     │   resolving to an empty query — partial resolution is never registered (it would
-│     │     │   silently widen the authored restriction); the factory registers nothing for a vetoed allow and an
-│     │     │   unconditional cannot() for a vetoed deny; a branch-less condition (bare effect)
-│     │     │   still registers unconditionally; partitions
-│     │     │   permissions by conditions.effect (allow first, deny last) so CASL's
-│     │     │   last-matching-rule semantics let a deny override a prior allow — deny branches
-│     │     │   call cannot() instead of can(), carrying the same MongoQuery conditions; logs
-│     │     │   unknown resources via Logger; produces packed rules via packRules() for
-│     │     │   GET /permissions. Add a new condition type by adding a branch to
-│     │     │   resolveConditions() and extending shared/types/role.types.ts PermissionCondition
-│     │     │   with the new optional field.)
-│     │     ├── SessionRevocationListener (@OnEvent('UserSessionRevocationRequiredEvent',
-│     │     │   { suppressErrors: false }) — calls AuthService.revokeAllUserSessions, which
-│     │     │   deletes refresh tokens and sets tokenRevokedAt.
-│     │     │   The stamp is the rule: a session that started before it is not live
-│     │     │   (hasLiveSession, findLiveSessions) and its refresh is refused with
-│     │     │   reason session_revoked, which also ends a row that a sign-in commits
-│     │     │   after the delete. The delete removes the rows that nobody presents again)
-│     │     └── UserRoleChangedListener (@OnEvent('UserRoleChangedEvent',
-│     │         { suppressErrors: false }) — calls AuthService.revokeAllUserSessions;
-│     │         triggered on role assign/remove. RoleService drops the permission cache
-│     │         itself, so SYSTEM_ABILITY callers that emit no event get it too. RolesController
-│     │         awaits the emit, so a failed revocation fails the role change with a 500)
-│     ├── guards:
-│     │     ├── JwtAuthGuard — registered globally as APP_GUARD in CoreModule.
-│     │     │   Every endpoint requires a valid Bearer token unless the handler or
-│     │     │   controller is marked with @Public(). The guard reads IS_PUBLIC_KEY
-│     │     │   metadata via Reflector and short-circuits to true on a match.
-│     │     ├── PermissionsGuard — checks resolved permissions; admin bypasses DB call
-│     │     ├── MfaRequiredGuard — refuses an account that holds a super role and
-│     │     │   owes a two-factor enrolment, while MFA_REQUIRED_FOR_ADMINS is on
-│     │     ├── @Public() decorator — opt-out marker for endpoints that must be
-│     │     │   reachable without authentication (login, register, password reset,
-│     │     │   OAuth init/callback, /metrics, /health/*).
-│     │     └── @Authorize([action, subject]) decorator — combines MfaRequiredGuard,
-│     │         PermissionsGuard +
-│     │         typed @RequirePermissions([Actions, Subjects]) tuples (JwtAuthGuard
-│     │         is already global). Both take a non-empty tuple, so a zero-argument
-│     │         call is a compile error — an empty check list passes the guard, and
-│     │         via getAllAndOverride would also cancel a class-level @Authorize.
-│     ├── controllers: AuthController (includes GET /permissions), OAuthController,
-│     │               RolesController (CRUD + permission assignment + user assignment),
-│     │               SessionsController (GET/DELETE /auth/sessions: list the devices,
-│     │               end one or all others, step-up session_revoke, scoped by user id)
-│     ├── CaptchaModule (re-exported)
-│     │     ├── CaptchaService (holds the CaptchaVerifier that CAPTCHA_PROVIDER
-│     │     │     selects, or none; isEnabled() true only with a verifier;
-│     │     │     getConfig() gives the public CaptchaConfigResponse; verify()
-│     │     │     passes through with no verifier and refuses an empty token)
-│     │     ├── TurnstileVerifier (the only CaptchaVerifier: Cloudflare
-│     │     │     siteverify via fetch, fails closed on network errors. 2.5 s
-│     │     │     timeout, the same bound the breach lookup uses: an endpoint that
-│     │     │     accepts the connection and never answers cannot hold a request
-│     │     │     handler. The config validation requires both TURNSTILE_* keys
-│     │     │     when it is selected and refuses them when it is not)
-│     │     ├── CaptchaRequiredGuard (route-level @UseGuards on /register,
-│     │     │     /forgot-password and /resend-verification - the three
-│     │     │     unauthenticated routes that mail a caller-named address;
-│     │     │     runs after the global LoginThrottlerGuard so
-│     │     │     `X-RateLimit-Remaining` is already on the response. Soft-trigger:
-│     │     │     when remaining ≤ 1, requires a `captchaToken` in the body and
-│     │     │     verifies it via CaptchaService. No-op when CAPTCHA is disabled.
-│     │     │     Fails closed (500 CAPTCHA_GATE_FAILURE) when the header is
-│     │     │     missing or does not parse to a finite number.)
-│     │     └── CaptchaController — GET /api/v1/auth/captcha-config, public
-│     │           configuration consumed by the client to decide whether to lazy-load
-│     │           the Turnstile script
-│     ├── BreachedPasswordModule (its own module, not a provider of AuthModule,
-│     │     because UsersModule sets passwords too and importing AuthModule there
-│     │     would close a cycle)
-│     │     ├── lookupBreachedPassword() — plain function, no Nest dependency, so
-│     │     │     seed-admin.ts applies the same rule outside an app context.
-│     │     │     k-anonymous: sends the first 5 hex characters of the SHA-1 to the
-│     │     │     range endpoint and compares suffixes locally, with Add-Padding on
-│     │     │     (decoys carry a count of 0, so a match counts only above 0)
-│     │     └── BreachedPasswordService.assertNotBreached(password, context) — first
-│     │           the local check (shared localPasswordRefusal: common-password list
-│     │           plus product name, email local part and names, no network) with
-│     │           422 PASSWORD_TOO_COMMON; then 422 PASSWORD_BREACHED on a listed
-│     │           value. Fails OPEN, inverted from CaptchaService: an
-│     │           unreachable blocklist accepts the password, logs, and increments
-│     │           password_breach_lookups_total{outcome="unavailable"}. 2.5 s timeout.
-│     │           Called by AuthService.register, AuthService.resetPassword,
-│     │           UsersService.create and UsersService.update — the four paths that
-│     │           SET a password. Never on a verify path, so an owner whose password
-│     │           is listed can still sign in to replace it
-│     ├── password-hash (common/utils/password-hash.ts) — the only bcrypt caller for
-│     │     a user password. hashPassword gives bcrypt HMAC-SHA-256(fixed key, password)
-│     │     in base64 (44 characters), so the 72 bytes bcrypt reads no longer limit a
-│     │     password; verifyPassword takes users.password_hash_version and matches
-│     │     only version 2 (pre-hashed). Version 1 (bcrypt over the raw value) is
-│     │     gone: migration 1796215374026 removed each such password. Every password
-│     │     field, set or verify, caps at MAX_PASSWORD_LENGTH (128 characters).
-│     │     LoginDto never runs (the route has no @Body()), so LocalStrategy applies its
-│     │     caps: an address over 255 or a password over 128 becomes '' and gets a 401
-│     └── exports: AuthService, PermissionService, RoleService, CaslAbilityFactory
-│
-├── NotificationsModule
-│     ├── providers:
-│     │     ├── NotificationsService — Map<userId, Map<connectionId, Subject<MessageEvent>>>
-│     │     │     ├── createStream(userId, connectionId) → Subject<MessageEvent>
-│     │     │     ├── closeStream(userId, connectionId) — completes subject, removes map entry
-│     │     │     ├── openStream(userId, sessionId, connectionId) — the subject merged with a heartbeat
-│     │     │     │     that starts with one frame at once and calls RefreshTokenService.hasLiveSession; a dead session gets
-│     │     │     │     session_invalidated as the last frame and the stream completes;
-│     │     │     │     throws 429 when the user already has MAX_SSE_STREAMS_PER_USER (10) streams
-│     │     │     ├── push(userId, event: NotificationEvent) — pushes to all connections for userId
-│     │     │     ├── pushToAll(event: NotificationEvent) — pushes to all connected users
-│     │     │     ├── pushToUsers(userIds, event) — keeps the ids with a stream on any instance
-│     │     │     │     (this instance and NotificationsBus.connectedUserIds) and sends one push
-│     │     │     │     with them; no connected id, no push and no bus message
-│     │     │     ├── pushToAuthorized(event, allows: (ability) => boolean, grant: { action, subject })
-│     │     │     │     — two queries with no join (PermissionService.filterGrantHolders, no
-│     │     │     │     cache: the user_roles rows of the live users, then the roles among them
-│     │     │     │     that are super or allow `grant`) keep the connected users that hold
-│     │     │     │     such a role; only their
-│     │     │     │     CASL abilities are resolved per push, 50 at a time, and the push goes to
-│     │     │     │     those that `allows` passes; a failed query skips the push (fail closed);
-│     │     │     │     the users of every instance (NotificationsBus.connectedUserIds) are checked
-│     │     │     │     on the sending instance, so only the allowed user IDs go to the bus
-│     │     │     └── each push goes to the connections of this instance, then to NotificationsBus.publish
-│     │     ├── UserNotificationsService — the stored notices (entity UserNotification,
-│     │     │     table user_notifications); notify(userId, content) stores the row, pushes
-│     │     │     notification_created and sends MailService.sendUserNotice; a soft-deleted
-│     │     │     user gets nothing; list / unreadCount / markRead filter on the user of the
-│     │     │     token; NotificationsController serves GET /, GET /unread-count and
-│     │     │     POST /:id/read; BillingNoticesListener (BillingModule) is the one caller
-│     │     │     of notify (billing-design.md section 25)
-│     │     ├── NotificationsBus (abstract class, DI token) — carries pushes between instances
-│     │     │     ├── RedisNotificationsBus — when REDIS_URL is set and NODE_ENV is not `test`:
-│     │     │     │     two ioredis connections; channel `nexus:sse:push:<db>` (pub/sub ignores the
-│     │     │     │     database, so the index keeps deployments apart); a message carries the
-│     │     │     │     origin instance ID, which skips it on the sender; registry ZSET
-│     │     │     │     `nexus:sse:users` of `<instanceId>:<userId>` scored by refresh time
-│     │     │     │     (refresh 30 s, TTL 90 s, so a crashed instance drops out); a Redis error
-│     │     │     │     is logged and the push still reaches the local connections
-│     │     │     └── LocalNotificationsBus — no REDIS_URL, or under Jest (the parallel suites share one Redis)
-│     │     └── NotificationsListener — @OnEvent() handlers
-│     │           (user_crud_events: reads the user with soft-deleted rows and checks
-│     │            can('search', subject('User', user)), so a conditional grant sees only
-│     │            the users its list shows; no row, no push. An admin update also checks
-│     │            UserUpdatedEvent.previous, the record before the write)
-│     │           ├── UserDeletedEvent → pushToAuthorized(user_crud_events:deleted, search:User)
-│     │           ├── UserCreatedEvent → pushToAuthorized(user_crud_events:created, search:User)
-│     │           ├── UserUpdatedEvent → pushToAuthorized(user_crud_events:updated, search:User)
-│     │           ├── UserRestoredEvent → pushToAuthorized(user_crud_events:restored, search:User)
-│     │           ├── SettingsChangedEvent (the apply of the settings change log, after
-│     │           │     the commit of the change) → a change of a `roles` row:
-│     │           │     pushToAuthorized(user_list_stale, type-level search:User); a change
-│     │           │     of `resources`, `permissions` or `actions`: pushToAll(permissions_updated),
-│     │           │     because any role can hold a grant on a resource. The pushes do not
-│     │           │     wait: the apply holds a lock that settings writes wait for
-│     │           └── RolePermissionsChangedEvent (emitted by the RBAC listener of the same
-│     │                 apply, with the holders of each changed role) → pushToUsers(holderIds,
-│     │                 permissions_updated)
-│     │           Rule: every write that changes an ability pushes permissions_updated. A
-│     │           change that the startup resource sync writes (a new action) or the last
-│     │           step of a deploy writes (an orphaned resource) pushes too; a sync that changes nothing writes no log entry
-│     │           No push goes to a user whose sessions end (delete, admin password change,
-│     │           role assign or remove): the heartbeat check of openStream sends
-│     │           session_invalidated within one heartbeat interval (30 s)
-│     │           Emit sites outside the admin user routes: AuthService.register and
-│     │           OAuthService (new account) emit UserCreatedEvent; AuthService.confirmEmailChange,
-│     │           PATCH /auth/profile (name changed) and RolesController assign/remove (after the
-│     │           awaited UserRoleChangedEvent) emit UserUpdatedEvent
-│     └── controllers: NotificationsController
-│           └── GET /stream — @Sse() returns NotificationsService.openStream(...);
-│               JWT-protected; sets X-Accel-Buffering: no; auto-closes via finalize()
-│
-├── UsersModule (the data layer; its controller is hosted by UsersApiModule below)
-│     ├── imports: TypeOrmModule.forFeature([User]), BreachedPasswordModule
-│     │           (no auth dependency — session revocation is handled by AuthModule listener)
-│     ├── providers: UsersService
-│     │     (the `ability` parameter below is REQUIRED and typed `AbilityOrSystem`; callers acting
-│     │      without a requesting principal pass the SYSTEM_ABILITY sentinel explicitly)
-│     │     ├── findCursorPaginated(params: SearchUsersCursorQueryDto, ability) → CursorPaginatedResponseDto<User> (excludes soft-deleted by default; includeDeleted=true in query shows deleted);
-│     │     │     the ability narrows the query via applyAbilityToUserQuery (common/utils/apply-ability.util.ts)
-│     │     (each mutation below also takes a trailing optional `actorId`, forwarded to assertCan so a
-│     │      denial is attributed; SYSTEM_ABILITY callers have no actor and skip the check entirely)
-│     │     (create, update, remove and restore take a last optional `audit: UserAuditRows`, a function of
-│     │      the saved record; its rows are written in the transaction of the write, so a failed row
-│     │      rolls the write back; SYSTEM_ABILITY callers pass none)
-│     │     ├── findOne(id, ability, actorId?) → audited instance-level check via AccessRefusalService.assertCan('read', user);
-│     │     │     the auth, sign-in and self-service paths load the caller and pass SYSTEM_ABILITY
-│     │     ├── create(dto, { ability, actorId?, audit? }) → audited assertCan('create', dto without password)
-│     │     │     before the breached-password and address checks
-│     │     ├── update(id, dto, { ability, actorId?, audit?, expected? }) → audited instance-level check via assertCan('update', user)
-│     │     ├── remove(id, { ability, actorId?, audit? }) → audited instance-level check via assertCan('delete', user)
-│     │     └── restore(id, { ability, actorId?, audit? }) → audited instance-level check via assertCan('delete', user);
-│     │           clears deletedAt only — isActive is gated by the 'update' action and is never written here
-│     ├── controllers: none (UsersController is registered in UsersApiModule)
-│     │     UsersController, as registered there:
-│     │     ├── All endpoints protected by @Authorize(PERMISSIONS.USERS_*)
-│     │     ├── GET /users/cursor → accepts SearchUsersCursorQueryDto query params (includes includeDeleted flag)
-│     │     ├── GET /users/search/cursor → accepts SearchUsersCursorQueryDto query params (includes includeDeleted flag)
-│     │     │     SearchUsersCursorQueryDto = ListCursorQueryDto(USER_LIST_QUERY)
-│     │     │     (q/email/name capped at MAX_LIST_FILTER_LENGTH, ids a comma-separated
-│     │     │     list of at most MAX_PAGE_SIZE UUIDs, isActive/isEmailVerified strictly boolean,
-│     │     │     mfaEnabled/hasPassword = column set or NULL, isLocked = lockedUntil > now());
-│     │     │     role and includeDeleted are `params` of the definition, applied by the service
-│     │     │     (a join and withDeleted); see "List search and filters" below
-│     │     ├── DELETE /users/:id → soft delete; @CurrentAbility() → service; emits UserDeletedEvent via EventEmitter2,
-│     │     │   then awaits UserSessionRevocationRequiredEvent (emitAsync) so a failed revocation fails the request
-│     │     ├── POST /users/:id/restore → restore soft-deleted user; @CurrentAbility() → service; emits UserRestoredEvent
-│     │     ├── POST /users/:id/mfa/reset → refuses a self-target, then assertCanWrite and the enrolment check
-│     │     │   before the CALLER step-up (USER_CREDENTIAL_CHANGE); MfaService.resetByAdmin clears the four
-│     │     │   totp_* columns conditionally and audits MFA_RESET_BY_ADMIN in one transaction, then mails
-│     │     │   the owner; then awaits UserSessionRevocationRequiredEvent (emitAsync) and emits UserUpdatedEvent
-│     │     ├── POST /users/:id/sessions/revoke → refuses a self-target, then assertCanWrite; no step-up
-│     │     │   (a deactivation needs none either); audits SESSION_REVOKE with details
-│     │     │   { scope: 'all', source: 'admin' } first, then awaits UserSessionRevocationRequiredEvent (emitAsync)
-│     │     ├── POST /users → create user; emits UserCreatedEvent
-│     │     └── PATCH /users/:id → update user; @CurrentAbility() → service; emits UserUpdatedEvent;
-│     │         a password change,
-│     │         a real email move (pre-image address read before the update, so a resubmitted
-│     │         unchanged address is a no-op) OR isActive=false awaits
-│     │         UserSessionRevocationRequiredEvent (emitAsync), once for any mix of them - the
-│     │         stamp ends every session that started before it, so a re-activation revives
-│     │         no refresh row; a real email move also writes a second audit row,
-│     │         USER_EMAIL_CHANGE_COMPLETE with details { oldEmail, newEmail, source: 'admin' },
-│     │         because the USER_UPDATE row records field names only. The self-service row
-│     │         carries the same action with no `source` and with actorId equal to targetId.
-│     │         UsersService.update nulls passwordResetToken, passwordResetExpiresAt and the
-│     │         pendingEmail trio on each password change, thus both password surfaces void the
-│     │         mailed proofs of ownership, as AuthService.resetPassword does. It nulls the
-│     │         two reset columns on a real email move and on isActive=false too, and
-│     │         UsersService.remove nulls them before the soft delete, thus a reset link
-│     │         mailed before a move, a deactivation or a delete stays dead after it.
-│     │         A changed password or a changed email on the caller's own record answers
-│     │         403 errors.users.credentialSelf; on another record it first needs the step-up of the CALLER
-│     │         (AuthService.assertStepUp, operation user_credential_change), after an
-│     │         UsersService.assertCanWrite('update', target), so a forbidden target answers
-│     │         403 before a factor is read. currentPassword and code are stripped from the
-│     │         DTO before the service and the audit row
-│     └── exports: UsersService
-│
-├── UsersApiModule
-│     ├── imports: UsersModule, AuthModule
-│     ├── controllers: UsersController
-│     └── Its own module because the controller injects AuthService for the step-up, and
-│         AuthModule imports UsersModule for UsersService. Hosting the controller in
-│         UsersModule would need forwardRef(); here both edges stay one-way
-│
-├── FeatureFlagsModule
-│     ├── imports: TypeOrmModule.forFeature([FeatureFlag, FeatureFlagRule]),
-│     │           AuthModule, UsersModule, NotificationsModule
-│     ├── providers:
-│     │     ├── FeatureFlagService
-│     │     │     ├── CRUD over FeatureFlag + cascaded FeatureFlagRule rows
-│     │     │     ├── create() / update() take an optional `rules` array.
-│     │     │     │   Each payload goes through validate-rule-payload.util.ts
-│     │     │     │   BEFORE the tx opens; then one transaction writes the flag
-│     │     │     │   row and, when `rules` is present, deletes the old rows and
-│     │     │     │   inserts the new set in order. A failed rule write rolls
-│     │     │     │   the flag write back
-│     │     │     └── update() applies `version: () => 'version + 1'` inside a
-│     │     │         `WHERE id = :id AND version = :expected` query — when
-│     │     │         `affected === 0` throws HTTP 409 with
-│     │     │         `errorKey: errors.featureFlags.versionConflict` and no
-│     │     │         rule is written
-│     │     ├── FeatureFlagResolverService
-│     │     │     ├── `featureflags:all:v<n>` — full flag/rule set, TTL 300 s;
-│     │     │     │   `<n>` is the `CacheVersionCounter` `featureflags:version`
-│     │     │     ├── no per-user cache: each call evaluates the cached flag
-│     │     │     │   list against the user as loaded now (0.05 ms for 10
-│     │     │     │   flags, 0.7 ms for 200 - less than two Redis round trips),
-│     │     │     │   so a change of email or roles applies on the next check
-│     │     │     ├── evaluateForUser(user, req) → returns full map
-│     │     │     ├── evaluateAnonymous(anonId, req) → returns only flags with
-│     │     │     │   `public: true`
-│     │     │     ├── isEnabledForUser(user, req, key) → boolean, evaluates
-│     │     │     │   only the named flag; used by FeatureFlagGuard
-│     │     │     ├── isEnabledForUserId(userId, key) → boolean, the same
-│     │     │     │   evaluation with no request; used by the billing
-│     │     │     │   geo-router for the provider kill switches
-│     │     │     ├── invalidateAll() → bumps the version. A load in any
-│     │     │     │   instance that read the rows before the change writes
-│     │     │     │   under the old version, which no reader reads again
-│     │     │     └── loadAllFlags() reads the version first, then the key of
-│     │     │         that version. It is single-flight per version:
-│     │     │         concurrent misses (the refetches after a broadcast) share
-│     │     │         one DB load, and a miss of a newer version starts its own
-│     │     ├── AttributeRegistryService — extensibility seam from FF design.
-│     │     │   Built-in resolvers: email, emailDomain, createdAt.
-│     │     │   registerAttribute(key, (user, req) => unknown) called from
-│     │     │   onModuleInit in other modules to expose tenant/org/region/
-│     │     │   subscription-tier attributes to the evaluator without modifying
-│     │     │   the evaluator. Concrete user: OAuthProviderFlagAttributesRegistrar
-│     │     │   (wired in CoreModule) registers oauth{Google,Facebook,Vk}Configured
-│     │     │   from the *_CLIENT_ID env vars; the seeded public oauth-* flags carry
-│     │     │   an attribute/custom/eq-true rule on these, gating the login + profile
-│     │     │   OAuth UI on provider configuration. BillingConfiguredAttributesRegistrar
-│     │     │   (wired in BillingModule) mirrors this: registers paddleConfigured/
-│     │     │   yookassaConfigured (each true when both of the provider's env vars are
-│     │     │   set; yookassa also needs REDIS_URL, which runs its renewals)
-│     │     │   + the combined billingConfigured; the seeded public `billing` flag
-│     │     │   carries an attribute/custom/eq-true rule on billingConfigured, gating
-│     │     │   the billing UI on provider configuration. getKnownCustomKeys() is consulted by
-│     │     │   validate-rule-payload to reject `attribute` rules with
-│     │     │   `field: 'custom'` referencing an unregistered customKey, and it
-│     │     │   backs GET /admin/feature-flags/attribute-keys, which the admin
-│     │     │   rule editor reads to offer the same set as an autocomplete.
-│     │     │   A resolver runs on every evaluation. `req` is null when a
-│     │     │   service checks a flag outside an HTTP request
-│     │     │   (isEnabledForUserId), so a rule on a request-derived value
-│     │     │   never matches there.
-│     │     ├── FeatureFlagChangedListener
-│     │     │     ├── @OnEvent(SettingsChangedEvent.name) — a batch of the settings
-│     │     │     │   change log that changed `feature_flags` or `feature_flag_rules`
-│     │     │     │   (or a rebase): invalidateAll per batch + coalesced
-│     │     │     │   pushToAll({ type: 'feature_flags_updated' })
-│     │     │     │   (500 ms window: a burst of changes → one global broadcast,
-│     │     │     │   mirrored by the mock-server's broadcastFlagsUpdated)
-│     │     │     └── no UserRoleChangedEvent handler: a role change ends the sessions of
-│     │     │         the user, and the next sign-in loads the flags
-│     │     ├── RoleRulesListener (role rules store role names, not role IDs)
-│     │     │     ├── @OnEvent(RoleRenamedEvent.name, { suppressErrors: false }) —
-│     │     │     │   rewriteRoleName(em, old, new) in the transaction of the
-│     │     │     │   rename: one UPDATE of every role rule that names the role
-│     │     │     │   (order kept, duplicate dropped) + version + 1 on each changed
-│     │     │     │   flag; the rewritten rows reach the flag cache through the
-│     │     │     │   settings change log after the commit
-│     │     │     └── @OnEvent(RoleDeletedEvent.name, { suppressErrors: false }) —
-│     │     │         rewriteRoleName(em, name, null) in the transaction of the
-│     │     │         delete: a later role with the same name inherits no targeting
-│     │     └── FeatureFlagGuard — reads `@RequireFeature('key')` metadata,
-│     │         resolves the flag for the current user, throws 404 on disabled
-│     │         (anti-enumeration). RBAC remains the authorization gate;
-│     │         @RequireFeature is convenience only
-│     ├── utils/anon-id-cookie.ts — reads and writes the `nxs_anon_id`
-│     │     cookie. GET /feature-flags issues it for an anonymous caller only
-│     │     when a live public flag has a percentage rule. SameSite=Lax,
-│     │     Secure outside local, 1-year maxAge, httpOnly=true, UUID values
-│     │     only. Seeds the percentage-bucket hash for anonymous users so a
-│     │     10 % rollout of a public flag converges on the same 10 % of
-│     │     anonymous browsers across reloads. A signed-in caller gets it
-│     │     only while a live rule has bucketBy 'device'; that rule hashes
-│     │     the cookie instead of the userId and never opens a
-│     │     @RequireFeature route.
-│     │         Registered globally in FeatureFlagsModule.configure().
-│     ├── controllers:
-│     │     ├── FeatureFlagsAdminController
-│     │     │     ├── @RegisterResource({ name: 'feature-flags',
-│     │     │     │   subject: 'FeatureFlag', displayName: 'Feature Flags',
-│     │     │     │   description: 'Feature flag administration' })
-│     │     │     ├── actions: search (lists, attribute-keys), read (detail,
-│     │     │     │   preview), create, update, delete;
-│     │     │     │   conditionalActions: all five. The two lists filter by
-│     │     │     │   applyAbilityToFeatureFlagQuery (fields key, enabled,
-│     │     │     │   public, id); attribute-keys returns no flag data.
-│     │     │     │   FeatureFlagService runs assertCan on every read or write
-│     │     │     │   of one flag; create checks the
-│     │     │     │   record with its defaults; PATCH also checks the
-│     │     │     │   record as it is after the write, so a grant scoped by a
-│     │     │     │   writable field cannot move a flag out of its own scope
-│     │     │     ├── an audit entry on every mutating endpoint — actions
-│     │     │     │   FEATURE_FLAG_CREATE/UPDATE/DELETE (TOGGLE and RULES_REPLACE
-│     │     │     │   stay for historical rows); `ruleCount` in the details
-│     │     │     │   when `rules` is present; FeatureFlagService commits each
-│     │     │     │   entry before the write and sets it `applied` after the
-│     │     │     │   commit (MR-D7; a failed entry fails the request before
-│     │     │     │   the write, HTTP 500); the delete logs the
-│     │     │     │   removed key, the update logs changedFields against
-│     │     │     │   the row read before the write
-│     │     │     ├── GET    /admin/feature-flags/cursor      — the list page,
-│     │     │     │                                            cursor paginated
-│     │     │     ├── GET    /admin/feature-flags/:id         — detail with rules
-│     │     │     ├── GET    /admin/feature-flags/attribute-keys
-│     │     │     │                                          — the registered `custom`
-│     │     │     │                                            attribute keys; declared
-│     │     │     │                                            above /:id so the literal
-│     │     │     │                                            segment wins. Keys only,
-│     │     │     │                                            never resolved values
-│     │     │     ├── POST   /admin/feature-flags             — create, with
-│     │     │     │   optional `rules`
-│     │     │     ├── PATCH  /admin/feature-flags/:id         — update; requires
-│     │     │     │   `If-Match` header with the entity tag of the expected
-│     │     │     │   version (`"<version>"`, from the `ETag` of GET, POST and
-│     │     │     │   PATCH; 428 when absent, 400 when malformed, 412 when
-│     │     │     │   stale); the key is immutable (a body with `key` is a
-│     │     │     │   422); optional
-│     │     │     │   `rules` replaces the rule set in the same transaction
-│     │     │     ├── DELETE /admin/feature-flags/:id         — cascade-deletes rules
-│     │     │     └── POST   /admin/feature-flags/:id/preview — dry run against a
-│     │     │         synthetic context; non-mutating, no audit log. The body can
-│     │     │         carry `rules`, `enabled` and `environments`. The server then
-│     │     │         evaluates those unsaved values in place of the stored flag,
-│     │     │         thus the admin editor answers for the draft on screen. A
-│     │     │         supplied rule set goes through the same validateRulePayload
-│     │     │         call as the `rules` field of a save. Thus preview cannot accept a payload
-│     │     │         that the save path rejects
-│     │     └── FeatureFlagsController
-│     │           └── GET /feature-flags — @OptionalAuth(): the global JwtAuthGuard
-│     │               runs the JWT strategy and a missing or bad token falls back
-│     │               to anonymous, never 401. Authenticated callers see each flag they resolve true plus
-│     │               any public flag (disabled non-public flags omitted);
-│     │               anonymous callers see only flags with `public: true`. The
-│     │               runtime workhorse for the client FeatureFlagsStore.
-│     │           Evaluation semantics (shared evaluator, `shared/src/utils/
-│     │           feature-flag-evaluator.ts`): an enabled flag with NO
-│     │           include-effect rules resolves true for everyone (reason
-│     │           `no-rules-default-on`; exclude rules still subtract). `public`
-│     │           gates anonymous (logged-out) visibility ONLY — for authenticated
-│     │           callers the rule set is evaluated regardless of `public`, so a
-│     │           non-public enabled flag with no include rules still ships to
-│     │           every signed-in user. The admin UI therefore confirms before
-│     │           enabling (list switch, `PATCH { enabled }` with `If-Match`) or saving (form) an enabled flag that has
-│     │           zero include rules.
-│     │           `evaluateFeatureFlag` returns `previewFeatureFlag(...).result`,
-│     │           so the live evaluation and the admin preview run one algorithm.
-│     │           Rule-payload validation is shared. The server util and the
-│     │           mock middleware both wrap `parseFeatureFlagRulePayload`
-│     │           (`shared/src/utils/feature-flag-rule-payload.ts`), so they
-│     │           reject the same payloads with the same message. It caps
-│     │           `userIds` (100 UUIDs), `roleNames` (32 names of 1-100
-│     │           characters) and requires an integer `percent`. That function
-│     │           and the admin dialog call `attributeValueError` (`shared/src/
-│     │           utils/feature-flag-attribute-value.ts`), so the client blocks
-│     │           a save the server would reject with the same rule set. That module
-│     │           needs `toTimestamp`, which lives apart in `shared/src/utils/
-│     │           feature-flag-timestamp.ts`: the evaluator opens with
-│     │           `node:crypto` (for `percentageBucket`), and an Angular build
-│     │           that reaches it fails with `Could not resolve "node:crypto"`.
-│     │           The client imports the validator and never the evaluator.
-│     │           `FEATURE_FLAG_ATTRIBUTE_FIELD_OPS` (shared constants) lists
-│     │           the operators that can match each field. The validator
-│     │           rejects any other pair, and the admin rule row offers only
-│     │           the operators of the selected field. `createdAt` takes only
-│     │           `before`/`after`: the server resolves it to a Date, and `eq`
-│     │           compares with `===`. The mock resolves it to a Date too.
-│     │           The one check the shared module cannot carry is the `custom`
-│     │           attribute key: the registry is filled in `onModuleInit`, so the
-│     │           valid set is a deployment fact. The dialog reads it from
-│     │           `GET /admin/feature-flags/attribute-keys` on open, offers it as
-│     │           an autocomplete on the key box, and matches the typed key
-│     │           verbatim, as the server does. A failed or pending request
-│     │           leaves the set null and the membership check off, so a catalog
-│     │           the admin cannot read never blocks a save the server accepts.
-│     ├── exports: FeatureFlagService, FeatureFlagResolverService,
-│     │           AttributeRegistryService
-│     └── Entities:
-│           ├── FeatureFlag (id, key (unique), description, enabled, environments
-│           │   text[], public, version int, updatedByUserId, timestamps; OneToMany
-│           │   FeatureFlagRule with cascade)
-│           ├── FeatureFlagRule (id, flag_id (FK CASCADE), effect,
-│           │   payload jsonb, timestamps; the rule type is payload.type only,
-│           │   with no column of its own, so the entity and
-│           │   FeatureFlagRuleResponse have the same fields)
-│           └── FeatureFlagRuleUser (rule_id, user_id (FK to users CASCADE)):
-│               the members of a `user` rule, personal data. rule_id has no
-│               foreign key (the rule is a settings row); the apply of the
-│               settings change log deletes the members of a removed rule.
-│               `utils/rule-members.ts` writes them with the rule (an id with
-│               no user row refuses the write, unknownRuleUser) and reads them
-│               into `payload.userIds` from the rows only. The stored payload
-│               of a `user` rule is `{ type: 'user' }`
-│               (`utils/stored-rule-payload.transformer.ts` on every ORM write)
-│
+CoreModule.forRoot() (global dynamic module, core/core.module.ts)
+├── imports:
+│     ├── ConfigModule.forRoot({ isGlobal, validationSchema })
+│     ├── LoggerModule.forRootAsync → buildLoggerOptions(ENVIRONMENT)
+│     ├── EventEmitterModule.forRoot() → EventEmitter2
+│     ├── CacheModule.registerAsync({ isGlobal }) → buildCacheOptions(REDIS_URL)
+│     ├── ScheduleModule.forRoot()
+│     ├── ThrottlerModule.forRootAsync → buildThrottlerOptions(REDIS_URL)
+│     ├── TypeOrmModule.forRootAsync → the regional data source
+│     ├── TypeOrmModule.forRootAsync → SETTINGS_DATA_SOURCE
+│     ├── MetricsModule, MailModule.forRoot()
+│     ├── AuditModule, AuditApiModule
+│     ├── AuthModule, UsersModule, UsersApiModule
+│     ├── HealthModule, RegionModule, RegionRegistryApiModule
+│     ├── NotificationsModule, FeatureFlagsModule
+│     └── BillingModule.forRoot()
+├── providers:
+│     ├── APP_FILTER: GlobalExceptionFilter
+│     ├── APP_GUARD: JwtAuthGuard, LoginThrottlerGuard
+│     ├── APP_INTERCEPTOR: RESPONSE_SERIALIZER (ClassSerializerInterceptor)
+│     ├── OAuthProviderFlagAttributesRegistrar
+│     └── ShutdownWaitService
+├── exports: ShutdownWaitService
+└── middleware (configure, every route, in this order):
+      RequestIdMiddleware, RequestLoggingMiddleware, HttpMetricsMiddleware,
+      NoStoreMiddleware, OriginGuardMiddleware
+
+MetricsModule (@Global, core/metrics/)
+├── imports: PrometheusModule.register → GET /metrics (MetricsController)
+├── providers: MetricsService, one provider for each metric,
+│     SSE_CONNECTIONS_REF, MAIL_QUEUE_REF, DEPENDENCY_HEALTH_REF,
+│     REDIS_MEMORY_REF
+└── exports: MetricsService, SSE_CONNECTIONS_REF, MAIL_QUEUE_REF,
+      DEPENDENCY_HEALTH_REF, REDIS_MEMORY_REF
+
+MailModule.forRoot() (global dynamic module, mail/)
+├── imports: RegionModule; with REDIS_URL also BullModule.forRoot,
+│     BullModule.registerQueue({ name: MAIL_QUEUE })
+├── providers: MailService; with REDIS_URL also MailProcessor
+└── exports: MailService
+
+AuditModule (@Global, audit/)
+├── imports: TypeOrmModule.forFeature([AuditLog])
+├── providers: AuditService, AccessRefusalService, AuditCleanupService,
+│     SettingsWriteSettleService, APP_INTERCEPTOR: AuditLogInterceptor
+└── exports: AuditService, AccessRefusalService
+
+AuditApiModule (audit/)
+├── imports: TypeOrmModule.forFeature([AuditLog]), AuthModule
+├── providers: AuditLogListService
+└── controllers: AuditLogsAdminController
+
+AuthModule (auth/)
+├── imports: UsersModule, CaslModule, CryptoModule, CaptchaModule,
+│     BreachedPasswordModule, RegionModule, RegionRegistryModule,
+│     EntitlementsModule, PassportModule, JwtModule.registerAsync,
+│     TypeOrmModule.forFeature([RefreshToken, OAuthAccount, User]),
+│     TypeOrmModule.forFeature([Role, Permission, RolePermission,
+│       Resource, Action], SETTINGS_DATA_SOURCE)
+├── controllers: AuthController, MfaController, OAuthController,
+│     SessionsController, RolesController, RbacController
+├── providers: AuthService, MfaService, OAuthService,
+│     TokenGeneratorService, PurposeTokenService, LocalStrategy,
+│     JwtStrategy, RefreshTokenService, GeoIpService, SessionLimitService,
+│     SessionIssuerService, SignInCompletionService, AuthCookies,
+│     TokenCleanupService, OAuthAccountService, RoleService,
+│     UserRoleChangedListener, SessionRevocationListener,
+│     clientUrlProvider, OAuthFailureAudit,
+│     OAuthAuthenticationExceptionFilter,
+│     GoogleStrategy, FacebookStrategy, VkStrategy (each with its
+│       *_CLIENT_ID only)
+└── exports: AuthService, MfaService, OAuthService, CaslModule,
+      RoleService, RefreshTokenService, CaptchaModule
+
+CaslModule (auth/casl/)
+├── imports: CryptoModule, DiscoveryModule, RegionModule,
+│     SettingsChangeLogModule, TypeOrmModule.forFeature([User]),
+│     TypeOrmModule.forFeature([Resource, Action, Permission,
+│       RolePermission], SETTINGS_DATA_SOURCE)
+├── providers: PermissionService, MfaPolicyService, CaslAbilityFactory,
+│     ResourceService, ResourceSyncService, ResourceRegistryService,
+│     RbacSettingsChangedListener
+└── exports: SettingsChangeLogModule, PermissionService,
+      MfaPolicyService, CaslAbilityFactory, ResourceService,
+      ResourceRegistryService
+
+CaptchaModule (auth/captcha/)
+├── controllers: CaptchaController
+├── providers: CaptchaService, CaptchaRequiredGuard
+└── exports: CaptchaService, CaptchaRequiredGuard
+
+BreachedPasswordModule (auth/breached-password/)
+└── providers, exports: BreachedPasswordService
+
+CryptoModule (common/crypto/)
+└── providers, exports: SecretEncryptionService
+
+UsersModule (users/)
+├── imports: TypeOrmModule.forFeature([User]), BreachedPasswordModule
+├── providers: UsersService
+└── exports: UsersService
+
+UsersApiModule (users/)
+├── imports: UsersModule, AuthModule
+└── controllers: UsersController
+
+HealthModule (core/health/)
+├── imports: TerminusModule
+├── controllers: HealthController
+└── providers: SmtpHealthIndicator, RedisHealthIndicator
+
+RegionModule (core/region/)
+└── providers, exports: RegionService
+
+RegionRegistryModule (core/region-registry/)
+├── imports: TypeOrmModule.forFeature([RegionRegistryEntry],
+│     SETTINGS_DATA_SOURCE), RegionModule, SettingsChangeLogModule
+├── providers: RegionRegistryService
+└── exports: RegionRegistryService
+
+RegionRegistryApiModule (core/region-registry/)
+├── imports: RegionRegistryModule, RegionModule, AuthModule
+└── controllers: RegionConfigController, RegionsAdminController
+
+SettingsChangeLogModule (core/settings-change-log/)
+├── imports: RegionModule
+├── providers: SettingsChangeLogService, SettingsHeartbeatService
+└── exports: SettingsChangeLogService
+
+NotificationsModule (notifications/)
+├── imports: CaslModule, AuthModule, UsersModule,
+│     TypeOrmModule.forFeature([UserNotification])
+├── controllers: NotificationsController
+├── providers: NotificationsService, UserNotificationsService,
+│     NotificationsListener, SSE_HEARTBEAT_INTERVAL_MS,
+│     NotificationsBus → RedisNotificationsBus | LocalNotificationsBus
+└── exports: NotificationsService, UserNotificationsService
+
+FeatureFlagsModule (feature-flags/)
+├── imports: TypeOrmModule.forFeature([FeatureFlag, FeatureFlagRule],
+│     SETTINGS_DATA_SOURCE), AuthModule, UsersModule,
+│     NotificationsModule, SettingsChangeLogModule
+├── controllers: FeatureFlagsAdminController, FeatureFlagsController
+├── providers: FeatureFlagService, FeatureFlagResolverService,
+│     AttributeRegistryService, FeatureFlagChangedListener,
+│     RoleRulesListener, FeatureFlagGuard
+└── exports: FeatureFlagService, FeatureFlagResolverService,
+      AttributeRegistryService
+
+EntitlementsModule (entitlements/)
+├── imports: TypeOrmModule.forFeature([CreditBalance, Customer,
+│     CustomerGrant, Subscription]),
+│     TypeOrmModule.forFeature([Plan], SETTINGS_DATA_SOURCE)
+├── providers: EntitlementService, EntitlementGuard,
+│     CatalogChangedListener
+└── exports: EntitlementService, EntitlementGuard
+
+BillingModule.forRoot() (billing/; the Billing Design document)
 ```
 
-Rules in the block above: [MR-16](#mr-16), [MR-D16](#mr-d16), [MR-D17](#mr-d17), [MR-D12](#mr-d12), [MR-20](#mr-20), [MR-D2](#mr-d2), [MR-22](#mr-22), [MR-05](#mr-05), [MR-D7](#mr-d7).
+Each block above is the `@Module` metadata of one module, as its file declares it. The
+[Server modules](../server/modules.md) page gives the services, the rules and the reasons of each
+module. The metrics are in [section 2.3](#section-2-3). The billing module is in the
+[Billing Design](./billing-design.md) document.
 
 <a id="section-2-2"></a>
 

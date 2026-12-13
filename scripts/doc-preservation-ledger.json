@@ -263,5 +263,25 @@
     "sentence": "- **Resolution** (`resolveProvider`, which supersedes the order of sections 4 and 18.4):   `effective = providerOverride ??",
     "kept": "which supersedes the order of section 4 and of item 4 of section 18",
     "file": "docs/design/billing-design.md"
+  },
+  {
+    "sentence": "Rules in the block above: [MR-16](#mr-16), [MR-D16](#mr-d16), [MR-D17](#mr-d17), [MR-D12](#mr-d12), [MR-20](#mr-20), [MR-D2](#mr-d2), [MR-22](#mr-22), [MR-05](#mr-05), [MR-D7](#mr-d7).",
+    "kept": "is active only when the region of the pool has an `apiSubdomain`",
+    "file": "docs/server/modules.md"
+  },
+  {
+    "sentence": "A flag change deletes the list and increments an in-process generation, so a load that started before the change does not write its rows to the cache.",
+    "kept": "A flag change increments the version of the list.",
+    "file": "docs/server/modules.md"
+  },
+  {
+    "sentence": "The other handlers of that event keep the default suppression.",
+    "kept": "is the only handler of that event",
+    "file": "docs/server/modules.md"
+  },
+  {
+    "sentence": "`entitlements.module.ts` imports only `TypeOrmModule.forFeature([Customer, CustomerGrant, Plan, Subscription])`.",
+    "kept": "and `Plan` from the settings data source",
+    "file": "docs/server/modules.md"
   }
 ]

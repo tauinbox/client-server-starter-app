@@ -18,6 +18,9 @@ password reset and email change. The token is 32 random bytes. The database keep
 `redis-client.ts` gives the raw Redis client behind the cache, or null for the in-memory fallback.
 The version counter, the attempt counter and the single-use ledger use it. It also holds the
 warning that these classes write when Redis fails. The warning is written once in 30 seconds.
+`redisClientOf` opens the lazy connection of the cache adapter before it gives the client. After a
+failed connect it gives the closed client for 5 s. Thus a raw command fails at once, and the caller
+uses its fallback.
 
 `single-use-token-ledger.ts` records that a short-lived bearer credential was spent, so a second
 presentation of the same value is refused. With Redis the claim is one conditional write,
@@ -51,7 +54,7 @@ validation for the bootstrap. It coerces the types and applies the defaults. A m
 a missing necessary variable, stops the startup. Each default is a named constant, and a reader of a
 variable has no fallback of its own: it calls `getOrThrow()`. The server ESLint refuses a literal
 default in the schema and a `get('KEY') ??`, `get('KEY') ||` or `get('KEY', fallback)` in
-`src/`.
+`src/`. `ConfigModule` has no `load` factory: each value comes from the environment.
 
 `cache/` uses `@nestjs/cache-manager`. `redis-cache.store.ts` registers the `@keyv/redis` adapter
 under the `stores` option, which is plural. The provider factory ignores a singular `store` option
@@ -92,6 +95,23 @@ URL in a log message (`GlobalExceptionFilter`, `RequestLoggingMiddleware` and th
 `query`, no `params` and no `x-forwarded-for`. The client IP of a security event stays in
 `audit_logs`. Add a header to the allowlist only after you make sure that it cannot carry a secret.
 
+`autoLogging` is off, because `RequestLoggingMiddleware` writes the request lines. Outside
+production the output goes through `pino-pretty`, in color and on one line. Production writes raw
+JSON.
+
+`CoreModule.configure` applies five middleware to every route, in this order:
+`RequestIdMiddleware`, `RequestLoggingMiddleware`, `HttpMetricsMiddleware`, `NoStoreMiddleware`
+and `OriginGuardMiddleware`. `NoStoreMiddleware` sets `Cache-Control: no-store` before the handler,
+so a refusal also carries it. The SSE stream replaces the value in `writeHead`. A route with
+another policy uses `@Header`.
+
+`OriginGuardMiddleware` is active only when the region of the pool has an `apiSubdomain`
+([MR-16](../design/architecture.md#mr-16)). The allowed origin is `RegionService.requiredOrigin`,
+the origin of `CLIENT_URL`. A pool with an API host of its own and no `CLIENT_URL` refuses to
+start. A request other than GET, HEAD or OPTIONS with another `Origin`, `null` included, gets a 403
+with no error key. A request with no `Origin` passes only when it has no `Cookie` header, as a
+provider webhook does.
+
 `region/` holds `RegionModule`, with `RegionService` (the `DATA_REGION` of the pool, validated at
 boot). `region-registry/` holds `RegionRegistryModule` (the public status of each region in the
 settings) and `RegionRegistryApiModule` (`GET /api/v1/config/region` and the admin route; a module
@@ -105,6 +125,25 @@ because it grants nothing. `PATCH /auth/profile/residence` changes a declared co
 `update:Profile` and a step-up with the operation `residence_change`, and it mails a notice to the
 owner. `UsersService.declareResidence` keys both writes on the country that the caller read, so a
 concurrent write loses with a 409 and overwrites nothing.
+
+`settings-change-log/` holds `SettingsChangeLogModule`. `CaslModule` imports and re-exports it, and
+`FeatureFlagsModule` imports it. The triggers of the migration `add-settings-change-log` write one
+entry for each change of a table of `SETTINGS_TABLES`. An entry holds the version, the table, the
+operation and the key of the row. An update that changes nothing, or only `updated_at` or
+`last_synced_at`, writes no entry. `settings_change_epoch` holds the epoch and the heartbeat of the
+primary. `settings_change_applied` holds the applied version of the pool.
+
+`SettingsHeartbeatService.beat` writes `heartbeat_at` every 10 s, once for each pool, on the home
+pool only ([MR-D16](../design/architecture.md#mr-d16)). `SettingsChangeLogService.poll` runs every
+5 s and skips when another node applies. `removeOldEntries` runs each day and deletes the entries
+older than 7 days. It runs only on the home pool (`RegionService.writesSettings`,
+[MR-22](../design/architecture.md#mr-22)).
+
+Each applied batch emits `SettingsChangedEvent`. The listeners are `RbacSettingsChangedListener`,
+`FeatureFlagChangedListener`, `CatalogChangedListener` of the entitlements and
+`NotificationsListener`. The RBAC listener updates the holder lists, the subject map and the
+membership rows of a deleted role. A first apply, a new epoch, or entries that the retention
+deleted drop every settings cache: this is a rebase.
 
 `health/` holds `HealthModule`, with `GET /api/health/live` and `GET /api/health/ready`. The
 readiness check pings the pool of each data source (`database`, `settingsDatabase`). It also sends a Redis PING when `REDIS_URL` has a value.
@@ -155,6 +194,12 @@ the route template that Express matched (`/api/v1/users/:id`), never the raw pat
 a value that the caller sent. `test/metric-labels-no-personal-data.e2e-spec.ts` refuses a label that
 holds a user id, an email or an IP address.
 
+`MetricsService` starts each series of a closed label set at 0 in its constructor.
+`ResourceSyncService` calls `startPermissionDenials` with the `@RegisterResource` pairs.
+`NotificationsService` replaces the count function of `SSE_CONNECTIONS_REF`. `MailProcessor` connects
+`MAIL_QUEUE_REF` to the job counts of its queue. With no queue (no `REDIS_URL`), that reference
+gives no value.
+
 `password_breach_lookups_total{outcome="unavailable"}` needs an alert. The breached-password check
 fails open, so a blocklist that stops answering is silent in every other signal: registrations keep
 succeeding and no error rate moves. That counter is the only place the gap shows.
@@ -173,6 +218,34 @@ Postgres advisory lock of the job runs it, and the others skip that fire. Each `
 that started, and a fire after the shutdown starts does not run. Nest closes the data sources after
 that wait; the Redis bus publisher closes then too, so a push of the run still reaches the other
 nodes.
+
+`ShutdownWaitService` has three entry points. `run(job)` wraps each scheduled job. `track(work)`
+holds a write that no request awaits, and the close of each SSE response. `stopping$` emits once
+when the shutdown starts, and a late subscriber also gets the value. Each SSE stream completes on
+it. `beforeApplicationShutdown` emits `stopping$` first, then waits for all open work. The wait
+has a limit of `SHUTDOWN_WAIT_MS` (5 s), which is less than the Docker stop grace of 10 s.
+
+**Events between modules.** `EventEmitterModule` gives `EventEmitter2` to each module. A side
+effect that crosses a module boundary uses an event, not `forwardRef`. `UsersController` emits
+`UserDeletedEvent`, `UserCreatedEvent`, `UserUpdatedEvent` and `UserRestoredEvent`.
+`AuthService.register` and `OAuthService` also emit `UserCreatedEvent` for a new account.
+`AuthService.confirmEmailChange`, `PATCH /auth/profile` (a changed name) and `RolesController` also
+emit `UserUpdatedEvent`. `NotificationsListener` and `BillingUserDeletedListener` consume these
+events. The caller emits them with `emit()` and does not wait, because their effects are
+best-effort.
+
+The two session-revocation events are the exception. `UsersController` emits
+`UserSessionRevocationRequiredEvent` for an administrator password change, an email move, a
+deactivation and a soft delete. `RolesController` emits `UserRoleChangedEvent` for a role assign
+and a role removal. Both callers use `emitAsync()` and wait for the result. Nest ignores a listener
+error by default, so a failed revocation needs both `emitAsync` and `suppressErrors: false` to fail
+the request.
+
+`RoleService` emits `RoleRenamedEvent` and `RoleDeletedEvent` with `emitAsync()` inside the
+transaction of the rename or the delete. The event carries the `EntityManager` of that transaction.
+`RoleRulesListener` rewrites the role rules of the flags through that manager, so a failed rewrite
+rolls back the role write. The settings change log resets the flag caches, and it applies only
+committed rows.
 
 ## auth
 
@@ -256,7 +329,26 @@ revocation fails the request of the caller.
 caller that emits no event gets the drop too. The listener uses the same two halves as
 `SessionRevocationListener`: it registers with `suppressErrors:false`, and `RolesController` emits
 `UserRoleChangedEvent` with `emitAsync` and awaits it. Thus a failed revocation fails the role
-change. The other handlers of that event keep the default suppression.
+change. `UserRoleChangedListener` is the only handler of that event. The client learns of the
+change from the heartbeat check of its stream (`session_invalidated`).
+
+`JwtAuthGuard` is the global `APP_GUARD` of `CoreModule`. Each endpoint needs a valid Bearer token,
+unless its handler or controller has `@Public()`. The guard reads the `IS_PUBLIC_KEY` metadata and
+lets such a request through. The public endpoints are the sign-in, the registration, the password
+reset, the OAuth start and callback, `/metrics` and `/health/*`.
+
+`@Authorize([action, subject])` combines `MfaRequiredGuard`, `PermissionsGuard` and the typed
+`@RequirePermissions` tuples. Both decorators need a tuple that is not empty, so a call with no
+argument does not compile. An empty check list passes the guard. Through `getAllAndOverride`, it
+would also cancel an `@Authorize` of the class. `MfaRequiredGuard` refuses an account that holds a
+super role and has no second factor, while `MFA_REQUIRED_FOR_ADMINS` is on.
+
+`PermissionService.getPermissionsForUser` and `getRoleNamesForUser` keep their result for 2
+minutes. A `CacheVersionCounter` of the user keys both entries, and `invalidateUserCache`
+increments it. Each entry also stores a global version, which `invalidateAll` increments on a
+rebase of the settings change log. `findHolderIds` reads the holders of roles on the manager of the
+apply. The rows of all roles merge only when the effect, the resource, the action and the
+conditions are all equal. Thus two deny roles on one permission both apply.
 
 `entities/` holds `RefreshToken`, `OAuthAccount`, `Resource` and `Action`.
 
@@ -264,6 +356,29 @@ change. The other handlers of that event keep the default suppression.
 
 `dto/` holds `LoginDto`, `RegisterDto`, `UpdateProfileDto`, `VerifyEmailDto`, `ForgotPasswordDto` and
 `ResetPasswordDto`.
+
+`captcha/` holds `CaptchaModule`, which `AuthModule` re-exports. `CaptchaService` holds the
+`CaptchaVerifier` that `CAPTCHA_PROVIDER` selects, or none. `isEnabled()` is true only with a
+verifier. `getConfig()` gives the public `CaptchaConfigResponse`. `verify()` lets the request
+through with no verifier and refuses an empty token. `CaptchaController` serves
+`GET /api/v1/auth/captcha-config`. The client reads it to decide whether it loads the Turnstile
+script. `CaptchaRequiredGuard` refuses with a 500 `CAPTCHA_GATE_FAILURE` when the
+`X-RateLimit-Remaining` header is missing or is not a finite number.
+
+`breached-password/` holds `BreachedPasswordModule`. It is a module of its own because
+`UsersModule` sets passwords too, and an import of `AuthModule` there would close a cycle.
+`lookupBreachedPassword()` is a plain function with no Nest dependency, so `seed-admin.ts` applies
+the same rule outside the app. The lookup sends the first 5 hex characters of the SHA-1 to the
+range endpoint and compares the suffixes locally. It sets `Add-Padding`: a decoy has a count of 0,
+so only a count above 0 is a match.
+
+`BreachedPasswordService.assertNotBreached(password, context)` runs the local check first: the
+shared `localPasswordRefusal`, with no network. Then it refuses a listed value. It fails open,
+unlike `CaptchaService`: an unreachable blocklist accepts the password and increments
+`password_breach_lookups_total{outcome="unavailable"}`. The lookup has a timeout of 2.5 s. The four
+paths that set a password call it: `AuthService.register`, `AuthService.resetPassword`,
+`UsersService.create` and `UsersService.update`. No sign-in path calls it, so an owner of a listed
+password can still sign in and replace it.
 
 ## audit
 
@@ -340,6 +455,23 @@ of the push (or a super role), so the abilities of the other users are not resol
 `REDIS_URL`, and under Jest,
 the bus does nothing.
 
+`RedisNotificationsBus` uses two `ioredis` connections. The channel is `nexus:sse:push:<db>`:
+pub/sub ignores the database, so the index keeps two deployments apart. A message carries the ID of
+the origin instance, and the sender skips its own message. The registry is the sorted set
+`nexus:sse:users` of `<instanceId>:<userId>`, scored by the refresh time. An instance refreshes its
+entries every 30 s, and an entry expires after 90 s, so a crashed instance drops out. A Redis error
+is logged, and the push still reaches the local connections.
+
+`pushToUsers(userIds, event)` keeps the IDs that have a stream on any instance and sends one push.
+With no such ID it sends no push and no bus message. `pushToAuthorized` reads the holders with
+`PermissionService.filterGrantHolders`, with no cache: two queries with no join. A failed query
+skips the push. The remaining abilities are resolved 50 at a time.
+
+Each write that changes an ability pushes `permissions_updated`. A change that the resource sync
+writes at startup, or that the last step of a deploy writes, pushes too. A sync that changes
+nothing writes no log entry. No push goes to a user whose sessions end. The heartbeat check sends
+`session_invalidated` to that user within one interval (30 s).
+
 `notifications.listener.ts` holds the `@OnEvent()` handlers. They react to `UserDeleted`,
 `UserCreated`, `UserUpdated`, `UserRestored`, `RolePermissionsChanged` and `SettingsChanged`,
 and each one pushes a message. `SettingsChanged` is a batch of the settings change log
@@ -389,11 +521,36 @@ validated above that point, by the `ValidationPipe` on the `rules` field of `Cre
 A request without `rules` keeps the stored rules.
 
 `services/feature-flag-resolver.service.ts` does the evaluation. It caches the flag list only, not a
-result for each user. A flag change deletes the list and increments an in-process generation, so a
-load that started before the change does not write its rows to the cache.
+result for each user. A flag change increments the version of the list. A load that started before
+the change writes its rows under the old version, and no reader reads that version again.
+
+The resolver keeps the whole flag list under `featureflags:all:v<n>` for 300 s. `<n>` is the
+`CacheVersionCounter` `featureflags:version`, and `invalidateAll()` increments it. `loadAllFlags()`
+reads the version first, then the key of that version. Concurrent misses of one version share one
+database load. `isEnabledForUserId(userId, key)` evaluates one flag with no request, for the
+provider kill switches of the billing geo-router.
 
 `services/attribute-registry.service.ts` is the extensibility seam. Another module calls
-`registerAttribute(key, resolver)` from its `onModuleInit` method.
+`registerAttribute(key, resolver)` from its `onModuleInit` method. The built-in resolvers are
+`email`, `emailDomain` and `createdAt`. A resolver runs on each evaluation. `req` is null when a
+service checks a flag outside an HTTP request, so a rule on a request value never matches there.
+
+`RoleRulesListener` keeps the role rules in step with the roles, because a role rule stores role
+names. On `RoleRenamedEvent` and `RoleDeletedEvent` it calls `rewriteRoleName` in the transaction
+of the role write. One `UPDATE` rewrites each role rule that names the role, keeps the order and
+drops a duplicate. Each changed flag gets `version + 1`. After a delete, a later role with the same
+name gets no targeting.
+
+`FeatureFlagRuleUser` holds the members of a `user` rule, which are personal data. Its `rule_id`
+has no foreign key, because the rule is a settings row. The apply of the settings change log
+deletes the members of a removed rule. `utils/rule-members.ts` writes the members with the rule
+and refuses an id with no user row (`unknownRuleUser`). It reads them into `payload.userIds` from
+the rows only. The stored payload of a `user` rule is `{ type: 'user' }`.
+
+`evaluateFeatureFlag` returns `previewFeatureFlag(...).result`, so the live evaluation and the admin
+preview run one algorithm. The body of `POST :id/preview` can carry `rules`, `enabled` and
+`environments`. The server then evaluates these unsaved values instead of the stored flag. A rule
+set in the body goes through the `validateRulePayload` of a save.
 
 `controllers/feature-flags-admin.controller.ts` holds 8 administrator endpoints below
 `/admin/feature-flags`. The two list endpoints and `GET attribute-keys` check `search`,
@@ -1010,8 +1167,8 @@ kill switches gate the geo-router. Each one carries an `attribute / custom / eq 
 `EntitlementsModule` is a PEER of auth and of billing. It is not a subdirectory of either one,
 because the two import it.
 
-`entitlements.module.ts` imports only
-`TypeOrmModule.forFeature([Customer, CustomerGrant, Plan, Subscription])`. It has no edge to auth.
+`entitlements.module.ts` imports only `TypeOrmModule.forFeature` with `CreditBalance`, `Customer`,
+`CustomerGrant` and `Subscription`, and `Plan` from the settings data source. It has no edge to auth.
 Thus `AuthModule -> EntitlementsModule` and `BillingModule -> EntitlementsModule` are both one-way,
 and the existing `BillingModule -> AuthModule` edge stays acyclic. There is no `forwardRef`.
 
@@ -1060,6 +1217,27 @@ that billing owns and pushes through `NotificationsService`.
 `@Authorize([action, 'User'])`.
 
 `services/` holds `UsersService`.
+
+`UsersApiModule` hosts `UsersController`, because the controller injects `AuthService` for the
+step-up, and `AuthModule` imports `UsersModule` for `UsersService`. A controller in `UsersModule`
+would need `forwardRef()`. With the second module both edges stay one-way.
+
+Each `UsersService` method that reads or writes one user takes a required `ability` of the type
+`AbilityOrSystem`. A caller with no requesting principal passes `SYSTEM_ABILITY`. The auth, sign-in
+and self-service paths load the caller themselves and pass `SYSTEM_ABILITY` to `findOne`.
+`findCursorPaginated` narrows the query with `applyAbilityToUserQuery`
+(`common/utils/apply-ability.util.ts`), and it hides a soft-deleted user unless `includeDeleted`
+is true. `findOne`, `create`, `update`, `remove` and `restore` take an optional `actorId`, so a
+denial names its actor. `create` checks the record without the password, before the
+breached-password and address checks. `restore` clears `deletedAt` only. The `update` action gates
+`isActive`, so `restore` never writes it.
+
+`create`, `update`, `remove` and `restore` take an optional `audit: UserAuditRows`, a function of
+the saved record. Its rows are written in the transaction of the write, so a failed row rolls the
+write back. `UsersService.update` clears `passwordResetToken`, `passwordResetExpiresAt` and the
+pending email fields on each password change. It clears the two reset fields on an email move and
+on `isActive=false` too. `UsersService.remove` clears them before the soft delete. Thus a reset
+link from before the change stays dead after it.
 
 `entities/` holds the `User` entity and the `UserRole` entity (`user_roles`, one row for each role that a user holds). `User.roles` is not a relation: `utils/user-roles.ts` reads the membership rows, then the roles, in two queries with no join, because the roles are settings and the memberships are personal data.
 
