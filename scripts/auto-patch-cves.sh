@@ -124,7 +124,7 @@ for svc in server client; do
   for channel in stable edge; do
     echo "::group::Patching $svc via $channel — $names"
     # shellcheck disable=SC2086  # $names must word-split: one arg per package
-    python3 scripts/patch-dockerfile.py --channel "$channel" "${DOCKERFILE[$svc]}" $names
+    node scripts/patch-dockerfile.mjs --channel "$channel" "${DOCKERFILE[$svc]}" $names
     rebuild "$svc"
     echo "::endgroup::"
     if rescan_clean "${IMAGE[$svc]}"; then

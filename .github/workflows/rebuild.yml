@@ -25,6 +25,11 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
+      # The auto-patch step runs scripts/patch-dockerfile.mjs.
+      - uses: actions/setup-node@v6
+        with:
+          node-version-file: .nvmrc
+
       - name: Get commit short SHA
         id: short-sha
         run: |
