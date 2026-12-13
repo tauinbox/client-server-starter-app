@@ -10,7 +10,10 @@ The `Dockerfile` has more than one stage, for a production build.
 
 **`docker-entrypoint.sh`** runs at the start of the container:
 ```sh
-node dist/server/src/run-boot-steps.js   # Apply pending migrations of both sets, check the settings schema, then create the admin user if ADMIN_EMAIL set
+node dist/server/src/run-boot-steps.js   # Apply pending migrations of both
+                                         # sets, check the settings schema, then
+                                         # create the admin user if ADMIN_EMAIL
+                                         # set
 exec node dist/server/src/main           # Start NestJS
 ```
 

@@ -62,6 +62,7 @@
     "check:design-docs": "node ../scripts/check-design-docs.mjs",
     "check:doc-links": "node ../scripts/check-doc-links.mjs",
     "check:mermaid": "node ../scripts/check-mermaid.mjs",
+    "check:code-width": "node ../scripts/check-code-width.mjs",
     "check:role-conditions": "ts-node scripts/check-existing-role-conditions.ts",
     "check:grant-scope": "ts-node -r tsconfig-paths/register scripts/check-grant-scope.ts",
     "generate:subjects": "ts-node scripts/generate-subjects.ts",

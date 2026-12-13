@@ -250,6 +250,7 @@ the toolbar. The name comes from `environment.appName`.
 To make a new release, run these commands in `client/`:
 
 ```bash
-npm run release    # bumps client + server + mock-server package.json, writes repo CHANGELOG.md, tags commit
+npm run release    # bumps client + server + mock-server package.json, writes
+                   # repo CHANGELOG.md, tags commit
 git push --follow-tags
 ```

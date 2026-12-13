@@ -63,7 +63,8 @@ outside:
 
 ```sh
 cd server
-docker compose up -d mailpit   # or `docker compose up -d` for the whole dev stack
+docker compose up -d mailpit   # or `docker compose up -d` for the whole dev
+                               # stack
 ```
 
 Set `SMTP_HOST=localhost` and `SMTP_PORT=1025` in `server/.env`. Leave `SMTP_USER` and `SMTP_PASS`

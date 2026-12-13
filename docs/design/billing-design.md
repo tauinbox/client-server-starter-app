@@ -90,11 +90,19 @@ response.
 ```
 interface PaymentProvider {
   id: BillingProviderId
-  managesLifecycle: boolean            // Paddle = true, YooKassa = false (MANAGES_LIFECYCLE)
-  startCheckout(customer, plan, { urls, trial }) -> { url, sessionRef }   // hosted checkout + save method
-  chargeOffSession(customer, { amountMinor, currency, receiptItems, idempotencyKey? }) -> charge  // self-managed renewals/usage; currency of the price
-  findOffSessionCharge(chargeKey, createdAfter) -> charge | null   // reconcile a prior attempt whose payment ref was never recorded
-  getOffSessionCharge(invoiceRef, chargeKey) -> charge | null      // read back a charge we did record - one payment, no shop-wide scan
+  // Paddle = true, YooKassa = false (MANAGES_LIFECYCLE)
+  managesLifecycle: boolean
+  // hosted checkout + save method
+  startCheckout(customer, plan, { urls, trial }) -> { url, sessionRef }
+  // self-managed renewals/usage; currency of the price
+  chargeOffSession(
+    customer,
+    { amountMinor, currency, receiptItems, idempotencyKey? }
+  ) -> charge
+  // reconcile a prior attempt whose payment ref was never recorded
+  findOffSessionCharge(chargeKey, createdAfter) -> charge | null
+  // read back a charge we did record - one payment, no shop-wide scan
+  getOffSessionCharge(invoiceRef, chargeKey) -> charge | null
   cancel(subRef, mode: 'period_end' | 'immediate')
   refund(invoiceRef, amountMinor)
   verifyAndParseWebhook(rawBody, headers) -> NormalizedEvent | 'ignored' | null
@@ -420,8 +428,11 @@ this change keeps its old `limits` row until an operator changes it.
 incomplete ---------->  trialing ---------->  active --+
      |                     | trial converts    ^       | charge fails
      | checkout fails      +-------------------+       v
-     v                                              past_due --(dunning exhausted / cancel)--> canceled
-  canceled                                              | retry ok
+     v                                              past_due --> canceled
+  canceled                                              |    (dunning
+                                                        |    exhausted /
+                                                        |    cancel)
+                                                        | retry ok
                                                         +--------------> active
 ```
 
@@ -1988,7 +1999,8 @@ switch closes no metered window ([section 22.4](#section-22-4)). The cancel dial
 | Note (optional) [______________]      |   | ( ) 5000   4 000 RUB        |
 |          [ Pay 1 500 RUB -> ]         |   |        [ Buy 1000 -> ]      |
 +---------------------------------------+   +-----------------------------+
-  (custom: grant=null, no usage)              (credits: +balance, spent as usage)
+  (custom: grant=null, no usage)              (credits: +balance, spent as
+                                               usage)
 ```
 
 <a id="section-21-5"></a>
@@ -2062,7 +2074,11 @@ end.
 One server service debits units at the moment of use:
 
 ```
-consume(customerId, { meterKey, units, idempotencyKey, occurredAt? }, { audit? }) -> { recordId, debited, replayed, balanceAfter }
+consume(
+  customerId,
+  { meterKey, units, idempotencyKey, occurredAt? },
+  { audit? }
+) -> { recordId, debited, replayed, balanceAfter }
 ```
 
 - It runs in one transaction. As shipped (2026-11-13):

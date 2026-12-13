@@ -139,8 +139,10 @@ When the server builds the CASL ability of a user, it translates each condition 
 query. CASL then evaluates that query against an entity instance at run time.
 
 ```
-Without conditions:     can('update', 'User')                         -> allows updating ANY user
-With conditions:        can('update', 'User', { id: currentUserId })  -> allows updating ONLY own record
+Without conditions:  can('update', 'User')
+                    -> allows updating ANY user
+With conditions:    can('update', 'User', { id: currentUserId })
+                    -> allows updating ONLY own record
 ```
 
 The client reads the packed CASL rules from `GET /api/v1/auth/permissions`. It unpacks them into

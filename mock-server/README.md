@@ -9,13 +9,15 @@ the full development setup is in the root [`README.md`](../README.md).
 ```bash
 npm start                  # Start mock server (port 3000)
 npm run start:dev          # Start with watch mode (node --watch + ts-node)
-npm run typecheck          # tsc --noEmit (no build script - this is the type gate)
+npm run typecheck          # tsc --noEmit (no build script - this is the
+                           # type gate)
 npm test                   # Unit tests and the parity specs
 npm run lint               # Lint check
 npm run lint:fix           # Lint with auto-fix
 npm run format:check       # Prettier check
 npm run format             # Prettier write
-npm run check:imports      # Repo-wide cycle + barrel check (same script in all workspaces)
+npm run check:imports      # Repo-wide cycle + barrel check (same script
+                           # in all workspaces)
 npm run check:versions     # Shared package versions agree across workspaces
 npm run check:unused-deps  # No unused dependency
 npm run audit:ci           # npm audit, high and critical findings fail

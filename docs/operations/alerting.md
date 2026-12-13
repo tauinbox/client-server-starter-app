@@ -59,7 +59,9 @@ The login uses its own key, which can run the check only. Set it up once for eac
 ```bash
 ssh-keygen -t ed25519 -N '' -C monitoring-watch -f monitoring-watch
 # On the host, as deploy, append one line to ~/.ssh/authorized_keys:
-#   restrict,command="bash /home/deploy/nexus/scripts/monitoring-check.sh" <content of monitoring-watch.pub>
+#   restrict,command="bash /home/deploy/nexus/scripts/monitoring-check.sh"
+#   <content of monitoring-watch.pub>
+# (one line: a space separates the two parts)
 gh secret set MONITORING_SSH_KEY < monitoring-watch
 rm monitoring-watch monitoring-watch.pub
 ```

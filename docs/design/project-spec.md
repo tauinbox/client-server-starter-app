@@ -268,7 +268,10 @@ Database errors are automatically mapped to user-friendly responses:
       "access_token": "eyJhbGc...",
       "expires_in": 3600
     },
-    "user": { "id": "uuid", "email": "...", "name": "...", "isActive": true, "roles": ["user"], "createdAt": "...", "updatedAt": "..." }
+    "user": {
+      "id": "uuid", "email": "...", "name": "...", "isActive": true,
+      "roles": ["user"], "createdAt": "...", "updatedAt": "..."
+    }
   }
   ```
 - **Cookies set:** `__Host-refresh_token` (bare `refresh_token` in `local`; HttpOnly, Secure, `sameSite: strict`, path `/`; 7d expiry)
@@ -308,7 +311,11 @@ Database errors are automatically mapped to user-friendly responses:
 - **Auth:** Bearer JWT
 - **Response (200):** `ActiveSessionResponse[]`, newest activity first
   ```json
-  [{ "id": "uuid", "current": true, "userAgent": "Mozilla/5.0 ...", "ipAddress": "203.0.113.7", "countryCode": "DE", "city": "Berlin", "startedAt": "ISO-8601", "lastActiveAt": "ISO-8601" }]
+  [{
+    "id": "uuid", "current": true, "userAgent": "Mozilla/5.0 ...",
+    "ipAddress": "203.0.113.7", "countryCode": "DE", "city": "Berlin",
+    "startedAt": "ISO-8601", "lastActiveAt": "ISO-8601"
+  }]
   ```
 - **Source:** the live row of each session in `refresh_tokens` (`revoked = false`, `expires_at > now`, and a session that started at or after `tokenRevokedAt` of the account; `LIVE_ROW` in `refresh-token.service.ts`). `startedAt` is `session_started_at`. `lastActiveAt` is `created_at` of the live row, which moves on each refresh, so it lags real activity by up to one access-token lifetime. `userAgent` is `user_agent`, null for a session that started before the column existed. `ipAddress` is `ip_address`: the address of the latest sign-in or refresh, null until a session that started before the column existed next refreshes. `countryCode` and `city` are resolved from it by `GeoIpService` from a local DB-IP Lite database when the row is written; both are null without `GEOIP_DB_PATH`, for a private address, or for an address the database does not know. The mock server has no database and always returns null for both
 - **Pagination:** none. The list is bounded by the plan session allowance (`SessionLimitService`), which prunes the oldest sessions at sign-in
@@ -605,7 +612,10 @@ Database errors are automatically mapped to user-friendly responses:
   ```json
   {
     "items": [
-      { "permissionId": "uuid", "conditions": { "ownership": { "field": "userId" } } },
+      {
+        "permissionId": "uuid",
+        "conditions": { "ownership": { "field": "userId" } }
+      },
       { "permissionId": "uuid" }
     ]
   }
@@ -737,7 +747,11 @@ Database errors are automatically mapped to user-friendly responses:
         "conditions": { "effect": "deny", "ownership": { "userField": "id" } }
       }
     ],
-    "rules": [[1, "read", "User"], [0, "delete", "User", { "status": "locked" }], ...]
+    "rules": [
+      [1, "read", "User"],
+      [0, "delete", "User", { "status": "locked" }],
+      ...
+    ]
   }
   ```
   The route returns the effective authorization snapshot of the target user. It holds their assigned roles. It holds the deduplicated `ResolvedPermission[]` array, keyed by `effect:resource:action` plus the conditions. Two rows dedup only when their conditions are also equal, thus the array can hold one allow and several deny rows for the same permission. It also holds the packed CASL rules, from `packRules()`. Thus the UI can render the matrix directly, or build an `AppAbility` object on the client. A user with a super role gets an empty `permissions` array. The route still packs the rules for completeness.
@@ -848,7 +862,11 @@ Database errors are automatically mapped to user-friendly responses:
 - **Purpose:** Report the `custom` attribute keys that the `rules` field of `POST`/`PATCH` and `POST /:id/preview` accept. A module registrar fills the registry in `onModuleInit`, thus the set is a runtime fact and no shared constant can hold it. The rule editor offers the set as an autocomplete, and it blocks a save that names a key outside the set.
 - **Response (200):**
   ```json
-  { "customKeys": ["billingConfigured", "oauthGoogleConfigured", "paddleConfigured"] }
+  {
+    "customKeys": [
+      "billingConfigured", "oauthGoogleConfigured", "paddleConfigured"
+    ]
+  }
   ```
 - **Disclosure:** The route reports the keys only. It never reports a resolved value, because `AttributeRegistryService.resolveAll` evaluates the same registry against a user and the built-in resolvers carry the email address and the creation date. The built-in keys stay out of the response too: `email`, `emailDomain` and `createdAt` are first-class `field` options in the editor.
 - **Pagination:** None. This is a reference load, like `GET /roles`, thus a picker gets the whole set in one response.
@@ -935,11 +953,16 @@ Returned by auth endpoints (`/auth/login`, `/auth/profile`, `/auth/register`, `/
   isActive: boolean;
   roles: RoleResponse[];        // PUBLIC RoleResponse - no isSystem/isSuper
   isEmailVerified: boolean;
-  hasPassword: boolean;        // false for an account that signs in through a provider only
-  mfaEnabled: boolean;         // true when the account has a verified second factor
-  residenceCountry: string | null; // ISO 3166-1 alpha-2; null until the account declares it
-  locale: string;              // preferred email language (e.g. 'en', 'ru'); default 'en'
-  deletedAt: string | null;    // ISO 8601 timestamp if soft-deleted, null if active
+  hasPassword: boolean;        // false for an account that signs in
+                               // through a provider only
+  mfaEnabled: boolean;         // true when the account has a verified
+                               // second factor
+  residenceCountry: string | null; // ISO 3166-1 alpha-2; null until the
+                                   // account declares it
+  locale: string;              // preferred email language (e.g. 'en',
+                               // 'ru'); default 'en'
+  deletedAt: string | null;    // ISO 8601 timestamp if soft-deleted, null
+                               // if active
   createdAt: string;           // ISO 8601
   updatedAt: string;           // ISO 8601
 }
@@ -950,8 +973,10 @@ Returned by admin user-management endpoints (`/users/*`). Extends `UserResponseD
 ```typescript
 {
   // all UserResponseDto fields, plus:
-  roles: RoleAdminResponse[];   // overrides UserResponseDto.roles with admin form (isSystem/isSuper visible)
-  lockedUntil: string | null;   // ISO 8601 timestamp - present only on admin endpoints
+  roles: RoleAdminResponse[];   // overrides UserResponseDto.roles with
+                                // admin form (isSystem/isSuper visible)
+  lockedUntil: string | null;   // ISO 8601 timestamp - present only on
+                                // admin endpoints
 }
 ```
 Note: `failedLoginAttempts` is an internal server field never included in any API
@@ -966,36 +991,63 @@ Two-tier wire shape gated by `class-transformer` group `'privileged'`:
 
 ```typescript
 // RoleResponse - public form
-{ id: string; name: string; description: string | null; createdAt: string; updatedAt: string; }
+{
+  id: string; name: string; description: string | null;
+  createdAt: string; updatedAt: string;
+}
 
 // RoleAdminResponse - admin form (extends RoleResponse)
-{ id: string; name: string; description: string | null; isSystem: boolean; isSuper: boolean; createdAt: string; updatedAt: string; }
+{
+  id: string; name: string; description: string | null;
+  isSystem: boolean; isSuper: boolean; createdAt: string; updatedAt: string;
+}
 
 // RoleWithPermissionsResponse - admin form, returned by /roles/* endpoints
-{ id: string; name: string; description: string | null; isSystem: boolean; isSuper: boolean; createdAt: string; updatedAt: string; permissions: RolePermissionResponse[]; }
+{
+  id: string; name: string; description: string | null;
+  isSystem: boolean; isSuper: boolean; createdAt: string; updatedAt: string;
+  permissions: RolePermissionResponse[];
+}
 
 // RolePermissionResponse
-{ id: string; permission: PermissionResponse; conditions: PermissionCondition | null; }
+{
+  id: string; permission: PermissionResponse;
+  conditions: PermissionCondition | null;
+}
 
 // PermissionResponse
-{ id: string; resource: ResourceResponse; action: ActionResponse; description: string | null; createdAt: string; }
+{
+  id: string; resource: ResourceResponse; action: ActionResponse;
+  description: string | null; createdAt: string;
+}
 
 // ResourceResponse
-{ id: string; name: string; subject: string; displayName: string; description: string | null; isSystem: boolean; isOrphaned: boolean; isRegistered: boolean; actionNames: string[]; conditionalActionNames: string[]; allowedActionNames: string[] | null; createdAt: string; }
+{
+  id: string; name: string; subject: string; displayName: string;
+  description: string | null; isSystem: boolean; isOrphaned: boolean;
+  isRegistered: boolean; actionNames: string[];
+  conditionalActionNames: string[]; allowedActionNames: string[] | null;
+  createdAt: string;
+}
 
 // ActionResponse
 { id: string; name: string; createdAt: string; }
 
 // UserPermissionsResponse
-{ roles: string[]; rules: unknown[][]; mfaMandatory: boolean; }  // CASL packed rules via packRules();
-// mfaMandatory is true when the account holds a super role and MFA_REQUIRED_FOR_ADMINS is on
+// rules: CASL packed rules via packRules();
+// mfaMandatory is true when the account holds a super role and
+// MFA_REQUIRED_FOR_ADMINS is on
+{ roles: string[]; rules: unknown[][]; mfaMandatory: boolean; }
 
 // ResolvedPermission
 { permission: string; conditions: PermissionCondition | null; }
-// PermissionCondition (optional fields; all may coexist, but a fieldMatch/userAttr/custom key
-// equal to ownership.userField vetoes the permission at resolve time - fail closed; every field
-// key must be in CONDITION_FIELDS of the subject, else 422 errors.roles.conditionFieldUnknown)
-// { effect?: 'allow' | 'deny'; ownership?: { userField: string }; fieldMatch?: Record<string,unknown[]>;
+// PermissionCondition (optional fields; all may coexist, but a
+// fieldMatch/userAttr/custom key equal to ownership.userField vetoes the
+// permission at resolve time - fail closed; every field key must be in
+// CONDITION_FIELDS of the subject, else 422
+// errors.roles.conditionFieldUnknown)
+// { effect?: 'allow' | 'deny'; ownership?: { userField: string };
+//   fieldMatch?: Record<string,unknown[]>;
 //   userAttr?: Record<string,unknown>; custom?: string }
 ```
 
@@ -1005,7 +1057,11 @@ Pushed as SSE `data:` frames on `GET /api/v1/notifications/stream`:
 type NotificationEvent =
   | { type: 'session_invalidated' }
   | { type: 'permissions_updated' }
-  | { type: 'user_crud_events'; action: 'created' | 'updated' | 'deleted' | 'restored'; userId: string }
+  | {
+      type: 'user_crud_events';
+      action: 'created' | 'updated' | 'deleted' | 'restored';
+      userId: string;
+    }
   | { type: 'user_list_stale' }
   | { type: 'feature_flags_updated' }
   | { type: 'entitlements_updated' }
@@ -1017,7 +1073,8 @@ type NotificationEvent =
 {
   data: T[];
   meta: {
-    nextCursor: string | null;  // Opaque cursor for the next page, null when exhausted
+    nextCursor: string | null;  // Opaque cursor for the next page, null
+                                // when exhausted
     hasMore: boolean;           // nextCursor !== null
     limit: number;              // Items requested per page
   };
@@ -1215,13 +1272,14 @@ ROLE_CREATE, ROLE_UPDATE, ROLE_DELETE, ROLE_ASSIGN
 ROLE_UNASSIGN, PERMISSION_ASSIGN, PERMISSION_UNASSIGN, PERMISSION_CHECK_FAILURE
 PERMISSION_GRANT_DENIED, ACTION_CREATE, ACTION_UPDATE, ACTION_DELETE
 RESOURCE_UPDATE, RESOURCE_SYNC, RESOURCE_RESTORE, TOKEN_REFRESH_FAILURE
-TOKEN_REUSE_DETECTED, FEATURE_FLAG_CREATE, FEATURE_FLAG_UPDATE, FEATURE_FLAG_DELETE
-FEATURE_FLAG_TOGGLE, FEATURE_FLAG_RULES_REPLACE, BILLING_SUBSCRIPTION_CANCEL, BILLING_INVOICE_REFUND
+TOKEN_REUSE_DETECTED, FEATURE_FLAG_CREATE, FEATURE_FLAG_UPDATE
+FEATURE_FLAG_DELETE, FEATURE_FLAG_TOGGLE, FEATURE_FLAG_RULES_REPLACE
+BILLING_SUBSCRIPTION_CANCEL, BILLING_INVOICE_REFUND
 BILLING_WEBHOOK_EVENT_REPLAY, BILLING_USAGE_RECORD, MFA_ENABLE, MFA_DISABLE
-MFA_CHALLENGE_FAILURE, MFA_RECOVERY_CODE_USED, MFA_RECOVERY_CODES_REGENERATED, MFA_RESET_BY_ADMIN
-STEP_UP_FAILURE, SESSION_REVOKE, EMAIL_VERIFICATION_RESEND, OAUTH_LINK_FAILURE
-EMAIL_VERIFIED, BILLING_TERMS_ACCEPT, BILLING_PAYMENT_METHOD_REMOVE, REGION_STATUS_UPDATE
-BILLING_CATALOG_CHANGE
+MFA_CHALLENGE_FAILURE, MFA_RECOVERY_CODE_USED, MFA_RECOVERY_CODES_REGENERATED
+MFA_RESET_BY_ADMIN, STEP_UP_FAILURE, SESSION_REVOKE, EMAIL_VERIFICATION_RESEND
+OAUTH_LINK_FAILURE, EMAIL_VERIFIED, BILLING_TERMS_ACCEPT
+BILLING_PAYMENT_METHOD_REMOVE, REGION_STATUS_UPDATE, BILLING_CATALOG_CHANGE
 ```
 
 `BILLING_CATALOG_CHANGE` has no actor, IP or request id: no request makes the change. The pool writes it
