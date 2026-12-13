@@ -146,6 +146,9 @@ jobs:
       # tracked files only.
       - run: node ../scripts/check-code-width.mjs --self-test
       - run: npm run check:code-width
+      # The CVE patcher of the weekly rebuild writes the Dockerfiles; it runs
+      # only when a scan fails, so its self-test runs here.
+      - run: node ../scripts/patch-dockerfile.mjs --self-test
       # Reads client/src and mock-server/src as text only: no install needed.
       - run: npm run check:duplicate-functions -- --self-test
       - run: npm run check:duplicate-functions

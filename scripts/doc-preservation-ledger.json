@@ -280,6 +280,16 @@
     "file": "docs/server/modules.md"
   },
   {
+    "sentence": "Then it tries to upgrade them through a `# CVE_PATCHES_START / # CVE_PATCHES_END` block, which `scripts/patch-dockerfile.py` writes into the Dockerfile.",
+    "kept": "block, which `scripts/patch-dockerfile.mjs` writes into the Dockerfile.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "The Deploy workflow does not call the auto-patcher: after a blocked deploy, a maintainer runs `scripts/patch-dockerfile.py` and opens a PR.",
+    "kept": "a maintainer runs `node scripts/patch-dockerfile.mjs` and opens a PR.",
+    "file": "docs/design/architecture.md"
+  },
+  {
     "sentence": "`entitlements.module.ts` imports only `TypeOrmModule.forFeature([Customer, CustomerGrant, Plan, Subscription])`.",
     "kept": "and `Plan` from the settings data source",
     "file": "docs/server/modules.md"
