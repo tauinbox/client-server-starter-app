@@ -2640,17 +2640,16 @@ flowchart TB
   load["restoreSession (features/auth/utils/):<br>Load 'auth_user' from localStorage"]
   found{"user found?"}
   refresh{"Set AuthStore.authResponse.user<br>Call POST /api/v1/auth/refresh-token<br>(refresh_token sent via HttpOnly cookie)"}
-  success["On success:<br>Save new access_token to signal<br>Update user info in AuthStore<br>completeAuthentication(), the same routine a sign-in runs:<br>featureFlagsStore.reload(), and<br>fetchPermissions(): GET /permissions → setRules()"]
+  success["On success:<br>Save new access_token to signal<br>Update user info in AuthStore<br>completeAuthentication(), the same routine a sign-in runs:<br>featureFlagsStore.reload(), and<br>fetchPermissions(): GET /permissions → setRules()<br>(on failure: snackbar, ability stays null → deny)"]
   failure["On failure:<br>Clear auth_user from localStorage<br>AuthStore.authResponse = null"]
   guest["If no user (not logged in):<br>Skip token refresh, non-blocking flags load"]
-  permissions["fetchPermissions(): GET /permissions → setRules()<br>(on failure: snackbar, ability stays null → deny)"]
   ready(["Router now allows route activation with full auth state<br>restored (user, access token, permissions)"])
   init --> load --> found
   found -->|"Yes"| refresh
   found -->|"No"| guest
   refresh -->|"OK"| success
   refresh -->|"Fail"| failure
-  success & failure & guest --> permissions --> ready
+  success --> ready
 ```
 
 **Trade-off:** Refresh token lives in HttpOnly cookie (XSS-safe), but access token is in-memory only. On page reload, the user must wait for the `/refresh-token` endpoint to return before the routes activate. `provideAppInitializer` enforces this. If the refresh fails (e.g. token revoked, session expired), the app logs out and redirects to login.
