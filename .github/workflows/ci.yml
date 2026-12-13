@@ -137,6 +137,10 @@ jobs:
       # explicit anchor. It reads tracked files only: no install needed.
       - run: node ../scripts/check-doc-links.mjs --self-test
       - run: npm run check:doc-links
+      # Each Mermaid block of a public doc parses with the Mermaid version of
+      # the docs site. It loads Mermaid and jsdom from the server install.
+      - run: node ../scripts/check-mermaid.mjs --self-test
+      - run: npm run check:mermaid
       # Reads client/src and mock-server/src as text only: no install needed.
       - run: npm run check:duplicate-functions -- --self-test
       - run: npm run check:duplicate-functions
