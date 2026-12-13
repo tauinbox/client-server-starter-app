@@ -2,6 +2,21 @@
 
 - The module uses `nodemailer`. It sends the verification message, the password reset message and the
   email-change messages.
+- The full set of the transactional messages, each sent fire-and-forget by its caller:
+  - A verification link: a registration, a resend, an account that OAuth created, and an email
+    change by an administrator.
+  - A password-reset link: a forgot-password request.
+  - An email change: a confirmation to the new address, and an alert and a notice of completion to
+    the old address.
+  - A changed password: a change by the owner, a change by an administrator, and a completed reset.
+    The body names the source.
+  - A sign-in provider linked or unlinked. The body names the provider.
+  - A changed country of residence.
+  - A second factor enabled, disabled or reset by an administrator, and new recovery codes.
+  - A stored notice of `UserNotificationsService` (`sendUserNotice`).
+- Each `send*` method of `MailService` is one item of this list.
+- The notices of a change carry no action link. The unlink notice goes out after the transaction commits.
+  Each message uses the language of `user.locale` (English or Russian).
 - The module uses an **SMTP transport** when the `SMTP_HOST` variable has a value.
 
   It enforces STARTTLS on port 587 **when the credentials are configured**, through `requireTLS`.

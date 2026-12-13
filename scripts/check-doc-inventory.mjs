@@ -45,7 +45,12 @@ const CI_WORKFLOW = '.github/workflows/ci.yml';
 
 const REQUIRED = [
   { file: 'CONTRIBUTING.md', kind: 'table' },
-  { file: 'docs/design/architecture.md', kind: 'block' },
+  { file: 'docs/design/architecture.md', kind: 'block', source: 'ci-jobs' },
+  {
+    file: 'docs/design/architecture.md',
+    kind: 'block',
+    source: 'server-modules'
+  },
   { file: 'README.md', kind: 'tree' },
   { file: 'server/README.md', kind: 'tree' },
   { file: 'server/README.md', kind: 'table' },
@@ -99,6 +104,20 @@ function ciJobNames(repo) {
   return { keys: new Set([...names.values()].map(dash)), errors: [] };
 }
 
+/** The class of each tracked `*.module.ts` file of `server/src`. */
+function serverModuleNames(repo) {
+  const keys = new Set();
+
+  for (const file of repo.tracked)
+    if (/^server\/src\/.+\.module\.ts$/.test(file))
+      for (const [, name] of repo
+        .read(file)
+        .matchAll(/^export class (\w+Module)\b/gm))
+        keys.add(name);
+
+  return { keys, errors: [] };
+}
+
 /**
  * The source of each inventory, the pattern of a key in the first column of
  * a table, and the pattern of a key on a line of a fenced block.
@@ -109,7 +128,8 @@ const SOURCES = {
     read: ciJobNames,
     key: /\*\*([^*]+)\*\*/g,
     line: /^[│ ]*[├└]── (.+?)(?: {2,}|$)/
-  }
+  },
+  'server-modules': { read: serverModuleNames, line: /^([A-Z]\w*Module)\b/ }
 };
 
 function parseAttrs(text) {
@@ -374,19 +394,29 @@ function checkDoc({ file, text, repo }) {
 
     if (!m) return;
 
-    kinds.push(m[1]);
-    errors.push(
-      ...CHECKS[m[1]]({ lines, index, attrs: parseAttrs(m[2]), file, repo })
-    );
+    const attrs = parseAttrs(m[2]);
+
+    kinds.push(attrs.source ? `${m[1]} source=${attrs.source}` : m[1]);
+    errors.push(...CHECKS[m[1]]({ lines, index, attrs, file, repo }));
   });
 
   return { errors, kinds };
 }
 
+/** A marker of a kind, with its source when the requirement names one. */
+const markerOf = ({ kind, source }) =>
+  source ? `${kind} source=${source}` : kind;
+
 function requiredErrors(found) {
   return REQUIRED.filter(
-    ({ file, kind }) => found.has(file) && !found.get(file).includes(kind)
-  ).map(({ file, kind }) => `${file}: the ${kind} inventory marker is missing`);
+    (req) =>
+      found.has(req.file) &&
+      !found
+        .get(req.file)
+        .some((k) => k === markerOf(req) || k.startsWith(`${markerOf(req)} `))
+  ).map(
+    (req) => `${req.file}: the ${markerOf(req)} inventory marker is missing`
+  );
 }
 
 function localDocs() {
@@ -439,6 +469,10 @@ function selfTest() {
       ({
         'server/.env.example': 'DB_HOST=localhost\n# REDIS_URL=\n',
         [ENV_SCHEMA]: '  DB_HOST: Joi.string(),\n  JWT_SECRET: Joi.string(),\n',
+        'server/src/modules/auth/auth.module.ts':
+          '@Module({})\nexport class AuthModule {}\n',
+        'server/src/modules/users/users.module.ts':
+          'export class UsersModule {}\nexport class UsersApiModule {}\n',
         [CI_WORKFLOW]: [
           'name: CI',
           'jobs:',
@@ -498,7 +532,28 @@ function selfTest() {
     ].join('\n');
   const list = (text) =>
     `<!-- doc-inventory: list dir=server/src/modules -->\n${text}\n`;
+  const modules = (heads) =>
+    [
+      '<!-- doc-inventory: block source=server-modules -->',
+      '```',
+      ...heads.flatMap((head) => [head, '├── imports: UsersModule', '']),
+      '```'
+    ].join('\n');
   const cases = [
+    {
+      name: 'a complete module tree passes',
+      text: modules([
+        'AuthModule.forRoot() (auth/)',
+        'UsersModule',
+        'UsersApiModule'
+      ]),
+      expect: []
+    },
+    {
+      name: 'a module tree that misses or adds a module fails',
+      text: modules(['AuthModule (auth/)', 'UsersModule', 'RolesModule']),
+      expect: ['block misses UsersApiModule', 'block lists RolesModule']
+    },
     { name: 'a complete tree passes', text: goodTree, expect: [] },
     {
       name: 'a stale entry fails',
@@ -612,6 +667,20 @@ function selfTest() {
     failed = true;
     console.error(
       'ERROR: check-doc-inventory self-test: a deleted required marker was not reported.'
+    );
+  }
+
+  const oneSource = requiredErrors(
+    new Map([['docs/design/architecture.md', ['block source=ci-jobs']]])
+  );
+
+  if (
+    oneSource.length !== 1 ||
+    !oneSource[0].includes('block source=server-modules inventory marker')
+  ) {
+    failed = true;
+    console.error(
+      `ERROR: check-doc-inventory self-test: a deleted marker of one source was not reported alone: ${JSON.stringify(oneSource)}`
     );
   }
 
