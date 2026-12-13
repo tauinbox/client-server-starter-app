@@ -72,29 +72,63 @@ const withoutComments = (text) => text.replaceAll(/<!--[\s\S]*?-->/g, '');
  */
 export const wholeText = (text) => ` ${normalize(withoutComments(text))} `;
 
+const FENCE_LINE = /^\s*(`{3,}|~{3,})(.*)$/;
+
+/**
+ * The fence state of each line, by the CommonMark rules: `open` (with the
+ * `info` string), `inside`, `close` or `text`. A closing fence has the
+ * character of its opener, at least its length and no info string; a fence
+ * that is open at the end of the text closes there. Every doc check reads
+ * code blocks through this one function, so the checks agree on each block.
+ */
+export function fenceStates(lines) {
+  let fence = null;
+
+  return lines.map((line) => {
+    const mark = FENCE_LINE.exec(line);
+
+    if (fence) {
+      const close =
+        mark &&
+        mark[1][0] === fence[0] &&
+        mark[1].length >= fence.length &&
+        mark[2].trim() === '';
+
+      if (!close) return { state: 'inside' };
+
+      fence = null;
+
+      return { state: 'close' };
+    }
+
+    if (!mark || (mark[1][0] === '`' && mark[2].includes('`')))
+      return { state: 'text' };
+
+    [, fence] = mark;
+
+    return { state: 'open', info: mark[2].trim() };
+  });
+}
+
 /** The prose blocks of a doc: paragraphs, list items, headings, table cells. */
 export function proseUnits(text) {
   const units = [];
   let current = [];
-  let fence = null;
   const flush = () => {
     if (current.length > 0) units.push(current.join(' '));
 
     current = [];
   };
+  const lines = withoutComments(text).split(/\r?\n/);
+  const states = fenceStates(lines);
 
-  for (const line of withoutComments(text).split(/\r?\n/)) {
-    const open = line.match(/^\s*(`{3,}|~{3,})/);
+  for (const [i, line] of lines.entries()) {
+    const { state } = states[i];
 
-    if (fence) {
-      if (open?.[1].startsWith(fence)) fence = null;
-
-      continue;
-    }
-
-    if (open) {
+    if (state === 'open') {
       flush();
-      fence = open[1];
+    } else if (state !== 'text') {
+      continue;
     } else if (line.trim() === '') {
       flush();
     } else if (line.trim().startsWith('|')) {
@@ -123,17 +157,17 @@ const BOLD_LEAD = /^\s*\*\*[A-Z][^*]*[.!?]\*\*/;
  */
 export function fenceProblems(text) {
   const problems = [];
-  let fence = null;
+  const lines = text.split(/\r?\n/);
+  const states = fenceStates(lines);
 
-  for (const [i, line] of text.split(/\r?\n/).entries()) {
-    const open = line.match(/^\s*(`{3,}|~{3,})/);
+  for (const [i, line] of lines.entries()) {
+    const { state } = states[i];
 
-    if (fence) {
-      if (open?.[1].startsWith(fence)) fence = null;
-      else if (BOLD_LEAD.test(line))
+    if (state === 'inside') {
+      if (BOLD_LEAD.test(line))
         problems.push({ line: i + 1, kind: 'bold lead inside a code block' });
-    } else if (open) {
-      fence = open[1];
+    } else if (state !== 'text') {
+      continue;
     } else if (BOX_DRAWING.test(line) && !line.trim().startsWith('|')) {
       problems.push({ line: i + 1, kind: 'diagram line outside a code block' });
     }
@@ -530,6 +564,15 @@ function selfTest() {
         `"${name}": expected ${JSON.stringify(kinds)}, got ${JSON.stringify(got)}`
       );
   }
+
+  const inner = proseUnits(
+    '# T\n\n```\n```mermaid\nThe server refuses an expired token here.\n```\n'
+  );
+
+  if (inner.length !== 1)
+    fail(
+      `"a fence line with an info string does not close a block": got ${JSON.stringify(inner)}`
+    );
 
   if (failed) process.exit(1);
 

@@ -23,6 +23,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { fenceStates } from './check-doc-preservation.mjs';
+
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const RULE_DOC = 'docs/design/architecture.md';
 // A section number: 12.8, 12.6a or 16.B.
@@ -30,7 +32,6 @@ const NUMBER = String.raw`\d+(?:\.\d+)*(?:[a-z]|\.[A-Z](?!\w))?`;
 const HEADING = new RegExp(String.raw`^#{2,6} (${NUMBER})\.?\s`);
 const ANCHOR_LINE = /^<a id="((?:section|mr)-[^"]+)"><\/a>$/;
 const RULE_ROW = /^\| (?:<a id="[^"]*"><\/a>)?(MR-D?\d+) \| /;
-const FENCE = /^\s*(`{3,}|~{3,})/;
 const RULE_REF = /(?<![\w.-])MR-D?\d+(?![\w-])/g;
 const SECTION_REF = new RegExp(
   String.raw`(?:§ ?|(?<![\w-])[Ss]ection\s+)(${NUMBER})(?![\w-])`,
@@ -55,29 +56,9 @@ const ruleId = (rule) => rule.toLowerCase();
 
 const lineOf = (text, index) => text.slice(0, index).split('\n').length;
 
-/** Each line with a flag that is true inside a fenced block. */
-function fencedLines(lines) {
-  let fence = null;
-
-  return lines.map((line) => {
-    const open = FENCE.exec(line);
-
-    if (fence) {
-      if (open && open[1][0] === fence[0] && open[1].length >= fence.length)
-        fence = null;
-
-      return true;
-    }
-
-    if (open) {
-      [, fence] = open;
-
-      return true;
-    }
-
-    return false;
-  });
-}
+/** Each line with a flag that is true for a fence line or a line inside a block. */
+const fencedLines = (lines) =>
+  fenceStates(lines).map(({ state }) => state !== 'text');
 
 /**
  * The text with a legend line after each fenced block that names rule IDs.
@@ -548,6 +529,11 @@ function selfTest() {
       1
     ],
     ['a plural reference fails', doc('See sections 2 and 3.'), 1],
+    [
+      'a fence line with an info string does not close a block',
+      doc('```\n```mermaid\nsection 9\n```'),
+      0
+    ],
     [
       'a number that goes on after its link fails',
       doc('See [section 2](#section-2).B now.'),
