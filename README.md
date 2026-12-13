@@ -147,7 +147,9 @@ fullstack-starter-app/
 │   ├── src/common/
 │   │   ├── dtos/           # CursorPaginationQueryDto,
 │   │   │                   # CursorPaginatedResponseDto<T>,
-│   │   │                   # ListCursorQueryDto, RoleCursorQueryDto
+│   │   │                   # ListCursorQueryDto, RoleCursorQueryDto,
+│   │   │                   # ResourceCursorQueryDto,
+│   │   │                   # FeatureFlagCursorQueryDto
 │   │   └── utils/          # escapeLikePattern, hashToken, withTransaction,
 │   │                       # extractAuditContext, cursor encode/decode,
 │   │                       # applyKeysetPagination
