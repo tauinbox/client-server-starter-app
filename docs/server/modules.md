@@ -425,7 +425,7 @@ writes its row with `AuditService.log(params, manager)` in the transaction of th
 `controllers/` holds `RolesController`. It has the CRUD operations, the permission operations and the
 user assignment at `/api/v1/roles`.
 
-`services/` holds `RoleService`, `PermissionService` and `PolicyEvaluatorService`.
+`services/` holds `RoleService` and `PermissionService`.
 
 `entities/` holds `Role`, `Permission` and `RolePermission`.
 

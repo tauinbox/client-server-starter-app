@@ -1081,16 +1081,6 @@ type NotificationEvent =
 }
 ```
 
-#### FeatureEntityDto
-```typescript
-{
-  id: number;
-  name: string;
-  createdAt: string;
-  updatedAt: string;
-}
-```
-
 ---
 
 <a id="section-4"></a>

@@ -4,8 +4,11 @@
 
 ```
 Request -> Global Middleware (Compression, CookieParser, CORS)
-        -> Module Middleware
-        -> Guards (JwtAuthGuard, RolesGuard)
+        -> CoreModule Middleware (RequestIdMiddleware,
+           RequestLoggingMiddleware, HttpMetricsMiddleware,
+           NoStoreMiddleware, OriginGuardMiddleware)
+        -> Guards (JwtAuthGuard and LoginThrottlerGuard global,
+           LocalAuthGuard, PermissionsGuard)
         -> Interceptors (global ClassSerializer with @SerializeOptions, custom)
         -> Pipes (ApiValidationPipe: body 422, query and path 400; custom)
         -> Controller Handler

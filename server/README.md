@@ -201,7 +201,9 @@ src/
 ├── common/
 │   ├── dtos/               # CursorPaginationQueryDto,
 │   │                       #   CursorPaginatedResponseDto<T>,
-│   │                       #   EntityCursorQueryDto
+│   │                       #   ListCursorQueryDto, RoleCursorQueryDto,
+│   │                       #   ResourceCursorQueryDto,
+│   │                       #   FeatureFlagCursorQueryDto
 │   ├── utils/              # escapeLikePattern, hashToken, withTransaction,
 │   │                       #   extractAuditContext, cursor encode/decode,
 │   │                       #   applyKeysetPagination, issueMailedToken,
