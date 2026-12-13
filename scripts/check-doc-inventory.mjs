@@ -35,6 +35,8 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { fenceStates } from './check-doc-preservation.mjs';
+
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const MARKER = /^<!-- doc-inventory: (tree|table|block|list)\b(.*?)-->\s*$/;
 const LOCAL_DOCS = ['.claude/CLAUDE.md'];
@@ -185,15 +187,26 @@ function blockAfter(lines, index) {
   return i;
 }
 
+/** The index of the closing fence of the block that opens at `start`, or null when no block opens there. */
+function blockEnd(lines, start) {
+  const states = fenceStates(lines.slice(start));
+
+  if (states[0]?.state !== 'open') return null;
+
+  const close = states.findIndex(({ state }) => state === 'close');
+
+  return close === -1 ? lines.length : start + close;
+}
+
 function checkTree({ lines, index, attrs, file, repo }) {
   const start = blockAfter(lines, index);
+  const end = blockEnd(lines, start);
 
-  if (!lines[start]?.startsWith('```'))
+  if (end === null)
     return [
       `${file}:${index + 1}: tree marker is not followed by a fenced block`
     ];
 
-  const end = lines.findIndex((line, i) => i > start && line.startsWith('```'));
   const root = attrs.root ?? '.';
   const entries = treeEntries({
     lines: lines.slice(start + 2, end),
@@ -290,13 +303,13 @@ function checkBlock({ lines, index, attrs, file, repo }) {
     return [`${file}:${index + 1}: unknown block source ${attrs.source}`];
 
   const start = blockAfter(lines, index);
+  const end = blockEnd(lines, start);
 
-  if (!lines[start]?.startsWith('```'))
+  if (end === null)
     return [
       `${file}:${index + 1}: block marker is not followed by a fenced block`
     ];
 
-  const end = lines.findIndex((line, i) => i > start && line.startsWith('```'));
   const listed = new Set(
     lines
       .slice(start + 1, end)

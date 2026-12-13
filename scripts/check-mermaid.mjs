@@ -18,43 +18,30 @@ import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { isPublicDoc } from './check-doc-preservation.mjs';
+import { fenceStates, isPublicDoc } from './check-doc-preservation.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const FENCE = /^\s*(`{3,}|~{3,})\s*([^`\s]*)/;
 
 /** Each Mermaid block of a Markdown text: its first line number and its text. */
 export function mermaidBlocks(text) {
   const blocks = [];
-  let fence = null;
+  let block = null;
+  const lines = text.split(/\r?\n/);
+  const end = () => {
+    if (block) blocks.push({ line: block.line, text: block.lines.join('\n') });
 
-  text.split(/\r?\n/).forEach((line, i) => {
-    const open = FENCE.exec(line);
+    block = null;
+  };
 
-    if (fence) {
-      const close =
-        open &&
-        !open[2] &&
-        open[1][0] === fence.mark[0] &&
-        open[1].length >= fence.mark.length;
+  for (const [i, { state, info }] of fenceStates(lines).entries()) {
+    if (state === 'open' && info.split(/\s/)[0].toLowerCase() === 'mermaid')
+      block = { line: i + 2, lines: [] };
+    else if (state === 'inside') block?.lines.push(lines[i]);
+    else if (state === 'close') end();
+  }
 
-      if (close) {
-        if (fence.lines)
-          blocks.push({ line: fence.line, text: fence.lines.join('\n') });
-
-        fence = null;
-      } else fence.lines?.push(line);
-
-      return;
-    }
-
-    if (open)
-      fence = {
-        mark: open[1],
-        line: i + 2,
-        lines: open[2].toLowerCase() === 'mermaid' ? [] : null
-      };
-  });
+  // A fence that is open at the end of the doc closes there, and the site draws it.
+  end();
 
   return blocks;
 }
@@ -175,6 +162,13 @@ async function selfTest() {
       'a mermaid fence inside a longer fence is skipped',
       doc('````md\n```mermaid\nb[[[\n```\n````'),
       0
+    ],
+    [
+      'a block with no closing fence at the end of a doc is read',
+      new Map([
+        ['docs/a.md', '# A\n\n```mermaid\nflowchart TB\n  b[[[ broken\n']
+      ]),
+      1
     ]
   ];
   const failed = [];
