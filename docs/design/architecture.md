@@ -859,82 +859,22 @@ Rules in the block above: [MR-16](#mr-16), [MR-D16](#mr-d16), [MR-D17](#mr-d17),
 
 ### 2.2 Request Pipeline
 
-```
-Incoming HTTP Request
-       │
-       ▼
-┌─────────────────────┐
-│  Global Middleware   │
-│  - Helmet           │
-│  - Compression      │
-│  - JSON body only   │
-│  - CookieParser     │
-│  - RequestIdMiddle- │
-│    ware (X-Request- │
-│    Id, UUID v4)     │
-│  - CORS             │
-│  - ThrottlerGuard   │
-└────────┬────────────┘
-         │
-         ▼
-┌─────────────────────┐
-│  Module Middleware   │
-│  (e.g. FeatureLog)  │
-└────────┬────────────┘
-         │
-         ▼
-┌─────────────────────┐
-│  Guards             │
-│  - JwtAuthGuard     │
-│    (global APP_GUARD│
-│     unless @Public) │
-│  - LocalAuthGuard   │
-│  - PermissionsGuard │
-└────────┬────────────┘
-         │
-         ▼
-┌─────────────────────┐
-│  Interceptors       │
-│  - HttpMetrics      │
-│  - ClassSerializer  │
-│  - FeatureIntercept │
-└────────┬────────────┘
-         │
-         ▼
-┌─────────────────────┐
-│  Pipes              │
-│  - ApiValidation-   │
-│    Pipe (body 422,  │
-│    query/path 400)  │
-│  - NameValidatorPipe│
-└────────┬────────────┘
-         │
-         ▼
-┌─────────────────────┐
-│  Controller Handler │
-│  (business logic)   │
-└────────┬────────────┘
-         │
-         ▼
-┌─────────────────────┐
-│  Interceptors       │
-│  (response phase)   │
-│  - Timing, transform│
-└────────┬────────────┘
-         │
-         ▼
-       Response
-
-  On exception at any stage:
-┌─────────────────────────────┐
-│  GlobalExceptionFilter      │
-│  - HttpException → original │
-│  - QueryFailedError → PG    │
-│    error code mapping       │
-│  - EntityNotFoundError→ 404 │
-│  - Unknown → 500 generic    │
-│  - Logs: 5xx error, 4xx warn│
-└─────────────────────────────┘
+```mermaid
+flowchart TB
+  req(["Incoming HTTP Request"])
+  subgraph stages["Request stages"]
+    global["Global Middleware<br>Helmet<br>Compression<br>JSON body only<br>CookieParser<br>RequestIdMiddleware<br>(X-Request-Id, UUID v4)<br>CORS<br>ThrottlerGuard"]
+    module["Module Middleware<br>(e.g. FeatureLog)"]
+    guards["Guards<br>JwtAuthGuard<br>(global APP_GUARD unless @Public)<br>LocalAuthGuard<br>PermissionsGuard"]
+    interceptors["Interceptors<br>HttpMetrics<br>ClassSerializer<br>FeatureIntercept"]
+    pipes["Pipes<br>ApiValidationPipe<br>(body 422, query/path 400)<br>NameValidatorPipe"]
+    handler["Controller Handler<br>(business logic)"]
+    response["Interceptors (response phase)<br>Timing, transform"]
+  end
+  res(["Response"])
+  filter["GlobalExceptionFilter<br>HttpException → original<br>QueryFailedError → PG error code mapping<br>EntityNotFoundError → 404<br>Unknown → 500 generic<br>Logs: 5xx error, 4xx warn"]
+  req --> global --> module --> guards --> interceptors --> pipes --> handler --> response --> res
+  stages -.->|"on exception at any stage"| filter
 ```
 
 The envelope is closed: the filter copies `message`, `errors`, `errorKey`,
@@ -1100,38 +1040,14 @@ The compose file must declare the membership of the proxy network. Without that 
 
 ### 2.4 Authentication Flow (Server Side)
 
-```
-                   POST /login
-                       │
-                       ▼
-              ┌────────────────┐
-              │ LocalAuthGuard │
-              │   (Passport)   │
-              └───────┬────────┘
-                      │
-                      ▼
-              ┌────────────────┐
-              │ LocalStrategy  │
-              │ validate()     │
-              │ - normalizeEmail
-              │ - Find by email│
-              │ - bcrypt.compare
-              └───────┬────────┘
-                      │ user object
-                      ▼
-              ┌────────────────┐
-              │ AuthService    │
-              │ login()        │
-              │ - Delete old   │
-              │   refresh tkns │
-              │ - Sign JWT     │
-              │ - Create       │
-              │   refresh tkn  │
-              │ - Save to DB   │
-              └───────┬────────┘
-                      │
-                      ▼
-              { tokens, user }
+```mermaid
+flowchart TB
+  post(["POST /login"])
+  guard["LocalAuthGuard<br>(Passport)"]
+  strategy["LocalStrategy.validate()<br>normalizeEmail<br>Find by email<br>bcrypt.compare"]
+  login["AuthService.login()<br>Delete old refresh tokens<br>Sign JWT<br>Create refresh token<br>Save to DB"]
+  result(["{ tokens, user }"])
+  post --> guard --> strategy -->|"user object"| login --> result
 ```
 
 **The second factor splits this flow in two.** An account carrying a verified
@@ -1139,35 +1055,18 @@ TOTP enrolment (`users.totp_enabled_at`) never reaches `AuthService.login` from
 the password route. `AuthController.login` reads the column on the user the
 guard resolved, and answers `{ mfaRequired: true, mfaToken, expiresIn }`:
 
-```
-              LocalStrategy validated the password
-                      │
-                      ▼
-              ┌────────────────────┐
-              │ totp_enabled_at?   │
-              └──┬──────────────┬──┘
-                 │ no           │ yes
-                 ▼              ▼
-        { tokens, user }   MfaService.issuePendingToken()
-        session issued     purpose = mfa_pending, 300 s
-        USER_LOGIN_SUCCESS no cookie, no audit entry
-                                │
-                                ▼
-             POST /auth/mfa/verify  |  POST /auth/mfa/recovery
-                                │
-                                ▼
-                      MfaService.verifyChallenge()
-                      - decode, demand mfa_pending purpose
-                      - load the user, refuse an inactive one
-                      - refuse an iat older than tokenRevokedAt
-                      - refuse while the per-account brake holds (423)
-                      - decrypt the secret, verify and spend the code
-                      - count a refused code, clear on acceptance
-                                │
-                                ▼
-                      AuthService.login() → { tokens, user }
-                      USER_LOGIN_SUCCESS { factor: 'mfa' }
-                      (plus method, provider after a provider round trip)
+```mermaid
+flowchart TB
+  validated(["LocalStrategy validated the password"])
+  totp{"totp_enabled_at?"}
+  session["{ tokens, user }<br>session issued<br>USER_LOGIN_SUCCESS"]
+  pending["MfaService.issuePendingToken()<br>purpose = mfa_pending, 300 s<br>no cookie, no audit entry"]
+  routes["POST /auth/mfa/verify<br>or POST /auth/mfa/recovery"]
+  verify["MfaService.verifyChallenge()<br>decode, demand mfa_pending purpose<br>load the user, refuse an inactive one<br>refuse an iat older than tokenRevokedAt<br>refuse while the per-account brake holds (423)<br>decrypt the secret, verify and spend the code<br>count a refused code, clear on acceptance"]
+  login["AuthService.login() → { tokens, user }<br>USER_LOGIN_SUCCESS { factor: 'mfa' }<br>(plus method, provider after a provider round trip)"]
+  validated --> totp
+  totp -->|"no"| session
+  totp -->|"yes"| pending --> routes --> verify --> login
 ```
 
 After a provider round trip, `issuePendingToken(user, { provider })` signs the
@@ -1332,210 +1231,33 @@ paths. The client uses the same function: `ProfileComponent` compares the form's
 address against the loaded one through it, so an account stored with uppercase
 does not read as an e-mail change on an untouched form.
 
-```
-                 Protected Route
-                       │
-                       ▼
-              ┌────────────────┐
-              │ JwtAuthGuard   │
-              │   (Passport)   │
-              └───────┬────────┘
-                      │
-                      ▼
-              ┌────────────────┐
-              │ JwtStrategy    │
-              │ - Extract from │
-              │   Bearer header│
-              │ - Verify key   │
-              │   (HS256/RS256)│
-              │ - Check expiry │
-              │ - Require      │
-              │   finite iat   │
-              │   (fail closed)│
-              │ - Check        │
-              │   JWT_MIN_IAT  │
-              │   (rotation)   │
-              │ - Check        │
-              │   tokenRevokedAt│
-              │ - Require sid, │
-              │   demand a live│
-              │   session row  │
-              │ - Return       │
-              │   payload      │
-              └───────┬────────┘
-                      │ { userId, email, sessionId }
-                      ▼
-              req.user = payload
+```mermaid
+flowchart TB
+  route(["Protected Route"])
+  guard["JwtAuthGuard<br>(Passport)"]
+  strategy["JwtStrategy<br>Extract from Bearer header<br>Verify key (HS256/RS256)<br>Check expiry<br>Require finite iat (fail closed)<br>Check JWT_MIN_IAT (rotation)<br>Check tokenRevokedAt<br>Require sid, demand a live session row<br>Return payload"]
+  user(["req.user = payload"])
+  route --> guard --> strategy -->|"{ userId, email, sessionId }"| user
 ```
 
-```
-          OAuth Login Flow
+OAuth login flow:
 
-         GET /api/v1/auth/oauth/:provider
-                       │
-                       ▼
-         ┌──────────────────────┐
-         │ OAuth Guard          │
-         │ (Google/Facebook/VK) │
-         │ - Appends a state and│
-         │   a PKCE verifier to │
-         │   oauth_state_<prov> │
-         │   cookie (CSRF)      │
-         │ - Sends the S256     │
-         │   code_challenge     │
-         │ - Redirects to       │
-         │   provider login     │
-         └──────────────────────┘
-                       │
-            User authenticates at provider
-                       │
-         GET /api/v1/auth/oauth/:provider/callback
-                       │
-                       ▼
-         ┌──────────────────────┐
-         │ OAuth Strategy       │
-         │ validate()           │
-         │ - Verify state param │
-         │   (CookieStateStore) │
-         │ - Send the matched   │
-         │   code_verifier      │
-         │ - Extract profile    │
-         │ - normalizeEmail     │
-         │ - Return OAuthUser   │
-         │   Profile            │
-         └──────────┬───────────┘
-                    │
-                    ├── on failure (denied consent, bad/expired
-                    │   state, code exchange error)
-                    │        │
-                    │        ▼
-                    │   ┌──────────────────────────┐
-                    │   │ OAuth Guard              │
-                    │   │ handleRequest() raises   │
-                    │   │ OAuthAuthenticationFailed│
-                    │   │        │                 │
-                    │   │        ▼                 │
-                    │   │ OAuthAuthentication      │
-                    │   │ ExceptionFilter          │
-                    │   │ - 302 CLIENT_URL/login   │
-                    │   │ or /profile (link flow)  │
-                    │   │   ?oauth_error=…         │
-                    │   └──────────────────────────┘
-                    │
-                    ▼
-         ┌──────────────────────┐
-         │ OAuthService         │
-         │ loginWithOAuth()     │
-         │ findUserForOAuth:    │
-         │ 1. Find OAuth link   │
-         │    (by providerId;   │
-         │    no email needed)  │
-         │ No link (sign-up):   │
-         │ 2. No email → throw  │
-         │    no_email, no write│
-         │ 3. email or          │
-         │    pendingEmail held │
-         │    → email_already_  │
-         │    registered        │
-         │ 4. else the canonical│
-         │    signupProfile; NO │
-         │    account yet       │
-         │ Linked account:      │
-         │ 5a. totpEnabledAt →  │
-         │     mfa_pending token│
-         │ 5b. else the User    │
-         │ NO session on any    │
-         └──────────┬───────────┘
-                    │
-                    ▼
-         ┌──────────────────────┐
-         │ handleOAuthCallback  │
-         │ - On a service error:│
-         │   USER_LOGIN_FAILURE │
-         │   {method, provider, │
-         │   reason}            │
-         │ - Sign-up: signs the │
-         │   profile into the   │
-         │   'oauth_signup'     │
-         │   cookie (600s TTL,  │
-         │   'jti') and         │
-         │   {residenceRequired}│
-         │   into oauth_data    │
-         │ - Else signs {userId,│
-         │   provider} or the   │
-         │   challenge as JWT   │
-         │   (60s TTL, 'jti')   │
-         │ - Sets HttpOnly      │
-         │   'oauth_data' cookie│
-         │ - Redirects to       │
-         │   /oauth/callback    │
-         └──────────┬───────────┘
-                    │
-                    ▼
-         Client calls POST /api/v1/auth/oauth/exchange
-         (cookie sent automatically)
-                    │
-                    ▼
-         ┌──────────────────────┐
-         │ exchangeOAuthData    │
-         │ - Reads oauth_data   │
-         │   cookie             │
-         │ - Verifies JWT       │
-         │ - Claims the 'jti'   │
-         │   once (SET NX PX)   │
-         │ - Challenge or       │
-         │   residenceRequired: │
-         │   returns it, no     │
-         │   session            │
-         │ - Else loads the user│
-         │   (inactive/gone, or │
-         │   cookie iat before  │
-         │   tokenRevokedAt →   │
-         │   401), then         │
-         │   SignInCompletion-  │
-         │   Service.complete:  │
-         │   ends the presented │
-         │   session, issues,   │
-         │   USER_LOGIN_SUCCESS │
-         │   {method: 'oauth',  │
-         │   provider}, refresh │
-         │   cookie, {tokens,   │
-         │   user}              │
-         │ - Clears cookie      │
-         └──────────┬───────────┘
-                    │
-                    ▼
-         ┌──────────────────────┐
-         │ OAuthCallbackComponent
-         │ - no proof that this │
-         │   tab started the    │
-         │   trip: no exchange, │
-         │   /login?oauth_error │
-         │   =auth_failed       │
-         │ - on a challenge:    │
-         │   renders            │
-         │   nxs-mfa-challenge  │
-         │   and stops here     │
-         │   until a code lands │
-         │ - on residence-      │
-         │   Required: renders  │
-         │   nxs-oauth-residence│
-         │   → POST /auth/oauth/│
-         │   signup creates the │
-         │   account and signs  │
-         │   it in              │
-         │ - saveAuthResponse   │
-         │ - awaits AuthService.│
-         │   completeAuthentica-│
-         │   tion(): the same   │
-         │   routine login()    │
-         │   runs - flags,      │
-         │   entitlements,      │
-         │   permissions, RBAC  │
-         │   metadata, SSE      │
-         │ - then navigates to  │
-         │   the intent URL     │
-         └──────────────────────┘
+```mermaid
+flowchart TB
+  start(["GET /api/v1/auth/oauth/:provider"])
+  guard["OAuth Guard (Google/Facebook/VK)<br>Appends a state and a PKCE verifier<br>to the oauth_state_#lt;provider#gt; cookie (CSRF)<br>Sends the S256 code_challenge<br>Redirects to provider login"]
+  callback(["GET /api/v1/auth/oauth/:provider/callback"])
+  strategy["OAuth Strategy validate()<br>Verify state param (CookieStateStore)<br>Send the matched code_verifier<br>Extract profile<br>normalizeEmail<br>Return OAuthUserProfile"]
+  guardFailure["OAuth Guard<br>handleRequest() raises<br>OAuthAuthenticationFailed"]
+  filter["OAuthAuthenticationExceptionFilter<br>302 CLIENT_URL/login<br>or /profile (link flow)<br>?oauth_error=…"]
+  service["OAuthService.loginWithOAuth()<br>findUserForOAuth:<br>1. Find OAuth link (by providerId, no email needed)<br>No link (sign-up):<br>2. No email → throw no_email, no write<br>3. email or pendingEmail held → email_already_registered<br>4. else the canonical signupProfile, NO account yet<br>Linked account:<br>5a. totpEnabledAt → mfa_pending token<br>5b. else the User<br>NO session on any"]
+  handler["handleOAuthCallback<br>On a service error:<br>USER_LOGIN_FAILURE {method, provider, reason}<br>Sign-up: signs the profile into the 'oauth_signup' cookie<br>(600s TTL, 'jti') and {residenceRequired} into oauth_data<br>Else signs {userId, provider} or the challenge<br>as JWT (60s TTL, 'jti')<br>Sets HttpOnly 'oauth_data' cookie<br>Redirects to /oauth/callback"]
+  exchange["exchangeOAuthData<br>Reads oauth_data cookie<br>Verifies JWT<br>Claims the 'jti' once (SET NX PX)<br>Challenge or residenceRequired: returns it, no session<br>Else loads the user (inactive/gone, or cookie iat<br>before tokenRevokedAt → 401), then<br>SignInCompletionService.complete: ends the presented<br>session, issues, USER_LOGIN_SUCCESS<br>{method: 'oauth', provider}, refresh cookie, {tokens, user}<br>Clears cookie"]
+  component["OAuthCallbackComponent<br>no proof that this tab started the trip:<br>no exchange, /login?oauth_error=auth_failed<br>on a challenge: renders nxs-mfa-challenge<br>and stops here until a code lands<br>on residenceRequired: renders nxs-oauth-residence<br>→ POST /auth/oauth/signup creates the account and signs it in<br>saveAuthResponse<br>awaits AuthService.completeAuthentication():<br>the same routine login() runs - flags, entitlements,<br>permissions, RBAC metadata, SSE<br>then navigates to the intent URL"]
+  start --> guard -->|"User authenticates at provider"| callback --> strategy
+  strategy -->|"on failure (denied consent,<br>bad/expired state, code exchange error)"| guardFailure --> filter
+  strategy --> service --> handler
+  handler -->|"Client calls POST /api/v1/auth/oauth/exchange<br>(cookie sent automatically)"| exchange --> component
 ```
 
 The await is load-bearing: `permissionGuard` denies without issuing a request,
@@ -1684,57 +1406,18 @@ repeats the state of its flow (RFC 6749 4.1.2.1), so it is a fault only when
 browser. The filter logs a fault at error with its reason and a refusal at
 warn, the level rule of `GlobalExceptionFilter`.
 
-```
-          OAuth "Connect" (Link) Flow
+OAuth "Connect" (link) flow:
 
-         POST /api/v1/auth/oauth/link-init
-         (JWT-protected, body { currentPassword?, code? })
-                       │
-                       ▼
-         ┌──────────────────────┐
-         │ OAuthController      │
-         │ - assertStepUpForUser│
-         │   (oauth_link)       │
-         │ - Signs JWT with     │
-         │   userId             │
-         │ - Sets HttpOnly      │
-         │   'oauth_link' cookie│
-         └──────────────────────┘
-                       │
-         Client redirects to GET /api/v1/auth/oauth/:provider
-                       │
-                       ▼
-         ┌──────────────────────┐
-         │ CookieStateStore     │
-         │ - Mints the state    │
-         │ - Ties the unclaimed │
-         │   intent to it:      │
-         │   b:<state>:<jwt>    │
-         └──────────────────────┘
-                       │
-              (normal OAuth flow with provider)
-                       │
-         GET /api/v1/auth/oauth/:provider/callback
-                       │
-                       ▼
-         ┌──────────────────────┐
-         │ handleOAuthCallback  │
-         │ - Reads oauth_link   │
-         │ - Links only if the  │
-         │   intent is bound to │
-         │   the presented      │
-         │   state              │
-         │ - Verifies JWT,      │
-         │   extracts userId    │
-         │ - Calls              │
-         │   linkOAuthToUser()  │
-         │   (links by userId)  │
-         │ - Clears cookie      │
-         └──────────┬───────────┘
-                    │
-                    ▼
-         Redirect to client:
-         /profile?oauth_linked=<provider>
+```mermaid
+flowchart TB
+  init(["POST /api/v1/auth/oauth/link-init<br>(JWT-protected, body { currentPassword?, code? })"])
+  controller["OAuthController<br>assertStepUpForUser (oauth_link)<br>Signs JWT with userId<br>Sets HttpOnly 'oauth_link' cookie"]
+  store["CookieStateStore<br>Mints the state<br>Ties the unclaimed intent to it:<br>b:#lt;state#gt;:#lt;jwt#gt;"]
+  callback(["GET /api/v1/auth/oauth/:provider/callback"])
+  handler["handleOAuthCallback<br>Reads oauth_link<br>Links only if the intent is bound<br>to the presented state<br>Verifies JWT, extracts userId<br>Calls linkOAuthToUser() (links by userId)<br>Clears cookie"]
+  redirect(["Redirect to client:<br>/profile?oauth_linked=#lt;provider#gt;"])
+  init --> controller -->|"Client redirects to<br>GET /api/v1/auth/oauth/:provider"| store
+  store -->|"normal OAuth flow with provider"| callback --> handler --> redirect
 ```
 
 **A link is a credential change, so the route demands a step-up first.** A
@@ -1972,17 +1655,15 @@ from an object-spread type, and `Object.assign` onto a real `User` instance
 throws when the source carries the key. Neither reaches production - nothing
 there spreads a user entity - but both surface in specs.
 
-```
-                  Token Cleanup
-              ┌────────────────────────┐
-              │  TokenCleanupService   │
-              │  @Cron(EVERY_DAY)      │
-              │  - Remove expired tkns │
-              │                        │
-              │  @Cron(SUNDAY_2AM)     │
-              │  - Remove revoked +    │
-              │    expired tokens      │
-              └────────────────────────┘
+Token cleanup:
+
+```mermaid
+flowchart LR
+  service["TokenCleanupService"]
+  daily["@Cron(EVERY_DAY)<br>Remove expired tokens"]
+  weekly["@Cron(SUNDAY_2AM)<br>Remove revoked + expired tokens"]
+  service --> daily
+  service --> weekly
 ```
 
 ---
@@ -2817,66 +2498,14 @@ four.
 
 ### 3.4 HTTP Interceptor Chain
 
-```
-HTTP Request
-     │
-     ▼
-┌─────────────────────────────┐
-│  errorInterceptor (1st)     │  ← @core/interceptors/
-│  - Catches errors           │
-│  - Shows MatSnackBar        │
-│  - Skips 401 (handled by    │
-│    jwt interceptor)         │
-│  - On first 403 with        │
-│    INSUFFICIENT_PERMISSIONS │
-│    (session):               │
-│    ├── GET /auth/permissions│
-│    ├── AuthStore.setRules() │  → ability signal → effect()
-│    ├── Retry request once   │  → directive updates UI
-│    └── Show snackbar if     │
-│        retry also 403       │
-│  - RBAC_RETRY_CONTEXT token │  ← @core/context-tokens/
-│    prevents retry loops     │
-│  - Respects silent mode     │
-│    (DISABLE_ERROR_NOTIFS)   │  ← @core/context-tokens/
-└────────────┬────────────────┘
-             │
-             ▼
-┌─────────────────────────────┐
-│  jwtInterceptor (2nd)       │  ← @features/auth/interceptors/
-│  - Adds Authorization       │
-│    header (Bearer token)    │
-│    from AuthStore signal    │
-│  - Refresh token sent via   │
-│    HttpOnly cookie (auto)   │
-│  - On 401:                  │
-│    ├── Refresh token        │
-│    ├── Retry request        │
-│    └── Logout on failure    │
-│  - Excluded URLs:           │
-│    /login, /register,       │
-│    /refresh-token           │
-│  - URL matching: strip      │
-│    query params + endsWith  │
-│  - shareReplay(1) prevents  │
-│    concurrent refreshes     │
-└────────────┬────────────────┘
-             │
-             ▼
-┌─────────────────────────────┐
-│  regionInterceptor (3rd)    │  ← @features/auth/interceptors/
-│  - A `/api/` call of a      │
-│    session whose region has │
-│    an apiSubdomain goes to  │
-│    <subdomain>.<SPA host>   │
-│    with withCredentials     │
-│  - Last, so the other two   │
-│    see the relative URL     │
-│    (MR-D11 of 12.8.2)        │
-└────────────┬────────────────┘
-             │
-             ▼
-         Response
+```mermaid
+flowchart TB
+  request(["HTTP Request"])
+  error["errorInterceptor (1st), @core/interceptors/<br>Catches errors<br>Shows MatSnackBar<br>Skips 401 (handled by jwt interceptor)<br>On first 403 with INSUFFICIENT_PERMISSIONS (session):<br>1. GET /auth/permissions<br>2. AuthStore.setRules() → ability signal → effect()<br>3. Retry request once → directive updates UI<br>4. Show snackbar if retry also 403<br>RBAC_RETRY_CONTEXT token (@core/context-tokens/)<br>prevents retry loops<br>Respects silent mode<br>(DISABLE_ERROR_NOTIFS, @core/context-tokens/)"]
+  jwt["jwtInterceptor (2nd), @features/auth/interceptors/<br>Adds Authorization header (Bearer token)<br>from AuthStore signal<br>Refresh token sent via HttpOnly cookie (auto)<br>On 401: refresh token, retry request,<br>logout on failure<br>Excluded URLs: /login, /register, /refresh-token<br>URL matching: strip query params + endsWith<br>shareReplay(1) prevents concurrent refreshes"]
+  region["regionInterceptor (3rd), @features/auth/interceptors/<br>A /api/ call of a session whose region has<br>an apiSubdomain goes to #lt;subdomain#gt;.#lt;SPA host#gt;<br>with withCredentials<br>Last, so the other two see the relative URL<br>(MR-D11 of 12.8.2)"]
+  response(["Response"])
+  request --> error --> jwt --> region --> response
 ```
 
 Rules in the block above: [MR-D11](#mr-d11).
@@ -2885,126 +2514,93 @@ Rules in the block above: [MR-D11](#mr-d11).
 
 ### 3.5 Authentication Flow (Client Side)
 
-```
-┌──────────────────────────────────────────────────────┐
-│                    LOGIN FLOW                         │
-│                                                      │
-│  User submits form                                   │
-│       │                                              │
-│       ▼                                              │
-│  AuthService.login(email, password)                  │
-│       │                                              │
-│       ▼                                              │
-│  POST /api/v1/auth/login                             │
-│  (server sets refresh_token HttpOnly cookie)         │
-│       │                                              │
-│       ▼                                              │
-│  AuthStore.saveAuthResponse()                        │
-│  ├── localStorage.setItem('auth_user', user)         │
-│  └── patchState({ authResponse: response })          │
-│       │    (response.tokens.access_token in signal)  │
-│       │                                              │
-│       ▼                                              │
-│  AuthService.completeAuthentication()                │
-│  ├── scheduleTokenRefresh(): parse JWT → exp claim,  │
-│  │   delay = (exp * 1000) - Date.now() - 60_000,    │
-│  │   floored to half the remaining life when <= 0,  │
-│  │   timer(delay) → refreshTokens()                  │
-│  ├── entitlementsStore.clear()                       │
-│  ├── notificationsService.connect() (before the      │
-│  │   loads, so a push during them is not lost)       │
-│  └── await Promise.all:                              │
-│      ├── featureFlagsStore.reload()                  │
-│      └── fetchPermissions() → AuthStore.setRules()   │
-│       │  (the OAuth exchange and the bootstrap       │
-│       │   restore run the same call)                 │
-│       ▼                                              │
-│  Navigate to returnUrl (only when safeReturnUrl      │
-│  resolves it on our origin), else '/', re-resolved  │
-│  via root redirectTo → SidenavStateService           │
-│  .defaultRoute() → first accessible nav link or      │
-│  /profile fallback                                   │
-└──────────────────────────────────────────────────────┘
+Login flow:
 
-┌──────────────────────────────────────────────────────┐
-│               TOKEN REFRESH FLOW                      │
-│                                                      │
-│  Timer fires OR 401 intercepted                      │
-│       │                                              │
-│       ▼                                              │
-│  AuthService.refreshTokens()                         │
-│  ├── Return cached observable if in-flight           │
-│  └── POST /api/v1/auth/refresh-token                 │
-│      (refresh_token sent via HttpOnly cookie)        │
-│       │                                              │
-│       ├── Success:                                   │
-│       │   ├── Server sets new refresh_token cookie   │
-│       │   ├── Save new access_token to signal        │
-│       │   ├── Update auth_user in localStorage       │
-│       │   ├── Reschedule next refresh                │
-│       │   └── Retry failed request (if 401)          │
-│       │                                              │
-│       └── Failure:                                   │
-│           ├── Clear session                          │
-│           ├── Clear auth_user from localStorage      │
-│           └── Navigate to /login?returnUrl=...       │
-└──────────────────────────────────────────────────────┘
+```mermaid
+flowchart TB
+  submit(["User submits form"])
+  login["AuthService.login(email, password)"]
+  post["POST /api/v1/auth/login<br>(server sets refresh_token HttpOnly cookie)"]
+  save["AuthStore.saveAuthResponse()<br>localStorage.setItem('auth_user', user)<br>patchState({ authResponse: response })<br>(response.tokens.access_token in signal)"]
+  complete["AuthService.completeAuthentication()<br>scheduleTokenRefresh(): parse JWT → exp claim,<br>delay = (exp * 1000) - Date.now() - 60_000,<br>floored to half the remaining life when #lt;= 0,<br>timer(delay) → refreshTokens()<br>entitlementsStore.clear()<br>notificationsService.connect() (before the loads,<br>so a push during them is not lost)<br>await Promise.all:<br>featureFlagsStore.reload() and<br>fetchPermissions() → AuthStore.setRules()<br>(the OAuth exchange and the bootstrap restore run the same call)"]
+  navigate(["Navigate to returnUrl (only when safeReturnUrl<br>resolves it on our origin), else '/', re-resolved<br>via root redirectTo → SidenavStateService.defaultRoute()<br>→ first accessible nav link or /profile fallback"])
+  submit --> login --> post --> save --> complete --> navigate
+```
+
+Token refresh flow:
+
+```mermaid
+flowchart TB
+  trigger(["Timer fires OR 401 intercepted"])
+  refresh["AuthService.refreshTokens()<br>Return cached observable if in-flight"]
+  post{"POST /api/v1/auth/refresh-token<br>(refresh_token sent via HttpOnly cookie)"}
+  success["Success:<br>Server sets new refresh_token cookie<br>Save new access_token to signal<br>Update auth_user in localStorage<br>Reschedule next refresh<br>Retry failed request (if 401)"]
+  failure["Failure:<br>Clear session<br>Clear auth_user from localStorage<br>Navigate to /login?returnUrl=..."]
+  trigger --> refresh --> post
+  post -->|"Success"| success
+  post -->|"Failure"| failure
 ```
 
 <a id="section-3-6"></a>
 
 ### 3.6 Guard Logic
 
+`authGuard`:
+
+```mermaid
+flowchart TB
+  nav(["Route Navigation"])
+  authenticated{"authenticated?"}
+  persisted{"persisted user?"}
+  expired{"token expired?"}
+  refresh{"refreshTokens()"}
+  login(["/login?returnUrl"])
+  proceed(["proceed"])
+  failed(["/login"])
+  nav --> authenticated
+  authenticated -->|"Yes"| expired
+  authenticated -->|"No"| persisted
+  persisted -->|"No"| login
+  persisted -->|"Yes"| refresh
+  expired -->|"Yes"| refresh
+  expired -->|"No"| proceed
+  refresh -->|"OK"| proceed
+  refresh -->|"Fail"| failed
 ```
-Route Navigation
-       │
-       ▼
-┌──────────────────┐
-│    authGuard     │
-│                  │
-│  authenticated?──┼── No ──┐
-│       │          │        ▼
-│      Yes         │   persisted user? ── No ──→ /login?returnUrl
-│       │          │        │  (no refresh: the cookie
-│       │          │       Yes  cannot exist, 401 is certain)
-│       │          │        │
-│  token expired?──┼── Yes ─┴──→ refreshTokens()
-│       │          │              ├── OK → proceed
-│       │          │              └── Fail → /login
-│      No          │
-│       │          │
-│    proceed       │
-└──────────────────┘
 
-┌──────────────────────┐
-│  permissionGuard     │
-│  (action, subject)   │
-│  (authGuard first)   │
-│         │            │
-│  hasPermission?──────┼── No ──→ returns UrlTree(/forbidden)
-│  (CASL ability.can() │
-│   or admin bypass)   │
-│        Yes           │
-│         │            │
-│      proceed         │
-└──────────────────────┘
+With no persisted user, `authGuard` does not try a refresh: the refresh cookie cannot exist, so a 401 is certain.
 
+`permissionGuard` (action, subject), which runs after `authGuard`:
 
-┌──────────────────┐
-│   guestGuard     │
-│                  │
-│  authenticated?──┼── No ──→ proceed (allow access)
-│       │          │
-│      Yes         │
-│       │          │
-│  token expired?──┼── No ──→ returns UrlTree(/profile)
-│       │          │
-│      Yes         │
-│       │          │
-│  refreshTokens() │
-│  ├── OK ────────►│ returns UrlTree(/profile)
-│  └── Fail ──────►│ authService.clearSession() (full teardown) → proceed
-└──────────────────┘
+```mermaid
+flowchart TB
+  nav(["Route Navigation"])
+  allowed{"hasPermission?<br>(CASL ability.can() or admin bypass)"}
+  proceed(["proceed"])
+  forbidden(["returns UrlTree(/forbidden)"])
+  nav --> allowed
+  allowed -->|"Yes"| proceed
+  allowed -->|"No"| forbidden
+```
+
+`guestGuard`:
+
+```mermaid
+flowchart TB
+  nav(["Route Navigation"])
+  authenticated{"authenticated?"}
+  expired{"token expired?"}
+  refresh{"refreshTokens()"}
+  allow(["proceed (allow access)"])
+  profile(["returns UrlTree(/profile)"])
+  teardown(["authService.clearSession() (full teardown) → proceed"])
+  nav --> authenticated
+  authenticated -->|"No"| allow
+  authenticated -->|"Yes"| expired
+  expired -->|"No"| profile
+  expired -->|"Yes"| refresh
+  refresh -->|"OK"| profile
+  refresh -->|"Fail"| teardown
 ```
 
 **A guard redirects by returning a `UrlTree`, never by calling `router.navigate()` (decision).**
@@ -3038,44 +2634,23 @@ chunk in turn and expects `/login?returnUrl=%2Fprofile` from both windows.
 
 When the user reloads the page, the app must detect the login state and restore the session:
 
-```
-┌──────────────────────────────────────────────────────┐
-│           PAGE RELOAD RESTORATION                    │
-│                                                      │
-│  AppComponent initializes                            │
-│  provideAppInitializer calls:                        │
-│       │                                              │
-│       ▼                                              │
-│  restoreSession (features/auth/utils/):              │
-│  ├── Load 'auth_user' from localStorage              │
-│  │                                                   │
-│  ├── If user found:                                  │
-│  │   ├── Set AuthStore.authResponse.user             │
-│  │   ├── Call POST /api/v1/auth/refresh-token        │
-│  │   │   (refresh_token sent via HttpOnly cookie)    │
-│  │   │                                               │
-│  │   ├── On success:                                 │
-│  │   │   ├── Save new access_token to signal         │
-│  │   │   ├── Update user info in AuthStore           │
-│  │   │   └── completeAuthentication(), the same      │
-│  │   │       routine a sign-in runs:                 │
-│  │   │       ├── featureFlagsStore.reload(), and     │
-│  │   │       └── fetchPermissions()                  │
-│  │   │           GET /permissions → setRules()       │
-│  │   │                                               │
-│  │   └── On failure:                                 │
-│  │       ├── Clear auth_user from localStorage       │
-│  │       └── AuthStore.authResponse = null           │
-│  │                                                   │
-│  └── If no user (not logged in):                     │
-│      └── Skip token refresh; non-blocking flags load │
-│                                                      │
-│  fetchPermissions() — GET /permissions → setRules()  │
-│  (on failure: snackbar; ability stays null → deny)   │
-│                                                      │
-│  Router now allows route activation with full auth   │
-│  state restored (user, access token, permissions)    │
-└──────────────────────────────────────────────────────┘
+```mermaid
+flowchart TB
+  init(["AppComponent initializes<br>provideAppInitializer calls"])
+  load["restoreSession (features/auth/utils/):<br>Load 'auth_user' from localStorage"]
+  found{"user found?"}
+  refresh{"Set AuthStore.authResponse.user<br>Call POST /api/v1/auth/refresh-token<br>(refresh_token sent via HttpOnly cookie)"}
+  success["On success:<br>Save new access_token to signal<br>Update user info in AuthStore<br>completeAuthentication(), the same routine a sign-in runs:<br>featureFlagsStore.reload(), and<br>fetchPermissions(): GET /permissions → setRules()"]
+  failure["On failure:<br>Clear auth_user from localStorage<br>AuthStore.authResponse = null"]
+  guest["If no user (not logged in):<br>Skip token refresh, non-blocking flags load"]
+  permissions["fetchPermissions(): GET /permissions → setRules()<br>(on failure: snackbar, ability stays null → deny)"]
+  ready(["Router now allows route activation with full auth state<br>restored (user, access token, permissions)"])
+  init --> load --> found
+  found -->|"Yes"| refresh
+  found -->|"No"| guest
+  refresh -->|"OK"| success
+  refresh -->|"Fail"| failure
+  success & failure & guest --> permissions --> ready
 ```
 
 **Trade-off:** Refresh token lives in HttpOnly cookie (XSS-safe), but access token is in-memory only. On page reload, the user must wait for the `/refresh-token` endpoint to return before the routes activate. `provideAppInitializer` enforces this. If the refresh fails (e.g. token revoked, session expired), the app logs out and redirects to login.
@@ -3090,69 +2665,43 @@ When the user reloads the page, the app must detect the login state and restore 
 
 ### 4.1 User CRUD (Admin) with Infinite Scroll
 
-```
-UserListComponent                           Server
-       │                                      │
-       │  ngOnInit → UsersStore.load()       │
-       │    ├─ UserService.getAllCursor({    │
-       │    │    limit: 20,                  │
-       │    │    sortBy, sortOrder           │
-       │    │  })                            │
-       ├─ GET /api/v1/users/cursor?limit=20 ►│
-       │                                      │ JwtAuthGuard
-       │                                      │ PermissionsGuard (users:list)
-       │                                      │ UsersService.findCursorPaginated()
-       │                                      │   └─ TypeORM query builder
-       │                                      │      ├─ WHERE filters
-       │                                      │      ├─ applyKeysetPagination
-       │                                      │      │    (sortColumn, id) tuple
-       │                                      │      ├─ ORDER BY sortBy sortOrder
-       │                                      │      └─ getMany() (limit + 1)
-       │◄─ CursorPaginatedResponseDto<User> ─┤
-       │     { data: [...],                  │
-       │       meta: { nextCursor,           │
-       │               hasMore, limit } }    │
-       │                                      │
-       │  setAllEntities(response.data)      │
-       │  cursor    = meta.nextCursor        │
-       │  hasMore   = meta.hasMore           │
-       │                                      │
-       │  nxsInfiniteScroll sees sentinel    │
-       │    └─ UsersStore.loadMore()         │
-       ├─ GET /api/v1/users/cursor?cursor=… ►│
-       │◄─ CursorPaginatedResponseDto<User> ─┤
-       │  upsertEntities(response.data)      │
-       │                                      │
-       │  UserService.delete(id)             │
-       ├──── DELETE /api/v1/users/:id ───────►│
-       │                                      │ JwtAuthGuard
-       │                                      │ PermissionsGuard (users:delete)
-       │◄──── 200 OK ────────────────────────┤
-       │  removeEntity(id)                   │
-       │  totalUsers -= 1 (inline, no reload)│
-       │                                      │
+```mermaid
+sequenceDiagram
+  participant C as UserListComponent
+  participant S as Server
+  Note over C: ngOnInit → UsersStore.load()<br>UserService.getAllCursor({ limit: 20, sortBy, sortOrder })
+  C->>S: GET /api/v1/users/cursor?limit=20
+  Note over S: JwtAuthGuard<br>PermissionsGuard (users:list)<br>UsersService.findCursorPaginated()<br>TypeORM query builder:<br>WHERE filters<br>applyKeysetPagination ((sortColumn, id) tuple)<br>ORDER BY sortBy sortOrder<br>getMany() (limit + 1)
+  S-->>C: CursorPaginatedResponseDto#lt;User#gt;<br>{ data: [...], meta: { nextCursor, hasMore, limit } }
+  Note over C: setAllEntities(response.data)<br>cursor = meta.nextCursor<br>hasMore = meta.hasMore
+  Note over C: nxsInfiniteScroll sees sentinel<br>→ UsersStore.loadMore()
+  C->>S: GET /api/v1/users/cursor?cursor=…
+  S-->>C: CursorPaginatedResponseDto#lt;User#gt;
+  Note over C: upsertEntities(response.data)
+  Note over C: UserService.delete(id)
+  C->>S: DELETE /api/v1/users/:id
+  Note over S: JwtAuthGuard<br>PermissionsGuard (users:delete)
+  S-->>C: 200 OK
+  Note over C: removeEntity(id)<br>totalUsers -= 1 (inline, no reload)
 ```
 
 <a id="section-4-2"></a>
 
 ### 4.2 Profile Update
 
-```
-ProfileComponent                     Server
-       │                               │
-       │  AuthService.getProfile()     │
-       ├──── GET /api/v1/auth/profile ►│
-       │                               │ JwtAuthGuard
-       │◄──── UserResponseDto ────────┤
-       │                               │
-       │  AuthService.updateProfile()  │
-       ├── PATCH /api/v1/auth/profile ►│
-       │                               │ JwtAuthGuard
-       │◄──── UserResponseDto ────────┤
-       │                               │
-       │  AuthStore.updateCurrentUser  │
-       │  (updates signal state)       │
-       │                               │
+```mermaid
+sequenceDiagram
+  participant C as ProfileComponent
+  participant S as Server
+  Note over C: AuthService.getProfile()
+  C->>S: GET /api/v1/auth/profile
+  Note over S: JwtAuthGuard
+  S-->>C: UserResponseDto
+  Note over C: AuthService.updateProfile()
+  C->>S: PATCH /api/v1/auth/profile
+  Note over S: JwtAuthGuard
+  S-->>C: UserResponseDto
+  Note over C: AuthStore.updateCurrentUser<br>(updates signal state)
 ```
 
 A save that carried `password` does not stay on the page: the server has
@@ -3166,12 +2715,16 @@ One submit carries every edit on the form. When the address changed, the
 confirmation dialog gates a single save that sends both requests through
 `concat`, **initiate first**:
 
-```
-       │  POST /auth/profile/email/initiate ►│  verifies the step-up factor
-       │◄──── enumeration-safe message ─────┤
-       │                                     │
-       │  PATCH /auth/profile ─────────────►│  rehashes password, revokes session
-       │◄──── UserResponseDto ──────────────┤
+```mermaid
+sequenceDiagram
+  participant C as ProfileComponent
+  participant S as Server
+  C->>S: POST /auth/profile/email/initiate
+  Note over S: verifies the step-up factor
+  S-->>C: enumeration-safe message
+  C->>S: PATCH /auth/profile
+  Note over S: rehashes password, revokes session
+  S-->>C: UserResponseDto
 ```
 
 The order is forced by the shared credential: a password update rehashes it and
