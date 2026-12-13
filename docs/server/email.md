@@ -11,8 +11,11 @@
   - A changed password: a change by the owner, a change by an administrator, and a completed reset.
     The body names the source.
   - A sign-in provider linked or unlinked. The body names the provider.
+  - A changed country of residence.
+  - A second factor enabled, disabled or reset by an administrator, and new recovery codes.
   - A stored notice of `UserNotificationsService` (`sendUserNotice`).
-- The changed-password and provider notices carry no action link. The unlink notice goes out after the transaction commits.
+- Each `send*` method of `MailService` is one item of this list.
+- The notices of a change carry no action link. The unlink notice goes out after the transaction commits.
   Each message uses the language of `user.locale` (English or Russian).
 - The module uses an **SMTP transport** when the `SMTP_HOST` variable has a value.
 

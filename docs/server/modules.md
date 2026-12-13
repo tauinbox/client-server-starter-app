@@ -126,8 +126,8 @@ because it grants nothing. `PATCH /auth/profile/residence` changes a declared co
 owner. `UsersService.declareResidence` keys both writes on the country that the caller read, so a
 concurrent write loses with a 409 and overwrites nothing.
 
-`settings-change-log/` holds `SettingsChangeLogModule`. `CaslModule` imports and re-exports it, and
-`FeatureFlagsModule` imports it. The triggers of the migration `add-settings-change-log` write one
+`settings-change-log/` holds `SettingsChangeLogModule`. `CaslModule` imports and re-exports it.
+`FeatureFlagsModule` and `RegionRegistryModule` import it too. The triggers of the migration `add-settings-change-log` write one
 entry for each change of a table of `SETTINGS_TABLES`. An entry holds the version, the table, the
 operation and the key of the row. An update that changes nothing, or only `updated_at` or
 `last_synced_at`, writes no entry. `settings_change_epoch` holds the epoch and the heartbeat of the
@@ -229,14 +229,14 @@ has a limit of `SHUTDOWN_WAIT_MS` (5 s), which is less than the Docker stop grac
 effect that crosses a module boundary uses an event, not `forwardRef`. `UsersController` emits
 `UserDeletedEvent`, `UserCreatedEvent`, `UserUpdatedEvent` and `UserRestoredEvent`.
 `AuthService.register` and `OAuthService` also emit `UserCreatedEvent` for a new account.
-`AuthService.confirmEmailChange`, `PATCH /auth/profile` (a changed name) and `RolesController` also
-emit `UserUpdatedEvent`. `NotificationsListener` and `BillingUserDeletedListener` consume these
+`AuthService.confirmEmailChange`, the residence write of `AuthService`, `PATCH /auth/profile` (a
+changed name) and `RolesController` also emit `UserUpdatedEvent`. `NotificationsListener` and `BillingUserDeletedListener` consume these
 events. The caller emits them with `emit()` and does not wait, because their effects are
 best-effort.
 
 The two session-revocation events are the exception. `UsersController` emits
 `UserSessionRevocationRequiredEvent` for an administrator password change, an email move, a
-deactivation and a soft delete. `RolesController` emits `UserRoleChangedEvent` for a role assign
+deactivation, a soft delete, a second-factor reset and a session revocation. `RolesController` emits `UserRoleChangedEvent` for a role assign
 and a role removal. Both callers use `emitAsync()` and wait for the result. Nest ignores a listener
 error by default, so a failed revocation needs both `emitAsync` and `suppressErrors: false` to fail
 the request.

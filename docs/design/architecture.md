@@ -36,6 +36,7 @@ containers, their connections, the image builds and the delivery are generated a
 links and the queues are in the fact file `architecture/system-model.json` ([section 8](#section-8), "System
 model"), and `architecture/README.md` draws them at one glance ([section 8](#section-8), "System overview").
 
+<!-- doc-inventory: block source=server-modules -->
 ```
 CoreModule.forRoot() (global dynamic module, core/core.module.ts)
 ├── imports:
@@ -210,13 +211,13 @@ module. The metrics are in [section 2.3](#section-2-3). The billing module is in
 flowchart TB
   req(["Incoming HTTP Request"])
   subgraph stages["Request stages"]
-    global["Global Middleware<br>Helmet<br>Compression<br>JSON body only<br>CookieParser<br>RequestIdMiddleware<br>(X-Request-Id, UUID v4)<br>CORS<br>ThrottlerGuard"]
-    module["Module Middleware<br>(e.g. FeatureLog)"]
-    guards["Guards<br>JwtAuthGuard<br>(global APP_GUARD unless @Public)<br>LocalAuthGuard<br>PermissionsGuard"]
-    interceptors["Interceptors<br>HttpMetrics<br>ClassSerializer<br>FeatureIntercept"]
-    pipes["Pipes<br>ApiValidationPipe<br>(body 422, query/path 400)<br>NameValidatorPipe"]
+    global["Global Middleware (main.ts)<br>Helmet<br>CORS<br>Compression<br>JSON body only<br>CookieParser"]
+    module["CoreModule Middleware<br>RequestIdMiddleware<br>(X-Request-Id, UUID v4)<br>RequestLoggingMiddleware<br>HttpMetricsMiddleware<br>NoStoreMiddleware<br>OriginGuardMiddleware"]
+    guards["Guards<br>JwtAuthGuard<br>(global APP_GUARD unless @Public)<br>LoginThrottlerGuard (global)<br>LocalAuthGuard<br>PermissionsGuard"]
+    interceptors["Interceptors<br>AuditLogInterceptor<br>ClassSerializerInterceptor"]
+    pipes["Pipes<br>ApiValidationPipe<br>(body 422, query/path 400)"]
     handler["Controller Handler<br>(business logic)"]
-    response["Interceptors (response phase)<br>Timing, transform"]
+    response["Interceptors (response phase)<br>@LogAudit row, serialization"]
   end
   res(["Response"])
   filter["GlobalExceptionFilter<br>HttpException → original<br>QueryFailedError → PG error code mapping<br>EntityNotFoundError → 404<br>Unknown → 500 generic<br>Logs: 5xx error, 4xx warn"]
