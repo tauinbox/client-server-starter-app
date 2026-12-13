@@ -261,6 +261,14 @@ function selfTest() {
       'the action of an existing block is Updated',
       patch(withBlock('    zlib\n'), { packages: ['zlib'] }).action,
       'Updated'
+    ],
+    [
+      'the auto-patcher of the rebuild calls this script',
+      readFileSync(
+        fileURLToPath(new URL('auto-patch-cves.sh', import.meta.url)),
+        'utf8'
+      ).includes('node scripts/patch-dockerfile.mjs --channel'),
+      true
     ]
   ];
   const failed = cases.filter(([, got, want]) => got !== want);
