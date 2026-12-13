@@ -298,5 +298,60 @@
     "sentence": "`entitlements.module.ts` imports only `TypeOrmModule.forFeature([Customer, CustomerGrant, Plan, Subscription])`.",
     "kept": "and `Plan` from the settings data source",
     "file": "docs/server/modules.md"
+  },
+  {
+    "sentence": "Its system design section has the interactive",
+    "kept": "They show the landscape, the containers, the server modules with their entities, and each data region with its pool.",
+    "file": "README.md"
+  },
+  {
+    "sentence": "The documentation site renders the pages of `docs/`.",
+    "kept": "is built from `docs/`. Each page is also readable on GitHub.",
+    "file": "README.md"
+  },
+  {
+    "sentence": "hero:   name: Fullstack Starter App   text: Project documentation   tagline: A full-stack TypeScript SaaS platform with an Angular client and a NestJS server.",
+    "kept": "A full-stack TypeScript SaaS platform with an Angular client and a NestJS server.",
+    "file": "docs/index.md"
+  },
+  {
+    "sentence": "- theme: brand       text: Read the docs       link: /features/authentication",
+    "kept": "The sections in the sidebar hold the documentation of each part.",
+    "file": "docs/index.md"
+  },
+  {
+    "sentence": "- theme: alt       text: Architecture       link: /architecture/       target: _self",
+    "kept": "[interactive architecture views](/architecture/){target=\"_self\"}",
+    "file": "docs/index.md"
+  },
+  {
+    "sentence": "- theme: alt       text: Source on GitHub       link: https://github.com/tauinbox/client-server-starter-app",
+    "kept": "The source is on [GitHub](https://github.com/tauinbox/client-server-starter-app).",
+    "file": "docs/index.md"
+  },
+  {
+    "sentence": "- title: Authentication and access control     details: Email and password, OAuth, two-factor sign-in, role- and attribute-based access control.",
+    "kept": "Email and password, OAuth, two-factor sign-in, role- and attribute-based access control.",
+    "file": "docs/index.md"
+  },
+  {
+    "sentence": "- title: Billing     details: Subscriptions with YooKassa and Paddle, credits, usage and webhooks.",
+    "kept": "Subscriptions with YooKassa and Paddle, credits, usage and webhooks.",
+    "file": "docs/index.md"
+  },
+  {
+    "sentence": "- title: Data residency     details: Each data region keeps the personal data of its users in its own database.",
+    "kept": "Each data region keeps the personal data of its users in its own database.",
+    "file": "docs/index.md"
+  },
+  {
+    "sentence": "- title: Operations     details: Feature flags, an audit log, real-time notifications over SSE, metrics and alerts.",
+    "kept": "Feature flags, an audit log, real-time notifications over SSE, metrics and alerts.",
+    "file": "docs/index.md"
+  },
+  {
+    "sentence": "> architecture views: the landscape, the containers, the server modules with their entities, and",
+    "kept": "They show the landscape, the containers, the server modules with",
+    "file": "README.md"
   }
 ]

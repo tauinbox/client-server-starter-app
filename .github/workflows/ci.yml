@@ -80,6 +80,7 @@ jobs:
       - run: npm run check:doc-preservation -- --base origin/master
       # Each new sentence of the public docs keeps the word limit of
       # ASD-STE100, has no contraction and no word of the unapproved list.
+      - run: node ../scripts/likec4-site-links.mjs --self-test
       - run: node ../scripts/check-doc-style.mjs --self-test
       - run: npm run check:doc-style -- --base origin/master
       # An added or changed accepted risk needs the accepted-risk label on its

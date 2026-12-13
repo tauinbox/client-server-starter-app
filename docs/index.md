@@ -1,33 +1,27 @@
----
-layout: home
+# Fullstack Starter App
 
-hero:
-  name: Fullstack Starter App
-  text: Project documentation
-  tagline: A full-stack TypeScript SaaS platform with an Angular client and a NestJS server.
-  actions:
-    - theme: brand
-      text: Read the docs
-      link: /features/authentication
-    - theme: alt
-      text: Architecture
-      link: /architecture/
-      target: _self
-    - theme: alt
-      text: Source on GitHub
-      link: https://github.com/tauinbox/client-server-starter-app
+A full-stack TypeScript SaaS platform with an Angular client and a NestJS server. The source is
+on [GitHub](https://github.com/tauinbox/client-server-starter-app). The sections in the sidebar
+hold the documentation of each part.
 
-features:
-  - title: Authentication and access control
-    details: Email and password, OAuth, two-factor sign-in, role- and attribute-based access control.
-    link: /features/authentication
-  - title: Billing
-    details: Subscriptions with YooKassa and Paddle, credits, usage and webhooks.
-    link: /features/billing
-  - title: Data residency
-    details: Each data region keeps the personal data of its users in its own database.
-    link: /operations/data-regions
-  - title: Operations
-    details: Feature flags, an audit log, real-time notifications over SSE, metrics and alerts.
-    link: /server/modules
----
+## What the platform does
+
+- **Authentication and access control.** Email and password, OAuth, two-factor sign-in, role- and
+  attribute-based access control. See [Authentication](/features/authentication).
+- **Billing.** Subscriptions with YooKassa and Paddle, credits, usage and webhooks. See
+  [Billing](/features/billing).
+- **Data residency.** Each data region keeps the personal data of its users in its own database.
+  See [Data-region cells](/operations/data-regions).
+- **Operations.** Feature flags, an audit log, real-time notifications over SSE, metrics and
+  alerts. See [Server modules](/server/modules).
+
+## Where to start
+
+| Task | Start with |
+|------|------------|
+| Learn what a user and an administrator can do | [Features](/features/authentication) |
+| Call the HTTP API | [API documentation](/api) |
+| Change the server | [Server modules](/server/modules) |
+| Change the client | [Client structure and routes](/client/structure) |
+| Deploy and operate the platform | [Docker deployment](/operations/deployment) |
+| Learn the system design | [Architecture](/design/architecture) and the [interactive architecture views](/architecture/){target="_self"} |

@@ -1,13 +1,11 @@
 # Fullstack Starter App
 
-> [!IMPORTANT]
-> **[Documentation site](https://tauinbox.github.io/client-server-starter-app/)** ·
-> **[System design](https://tauinbox.github.io/client-server-starter-app/architecture/)**
->
-> The documentation site is built from `docs/`. Its system design section has the interactive
-> architecture views: the landscape, the containers, the server modules with their entities, and
-> each data region with its pool. CI publishes the site on each change of `docs/` or of the model
-> in `master`.
+**[📖 Documentation](https://tauinbox.github.io/client-server-starter-app/)** ·
+[Architecture views](https://tauinbox.github.io/client-server-starter-app/architecture/) ·
+[API](https://tauinbox.github.io/client-server-starter-app/api) ·
+[Getting started](#getting-started) ·
+[Changelog](CHANGELOG.md) ·
+[Contributing](CONTRIBUTING.md)
 
 A full-stack TypeScript SaaS platform that is deployed to production. It has an **Angular 22**
 client and a **NestJS 12** server, and it uses PostgreSQL through TypeORM and Redis. It has
@@ -36,7 +34,12 @@ it goes into `master`.
 
 ## Documentation map
 
-The documentation site renders the pages of `docs/`. Each page is also readable on GitHub.
+The [documentation site](https://tauinbox.github.io/client-server-starter-app/) is built from
+`docs/`. Each page is also readable on GitHub. Its
+[system design section](https://tauinbox.github.io/client-server-starter-app/architecture/) has the
+interactive architecture views. They show the landscape, the containers, the server modules with
+their entities, and each data region with its pool. CI publishes the site on each change of `docs/` or of
+the model in `master`.
 
 | Subject | Page |
 |---------|------|
