@@ -142,7 +142,8 @@ jobs:
       - run: node ../scripts/check-mermaid.mjs --self-test
       - run: npm run check:mermaid
       # No line of a code block of a public doc is wider than 80 characters:
-      # the docs site cuts a wider line. It reads tracked files only.
+      # the docs site scrolls a wider line, so its end is out of view. It reads
+      # tracked files only.
       - run: node ../scripts/check-code-width.mjs --self-test
       - run: npm run check:code-width
       # Reads client/src and mock-server/src as text only: no install needed.
