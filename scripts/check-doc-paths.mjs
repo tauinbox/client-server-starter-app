@@ -22,6 +22,7 @@
  */
 
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -214,12 +215,20 @@ function selfTest() {
   )
     failed.push('the error names the line and the candidates');
 
+  const source = readFileSync(fileURLToPath(import.meta.url), 'utf8');
+  const diskReads = ['exists', 'stat', 'lstat', 'access'].map(
+    (name) => `${name}Sync(`
+  );
+
+  if (diskReads.some((call) => source.includes(call)))
+    failed.push('the check reads no file state from disk, only tracked paths');
+
   for (const name of failed)
     console.error(`check-doc-paths self-test FAILED: ${name}`);
 
   if (failed.length > 0) process.exit(1);
 
-  console.log(`check-doc-paths: self-test OK - ${cases.length + 1} cases.`);
+  console.log(`check-doc-paths: self-test OK - ${cases.length + 2} cases.`);
 }
 
 const isMain =
