@@ -178,8 +178,10 @@ jobs:
       - run: npm run docs:api -- --self-test
       - run: npm run docs:api -- --check
       # The documentation site builds, and no page has a dead link: VitePress
-      # fails the build on a link to a page that does not exist.
-      - run: npm run docs:build
+      # fails the build on a link to a page that does not exist. The build uses
+      # a base, as GitHub Pages does, and fails on a link that leaves the base.
+      - run: node ../scripts/check-site-base.mjs --self-test
+      - run: DOCS_BASE_CHECK=1 npm run docs:build
       # A package that two workspaces declare has the same range
       # and the same locked version. It reads only package files, so the server
       # install is enough.

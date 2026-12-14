@@ -1,4 +1,5 @@
 import { fileURLToPath } from 'node:url';
+import { baseDefects } from '../../scripts/check-site-base.mjs';
 
 // VitePress is installed in server/, and nothing resolves a package from docs/:
 // the config imports each package by its path in server/node_modules.
@@ -14,20 +15,26 @@ const repository = 'https://github.com/tauinbox/client-server-starter-app';
 
 // The LikeC4 site is a separate build that the Pages workflow copies into
 // architecture/, so its links leave the VitePress router (target _self).
-const architecture = { text: 'Architecture', link: '/architecture/', target: '_self' };
+const architecture = { text: 'Architecture views', link: '/architecture/', target: '_self' };
 
 export default withMermaid({
   title: 'Fullstack Starter App',
   description: 'Documentation of the Fullstack Starter App: an Angular and NestJS SaaS platform.',
   lang: 'en-US',
+  // CI builds under a base, as GitHub Pages does, so that transformHtml sees each link
+  // that leaves the base. A value in the environment is not a path: Git Bash keeps it.
+  base: process.env.DOCS_BASE_CHECK ? '/docs-base-check/' : '/',
   lastUpdated: true,
-  ignoreDeadLinks: [/^\/architecture\//, /^https?:\/\/localhost[:/]/],
+  ignoreDeadLinks: [/^https?:\/\/localhost[:/]/],
   // SVG text labels: the page style of p makes an HTML label taller than its box.
   mermaid: { htmlLabels: false },
   mermaidPlugin: { class: 'vp-mermaid' },
-  transformHtml(html, id) {
+  transformHtml(html, id, { siteConfig }) {
     if (mermaidDefect.test(html))
       throw new Error(`${id}: a Mermaid diagram is a code block or has the class "mermaid".`);
+    const outside = baseDefects(html, siteConfig.site.base);
+    if (outside.length)
+      throw new Error(`${id}: a link leaves the site base: ${outside.join(', ')}. Use a relative link.`);
   },
   vite: { resolve: { alias: [{ find: /^vue(?=$|\/)/, replacement: vue }] } },
   // Inline code such as `${{ secrets.* }}` must not compile as a Vue interpolation.
@@ -92,7 +99,7 @@ export default withMermaid({
       {
         text: 'Design',
         items: [
-          { text: 'Architecture', link: '/design/architecture' },
+          { text: 'System design', link: '/design/architecture' },
           { text: 'Project specification', link: '/design/project-spec' },
           { text: 'Billing design', link: '/design/billing-design' },
           { text: 'ASVS auth coverage', link: '/design/asvs-auth-coverage' }
