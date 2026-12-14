@@ -7,8 +7,9 @@
  * of `check-doc-preservation.mjs`) of the docs of `docsOfTree`. A span is a
  * path when it has an inner `/`, no white space, no glob character (`*`, `{`)
  * and no `...` or `://`, and does not start with `/`, `./` or `../`. The span
- * passes when it is a tracked file or folder, or is on disk. It fails when one
- * or more tracked files or folders end in `/<span>`; the error lists them. A
+ * passes when it is a tracked file or folder. It fails when one or more
+ * tracked files or folders end in `/<span>`; the error lists them. Only
+ * tracked paths count, so an untracked file on disk changes no verdict. A
  * bare folder name with one segment (`controllers/`) names a folder, not a
  * path, and passes.
  *
@@ -21,8 +22,7 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { docsOfTree, fenceStates } from './check-doc-preservation.mjs';
@@ -78,7 +78,7 @@ export function pathIndex(files) {
  * The spans of `docs` (a map of path to text) that are not root paths, and
  * the entries of `allowed` that match none of them.
  */
-export function checkDocs({ docs, index, exists, allowed }) {
+export function checkDocs({ docs, index, allowed }) {
   const errors = [];
   const used = new Set();
 
@@ -92,7 +92,7 @@ export function checkDocs({ docs, index, exists, allowed }) {
       for (const [, , span] of line.matchAll(CODE_SPAN)) {
         const path = pathOf(span);
 
-        if (!path || index.tracked.has(path) || exists(path)) continue;
+        if (!path || index.tracked.has(path)) continue;
 
         const candidates = index.bySuffix.get(path);
 
@@ -135,7 +135,6 @@ function run() {
   const errors = checkDocs({
     docs,
     index: pathIndex(trackedFiles()),
-    exists: (path) => existsSync(join(ROOT, path)),
     allowed: ALLOWED
   });
 
@@ -155,7 +154,6 @@ function selfTest() {
     'server/src/modules/users/users.service.ts',
     'client/scripts/at-mentions.mjs'
   ]);
-  const exists = (path) => path === 'client/.husky/_';
   const doc = (body) => new Map([['docs/a.md', `# A\n\n${body}\n`]]);
   const allowEx = { file: 'docs/a.md', span: 'users/x.ts', reason: 'test' };
   const cases = [
@@ -166,7 +164,12 @@ function selfTest() {
     ['a path with two candidates fails', doc('See `src/main.ts`.'), [], 1],
     ['a short path of a script fails', doc('`scripts/at-mentions.mjs`'), [], 1],
     ['a bare folder name passes', doc('The `users/` folder.'), [], 0],
-    ['a path on disk passes', doc('The `client/.husky/_` folder.'), [], 0],
+    [
+      'an untracked root path passes',
+      doc('The `client/.husky/_` folder.'),
+      [],
+      0
+    ],
     ['a path that no file ends in passes', doc('`users/x.ts`'), [], 0],
     ['a glob passes', doc('`modules/*/users.service.ts`'), [], 0],
     ['an ellipsis passes', doc('`server/.../main.ts`'), [], 0],
@@ -193,7 +196,7 @@ function selfTest() {
   const failed = [];
 
   for (const [name, docs, allowed, want] of cases) {
-    const { length } = checkDocs({ docs, index, exists, allowed });
+    const { length } = checkDocs({ docs, index, allowed });
 
     if (length !== want)
       failed.push(`${name} (${length} errors, want ${want})`);
@@ -202,7 +205,6 @@ function selfTest() {
   const [error] = checkDocs({
     docs: doc('`src/main.ts`'),
     index,
-    exists,
     allowed: []
   });
 
