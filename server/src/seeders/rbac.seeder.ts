@@ -114,7 +114,6 @@ export default class RbacSeeder extends Seeder {
         description: meta.description,
         actionNames: [...meta.actions],
         conditionalActionNames: [...meta.conditionalActions],
-        isSystem: true,
         lastSyncedAt: new Date()
       }))
     );

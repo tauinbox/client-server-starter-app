@@ -1024,7 +1024,7 @@ Two-tier wire shape gated by `class-transformer` group `'privileged'`:
 // ResourceResponse
 {
   id: string; name: string; subject: string; displayName: string;
-  description: string | null; isSystem: boolean; isOrphaned: boolean;
+  description: string | null; isOrphaned: boolean;
   isRegistered: boolean; actionNames: string[];
   conditionalActionNames: string[]; allowedActionNames: string[] | null;
   createdAt: string;
@@ -1157,7 +1157,7 @@ Unique constraints: `(provider, provider_id)`, and `(user_id, provider)`. The se
 | subject | VARCHAR | UNIQUE, NOT NULL (the CASL subject class name; a duplicate makes the permission resolution ambiguous) |
 | display_name | VARCHAR | NOT NULL |
 | description | VARCHAR | NULLABLE |
-| is_system | BOOLEAN | NOT NULL, default true |
+| is_system | BOOLEAN | NOT NULL, default false (no code reads or writes it; a later release drops it) |
 | action_names | TEXT[] | NOT NULL, default '{}' (the `actions` of `@RegisterResource`; the startup sync rewrites it) |
 | conditional_action_names | TEXT[] | NOT NULL, default '{}' (the `conditionalActions` of `@RegisterResource`; the startup sync rewrites it) |
 | allowed_action_names | TEXT[] | NULLABLE (the admin narrowing of `action_names`; null offers every declared action) |

@@ -159,7 +159,6 @@ export class ResourceSyncService implements OnApplicationBootstrap {
         subject: meta.subject,
         displayName: meta.displayName,
         description: meta.description,
-        isSystem: true,
         actionNames: [...meta.actions],
         conditionalActionNames: [...meta.conditionalActions]
       });

@@ -50,7 +50,7 @@ describe('list query DTOs', () => {
   it.each([
     [FeatureFlagCursorQueryDto, { enabled: 'true', public: 'false' }],
     [RoleCursorQueryDto, { isSystem: 'false' }],
-    [ResourceCursorQueryDto, { isSystem: 'true', isOrphaned: 'false' }]
+    [ResourceCursorQueryDto, { isOrphaned: 'false' }]
   ])('%p accepts q and its own filters', async (metatype, filters) => {
     const result = await validate(metatype, { q: 'abc', ...filters });
 
@@ -85,16 +85,16 @@ describe('list query DTOs', () => {
 
   it('reports the messages in the order the mock reproduces', async () => {
     await expect(
-      messages(ResourceCursorQueryDto, {
-        isOrphaned: 'maybe',
+      messages(FeatureFlagCursorQueryDto, {
+        public: 'maybe',
         q: ['a', 'b'],
-        isSystem: 'yes'
+        enabled: 'yes'
       })
     ).resolves.toEqual([
       `q must be shorter than or equal to ${MAX_LIST_FILTER_LENGTH} characters`,
       'q must be a string',
-      'isSystem must be a boolean value',
-      'isOrphaned must be a boolean value'
+      'enabled must be a boolean value',
+      'public must be a boolean value'
     ]);
   });
 

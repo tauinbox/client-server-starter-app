@@ -19,7 +19,6 @@ const mockResource: ResourceResponse = {
   subject: 'User',
   displayName: 'Users',
   description: 'User management',
-  isSystem: true,
   isOrphaned: false,
   isRegistered: true,
   actionNames: ['create', 'read', 'update', 'delete', 'search'],

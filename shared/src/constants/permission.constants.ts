@@ -67,5 +67,5 @@ export const CONDITION_FIELDS = {
   ...ABILITY_FILTER_FIELDS,
   User: [...ABILITY_FILTER_FIELDS.User, 'locale'],
   Role: ['id', 'name', 'isSystem', 'isSuper'],
-  Permission: ['id', 'name', 'subject', 'displayName', 'isSystem']
+  Permission: ['id', 'name', 'subject', 'displayName']
 } as const satisfies Record<string, readonly string[]>;

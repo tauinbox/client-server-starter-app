@@ -70,7 +70,6 @@ export interface MockResource {
   subject: string;
   displayName: string;
   description: string | null;
-  isSystem: boolean;
   isOrphaned: boolean;
   isRegistered: boolean;
   actionNames: string[];

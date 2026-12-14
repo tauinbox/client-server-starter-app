@@ -341,7 +341,6 @@ export function toResourceResponse(resource: {
   subject: string;
   displayName: string;
   description: string | null;
-  isSystem: boolean;
   isOrphaned: boolean;
   isRegistered: boolean;
   actionNames: string[];
@@ -355,7 +354,6 @@ export function toResourceResponse(resource: {
     subject: resource.subject,
     displayName: resource.displayName,
     description: resource.description,
-    isSystem: resource.isSystem,
     isOrphaned: resource.isOrphaned,
     isRegistered: resource.isRegistered,
     actionNames: resource.actionNames,

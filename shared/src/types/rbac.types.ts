@@ -4,7 +4,6 @@ export type ResourceResponse = {
   subject: string;
   displayName: string;
   description: string | null;
-  isSystem: boolean;
   isOrphaned: boolean;
   isRegistered: boolean;
   /** Actions the code checks on this subject. Owned by the code. */

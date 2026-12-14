@@ -69,7 +69,6 @@ export const ROLE_LIST_QUERY = {
 export const RESOURCE_LIST_QUERY = {
   search: ['displayName', 'name', 'subject', 'description'],
   filters: {
-    isSystem: { kind: 'boolean' },
     isOrphaned: { kind: 'boolean' }
   },
   sort: ALLOWED_RESOURCE_SORT_COLUMNS
