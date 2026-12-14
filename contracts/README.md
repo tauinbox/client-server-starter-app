@@ -8,18 +8,18 @@ per server module:
 
 | File | Server module |
 |------|---------------|
-| `routes/health.json` | `core/health` |
-| `routes/config.json` | `core/region-registry` (region config controller) |
-| `routes/regions.json` | `core/region-registry` (regions admin controller) |
-| `routes/auth.json` | `auth` (auth controller + captcha) |
-| `routes/oauth.json` | `auth` (oauth controller) |
-| `routes/users.json` | `users` |
-| `routes/roles.json` | `auth` (roles controller) |
-| `routes/rbac.json` | `auth` (rbac controller) |
-| `routes/notifications.json` | `notifications` |
-| `routes/feature-flags.json` | `feature-flags` |
-| `routes/billing.json` | `billing` (user + plans + webhooks) |
-| `routes/billing-admin.json` | `billing` (admin controller) |
+| `contracts/routes/health.json` | `server/src/modules/core/health` |
+| `contracts/routes/config.json` | `server/src/modules/core/region-registry` (region config controller) |
+| `contracts/routes/regions.json` | `server/src/modules/core/region-registry` (regions admin controller) |
+| `contracts/routes/auth.json` | `auth` (auth controller + captcha) |
+| `contracts/routes/oauth.json` | `auth` (oauth controller) |
+| `contracts/routes/users.json` | `users` |
+| `contracts/routes/roles.json` | `auth` (roles controller) |
+| `contracts/routes/rbac.json` | `auth` (rbac controller) |
+| `contracts/routes/notifications.json` | `notifications` |
+| `contracts/routes/feature-flags.json` | `feature-flags` |
+| `contracts/routes/billing.json` | `billing` (user + plans + webhooks) |
+| `contracts/routes/billing-admin.json` | `billing` (admin controller) |
 
 Each file is `{ "routes": [{ "method", "path", "expectedStatus", "policy" }, ...] }`.
 An entry can also carry `"noSuccessScenario": "<reason>"` (see the request

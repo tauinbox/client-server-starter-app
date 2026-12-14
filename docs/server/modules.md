@@ -4,9 +4,9 @@ This page gives the detail of each directory of `server/src/modules/`. The modul
 
 ## common
 
-`common/dtos/` holds the cursor pagination DTOs. Each list endpoint uses them.
+`server/src/common/dtos/` holds the cursor pagination DTOs. Each list endpoint uses them.
 
-`common/utils/` holds the shared utilities. They are `escapeLikePattern`, `hashToken`,
+`server/src/common/utils/` holds the shared utilities. They are `escapeLikePattern`, `hashToken`,
 `withTransaction`, `extractAuditContext`, the cursor encoder and decoder, and
 `applyKeysetPagination`. It also holds `issue-mailed-token.util.ts`, `cache-version-counter.ts`,
 `failed-attempt-counter.ts`, `single-use-token-ledger.ts`, `redis-client.ts` and
@@ -38,7 +38,7 @@ after the region check of the country, so a refused country leaves the cookie un
 after every other check on the proof, thus a proof offered for the wrong operation is refused and
 stays unspent. A proof that carries no `jti` cannot be recorded, thus it is refused.
 
-`common/validators/` holds `is-safe-mongo-query` and `permission-condition-shape`. It also holds
+`server/src/common/validators/` holds `is-safe-mongo-query` and `permission-condition-shape`. It also holds
 `property-is-defined.ts`.
 
 `property-is-defined.ts` supplies the `@ValidateIf` condition. That condition replaces
@@ -67,7 +67,7 @@ unreachable Redis from holding a request, and the server then serves the data wi
 
 `filters/` holds `GlobalExceptionFilter`. It gives a standard error response and maps a DB error.
 
-`interceptors/response-serializer.provider.ts` holds `RESPONSE_SERIALIZER`, a global
+`server/src/modules/core/interceptors/response-serializer.provider.ts` holds `RESPONSE_SERIALIZER`, a global
 `ClassSerializerInterceptor`. It removes the `@Exclude()` fields and applies the
 `@SerializeOptions` groups of the controller on each route, and on each SSE event. A controller does
 not register its own serializer. A test that mounts a controller without `CoreModule` adds
@@ -191,7 +191,7 @@ The metrics are `http_requests_total`, `http_request_duration_seconds`, `auth_ev
 `password_breach_lookups_total{outcome}`, `audit_write_failures_total{action}` and
 `dependency_up{dependency}`. `CoreModule` applies `HttpMetricsMiddleware` to every route. Its `route` label is
 the route template that Express matched (`/api/v1/users/:id`), never the raw path, so no label holds
-a value that the caller sent. `test/metric-labels-no-personal-data.e2e-spec.ts` refuses a label that
+a value that the caller sent. `server/test/metric-labels-no-personal-data.e2e-spec.ts` refuses a label that
 holds a user id, an email or an IP address.
 
 `MetricsService` starts each series of a closed label set at 0 in its constructor.
@@ -208,11 +208,11 @@ succeeding and no error rate moves. That counter is the only place the gap shows
 self-service action, a refusal, a billing administrator route). The action took effect without
 its row. Each `AuditAction` value starts at 0, and the Grafana rule "Audit rows lost" alerts on any
 increase in 15 minutes. A shutdown waits for the open fire-and-forget writes and the runs of the
-scheduled jobs, for at most 5 s in all (`ShutdownWaitService` of `core/shutdown-wait.service.ts`),
+scheduled jobs, for at most 5 s in all (`ShutdownWaitService` of `server/src/modules/core/shutdown-wait.service.ts`),
 and logs at error the count of tasks that did not end, because the counter stops with the process.
 
 `schedule/` uses `@nestjs/schedule` for the cron jobs. Each node of a pool fires each cron job, and
-`runOncePerPool` (`common/utils/pool-lock.util.ts`) lets one node run it: the node that gets the
+`runOncePerPool` (`server/src/common/utils/pool-lock.util.ts`) lets one node run it: the node that gets the
 Postgres advisory lock of the job runs it, and the others skip that fire. Each `@Cron` and
 `@Interval` method runs its body through `ShutdownWaitService.run`, so a shutdown waits for a run
 that started, and a fire after the shutdown starts does not run. Nest closes the data sources after
@@ -270,15 +270,15 @@ the first, then runs its own sync, which fills its in-memory resource registry.
 The sync orphans no resource: a node of the previous build can still serve it. The last step of a
 deploy does (`scripts/orphan-resources.sql`, run by `scripts/cell.sh orphan-resources` with `psql`
 in the db container, so no second Node runtime starts beside the server). It sets `is_orphaned` on
-each resource outside `RESOURCE_NAMES` (`auth/constants/resource-names.ts`), the closed list of the
+each resource outside `RESOURCE_NAMES` (`server/src/modules/auth/constants/resource-names.ts`), the closed list of the
 names that `@RegisterResource` accepts. A new controller adds its name there, and a removed one
 removes it; the compiler and `npm run check:permissions` refuse a difference.
 
-`utils/auth-cookies.ts` holds `AuthCookies`, the one owner of the auth cookies: the `Secure`
+`server/src/modules/auth/utils/auth-cookies.ts` holds `AuthCookies`, the one owner of the auth cookies: the `Secure`
 decision, the refresh cookie (`SameSite=strict`) and its lifetime, and the short-lived cookies
 (`SameSite=lax`) that the OAuth flows write: `oauth_data`, the link and re-authentication intents
 and the re-authentication proof. The auth controllers, the OAuth provider guard and the OAuth
-exception filter use it. It calls `common/utils/host-cookie.ts`. In the auth module, only the OAuth state store
+exception filter use it. It calls `server/src/common/utils/host-cookie.ts`. In the auth module, only the OAuth state store
 (`cookie-state-store.ts`) calls `host-cookie.ts` directly, because the strategies construct it
 without dependency injection.
 
@@ -390,7 +390,7 @@ applies the address cap first, and this truncation is the second layer), and `re
 from a proxy header. The mock `logAudit` applies the same truncation.
 
 `audit-api.module.ts` holds `AuditApiModule`, the read API of the log: `AuditLogListService`
-(`applyList` over `AUDIT_LOG_LIST_QUERY`) and `controllers/audit-logs-admin.controller.ts`
+(`applyList` over `AUDIT_LOG_LIST_QUERY`) and `server/src/modules/audit/controllers/audit-logs-admin.controller.ts`
 (`GET /admin/audit-logs`, resource `audit`, `search:AuditLog`). It is a module of its own because
 the controller needs `AuthModule` for `@Authorize`, and `AuthModule` writes its rows through the
 global `AuditModule`: a separate module keeps both edges one-way. `created_at` is `timestamptz(3)`, the precision of a keyset cursor.
@@ -475,7 +475,7 @@ nothing writes no log entry. No push goes to a user whose sessions end. The hear
 `notifications.listener.ts` holds the `@OnEvent()` handlers. They react to `UserDeleted`,
 `UserCreated`, `UserUpdated`, `UserRestored`, `RolePermissionsChanged` and `SettingsChanged`,
 and each one pushes a message. `SettingsChanged` is a batch of the settings change log
-(`core/settings-change-log/`): a change of a `roles` row sends `user_list_stale` to the clients
+(`server/src/modules/core/settings-change-log/`): a change of a `roles` row sends `user_list_stale` to the clients
 that may search users, and a change of `resources`, `permissions` or `actions` sends
 `permissions_updated` to every connected user, because a holder of a grant on a resource can be
 in any role. `RolePermissionsChanged` comes from the RBAC listener of the same batch, with the
@@ -510,7 +510,7 @@ registers no middleware.
 `entities/` holds `FeatureFlag` and `FeatureFlagRule` with a cascade, plus their entity-contract
 files.
 
-`services/feature-flag.service.ts` holds the CRUD operations. A PATCH with `If-Match` gives a 412 on
+`server/src/modules/feature-flags/services/feature-flag.service.ts` holds the CRUD operations. A PATCH with `If-Match` gives a 412 on
 an optimistic-lock conflict (RFC 9110 §13.1.1); the controller sends the `ETag` of the version. The key check sits above the version comparison, because the version
 goes into the `UPDATE ... WHERE` clause. Thus a request that is stale and duplicate-keyed gives
 `errors.featureFlags.keyExists`. `create` and `update` accept an optional `rules` array. When it is
@@ -520,7 +520,7 @@ also rolls back the flag write. The service validates each rule payload after th
 validated above that point, by the `ValidationPipe` on the `rules` field of `CreateFeatureFlagDto`.
 A request without `rules` keeps the stored rules.
 
-`services/feature-flag-resolver.service.ts` does the evaluation. It caches the flag list only, not a
+`server/src/modules/feature-flags/services/feature-flag-resolver.service.ts` does the evaluation. It caches the flag list only, not a
 result for each user. A flag change increments the version of the list. A load that started before
 the change writes its rows under the old version, and no reader reads that version again.
 
@@ -530,7 +530,7 @@ reads the version first, then the key of that version. Concurrent misses of one 
 database load. `isEnabledForUserId(userId, key)` evaluates one flag with no request, for the
 provider kill switches of the billing geo-router.
 
-`services/attribute-registry.service.ts` is the extensibility seam. Another module calls
+`server/src/modules/feature-flags/services/attribute-registry.service.ts` is the extensibility seam. Another module calls
 `registerAttribute(key, resolver)` from its `onModuleInit` method. The built-in resolvers are
 `email`, `emailDomain` and `createdAt`. A resolver runs on each evaluation. `req` is null when a
 service checks a flag outside an HTTP request, so a rule on a request value never matches there.
@@ -543,7 +543,7 @@ name gets no targeting.
 
 `FeatureFlagRuleUser` holds the members of a `user` rule, which are personal data. Its `rule_id`
 has no foreign key, because the rule is a settings row. The apply of the settings change log
-deletes the members of a removed rule. `utils/rule-members.ts` writes the members with the rule
+deletes the members of a removed rule. `server/src/modules/feature-flags/utils/rule-members.ts` writes the members with the rule
 and refuses an id with no user row (`unknownRuleUser`). It reads them into `payload.userIds` from
 the rows only. The stored payload of a `user` rule is `{ type: 'user' }`.
 
@@ -552,7 +552,7 @@ preview run one algorithm. The body of `POST :id/preview` can carry `rules`, `en
 `environments`. The server then evaluates these unsaved values instead of the stored flag. A rule
 set in the body goes through the `validateRulePayload` of a save.
 
-`controllers/feature-flags-admin.controller.ts` holds 8 administrator endpoints below
+`server/src/modules/feature-flags/controllers/feature-flags-admin.controller.ts` holds 8 administrator endpoints below
 `/admin/feature-flags`. The two list endpoints and `GET attribute-keys` check `search`,
 `GET :id` and `POST :id/preview` check `read`, and the create, the update and the
 delete check `create`, `update` and `delete` on `FeatureFlag`. All five actions are
@@ -566,21 +566,21 @@ endpoints each write an audit entry in the transaction of the change. The delete
 the request with the flag read before the write. The 3 read
 endpoints and `POST :id/preview` write nothing, thus they make no audit entry.
 
-`controllers/feature-flags.controller.ts` holds `GET /feature-flags` with `@OptionalAuth()`. An
+`server/src/modules/feature-flags/controllers/feature-flags.controller.ts` holds `GET /feature-flags` with `@OptionalAuth()`. An
 authenticated caller gets each flag that resolves true plus each public flag, and the server omits a
 disabled non-public flag. An anonymous caller gets the public flags only.
 
-`constants/feature-flag-metadata.constants.ts` holds `FEATURE_FLAG_KEY`. It lives here and not in the
+`server/src/modules/feature-flags/constants/feature-flag-metadata.constants.ts` holds `FEATURE_FLAG_KEY`. It lives here and not in the
 decorator, thus the guard and the decorator do not import each other. Refer to the barrel and cycle
 rules in `CONTRIBUTING.md`, "Import hygiene and barrels".
 
-`decorators/require-feature.decorator.ts` holds the `@RequireFeature('key')` convenience decorator.
+`server/src/modules/feature-flags/decorators/require-feature.decorator.ts` holds the `@RequireFeature('key')` convenience decorator.
 RBAC stays the true gate.
 
-`guards/feature-flag.guard.ts` returns 404 against enumeration when the named flag is disabled for
+`server/src/modules/feature-flags/guards/feature-flag.guard.ts` returns 404 against enumeration when the named flag is disabled for
 the caller.
 
-`utils/anon-id-cookie.ts` reads and writes the `nxs_anon_id` cookie. Only `GET /feature-flags`
+`server/src/modules/feature-flags/utils/anon-id-cookie.ts` reads and writes the `nxs_anon_id` cookie. Only `GET /feature-flags`
 uses it: for an anonymous caller, and for a signed-in caller while a live rule has
 `bucketBy: 'device'`. The cookie uses `SameSite=Lax`, `Secure` in each
 environment other than `local`, a life of 1 year and `httpOnly=true`. Outside `local` its name is
@@ -588,7 +588,7 @@ environment other than `local`, a life of 1 year and `httpOnly=true`. Outside `l
 that name to pick the rollout bucket of a visitor. The read also ignores a value that is not a UUID
 (`ANON_ID_PATTERN`), because each value the server issues is a UUID.
 
-`listeners/feature-flag-changed.listener.ts` reacts to `SettingsChangedEvent`, a batch of the
+`server/src/modules/feature-flags/listeners/feature-flag-changed.listener.ts` reacts to `SettingsChangedEvent`, a batch of the
 settings change log that changed `feature_flags` or `feature_flag_rules`, whatever wrote it (the
 admin routes, a role rename or delete that rewrote role rules, a seeder, SQL). It resets the whole
 cache, so it does not need to know which flag changed, and calls `pushToAll` over SSE, through a
@@ -596,7 +596,7 @@ coalescing window of 500 ms. It does not handle
 `UserRoleChangedEvent`: a role change ends the sessions of the user, and the next sign-in loads the
 flags.
 
-`utils/validate-rule-payload.util.ts` wraps the shared `parseFeatureFlagRulePayload`
+`server/src/modules/feature-flags/utils/validate-rule-payload.util.ts` wraps the shared `parseFeatureFlagRulePayload`
 (`shared/src/utils/feature-flag-rule-payload.ts`) and throws its message as a 422. That function
 validates the payload of each rule type separately, and the mock server calls it too, so both reject
 with the same text. It rejects a custom attribute key that the registry does not hold. The value check itself is the shared
@@ -815,7 +815,7 @@ A full refund of a credit pack calls the `CreditService` clawback.
 A crash between a successful provider call and the settle leaves the status `paid` with
 `refunded_minor` at the full amount. That is the signature to reconcile on.
 
-The reserve and release primitives are in `utils/refund-reservation.util.ts`. The self-service
+The reserve and release primitives are in `server/src/modules/billing/utils/refund-reservation.util.ts`. The self-service
 proration leg shares them. `lockInvoice` is the single site that takes the `FOR UPDATE` lock on an
 invoice. `remainingRefundable` is the single expression of the bound
 `0 <= refunded_minor <= amount_minor`. `releaseRefund` is the single compensating release, with its
@@ -867,7 +867,7 @@ grant, the credit balance, the entitlements and the purchase session. Each one h
 The request DTOs cover the checkout, the change, the cancel, the region, the refund, the usage record
 and the purchase.
 
-**Events (`events/billing.events.ts`).** The events are `SubscriptionActivated`,
+**Events (`server/src/modules/billing/events/billing.events.ts`).** The events are `SubscriptionActivated`,
 `SubscriptionRenewed`, `SubscriptionPastDue`, `SubscriptionCanceled`, `PlanChanged`, `InvoicePaid`,
 `InvoiceRefunded` and `PaymentFailed`. Each one carries a `userId`. `UsagePeriodClosed` comes from a provider-managed
 usage rollover or from a cancellation, and the usage-invoicing listener reads it.
@@ -1130,7 +1130,7 @@ recorded that invoice:
 - If the row is already settled, the event reconciles the reference only.
 - If the key matches no pending row, the reducer reports it at error level on
   `billing_off_session_charges_unmatched_total{provider}`. It reports only the flows that record
-  before the charge, that is `change-charge:`, as `utils/charge-keys.util.ts` says. The `renewal:` and
+  before the charge, that is `change-charge:`, as `server/src/modules/billing/utils/charge-keys.util.ts` says. The `renewal:` and
   `cancel:` charges record after the provider answers, thus a webhook that wins that race matches
   nothing frequently. The report is never a throw. A throw leaves the delivery `received`, and the
   reconciliation sweep then replays it forever.
@@ -1175,7 +1175,7 @@ and the existing `BillingModule -> AuthModule` edge stays acyclic. There is no `
 `BillingModule` re-exports the module. Thus a consumer that imports `BillingModule` continues to
 resolve the service and the guard with no change.
 
-The module reads four row types from `billing/entities/`. That is a schema dependency and not a
+The module reads four row types from `server/src/modules/billing/entities/`. That is a schema dependency and not a
 behavioral one.
 
 `entitlement.service.ts` supplies `capabilitiesFor(userId)`. A subscription with the status active,
@@ -1187,7 +1187,7 @@ one-time sku purchase. A delta that moves the balance across 0 emits `CreditBala
 which invalidates the cache of that user.
 
 The per-user cache key carries the `CacheVersionCounter` value of that user
-(`common/utils/cache-version-counter.ts`), which `invalidateUser` increments on a subscription
+(`server/src/common/utils/cache-version-counter.ts`), which `invalidateUser` increments on a subscription
 change. A read gets the version before its query, so a read that started before an invalidation
 writes a key that no later read uses. A plan edit in the seeder reaches a cached user when the entry
 expires, after 60 s. The counter uses an atomic Redis `INCR`. Without Redis it falls back to an
@@ -1208,7 +1208,7 @@ guard and the decorator do not import each other. Refer to the barrel and cycle 
 `entitlement.types.ts` holds the `EntitlementCapability` union and `ResolvedEntitlements`. The shared
 `EntitlementLimits` map types the limits.
 
-`EntitlementChangedListener` is NOT here. It stays in `billing/listeners/`, because it binds events
+`EntitlementChangedListener` is NOT here. It stays in `server/src/modules/billing/listeners/`, because it binds events
 that billing owns and pushes through `NotificationsService`.
 
 ## users
@@ -1226,7 +1226,7 @@ Each `UsersService` method that reads or writes one user takes a required `abili
 `AbilityOrSystem`. A caller with no requesting principal passes `SYSTEM_ABILITY`. The auth, sign-in
 and self-service paths load the caller themselves and pass `SYSTEM_ABILITY` to `findOne`.
 `findCursorPaginated` narrows the query with `applyAbilityToUserQuery`
-(`common/utils/apply-ability.util.ts`), and it hides a soft-deleted user unless `includeDeleted`
+(`server/src/common/utils/apply-ability.util.ts`), and it hides a soft-deleted user unless `includeDeleted`
 is true. `findOne`, `create`, `update`, `remove` and `restore` take an optional `actorId`, so a
 denial names its actor. `create` checks the record without the password, before the
 breached-password and address checks. `restore` clears `deletedAt` only. The `update` action gates
@@ -1239,7 +1239,7 @@ pending email fields on each password change. It clears the two reset fields on 
 on `isActive=false` too. `UsersService.remove` clears them before the soft delete. Thus a reset
 link from before the change stays dead after it.
 
-`entities/` holds the `User` entity and the `UserRole` entity (`user_roles`, one row for each role that a user holds). `User.roles` is not a relation: `utils/user-roles.ts` reads the membership rows, then the roles, in two queries with no join, because the roles are settings and the memberships are personal data.
+`entities/` holds the `User` entity and the `UserRole` entity (`user_roles`, one row for each role that a user holds). `User.roles` is not a relation: `server/src/modules/users/utils/user-roles.ts` reads the membership rows, then the roles, in two queries with no join, because the roles are settings and the memberships are personal data.
 
 `dto/` holds `CreateUserDto`, `UpdateUserDto` and `UserResponseDto`. `UserResponseDto` is the public
 form, and its `roles` field is a `RoleResponse[]` array. `AdminUserResponseDto` extends

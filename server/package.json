@@ -58,6 +58,7 @@
     "check:doc-counts": "node ../scripts/check-doc-counts.mjs",
     "check:doc-identifiers": "node ../scripts/check-doc-identifiers.mjs",
     "check:doc-inventory": "node ../scripts/check-doc-inventory.mjs",
+    "check:doc-paths": "node ../scripts/check-doc-paths.mjs",
     "check:doc-preservation": "node ../scripts/check-doc-preservation.mjs",
     "check:doc-style": "node ../scripts/check-doc-style.mjs",
     "check:design-docs": "node ../scripts/check-design-docs.mjs",

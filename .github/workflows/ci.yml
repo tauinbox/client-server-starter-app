@@ -151,6 +151,10 @@ jobs:
       # list with its reason. It reads tracked files only.
       - run: node ../scripts/check-doc-identifiers.mjs --self-test
       - run: npm run check:doc-identifiers
+      # Each file path in an inline code span of a public doc starts at the
+      # repository root. It reads tracked files only.
+      - run: node ../scripts/check-doc-paths.mjs --self-test
+      - run: npm run check:doc-paths
       # The CVE patcher of the weekly rebuild writes the Dockerfiles; it runs
       # only when a scan fails, so its self-test runs here.
       - run: node ../scripts/patch-dockerfile.mjs --self-test

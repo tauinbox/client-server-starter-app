@@ -249,7 +249,7 @@ margin must be longer than a change.
 
 Proration is not a concern of rating. The M3 implementation has two paths. **Paddle delegates** to
 Paddle through `subscriptions.update` and `previewUpdate`. **The system computes the YooKassa
-values** in the dedicated `ProrationCalculator` (`rating/proration-calculator.ts`), with whole-day
+values** in the dedicated `ProrationCalculator` (`server/src/modules/billing/rating/proration-calculator.ts`), with whole-day
 granularity as in [section 17.4](#section-17-4). Each leg (the charge and the refund) has its own 54-FZ receipt. The
 amounts and the rounding come from `prorationAmounts` (`shared/src/utils/billing-rules.ts`); the
 calculator adds the receipt items of the charge leg, and the provider builds the refund receipt from
@@ -357,7 +357,7 @@ value.
 That appearance was a **file-layout artifact and not a dependency**. `EntitlementService` injects
 four billing repositories, the cache and the metrics. It injects nothing from auth.
 
-The service now lives in its own `EntitlementsModule` at `modules/entitlements/`. That module is a
+The service now lives in its own `EntitlementsModule` at `server/src/modules/entitlements/`. That module is a
 peer of auth and of billing. Thus `AuthModule -> EntitlementsModule` and
 `BillingModule -> EntitlementsModule` are both one-way, beside the existing
 `BillingModule -> AuthModule`. There is no `forwardRef`. `BillingModule` re-exports the module, thus
@@ -760,7 +760,7 @@ are the administrator `GET subscriptions`, the administrator `GET invoices` and 
 `GET invoices`.
 
 They take `InvoiceCursorQueryDto` or `SubscriptionCursorQueryDto`
-(`billing/dtos/billing-cursor-query.dto.ts`). The two DTOs are built with the shared
+(`server/src/modules/billing/dtos/billing-cursor-query.dto.ts`). The two DTOs are built with the shared
 `ListCursorQueryDto` from the list definitions `INVOICE_LIST_QUERY` and `SUBSCRIPTION_LIST_QUERY`
 (`shared/src/constants/list-query.constants.ts`), the same pattern as every other list. The
 definitions have no search field and no filter, so the DTOs hold only `cursor`, `limit` (with a
@@ -770,7 +770,7 @@ cap of `MAX_PAGE_SIZE`), `sortBy` and `sortOrder`, and a `q` is a 400. They answ
 `sortBy` has a whitelist for each entity in `shared/src/constants/sort-columns.constants.ts`. The
 two lists are `ALLOWED_INVOICE_SORT_COLUMNS` and `ALLOWED_SUBSCRIPTION_SORT_COLUMNS`, which are the
 `sort` of the two definitions. A value maps to a column through `INVOICE_LIST_COLUMNS` and
-`SUBSCRIPTION_LIST_COLUMNS` (`billing/utils/list-order.util.ts`), which `applyList` reads. Thus no
+`SUBSCRIPTION_LIST_COLUMNS` (`server/src/modules/billing/utils/list-order.util.ts`), which `applyList` reads. Thus no
 column name from a client reaches the query. The client stores use `withList` with the URL keys
 `invoices` and `subs`; the billing pages have no filter and no sort control, so they write no URL
 param.
@@ -845,7 +845,7 @@ failure in another way.
 
 **A refusal of the current state reads that state again (decided 2026-11-11).** A 404 or a 409
 from a mutation tells the client that the data on screen is out of date, so the page must not
-keep the action that the server refused. `isStaleStateRefusal` (`shared/utils/http-error.utils.ts`)
+keep the action that the server refused. `isStaleStateRefusal` (`client/src/app/shared/utils/http-error.utils.ts`)
 recognises these two statuses. After such a refusal of `checkout`, `changePlan`,
 `startPaymentMethodUpdate` or `cancel`, `BillingStore` reads the subscription again; `setRegion` also
 reads the region again; a refused plan switch with `planChangePaymentConflict` also reads the
@@ -864,7 +864,7 @@ a network error) read nothing again: they do not show that the state changed.
 
 ## 12. Client (Angular, i18n EN and RU)
 
-`features/billing/` holds the pricing page, the checkout return routes (success and cancel), and the
+`client/src/app/features/billing/` holds the pricing page, the checkout return routes (success and cancel), and the
 billing settings. The settings page shows the current plan, the change-plan dialog with a proration
 preview, the cancel action, the payment method (with "Remove card" while a card is on file,
 [section 24](#section-24)), the credits, the invoices and the usage meter.
@@ -898,19 +898,19 @@ The name and the description of a plan or a product come from the database in on
 client translates them by catalog key (decision of 2026-09-28, no schema change). The keys are
 `billing.catalog.plans.<key>.{name,description}` and `billing.catalog.products.<key>.{name,description}`
 in `features/billing/i18n/{en,ru}.json`. They exist for the seeded catalog only ([section 17.1](#section-17-1)).
-`catalogText` (`features/billing/utils/catalog-text.ts`) and the template form `CatalogTextPipe`
-(`features/billing/pipes/`) return the translation when the key exists. Otherwise they return the
+`catalogText` (`client/src/app/features/billing/utils/catalog-text.ts`) and the template form `CatalogTextPipe`
+(`client/src/app/features/billing/pipes/`) return the translation when the key exists. Otherwise they return the
 database text, so a plan or a product that an administrator adds shows its database text. The
 translation wins over the database text, thus a change to the name of a seeded plan in the seeder
 also needs a change to the two i18n files.
 
 The navigation to a hosted checkout goes through `CheckoutRedirectService`
-(`features/billing/services/`). The service follows a session URL from a provider only when the URL
+(`client/src/app/features/billing/services/`). The service follows a session URL from a provider only when the URL
 parses and is https or same-origin. A relative URL is permitted. The service blocks each other form,
 that is `javascript:`, `data:` and cross-origin http. It shows a translated error
 (`billing.checkout.errorUnsafeRedirect`). No component writes `location.href` from response data directly.
 
-`PaddleCheckoutService` (`features/billing/services/`) opens the Paddle overlay of a transaction id.
+`PaddleCheckoutService` (`client/src/app/features/billing/services/`) opens the Paddle overlay of a transaction id.
 It loads the config and the CDN script on the first use only. It accepts only a `txn_` id. It
 resolves `completed`, `closed` or `unavailable`. `/billing/success` then polls, goes to
 `/billing/cancel`, or shows "Payment form unavailable". `/billing/settings` shows a snackbar.
@@ -955,12 +955,12 @@ override can change.
 
 **The billing lab page (2026-11-13).** The mock serves `/api/__mock-billing`
 (`mock-server/src/routes/mock-billing-lab.ts`), a page for the manual check of each billing mode.
-It puts a user in a preset state (`helpers/billing-presets.helpers.ts`: Free, Pro, Business, pay as
+It puts a user in a preset state (`mock-server/src/helpers/billing-presets.helpers.ts`: Free, Pro, Business, pay as
 you go with or without recorded units, a Pro trial, Pro past due, Pro with a cancel at the period
 end) on YooKassa or Paddle, and sets the region override to match. It records usage, adds credits,
 runs the renewal clock, sets the trial days of a paid plan, turns a provider on or off and resets
 the state. Its forms post JSON, as every other mock route. The renewal clock, the usage record and
-the provider switch are in `helpers/billing-clock.helpers.ts`, which the `/__control/billing/*`
+the provider switch are in `mock-server/src/helpers/billing-clock.helpers.ts`, which the `/__control/billing/*`
 routes call too, so a manual check and an E2E test write the same rows. The server has no such
 page. This is an allowed divergence: the server never serves this page, and the
 response shape of the three routes is the same. A plan session records whether checkout gave the
@@ -1175,17 +1175,17 @@ the changelog entry of 2026-08-24.
 - **Audit.** Add the `BILLING_*` values to `shared/src/enums/audit-action.enum.ts`. Add an
   `ALTER TYPE "audit_logs_action_enum" ADD VALUE IF NOT EXISTS` migration. Then run `check:enums`.
   The decorator is `@LogAudit({ action, targetType, targetIdParam?, details? })`
-  (`audit/decorators/log-audit.decorator.ts`). The usage route writes its row from
+  (`server/src/modules/audit/decorators/log-audit.decorator.ts`). The usage route writes its row from
   `MeteringService.consume` instead (decided 2026-11-11, see above).
 - **Client routing.** The user billing routes go at the top level of `app.routes.ts` with the
-  `authGuard`. The administrator billing route is a child in `features/admin/admin.routes.ts`, with
+  `authGuard`. The administrator billing route is a child in `client/src/app/features/admin/admin.routes.ts`, with
   `path: 'billing'` and `canActivate: [permissionGuard('read','Billing')]`. Add the
   `AppRouteSegmentEnum` entries.
 - **Transloco.** Use the scope `*transloco="let t; scope: 'billing'"` and the files
   `features/billing/i18n/{en,ru}.json`. The root loader is `TranslocoHttpLoader`, and the languages
   are `['en','ru']`.
 - **Seeder.** A seeder extends `Seeder` from `@jorgebodega/typeorm-seeding`. It uses `repo.create()`
-  and `repo.save()`. The pattern is in `seeders/feature-flags.seeder.ts`.
+  and `repo.save()`. The pattern is in `server/src/seeders/feature-flags.seeder.ts`.
 
 <a id="section-16-d"></a>
 
@@ -1374,7 +1374,7 @@ and the reconciliation sweep then replays it forever.
 Since 2026-10-20 the renewal charge and the closing-cancel charge (`renewal:` and `cancel:`) also
 record before the provider is asked ([section 8](#section-8)), so they have the alarm too. A row that is already
 settled with the same payment reference is a repeat delivery and stays silent. `isPlantedBeforeCharge`
-(`billing/utils/charge-keys.util.ts`) is the single place that says which flows have earned the
+(`server/src/modules/billing/utils/charge-keys.util.ts`) is the single place that says which flows have earned the
 alarm.
 
 **The keys of a switch include the count of committed switches (2026-10-11).** The keys were
@@ -1523,7 +1523,7 @@ available in the UI.
 
 **Mechanism: reuse the verified pattern of the OAuth provider flags.** That pattern holds
 `shared/src/constants/oauth-provider-flags.constants.ts`, the server
-`OAuthProviderFlagAttributesRegistrar`, the attribute rules in `seeders/feature-flags.seeder.ts`, the
+`OAuthProviderFlagAttributesRegistrar`, the attribute rules in `server/src/seeders/feature-flags.seeder.ts`, the
 client that hides the OAuth block when no flag resolves true, and the mock
 `OAUTH_CONFIGURED_ATTRIBUTES`, which treats each provider as configured. Billing mirrors the pattern
 exactly:
@@ -2097,7 +2097,7 @@ consume(
   `insufficientCredits`, before anything is written.
 - Step 5: insert the `UsageRecord` (no subscription), then `CreditService.spendOnMetering` writes
   the delta and a `CreditLedger('usage')` row with the nullable `ref_usage_record_id`. The reason
-  column is `varchar(16)` (`migrations/regional/1795600000000-regional-baseline.ts`), thus the reason set needs no
+  column is `varchar(16)` (`server/src/migrations/regional/1795600000000-regional-baseline.ts`), thus the reason set needs no
   enum migration.
 - `balanceAfter` is the balance after the call: after the debit, or the current balance for a
   replay and a free use.
@@ -2127,7 +2127,7 @@ consume(
   subscription, so `subscription_id` tells it from a wallet use (null). `spentOnMetering` sums the
   ledger, so a covered use is not counted as spent. No subscription row is deleted by the code, so
   the `CASCADE` of `subscription_id` removes a covered record only with its customer.
-- `billing_usage_records.subscription_id` is nullable (`migrations/regional/1795600000000-regional-baseline.ts`;
+- `billing_usage_records.subscription_id` is nullable (`server/src/migrations/regional/1795600000000-regional-baseline.ts`;
   it was `NOT NULL` until `1794575232003-prepaid-pay-as-you-go`): a wallet use has no subscription.
 - The admin ingest route `POST /admin/billing/usage` calls `consume`. It is the only writer until a
   feature meters itself.
@@ -2417,7 +2417,7 @@ signed-in user while the `billing` flag is on, because every kind is a billing n
 `notification_created` and on `reconnected$`. The page `/billing/notifications` is a list page
 (`UserNotificationsStore`, `withList`, URL key `notices`).
 
-**Mock.** The same three routes, and `helpers/billing-notices.helpers.ts` stores the same notices at
+**Mock.** The same three routes, and `mock-server/src/helpers/billing-notices.helpers.ts` stores the same notices at
 the matching points of the mock flows: the settlement of a checkout or a purchase, the renewal
 clock (a paid period, a failed one, the end of a cancel), both cancel routes, the card removal, the
 admin refund, the plan-change proration and the credit debit or clawback. The mock sends no mail.

@@ -48,10 +48,10 @@ The import covers:
 
   The password DTOs read these length constants, thus `@MinLength` and `@MaxLength` cannot drift
   away from the client form rules. Every field that sets a password uses one decorator,
-  `IsNewPassword()` (`src/common/validators/is-new-password.ts`), so every route gives the same 400
+  `IsNewPassword()` (`server/src/common/validators/is-new-password.ts`), so every route gives the same 400
   list for the same value. Every password field, one that sets a password and one that
   verifies it, caps at `MAX_PASSWORD_LENGTH`, which is 128 characters. The byte count does not
-  matter: `src/common/utils/password-hash.ts` pre-hashes the value with HMAC-SHA-256 before bcrypt,
+  matter: `server/src/common/utils/password-hash.ts` pre-hashes the value with HMAC-SHA-256 before bcrypt,
   so bcrypt always reads a 44-character input. `users.password_hash_version` records the format; only
   version 2 matches, and a migration removed each version 1 password (bcrypt over the raw value).
 
@@ -66,7 +66,7 @@ The import covers:
   arithmetic.
 
   `@app/shared/utils/cursor` holds `encodeCursor` and `parseCursor`. That is the token codec of the
-  keyset pagination, and the mock server shares it. `common/utils/cursor.util.ts` wraps `parseCursor`
+  keyset pagination, and the mock server shares it. `server/src/common/utils/cursor.util.ts` wraps `parseCursor`
   and raises a `BadRequestException` on a malformed token.
 
 The NestJS build compiles the shared files into `dist/shared/`, beside `dist/server/`. Thus a

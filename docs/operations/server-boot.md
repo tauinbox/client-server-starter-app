@@ -17,10 +17,10 @@ node dist/server/src/run-boot-steps.js   # Apply pending migrations of both
 exec node dist/server/src/main           # Start NestJS
 ```
 
-`src/run-boot-steps.ts` first checks the connection budget (`assertConnectionBudget`,
-`src/connection-budget.ts`; see `SERVER_NODES`), then runs the boot steps under a Postgres advisory
-lock (`runSerializedInPool`, `src/common/utils/pool-lock.util.ts`). The migration step (`runMigrationSets`,
-`src/migration-sets.ts`) first creates the `settings` schema. It then runs the regional set, then
+`server/src/run-boot-steps.ts` first checks the connection budget (`assertConnectionBudget`,
+`server/src/connection-budget.ts`; see `SERVER_NODES`), then runs the boot steps under a Postgres advisory
+lock (`runSerializedInPool`, `server/src/common/utils/pool-lock.util.ts`). The migration step (`runMigrationSets`,
+`server/src/migration-sets.ts`) first creates the `settings` schema. It then runs the regional set, then
 the settings set, but only on the pool of the
 home region (`DATA_REGION`). Then every pool checks that each settings migration of its build is in
 `settings_migrations`; when one is missing, the step fails and the node does not start, because the
@@ -37,7 +37,7 @@ not start. `migrations:run`,
 
 A pool with a replica of the settings (`SETTINGS_PRIMARY_URL`) runs no settings migration, because
 the rows come from the primary, but it runs the DDL of each one (`SettingsMigration`,
-`src/settings-migration.ts`): `expand` before the check, `contract` after it. A release with a
+`server/src/settings-migration.ts`): `expand` before the check, `contract` after it. A release with a
 settings migration deploys in this order:
 
 1. `node dist/server/src/run-expand-settings.js` (`npm run migrations:expand-settings`) of the new
@@ -83,7 +83,7 @@ start at the same time, they run the steps one at a time: a node that starts sec
 finds no pending migration and an existing administrator. It does not skip the steps, because a
 node must not serve on an old schema.
 
-The administrator seeder (`src/seed-admin.ts`) reads `ADMIN_EMAIL`, `ADMIN_PASSWORD` and
+The administrator seeder (`server/src/seed-admin.ts`) reads `ADMIN_EMAIL`, `ADMIN_PASSWORD` and
 `ADMIN_NAME` from the environment. It is idempotent: it skips the work
 when the user exists, and when `ADMIN_EMAIL` has no value.
 

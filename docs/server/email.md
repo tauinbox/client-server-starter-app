@@ -41,7 +41,7 @@
 
   Mail is best-effort on the two paths. A failed enqueue, for example during a Redis outage, and a
   failed inline delivery are logged and never reach the caller.
-- **Delivery test.** `test/email-delivery.e2e-spec.ts` starts the full app. It verifies the sequence
+- **Delivery test.** `server/test/email-delivery.e2e-spec.ts` starts the full app. It verifies the sequence
   of a register, an email, a verify and a login against a Mailpit sink. It reads the message through
   the REST API of Mailpit.
 
@@ -124,7 +124,7 @@ provider:
 ## Localization
 
 Each transactional email comes from a shared branded Handlebars layout
-(`mail/email.template.ts`). The copy for each locale is in `mail/mail-content.ts`.
+(`server/src/modules/mail/email.template.ts`). The copy for each locale is in `server/src/modules/mail/mail-content.ts`.
 
 The server sends each message in the stored `users.locale` value of the recipient. The languages are
 EN and RU, and the default is `en`. The registration captures the locale through an optional `locale`

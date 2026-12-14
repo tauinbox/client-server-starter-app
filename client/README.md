@@ -35,7 +35,7 @@ of `BACKEND_URL` is `http://localhost:3000`.
 
 ## Feature map
 
-The app has three top-level parts in `src/app/`. `core/` holds the app shell and the services of the
+The app has three top-level parts in `client/src/app/`. `core/` holds the app shell and the services of the
 whole app. `features/` holds one directory for each feature. `shared/` holds the components, forms,
 directives, pipes, stores and utilities that two or more features use.
 
