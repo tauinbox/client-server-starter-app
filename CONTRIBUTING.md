@@ -224,7 +224,7 @@ a second request to the registry for a verdict that gates nothing.
 ## Versioning
 
 - The three workspaces share one version. Refer to `package.json`.
-- `client/scripts/version.mjs` makes `src/environments/version.ts` automatically before each build,
+- `client/scripts/version.mjs` makes `client/src/environments/version.ts` automatically before each build,
   start and test.
 - `npm run release`, from `client/`, increases the version in each `package.json` file. It makes
   `CHANGELOG.md` and a git tag.
@@ -240,7 +240,7 @@ script does three steps:
 
 1. It reads `version` from `client/package.json`.
 2. It gets the short git hash with `git rev-parse --short HEAD`.
-3. It writes `src/environments/version.ts`, which is in `.gitignore`:
+3. It writes `client/src/environments/version.ts`, which is in `.gitignore`:
 
 ```typescript
 export const APP_VERSION = '0.1.0';

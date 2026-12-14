@@ -1363,5 +1363,50 @@
     "sentence": "Paths are relative to the repository root.",
     "kept": "Each file path in an inline code span of the public docs starts at the repository root.",
     "file": "CONTRIBUTING.md"
+  },
+  {
+    "sentence": "- `client/scripts/version.mjs` makes `src/environments/version.ts` automatically before each build,   start and test.",
+    "kept": "- `client/scripts/version.mjs` makes `client/src/environments/version.ts` automatically before each build,   start and test.",
+    "file": "CONTRIBUTING.md"
+  },
+  {
+    "sentence": "It writes `src/environments/version.ts`, which is in `.gitignore`:",
+    "kept": "It writes `client/src/environments/version.ts`, which is in `.gitignore`:",
+    "file": "CONTRIBUTING.md"
+  },
+  {
+    "sentence": "`npm run typecheck:e2e` uses `tsconfig.e2e.json`, which covers `e2e/**` and `playwright.config.ts`.",
+    "kept": "`npm run typecheck:e2e` uses `tsconfig.e2e.json`, which covers `client/e2e/**` and `playwright.config.ts`.",
+    "file": "client/README.md"
+  },
+  {
+    "sentence": "The server and the mock-server lint apply it to all their files, the client lint to `*.spec.ts` and `e2e/**` only, because `npm run check:i18n-keys` resolves each key literal in client production files.",
+    "kept": "The server and the mock-server lint apply it to all their files, the client lint to `*.spec.ts` and `client/e2e/**` only, because `npm run check:i18n-keys` resolves each key literal in client production files.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "Thus nothing compiles `e2e/**` and `playwright.config.ts`, and Playwright transpiles the tests without a typecheck.",
+    "kept": "Thus nothing compiles `client/e2e/**` and `playwright.config.ts`, and Playwright transpiles the tests without a typecheck.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "`typecheck:e2e` covers `tsconfig.e2e.json` (`e2e/**` + `playwright.config.ts`) and runs in `Client E2E`, after that job installs `mock-server/`.",
+    "kept": "`typecheck:e2e` covers `tsconfig.e2e.json` (`client/e2e/**` + `playwright.config.ts`) and runs in `Client E2E`, after that job installs `mock-server/`.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "The `pretypecheck` hook exists because `src/environments/version.ts` is generated and gitignored.",
+    "kept": "The `pretypecheck` hook exists because `client/src/environments/version.ts` is generated and gitignored.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "The keys are `billing.catalog.plans.<key>.{name,description}` and `billing.catalog.products.<key>.{name,description}` in `features/billing/i18n/{en,ru}.json`.",
+    "kept": "The keys are `billing.catalog.plans.<key>.{name,description}` and `billing.catalog.products.<key>.{name,description}` in `client/src/app/features/billing/i18n/{en,ru}.json`.",
+    "file": "docs/design/billing-design.md"
+  },
+  {
+    "sentence": "- **Transloco.** Use the scope `*transloco=\"let t; scope: 'billing'\"` and the files   `features/billing/i18n/{en,ru}.json`.",
+    "kept": "- **Transloco.** Use the scope `*transloco=\"let t; scope: 'billing'\"` and the files   `client/src/app/features/billing/i18n/{en,ru}.json`.",
+    "file": "docs/design/billing-design.md"
   }
 ]

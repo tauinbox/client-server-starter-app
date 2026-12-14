@@ -21,7 +21,7 @@ of `BACKEND_URL` is `http://localhost:3000`.
 | Dev server | `npm start` |
 | Build | `npm run build` |
 | Typecheck | `npm run typecheck` runs `tsc --noEmit` on the `app` project and the `spec` project. Do not point it at the base `tsconfig.json`. That file is a shared base and not a compilable program. The `app` project needs `types: []`, the specs need `lib: esnext.disposable`, and e2e needs `types: ["node"]` |
-| Typecheck e2e | `npm run typecheck:e2e` uses `tsconfig.e2e.json`, which covers `e2e/**` and `playwright.config.ts`. This gate is separate because the fixtures import mock-server sources. Thus the gate needs `mock-server/` installed. `ng build` covers the `app` project only, and Playwright transpiles the tests without a typecheck. Thus no other gate typechecks `e2e/` |
+| Typecheck e2e | `npm run typecheck:e2e` uses `tsconfig.e2e.json`, which covers `client/e2e/**` and `playwright.config.ts`. This gate is separate because the fixtures import mock-server sources. Thus the gate needs `mock-server/` installed. `ng build` covers the `app` project only, and Playwright transpiles the tests without a typecheck. Thus no other gate typechecks `e2e/` |
 | Lint (TS + SCSS + checks) | `npm run lint` (`ng lint` examines `src/` and `e2e/`) |
 | Lint fix (TS + SCSS) | `npm run lint:fix` |
 | Lint SCSS only | `npm run lint:styles` |

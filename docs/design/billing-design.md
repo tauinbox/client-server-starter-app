@@ -897,7 +897,7 @@ direction are in [section 21](#section-21).
 The name and the description of a plan or a product come from the database in one language. The
 client translates them by catalog key (decision of 2026-09-28, no schema change). The keys are
 `billing.catalog.plans.<key>.{name,description}` and `billing.catalog.products.<key>.{name,description}`
-in `features/billing/i18n/{en,ru}.json`. They exist for the seeded catalog only ([section 17.1](#section-17-1)).
+in `client/src/app/features/billing/i18n/{en,ru}.json`. They exist for the seeded catalog only ([section 17.1](#section-17-1)).
 `catalogText` (`client/src/app/features/billing/utils/catalog-text.ts`) and the template form `CatalogTextPipe`
 (`client/src/app/features/billing/pipes/`) return the translation when the key exists. Otherwise they return the
 database text, so a plan or a product that an administrator adds shows its database text. The
@@ -1182,7 +1182,7 @@ the changelog entry of 2026-08-24.
   `path: 'billing'` and `canActivate: [permissionGuard('read','Billing')]`. Add the
   `AppRouteSegmentEnum` entries.
 - **Transloco.** Use the scope `*transloco="let t; scope: 'billing'"` and the files
-  `features/billing/i18n/{en,ru}.json`. The root loader is `TranslocoHttpLoader`, and the languages
+  `client/src/app/features/billing/i18n/{en,ru}.json`. The root loader is `TranslocoHttpLoader`, and the languages
   are `['en','ru']`.
 - **Seeder.** A seeder extends `Seeder` from `@jorgebodega/typeorm-seeding`. It uses `repo.create()`
   and `repo.save()`. The pattern is in `server/src/seeders/feature-flags.seeder.ts`.
