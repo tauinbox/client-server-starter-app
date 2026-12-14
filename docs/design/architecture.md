@@ -1,4 +1,4 @@
-# Architecture
+# System design
 
 <a id="section-1"></a>
 

@@ -99,7 +99,7 @@ export default withMermaid({
       {
         text: 'Design',
         items: [
-          { text: 'Architecture', link: '/design/architecture' },
+          { text: 'System design', link: '/design/architecture' },
           { text: 'Project specification', link: '/design/project-spec' },
           { text: 'Billing design', link: '/design/billing-design' },
           { text: 'ASVS auth coverage', link: '/design/asvs-auth-coverage' }

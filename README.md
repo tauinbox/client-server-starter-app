@@ -46,7 +46,7 @@ the model in `master`.
 | Features | [Authentication](docs/features/authentication.md), [Administration and CASL permission conditions](docs/features/administration.md), [Billing](docs/features/billing.md), [UI, UX and legal documents](docs/features/ui.md) |
 | API | [API documentation and the endpoint table](docs/api.md) |
 | Operations | [Docker deployment and the deploy pipeline](docs/operations/deployment.md), [Data-region cells](docs/operations/data-regions.md), [Alerting](docs/operations/alerting.md) |
-| Design | [Architecture](docs/design/architecture.md), [Project specification](docs/design/project-spec.md), [Billing design](docs/design/billing-design.md), [ASVS auth coverage](docs/design/asvs-auth-coverage.md) |
+| Design | [System design](docs/design/architecture.md), [Project specification](docs/design/project-spec.md), [Billing design](docs/design/billing-design.md), [ASVS auth coverage](docs/design/asvs-auth-coverage.md) |
 | Development | [Contributing: code quality, git hooks, testing, CI/CD and versioning](CONTRIBUTING.md) |
 | Security | [Security policy and security measures](SECURITY.md) |
 

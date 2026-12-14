@@ -24,4 +24,4 @@ hold the documentation of each part.
 | Change the server | [Server modules](/server/modules) |
 | Change the client | [Client structure and routes](/client/structure) |
 | Deploy and operate the platform | [Docker deployment](/operations/deployment) |
-| Learn the system design | [Architecture](/design/architecture) and the [interactive architecture views](architecture/){target="_self"} |
+| Learn the system design | [System design](/design/architecture) and the [interactive architecture views](architecture/){target="_self"} |
