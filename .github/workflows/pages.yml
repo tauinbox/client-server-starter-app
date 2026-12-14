@@ -14,6 +14,7 @@ on:
       - 'server/package.json'
       - 'server/package-lock.json'
       - 'scripts/likec4-site-links.mjs'
+      - 'scripts/check-site-base.mjs'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 

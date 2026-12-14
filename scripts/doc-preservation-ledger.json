@@ -321,7 +321,7 @@
   },
   {
     "sentence": "- theme: alt       text: Architecture       link: /architecture/       target: _self",
-    "kept": "[interactive architecture views](/architecture/){target=\"_self\"}",
+    "kept": "[interactive architecture views](architecture/){target=\"_self\"}",
     "file": "docs/index.md"
   },
   {
