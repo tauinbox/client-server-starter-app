@@ -372,7 +372,7 @@ also bans an `errorKey` as a `NotifyService` message key, also in its optional-c
 `eslint-disable-next-line` for the funnel itself. This is permitted, because the funnel compares the
 result with the key and continues when no translation was found.
 
-A spec file or an `client/e2e/` file writes a server error key as `ErrorKeys.*`, never as a string. The
+A spec file or a `client/e2e/` file writes a server error key as `ErrorKeys.*`, never as a string. The
 selector `errorKeyLiteralSyntax` of `eslint.base.config.mjs` refuses the string form there, because
 a test with a wrong key passes on the fallback message. Production files are not in its scope:
 `npm run check:i18n-keys` already resolves each key literal in them. A test that needs a key that

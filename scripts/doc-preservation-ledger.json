@@ -436,7 +436,7 @@
   },
   {
     "sentence": "A spec file or an `e2e/` file writes a server error key as `ErrorKeys.*`, never as a string.",
-    "kept": "A spec file or an `client/e2e/` file writes a server error key as `ErrorKeys.*`, never as a string.",
+    "kept": "A spec file or a `client/e2e/` file writes a server error key as `ErrorKeys.*`, never as a string.",
     "file": "docs/client/state.md"
   },
   {

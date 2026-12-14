@@ -36,7 +36,7 @@
   Material button on an `<a>` or `<button>` host.
 
 ```
-src/styles/
+client/src/styles/
 ├── abstracts/        # Variables, functions, mixins
 ├── base/             # Reset, typography
 ├── theme/            # One Material theme for light and dark, the CSS

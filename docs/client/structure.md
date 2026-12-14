@@ -9,7 +9,7 @@ a template event or `markForCheck`. The unit tests run zoneless too.
 
 <!-- doc-inventory: tree root=client/src/app complete=client/src/app/features -->
 ```
-src/app/
+client/src/app/
 ├── core/                   # Header, sidenav, theme toggle, storage and
 │                           # session-storage services, error interceptor, 404
 │                           # page, NotificationsService (SSE).
