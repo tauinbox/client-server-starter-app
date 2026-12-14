@@ -25,7 +25,7 @@ export default withMermaid({
   // that leaves the base. A value in the environment is not a path: Git Bash keeps it.
   base: process.env.DOCS_BASE_CHECK ? '/docs-base-check/' : '/',
   lastUpdated: true,
-  ignoreDeadLinks: [/^\/architecture\//, /^https?:\/\/localhost[:/]/],
+  ignoreDeadLinks: [/^https?:\/\/localhost[:/]/],
   // SVG text labels: the page style of p makes an HTML label taller than its box.
   mermaid: { htmlLabels: false },
   mermaidPlugin: { class: 'vp-mermaid' },

@@ -353,5 +353,10 @@
     "sentence": "> architecture views: the landscape, the containers, the server modules with their entities, and",
     "kept": "They show the landscape, the containers, the server modules with",
     "file": "README.md"
+  },
+  {
+    "sentence": "A link to the LikeC4 section is outside the VitePress router: it carries `target: '_self'`, and `ignoreDeadLinks` names the `/architecture/` prefix only.",
+    "kept": "VitePress does not check a link with a `target`, so the build accepts it before the Pages workflow copies the LikeC4 site.",
+    "file": "docs/design/architecture.md"
   }
 ]
