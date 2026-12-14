@@ -368,5 +368,290 @@
     "sentence": "[Architecture](/design/architecture) and the [interactive architecture views](/architecture/){target=\"_self\"}",
     "kept": "[System design](/design/architecture) and the [interactive architecture views](architecture/){target=\"_self\"}",
     "file": "docs/index.md"
+  },
+  {
+    "sentence": "The client core is in `src/app/features/feature-flags/`.",
+    "kept": "The client core is in `client/src/app/features/feature-flags/`.",
+    "file": "docs/client/feature-flags.md"
+  },
+  {
+    "sentence": "Its components are in `features/admin/components/feature-flags/`.",
+    "kept": "Its components are in `client/src/app/features/admin/components/feature-flags/`.",
+    "file": "docs/client/feature-flags.md"
+  },
+  {
+    "sentence": "The state and the HTTP calls are in `features/admin/{store,services}`:",
+    "kept": "The state and the HTTP calls are in `client/src/app/features/admin/{store,services}`:",
+    "file": "docs/client/feature-flags.md"
+  },
+  {
+    "sentence": "The   app reads the value back through the `isPersistedUser` guard in `store/storage-guards.ts`.",
+    "kept": "The   app reads the value back through the `isPersistedUser` guard in `client/src/app/features/auth/store/storage-guards.ts`.",
+    "file": "docs/client/state.md"
+  },
+  {
+    "sentence": "The e2e fixture   `e2e/fixtures/regions.fixture.ts` runs the SPA on `nexus.localhost` and one mock instance for   each such region on its host.",
+    "kept": "The e2e fixture   `client/e2e/fixtures/regions.fixture.ts` runs the SPA on `nexus.localhost` and one mock instance for   each such region on its host.",
+    "file": "docs/client/state.md"
+  },
+  {
+    "sentence": "The bootstrap initializer (`features/auth/utils/restore-session.ts`) runs only for a page reload, because the access token lives in memory and a bootstrap never holds one.",
+    "kept": "The bootstrap initializer (`client/src/app/features/auth/utils/restore-session.ts`) runs only for a page reload, because the access token lives in memory and a bootstrap never holds one.",
+    "file": "docs/client/state.md"
+  },
+  {
+    "sentence": "The fallback key is a root key and not a key of the `features/auth` scope.",
+    "kept": "The fallback key is a root key and not a key of the `client/src/app/features/auth` scope.",
+    "file": "docs/client/state.md"
+  },
+  {
+    "sentence": "`fetchPermissions()` also runs from the app initializer and from `features/admin`, where that scope is not loaded.",
+    "kept": "`fetchPermissions()` also runs from the app initializer and from `client/src/app/features/admin`, where that scope is not loaded.",
+    "file": "docs/client/state.md"
+  },
+  {
+    "sentence": "Each `mat-select` panel stops 16px before the right edge of the viewport (`MAT_SELECT_CONFIG` in `app.config.ts`, class `app-select-overlay` in `styles/material/_select.scss`).",
+    "kept": "Each `mat-select` panel stops 16px before the right edge of the viewport (`MAT_SELECT_CONFIG` in `app.config.ts`, class `app-select-overlay` in `client/src/styles/material/_select.scss`).",
+    "file": "docs/client/state.md"
+  },
+  {
+    "sentence": "Dates use `LocalizedDatePipe` (`shared/pipes/`), which reads this   signal and formats with `Intl`, so no locale data must be registered first.",
+    "kept": "Dates use `LocalizedDatePipe` (`client/src/app/shared/pipes/`), which reads this   signal and formats with `Intl`, so no locale data must be registered first.",
+    "file": "docs/client/state.md"
+  },
+  {
+    "sentence": "`e2e/auth/profile-init-toast-i18n.spec.ts` and `e2e/auth/permissions-unavailable-message.spec.ts` delay a translation file and assert that the key never reaches the screen.",
+    "kept": "`client/e2e/auth/profile-init-toast-i18n.spec.ts` and `client/e2e/auth/permissions-unavailable-message.spec.ts` delay a translation file and assert that the key never reaches the screen.",
+    "file": "docs/client/state.md"
+  },
+  {
+    "sentence": "This occurred three times in `features/auth`.",
+    "kept": "This occurred three times in `client/src/app/features/auth`.",
+    "file": "docs/client/state.md"
+  },
+  {
+    "sentence": "A `no-restricted-syntax` selector in `eslint.config.mjs` bans each form of `translate(errorKey)`.",
+    "kept": "A `no-restricted-syntax` selector in `client/eslint.config.mjs` bans each form of `translate(errorKey)`.",
+    "file": "docs/client/state.md"
+  },
+  {
+    "sentence": "A spec file or an `e2e/` file writes a server error key as `ErrorKeys.*`, never as a string.",
+    "kept": "A spec file or a `client/e2e/` file writes a server error key as `ErrorKeys.*`, never as a string.",
+    "file": "docs/client/state.md"
+  },
+  {
+    "sentence": "Staff is not sent here: `AuthStore.mustDeclareResidence` is false when the ability grants one of `ADMIN_PANEL_CHECKS` (`features/auth/casl/admin-panel-checks.ts`), the list that `canAccessAdminPanel` reads too",
+    "kept": "Staff is not sent here: `AuthStore.mustDeclareResidence` is false when the ability grants one of `ADMIN_PANEL_CHECKS` (`client/src/app/features/auth/casl/admin-panel-checks.ts`), the list that `canAccessAdminPanel` reads too",
+    "file": "docs/client/structure.md"
+  },
+  {
+    "sentence": "- **Stylelint** rejects a colour literal (`color-no-hex`, `color-named`) outside   `src/styles/theme/`.",
+    "kept": "- **Stylelint** rejects a colour literal (`color-no-hex`, `color-named`) outside   `client/src/styles/theme/`.",
+    "file": "docs/client/styling.md"
+  },
+  {
+    "sentence": "The reduced-motion   block in `styles/base/_reset.scss` is the exception.",
+    "kept": "The reduced-motion   block in `client/src/styles/base/_reset.scss` is the exception.",
+    "file": "docs/client/styling.md"
+  },
+  {
+    "sentence": "- **Stylelint** rejects a `--mat-dialog-*` token outside `styles/material/_dialogs.scss`   (`property-disallowed-list`).",
+    "kept": "- **Stylelint** rejects a `--mat-dialog-*` token outside `client/src/styles/material/_dialogs.scss`   (`property-disallowed-list`).",
+    "file": "docs/client/styling.md"
+  },
+  {
+    "sentence": "- **Stylelint** rejects a state or attribute selector on a bare `a` or `button` (`a:hover`,   `button[disabled]`) in `src/styles/**` outside `:where()` (`nxs/element-state-in-where`,   `scripts/stylelint-element-state-in-where.mjs`).",
+    "kept": "- **Stylelint** rejects a state or attribute selector on a bare `a` or `button` (`a:hover`,   `button[disabled]`) in `client/src/styles/**` outside `:where()` (`nxs/element-state-in-where`,   `client/scripts/stylelint-element-state-in-where.mjs`).",
+    "file": "docs/client/styling.md"
+  },
+  {
+    "sentence": "The `DialogSize` enum and `dialogSizeConfig()` in `shared/utils/dialog.utils.ts` control the dialog sizes.",
+    "kept": "The `DialogSize` enum and `dialogSizeConfig()` in `client/src/app/shared/utils/dialog.utils.ts` control the dialog sizes.",
+    "file": "docs/client/styling.md"
+  },
+  {
+    "sentence": "**Runtime density.** `theme/_density.scss` makes the `[data-ui-density=\"1..5\"]` classes in advance.",
+    "kept": "**Runtime density.** `client/src/styles/theme/_density.scss` makes the `[data-ui-density=\"1..5\"]` classes in advance.",
+    "file": "docs/client/styling.md"
+  },
+  {
+    "sentence": "`check:material-overrides` (`scripts/check-material-overrides.mjs`, part of `npm run lint`, with `--self-test`) enforces this; the glyph box of a `mat-icon` is exempt.",
+    "kept": "`check:material-overrides` (`client/scripts/check-material-overrides.mjs`, part of `npm run lint`, with `--self-test`) enforces this; the glyph box of a `mat-icon` is exempt.",
+    "file": "docs/client/styling.md"
+  },
+  {
+    "sentence": "`check:i18n-case` (`scripts/check-i18n-case.mjs`, part of `npm run lint`) checks each `en.json` value that has no sentence punctuation.",
+    "kept": "`check:i18n-case` (`client/scripts/check-i18n-case.mjs`, part of `npm run lint`) checks each `en.json` value that has no sentence punctuation.",
+    "file": "docs/client/styling.md"
+  },
+  {
+    "sentence": "`check:i18n-keys` (`scripts/check-i18n-keys.mjs`, part of `npm run lint`) checks these names.",
+    "kept": "`check:i18n-keys` (`client/scripts/check-i18n-keys.mjs`, part of `npm run lint`) checks these names.",
+    "file": "docs/client/styling.md"
+  },
+  {
+    "sentence": "- Setup file: `src/test-setup.ts`, which holds the matchMedia polyfill",
+    "kept": "- Setup file: `client/src/test-setup.ts`, which holds the matchMedia polyfill",
+    "file": "docs/client/testing.md"
+  },
+  {
+    "sentence": "**Runner configuration.** `vitest-base.config.mjs` holds the Vitest options that the builder does not give.",
+    "kept": "**Runner configuration.** `client/vitest-base.config.mjs` holds the Vitest options that the builder does not give.",
+    "file": "docs/client/testing.md"
+  },
+  {
+    "sentence": "The selector is appended to the array in `eslint.config.mjs`, because a flat configuration replaces the rule options and does not merge them.",
+    "kept": "The selector is appended to the array in `client/eslint.config.mjs`, because a flat configuration replaces the rule options and does not merge them.",
+    "file": "docs/client/testing.md"
+  },
+  {
+    "sentence": "To address a seed row, use `mockId('user-1')` (`e2e/fixtures/ids.ts`) and not a literal id.",
+    "kept": "To address a seed row, use `mockId('user-1')` (`client/e2e/fixtures/ids.ts`) and not a literal id.",
+    "file": "docs/client/testing.md"
+  },
+  {
+    "sentence": "The fixtures in `e2e/fixtures/` are modular.",
+    "kept": "The fixtures in `client/e2e/fixtures/` are modular.",
+    "file": "docs/client/testing.md"
+  },
+  {
+    "sentence": "No test waits for `networkidle`: an open request   can keep that wait from settling, and ESLint refuses it in `e2e/`.",
+    "kept": "No test waits for `networkidle`: an open request   can keep that wait from settling, and ESLint refuses it in `client/e2e/`.",
+    "file": "docs/client/testing.md"
+  },
+  {
+    "sentence": "Test structure: the tests are in one directory for each module, that is `e2e/auth/`, `e2e/users/` and `e2e/admin/`.",
+    "kept": "Test structure: the tests are in one directory for each module, that is `client/e2e/auth/`, `client/e2e/users/` and `client/e2e/admin/`.",
+    "file": "docs/client/testing.md"
+  },
+  {
+    "sentence": "**Accessibility.** `e2e/a11y.spec.ts` runs `@axe-core/playwright` (WCAG 2.1 AA) against each major route.",
+    "kept": "**Accessibility.** `client/e2e/a11y.spec.ts` runs `@axe-core/playwright` (WCAG 2.1 AA) against each major route.",
+    "file": "docs/client/testing.md"
+  },
+  {
+    "sentence": "`check:spinner-labels` (`scripts/check-spinner-labels.mjs`, part of `npm run lint`) fails when a `<mat-spinner>` or `<mat-progress-spinner>` opening tag has no `aria-label`, `[attr.aria-label]` or `aria-hidden`.",
+    "kept": "`check:spinner-labels` (`client/scripts/check-spinner-labels.mjs`, part of `npm run lint`) fails when a `<mat-spinner>` or `<mat-progress-spinner>` opening tag has no `aria-label`, `[attr.aria-label]` or `aria-hidden`.",
+    "file": "docs/client/testing.md"
+  },
+  {
+    "sentence": "`submitRequest()` (`src/app/shared/utils/submit-request.utils.ts`) runs an `Observable` request as that action.",
+    "kept": "`submitRequest()` (`client/src/app/shared/utils/submit-request.utils.ts`) runs an `Observable` request as that action.",
+    "file": "docs/client/testing.md"
+  },
+  {
+    "sentence": "- an administrator on `/admin` goes to `/forbidden` (`admin/admin-panel-permission-loss.spec.ts`)",
+    "kept": "- an administrator on `/admin` goes to `/forbidden` (`client/e2e/admin/admin-panel-permission-loss.spec.ts`)",
+    "file": "docs/client/testing.md"
+  },
+  {
+    "sentence": "- a feature-flag toggle propagates through SSE (`admin/feature-flags.spec.ts`)",
+    "kept": "- a feature-flag toggle propagates through SSE (`client/e2e/admin/feature-flags.spec.ts`)",
+    "file": "docs/client/testing.md"
+  },
+  {
+    "sentence": "- a conditional `update:User` grant decides on the loaded record, not on the id in the URL   (`users/users-edit.spec.ts`).",
+    "kept": "- a conditional `update:User` grant decides on the loaded record, not on the id in the URL   (`client/e2e/users/users-edit.spec.ts`).",
+    "file": "docs/client/testing.md"
+  },
+  {
+    "sentence": "**Design-token regression net.** `e2e/visual/m3-colors.spec.ts` asserts that each destructive utility resolves to `--mat-sys-error`.",
+    "kept": "**Design-token regression net.** `client/e2e/visual/m3-colors.spec.ts` asserts that each destructive utility resolves to `--mat-sys-error`.",
+    "file": "docs/client/testing.md"
+  },
+  {
+    "sentence": "- Web server: Playwright serves the built `dist/`, which starts in seconds.",
+    "kept": "- Web server: Playwright serves the built `client/dist/`, which starts in seconds.",
+    "file": "docs/client/testing.md"
+  },
+  {
+    "sentence": "The `Dockerfile` has 2 stages for a production build:",
+    "kept": "The `client/Dockerfile` has 2 stages for a production build:",
+    "file": "docs/operations/client-container.md"
+  },
+  {
+    "sentence": "`npm run check:nginx-log` (`scripts/check-nginx-log-redaction.mjs`) fails when a `server` block does not use that format, or when a `log_format` records `$request`, `$request_uri`, `$args`, `$query_string` or `$http_referer`.",
+    "kept": "`npm run check:nginx-log` (`client/scripts/check-nginx-log-redaction.mjs`) fails when a `server` block does not use that format, or when a `log_format` records `$request`, `$request_uri`, `$args`, `$query_string` or `$http_referer`.",
+    "file": "docs/operations/client-container.md"
+  },
+  {
+    "sentence": "`npm run check:nginx-headers` (`scripts/check-nginx-headers.mjs`) calculates the headers of each `server` and `location` block with the nginx inheritance rules.",
+    "kept": "`npm run check:nginx-headers` (`client/scripts/check-nginx-headers.mjs`) calculates the headers of each `server` and `location` block with the nginx inheritance rules.",
+    "file": "docs/operations/client-container.md"
+  },
+  {
+    "sentence": "A path on this page that does not start with a workspace folder is relative to `client/`.",
+    "kept": "The client core is in `client/src/app/features/feature-flags/`.",
+    "file": "docs/client/feature-flags.md"
+  },
+  {
+    "sentence": "A path on this page that does not start with a workspace folder is relative to `client/`.",
+    "kept": "These pages send the call with `API_REGION_HTTP_CONTEXT_TOKEN` (`client/src/app/core/context-tokens/api-region.ts`).",
+    "file": "docs/client/state.md"
+  },
+  {
+    "sentence": "A path on this page that does not start with a workspace folder is relative to `client/`.",
+    "kept": "Staff is not sent here: `AuthStore.mustDeclareResidence` is false when the ability grants one of `ADMIN_PANEL_CHECKS` (`client/src/app/features/auth/casl/admin-panel-checks.ts`), the list that `canAccessAdminPanel` reads too",
+    "file": "docs/client/structure.md"
+  },
+  {
+    "sentence": "A path on this page that does not start with a workspace folder is relative to `client/`.",
+    "kept": "Stylelint rejects a colour literal (`color-no-hex`, `color-named`) outside `client/src/styles/theme/`.",
+    "file": "docs/client/styling.md"
+  },
+  {
+    "sentence": "A path on this page that does not start with a workspace folder is relative to `client/`.",
+    "kept": "Setup file: `client/src/test-setup.ts`, which holds the matchMedia polyfill",
+    "file": "docs/client/testing.md"
+  },
+  {
+    "sentence": "A path on this page that does not start with a workspace folder is relative to `client/`.",
+    "kept": "The `client/Dockerfile` has 2 stages for a production build:",
+    "file": "docs/operations/client-container.md"
+  },
+  {
+    "sentence": "A mailed link names the region of the pool that holds its token (`?token=...&region=...`): the verification, email-change and reset pages read it with `linkRegion` (no value is the home region, a value that is not a region of the code is refused) and send the call with `API_REGION_HTTP_CONTEXT_TOKEN` (`core/context-tokens/api-region.ts`).",
+    "kept": "The verification, email-change and reset pages read it with `linkRegion`.",
+    "file": "docs/client/state.md"
+  },
+  {
+    "sentence": "**One step-up form.** The six prompts that ask for the password or an authenticator code (the two-factor card, the signed-in devices card, the residence card, the linked providers card, the MFA reset dialog and the user edit page) build their fields with `createStepUpFactorForm` from `features/auth/utils/step-up-factor-form.ts`.",
+    "kept": "The prompts build their fields with `createStepUpFactorForm` from `client/src/app/features/auth/utils/step-up-factor-form.ts`.",
+    "file": "docs/client/state.md"
+  },
+  {
+    "sentence": "- **One theme** (`styles/theme/_theme.scss`) serves light and dark: `mat.theme` with `theme-type: color-scheme` emits each Material M3 system token (`--mat-sys-*`) once as a `light-dark()` value, and the semantic tokens of the app (`--app-*` for success, info, warning and the header colours) use `light-dark()` too.",
+    "kept": "`mat.theme` with `theme-type: color-scheme` emits each Material M3 system token (`--mat-sys-*`) once as a `light-dark()` value.",
+    "file": "docs/client/styling.md"
+  },
+  {
+    "sentence": "It refuses a global class that no template uses, a global class without the `app-` prefix (a short list in the script keeps its reason), a class built by `&__` or by interpolation (no search finds its uses), a relative `@use` of a partial of `src/styles` (load it through `includePaths`: `@use 'abstracts/variables' as vars`), a `min-width` or `max-width` media query, a literal text size, and a `@use` whose namespace is never read.",
+    "kept": "a relative `@use` of a partial of `client/src/styles` (load it through `includePaths`: `@use 'abstracts/variables' as vars`)",
+    "file": "docs/client/styling.md"
+  },
+  {
+    "sentence": "Each class contains `@include mat.theme((density: -N))`, which emits only the M3 density tokens (`mat.all-component-densities` with a number gives the M2 sizes: a 32px button at level 1, not 36px; `e2e/visual/density.spec.ts` checks the M3 heights).",
+    "kept": "Each class contains `@include mat.theme((density: -N))`, which emits only the M3 density tokens.",
+    "file": "docs/client/styling.md"
+  },
+  {
+    "sentence": "**Plain Material components.** A status, a badge or a label on a card is a `<mat-chip>`: `highlighted` for a positive state, `app-chip-danger` for a negative state, and the plain chip for a neutral state (`statusChipTone()` in `features/billing/utils/billing-format.ts` gives the tone of a billing status).",
+    "kept": "`statusChipTone()` in `client/src/app/features/billing/utils/billing-format.ts` gives the tone of a billing status.",
+    "file": "docs/client/styling.md"
+  },
+  {
+    "sentence": "- an administrator resets the two-factor enrolment of an enrolled user from the edit page, with the administrator's own password in the dialog, and that user then signs in with the password alone; a wrong password leaves the factor on (`users/users-mfa-reset.spec.ts`)",
+    "kept": "A wrong password leaves the factor on (`client/e2e/users/users-mfa-reset.spec.ts`)",
+    "file": "docs/client/testing.md"
+  },
+  {
+    "sentence": "The region tests open a region with `PUT /api/v1/admin/regions/:region` on each mock instance that the client reads (`setPublic` of `e2e/fixtures/regions.fixture.ts`), because each instance keeps a registry of its own.",
+    "kept": "The region tests open a region with `PUT /api/v1/admin/regions/:region` on each mock instance that the client reads, because each instance keeps a registry of its own.",
+    "file": "docs/client/testing.md"
+  },
+  {
+    "sentence": "`webServer.timeout` is 180 s for the `E2E_DEV_SERVER=1` mode: a first `ng serve` with an empty `.angular/cache` can take much more than the Playwright default of 60 s on a slow or loaded machine.",
+    "kept": "A first `ng serve` with an empty `client/.angular/cache` can take more than the Playwright default of 60 s on a slow or loaded machine.",
+    "file": "docs/client/testing.md"
   }
 ]

@@ -1,7 +1,5 @@
 # State Management
 
-A path on this page that does not start with a workspace folder is relative to `client/`.
-
 The project uses the NgRx Signal Store (`@ngrx/signals`).
 
 ## AuthStore
@@ -13,7 +11,7 @@ State:
 
 - `accessToken` is an in-memory signal. The app never persists it.
 - `user` goes to `localStorage` with the key `auth_user`, for the detection of a page reload. The
-  app reads the value back through the `isPersistedUser` guard in `store/storage-guards.ts`. Thus
+  app reads the value back through the `isPersistedUser` guard in `client/src/app/features/auth/store/storage-guards.ts`. Thus
   the app ignores a stale or malformed entry. It then starts in the logged-out state. It does not
   show a partial user.
 - `region` is the data region whose API holds the session. It goes to `localStorage` with the key
@@ -21,10 +19,10 @@ State:
   `regionInterceptor` sends each `/api/` call of a region with an `apiSubdomain` (the shared
   region constants) to `<apiSubdomain>.<SPA host>` with `withCredentials`, so the refresh after a
   reload reaches the host that holds the refresh cookie. A mailed link names the region of the
-  pool that holds its token (`?token=...&region=...`): the verification, email-change and reset
-  pages read it with `linkRegion` (no value is the home region, a value that is not a region of
-  the code is refused) and send the call with `API_REGION_HTTP_CONTEXT_TOKEN`
-  (`core/context-tokens/api-region.ts`). When that region is not the region of the session, the
+  pool that holds its token (`?token=...&region=...`). The verification, email-change and reset
+  pages read it with `linkRegion`. No value is the home region. A value that is not a region of
+  the code is refused. These pages send the call with `API_REGION_HTTP_CONTEXT_TOKEN`
+  (`client/src/app/core/context-tokens/api-region.ts`). When that region is not the region of the session, the
   interceptor removes the bearer token. A registration goes the same way to the pool of the
   region of the declared country, but only while `publicRegions` of `GET /config/region` lists
   that region (`RegionConfigService.registrationRegion`); else, and when the read fails, it goes
@@ -49,7 +47,7 @@ State:
   stay disabled while the registry loads (`SignInRegionService.pending`), so no request goes home
   before the preset.
   `client/nginx.conf` allows each such host in `connect-src`, and `npm run check:regions` refuses a missing one. The e2e fixture
-  `e2e/fixtures/regions.fixture.ts` runs the SPA on `nexus.localhost` and one mock instance for
+  `client/e2e/fixtures/regions.fixture.ts` runs the SPA on `nexus.localhost` and one mock instance for
   each such region on its host.
 - `ability` is an `AppAbility` or `null`.
 - `mfaMandatory` is the server policy from `GET /auth/permissions`. It is true when the account
@@ -174,10 +172,10 @@ from the authenticator, else a provider round trip that the page starts and resu
 `pending_reauth` session-storage key (one record for every step-up round trip on the page). After a sign-in method changes on the page, the card
 offers "Sign out all other devices"; it never signs anything out on its own.
 
-**One step-up form.** The six prompts that ask for the password or an authenticator code (the
-two-factor card, the signed-in devices card, the residence card, the linked providers card, the MFA
-reset dialog and the user edit page) build their fields with `createStepUpFactorForm` from
-`features/auth/utils/step-up-factor-form.ts`. `stepUpFactorOf(user)` picks the factor: `password`,
+**One step-up form.** Six prompts ask for the password or an authenticator code. They are in the
+two-factor, signed-in devices, residence and linked providers cards, the MFA
+reset dialog and the user edit page. The prompts build their fields with `createStepUpFactorForm` from
+`client/src/app/features/auth/utils/step-up-factor-form.ts`. `stepUpFactorOf(user)` picks the factor: `password`,
 else `code`, else `none`. The helper sends exactly one of `{ currentPassword }` or `{ code }`, and
 its reset also clears the touched state, so a prompt that opens again shows no stale error. A prompt whose
 only field is the factor (two-factor, devices, linked providers, MFA reset) confirms with
@@ -198,7 +196,7 @@ The listener is intentionally narrow. It reacts only when that one key in `local
 operations *write* the key. A change to another persisted key also does not disturb it. A tab with no
 session stays where it is and does not go to `/login`.
 
-The bootstrap initializer (`features/auth/utils/restore-session.ts`) runs only for a page reload,
+The bootstrap initializer (`client/src/app/features/auth/utils/restore-session.ts`) runs only for a page reload,
 because the access token lives in memory and a bootstrap never holds one. If `hasPersistedUser()` is
 true, it does a cookie refresh and then awaits `completeAuthentication()`. That is the one
 session-start routine: every sign-in (password, second factor, provider) and the restore run it. It
@@ -211,8 +209,8 @@ failure is not silent. The app reports it through
 the ability stays `null`. Each `permissionGuard` then goes to `/forbidden`, which looks the same as a
 true denial.
 
-The fallback key is a root key and not a key of the `features/auth` scope. `fetchPermissions()` also
-runs from the app initializer and from `features/admin`, where that scope is not loaded. In the app
+The fallback key is a root key and not a key of the `client/src/app/features/auth` scope. `fetchPermissions()` also
+runs from the app initializer and from `client/src/app/features/admin`, where that scope is not loaded. In the app
 initializer the root translation is not loaded either; `NotifyService` waits for it before it opens
 the message (see NotifyService). The failure path does not wait, so a failed translation load cannot
 reach `restoreSession` and end the session.
@@ -257,7 +255,7 @@ A select option can name a `group`: adjacent options of one group show under one
 heading. A select with `fitOptions` sizes its panel by the longest option, not by the field, and
 takes two grid tracks, as the search does. A literal option can break after each `_` (`<wbr>`).
 Each `mat-select` panel stops 16px before the right edge of the viewport (`MAT_SELECT_CONFIG` in
-`app.config.ts`, class `app-select-overlay` in `styles/material/_select.scss`). The action filter of the audit log uses both: `auditActionOptions` (`audit-action-groups.ts`) puts each
+`app.config.ts`, class `app-select-overlay` in `client/src/styles/material/_select.scss`). The action filter of the audit log uses both: `auditActionOptions` (`audit-action-groups.ts`) puts each
 `AuditAction` in a group through a `Record`, so a new action does not compile until it has one.
 
 ## Other services
@@ -274,7 +272,7 @@ Each `mat-select` panel stops 16px before the right edge of the viewport (`MAT_S
   `localStorage` first, then `navigator.language`, and then uses `'en'` as the fallback.
   `setLanguage()` changes the active Transloco language, registers the Angular locale data, and sets
   `document.documentElement.lang`. The app does not provide `LOCALE_ID`, thus Angular's `DatePipe`
-  always formats in `en-US`. Dates use `LocalizedDatePipe` (`shared/pipes/`), which reads this
+  always formats in `en-US`. Dates use `LocalizedDatePipe` (`client/src/app/shared/pipes/`), which reads this
   signal and formats with `Intl`, so no locale data must be registered first.
 - **DisplayPreferencesService** has the `density` signal with a level of `0` to `5`. The default
   level is `0`. The service writes the level to `localStorage` with the key `display-density`. An
@@ -339,7 +337,7 @@ caller that reports through `error(httpError, fallbackKey)` thus replaces the in
 with no flag at the call site. A macrotask is necessary, because the `catch` of an
 `await firstValueFrom(...)` caller runs in a later microtask. A caller that shows the refusal in
 another way (a fixed text, an inline message) calls `markReported(httpError)`, or sends the request
-with `silentContext()`. `src/app/core/interceptors/error-report-once.spec.ts` holds this behaviour
+with `silentContext()`. `client/src/app/core/interceptors/error-report-once.spec.ts` holds this behaviour
 with the real interceptor and the real service.
 
 The service translates the message with `TranslocoService`. It uses the translated `common.close`
@@ -355,7 +353,7 @@ from the fallback key; a server `errorKey` is a root key. A loaded file emits fr
 at once, so the wait costs nothing on the ordinary load. A failed load still opens the message. A
 sequence counter keeps the order of the calls: an earlier message that waits for its scope does not
 cover a later one. A call site does not wait for a translation itself.
-`e2e/auth/profile-init-toast-i18n.spec.ts` and `e2e/auth/permissions-unavailable-message.spec.ts`
+`client/e2e/auth/profile-init-toast-i18n.spec.ts` and `client/e2e/auth/permissions-unavailable-message.spec.ts`
 delay a translation file and assert that the key never reaches the screen.
 
 The `HttpErrorResponse` overload goes through `parseHttpErrorMessage`. It uses the translated
@@ -366,15 +364,15 @@ text. Then come the translated `fallbackKey`, the single-string server `message`
 **The app never shows a server `errorKey` outside this funnel.** An `errorKey` is a translation key
 only when a translation for it exists. A direct translation puts a raw dot-path on the screen the
 first time the server sends a key before the client i18n file has it. This occurred three times in
-`features/auth`.
+`client/src/app/features/auth`.
 
-A `no-restricted-syntax` selector in `eslint.config.mjs` bans each form of `translate(errorKey)`. It
+A `no-restricted-syntax` selector in `client/eslint.config.mjs` bans each form of `translate(errorKey)`. It
 also bans an `errorKey` as a `NotifyService` message key, also in its optional-chain form
 (`notify.error(err.error?.errorKey)`). `http-error.utils.ts` holds the single
 `eslint-disable-next-line` for the funnel itself. This is permitted, because the funnel compares the
 result with the key and continues when no translation was found.
 
-A spec file or an `e2e/` file writes a server error key as `ErrorKeys.*`, never as a string. The
+A spec file or a `client/e2e/` file writes a server error key as `ErrorKeys.*`, never as a string. The
 selector `errorKeyLiteralSyntax` of `eslint.base.config.mjs` refuses the string form there, because
 a test with a wrong key passes on the fallback message. Production files are not in its scope:
 `npm run check:i18n-keys` already resolves each key literal in them. A test that needs a key that

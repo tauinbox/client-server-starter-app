@@ -1,13 +1,11 @@
 # Styling
 
-A path on this page that does not start with a workspace folder is relative to `client/`.
-
 - **Angular Material** and the Angular CDK supply the UI components.
 - The **SCSS architecture** has the abstracts, the base styles, the theme, the app shell and the
   Material overrides (the tree below).
-- **One theme** (`styles/theme/_theme.scss`) serves light and dark: `mat.theme` with
+- **One theme** (`client/src/styles/theme/_theme.scss`) serves light and dark. `mat.theme` with
   `theme-type: color-scheme` emits each Material M3 system token (`--mat-sys-*`) once as a
-  `light-dark()` value, and the semantic tokens of the app (`--app-*` for success, info, warning
+  `light-dark()` value. The semantic tokens of the app (`--app-*` for success, info, warning
   and the header colours) use `light-dark()` too. The `color-scheme` property of `:root` picks the
   scheme: `light dark` (the system scheme) until `ThemeService` sets `data-theme` on `<html>`, so a
   dark system shows no light flash before the app starts. Scrollbars, autofill and native controls
@@ -19,26 +17,26 @@ A path on this page that does not start with a workspace folder is relative to `
 - **Stylelint** rejects a literal duration in `transition` and `animation`
   (`declaration-property-unit-disallowed-list`). Use `$transition-fast`, `-medium` or `-slow`.
 - **Stylelint** rejects a colour literal (`color-no-hex`, `color-named`) outside
-  `src/styles/theme/`. Use a `--mat-sys-*` or `--app-*` token. The light ground of the
+  `client/src/styles/theme/`. Use a `--mat-sys-*` or `--app-*` token. The light ground of the
   two-factor QR code is the one exception, with a disable comment.
 - **Stylelint** applies the recess property order. A `unit-disallowed-list` rule rejects a `px` unit.
   A breakpoint media feature is the exception.
 - **Stylelint** rejects `!important` (`declaration-no-important`). Override Angular Material with a
   CSS variable, a `mat.<component>-overrides()` mixin, or matched specificity. The reduced-motion
-  block in `styles/base/_reset.scss` is the exception.
+  block in `client/src/styles/base/_reset.scss` is the exception.
 - **Stylelint** rejects a literal border radius, font weight and app z-index
   (`declaration-property-value-disallowed-list`). Use `$border-radius-*` (the M3 shape scale),
   `$font-weight-*` and `$z-index-*`; a z-index of 1 or 2 inside one component stays local.
-- **Stylelint** rejects a `--mat-dialog-*` token outside `styles/material/_dialogs.scss`
+- **Stylelint** rejects a `--mat-dialog-*` token outside `client/src/styles/material/_dialogs.scss`
   (`property-disallowed-list`). A dialog that needs other tokens gets an opt-in panelClass there,
   for example `app-dialog-tall` or `app-dialog-flush-content`.
 - **Stylelint** rejects a state or attribute selector on a bare `a` or `button` (`a:hover`,
-  `button[disabled]`) in `src/styles/**` outside `:where()` (`nxs/element-state-in-where`,
-  `scripts/stylelint-element-state-in-where.mjs`). Such a selector outranks the class that colours a
+  `button[disabled]`) in `client/src/styles/**` outside `:where()` (`nxs/element-state-in-where`,
+  `client/scripts/stylelint-element-state-in-where.mjs`). Such a selector outranks the class that colours a
   Material button on an `<a>` or `<button>` host.
 
 ```
-src/styles/
+client/src/styles/
 ├── abstracts/        # Variables, functions, mixins
 ├── base/             # Reset, typography
 ├── theme/            # One Material theme for light and dark, the CSS
@@ -59,12 +57,16 @@ src/styles/
 A style of one component stays in its component SCSS, and a mixin with one user goes into that
 user.
 
-`npm run check:styles` (part of `npm run lint`) keeps this layer small. It refuses a global class
-that no template uses, a global class without the `app-` prefix (a short list in the script keeps
-its reason), a class built by `&__` or by interpolation (no search finds its uses), a relative
-`@use` of a partial of `src/styles` (load it through `includePaths`: `@use 'abstracts/variables' as
-vars`), a `min-width` or `max-width` media query, a literal text size, and a `@use` whose namespace
-is never read.
+`npm run check:styles` (part of `npm run lint`) keeps this layer small. It refuses these forms:
+
+- a global class that no template uses
+- a global class without the `app-` prefix (a short list in the script keeps its reason)
+- a class built by `&__` or by interpolation (no search finds its uses)
+- a relative `@use` of a partial of `client/src/styles` (load it through `includePaths`:
+  `@use 'abstracts/variables' as vars`)
+- a `min-width` or `max-width` media query
+- a literal text size
+- a `@use` whose namespace is never read
 
 Each size value uses `func.rem(N)`, which converts pixels to rem. Never write a `px` or `rem` literal.
 Stylelint applies this rule with `unit-disallowed-list`. There are three narrow exceptions: the
@@ -79,7 +81,7 @@ reset and the correction for bug #26352. It also holds two panel classes that a 
 `.app-dialog-fullscreen-mobile` gives an edge-to-edge dialog on a handset. `.app-dialog-tall`
 increases the `max-height` of the content from 65vh to 80vh.
 
-The `DialogSize` enum and `dialogSizeConfig()` in `shared/utils/dialog.utils.ts` control the dialog
+The `DialogSize` enum and `dialogSizeConfig()` in `client/src/app/shared/utils/dialog.utils.ts` control the dialog
 sizes.
 
 **Spacing tokens.** `_variables.scss` supplies a primitive scale
@@ -88,10 +90,10 @@ sizes.
 semantic tokens. Thus you can tune the scale in one place. The primitives stay available for a
 non-semantic value.
 
-**Runtime density.** `theme/_density.scss` makes the `[data-ui-density="1..5"]` classes in advance.
-Each class contains `@include mat.theme((density: -N))`, which emits only the M3 density tokens
-(`mat.all-component-densities` with a number gives the M2 sizes: a 32px button at level 1, not 36px;
-`e2e/visual/density.spec.ts` checks the M3 heights). Thus you can change the compactness
+**Runtime density.** `client/src/styles/theme/_density.scss` makes the `[data-ui-density="1..5"]` classes in advance.
+Each class contains `@include mat.theme((density: -N))`, which emits only the M3 density tokens.
+`mat.all-component-densities` with a number gives the M2 sizes: a 32px button at level 1, not 36px.
+`client/e2e/visual/density.spec.ts` checks the M3 heights. Thus you can change the compactness
 of the layout at run time. `DisplayPreferencesService` sets the attribute on `<html>` from the
 "Interface density" preference of the user. Without these classes, the Material density is a
 build-time mixin only.
@@ -104,16 +106,17 @@ For a destructive action, apply `class="app-btn-danger"` to a `matButton` or a `
 `<mat-chip>`, apply `class="app-chip-danger"`. The two classes use tokens (`var(--mat-sys-error)` and
 `var(--mat-sys-error-container)`). Thus they obey the light theme and the dark theme automatically.
 
-**Plain Material components.** A status, a badge or a label on a card is a `<mat-chip>`: `highlighted`
-for a positive state, `app-chip-danger` for a negative state, and the plain chip for a neutral state
-(`statusChipTone()` in `features/billing/utils/billing-format.ts` gives the tone of a billing status).
+**Plain Material components.** A status, a badge or a label on a card is a `<mat-chip>`. Use `highlighted`
+for a positive state, `app-chip-danger` for a negative state and the plain chip for a neutral state.
+`statusChipTone()` in `client/src/app/features/billing/utils/billing-format.ts` gives the tone of a
+billing status.
 Never write a pill from a `<span>`. A section that opens and closes is a `mat-expansion-panel`, which
 sets `aria-expanded` itself. A component stylesheet does not set a size (`height`, `font-size`,
 `line-height`, `padding`, `border-radius`) on a Material component or on a class that its template puts
 on one (a `mat-*` element, or an element with `matButton`, `matIconButton`, `mat-menu-item` or
 `matInput`), and does not set an `--mdc-*` property, which Material 22 does not read. A size that the
 design needs goes through a `--mat-*` token. `check:material-overrides`
-(`scripts/check-material-overrides.mjs`, part of `npm run lint`, with `--self-test`) enforces this; the
+(`client/scripts/check-material-overrides.mjs`, part of `npm run lint`, with `--self-test`) enforces this; the
 glyph box of a `mat-icon` is exempt. A pill drawn from a `<span>` is a review finding: no check can tell
 it from a notice or an avatar by its styles.
 
@@ -125,7 +128,7 @@ WCAG 2.4.1 *Bypass Blocks*. Each navigation link in the sidenav has an `aria-lab
 string.
 
 **Sentence case.** Each English label, title and button capitalises only its first word ("Edit role",
-"Page not found"). `check:i18n-case` (`scripts/check-i18n-case.mjs`, part of `npm run lint`) checks
+"Page not found"). `check:i18n-case` (`client/scripts/check-i18n-case.mjs`, part of `npm run lint`) checks
 each `en.json` value that has no sentence punctuation. A proper noun or the name of a UI control
 goes into its `ALLOWED_CAPITALISED` set.
 
@@ -133,7 +136,7 @@ goes into its `ALLOWED_CAPITALISED` set.
 message key is `success<Result>` (`successCancelled`). The key goes in the section of the screen that
 shows it; a message that a store shows goes in a `store` section (`billing.store.errorLoadFailed`).
 A feature file has no `errors` group, because the root `errors.*` group holds the server error keys.
-`check:i18n-keys` (`scripts/check-i18n-keys.mjs`, part of `npm run lint`) checks these names. It also
+`check:i18n-keys` (`client/scripts/check-i18n-keys.mjs`, part of `npm run lint`) checks these names. It also
 checks that each single-quoted key in a non-spec `.ts` or `.html` file, and each key in a static
 template attribute (`label="auth.login.email"`), is in `en.json` and `ru.json` of its scope, and that
 the two files of a scope hold the same keys. A dynamic key is a literal prefix that ends with `.` or
