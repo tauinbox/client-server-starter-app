@@ -95,7 +95,6 @@ describe('ResourceService', () => {
     subject: 'User',
     displayName: 'Users',
     description: 'User management',
-    isSystem: true,
     isOrphaned: false,
     actionNames: ['read', 'update'],
     conditionalActionNames: ['update'],
@@ -111,7 +110,6 @@ describe('ResourceService', () => {
     subject: 'Article',
     displayName: 'Articles',
     description: null,
-    isSystem: false,
     isOrphaned: false,
     actionNames: ['read'],
     conditionalActionNames: [],
@@ -127,7 +125,6 @@ describe('ResourceService', () => {
     subject: 'Legacy',
     displayName: 'Legacy',
     description: null,
-    isSystem: false,
     isOrphaned: true,
     actionNames: ['read'],
     conditionalActionNames: [],
@@ -894,44 +891,12 @@ describe('ResourceService', () => {
         expect.objectContaining({
           name: 'posts',
           subject: 'Post',
-          displayName: 'Posts',
-          isSystem: false
+          displayName: 'Posts'
         })
       );
       expect(mockResourceRepo.save).toHaveBeenCalled();
       expect(result).toEqual(
         expect.objectContaining({ name: 'posts', subject: 'Post' })
-      );
-    });
-
-    it('should respect isSystem flag when creating new resource', async () => {
-      mockResourceRepo.findOne.mockResolvedValue(null);
-
-      await service.upsertResource({
-        ...declared,
-        name: 'settings',
-        subject: 'Setting',
-        displayName: 'Settings',
-        isSystem: true
-      });
-
-      expect(mockResourceRepo.create).toHaveBeenCalledWith(
-        expect.objectContaining({ isSystem: true })
-      );
-    });
-
-    it('should default isSystem to false when not provided', async () => {
-      mockResourceRepo.findOne.mockResolvedValue(null);
-
-      await service.upsertResource({
-        ...declared,
-        name: 'reports',
-        subject: 'Report',
-        displayName: 'Reports'
-      });
-
-      expect(mockResourceRepo.create).toHaveBeenCalledWith(
-        expect.objectContaining({ isSystem: false })
       );
     });
 

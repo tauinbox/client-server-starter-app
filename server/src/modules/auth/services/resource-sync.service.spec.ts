@@ -261,7 +261,7 @@ describe('ResourceSyncService', () => {
   // ── syncResources — upsert & permissions ─────────────────────────
 
   describe('syncResources — upsert and permission creation', () => {
-    it('should upsert resource with isSystem:true and its declared actions', async () => {
+    it('should upsert resource with its declared actions', async () => {
       const ctrl = makeController('RbacController');
 
       discoveryServiceMock.getControllers.mockReturnValue([ctrl]);
@@ -278,7 +278,6 @@ describe('ResourceSyncService', () => {
         subject: 'User',
         displayName: 'Users',
         description: 'Users management',
-        isSystem: true,
         actionNames: ['read', 'search'],
         conditionalActionNames: ['read']
       });

@@ -264,7 +264,6 @@ runWithInfra('Writes of a loaded entity under a race (e2e)', () => {
         subject: `StaleWrite${stamp}`,
         displayName: 'Stale write',
         description: null,
-        isSystem: false,
         actionNames: ['read'],
         conditionalActionNames: [],
         isOrphaned: true
@@ -400,7 +399,6 @@ runWithInfra('Writes of a loaded entity under a race (e2e)', () => {
           subject: `StaleWiden${stamp}`,
           displayName: 'Stale widen',
           description: null,
-          isSystem: false,
           actionNames: ['read', 'delete'],
           conditionalActionNames: [],
           allowedActionNames: null

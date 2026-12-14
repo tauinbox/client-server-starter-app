@@ -188,7 +188,7 @@ describe('list search and filters', () => {
   });
 
   describe('resources', () => {
-    it('filters on isOrphaned and isSystem and searches the subject', async () => {
+    it('filters on isOrphaned and searches the subject', async () => {
       const resources = Array.from(getState().resources.values());
       const [target] = resources;
 
@@ -199,7 +199,7 @@ describe('list search and filters', () => {
         '/rbac/resources/cursor?isOrphaned=true'
       );
       const foundBySubject = await rows<{ id: string }>(
-        `/rbac/resources/cursor?q=${target.subject.toLowerCase()}&isOrphaned=true&isSystem=${String(target.isSystem)}`
+        `/rbac/resources/cursor?q=${target.subject.toLowerCase()}&isOrphaned=true`
       );
 
       expect(foundOrphaned.map((r) => r.id).toSorted()).toEqual(
@@ -317,14 +317,14 @@ describe('list search and filters', () => {
 
   it('reports q before the filters, in definition order, as the server does', async () => {
     const { body } = await get(
-      '/rbac/resources/cursor?isOrphaned=maybe&q=a&q=b&isSystem=yes'
+      '/admin/feature-flags/cursor?public=maybe&q=a&q=b&enabled=yes'
     );
 
     expect(body['errors']).toEqual([
       `q must be shorter than or equal to ${MAX_LIST_FILTER_LENGTH} characters`,
       'q must be a string',
-      'isSystem must be a boolean value',
-      'isOrphaned must be a boolean value'
+      'enabled must be a boolean value',
+      'public must be a boolean value'
     ]);
   });
 });

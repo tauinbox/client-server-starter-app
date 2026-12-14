@@ -60,7 +60,6 @@ function addReservedSubjectResource(): string {
     subject: 'all',
     displayName: 'Wildcard',
     description: 'Reserved keyword that bypassed the write-time check',
-    isSystem: false,
     isOrphaned: false,
     isRegistered: true,
     actionNames: ['read'],

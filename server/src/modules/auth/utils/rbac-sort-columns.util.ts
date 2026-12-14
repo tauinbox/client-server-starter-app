@@ -16,10 +16,7 @@ export const RESOURCE_LIST_COLUMNS: ListColumns<typeof RESOURCE_LIST_QUERY> = {
     subject: 'resource.subject',
     description: 'resource.description'
   },
-  filters: {
-    isSystem: 'resource.isSystem',
-    isOrphaned: 'resource.isOrphaned'
-  },
+  filters: { isOrphaned: 'resource.isOrphaned' },
   sort: { createdAt: 'resource.createdAt', name: 'resource.name' },
   id: 'resource.id'
 };

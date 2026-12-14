@@ -25,9 +25,6 @@ export class Resource {
   @Column({ type: 'varchar', nullable: true })
   description: string | null;
 
-  @Column({ name: 'is_system', default: false })
-  isSystem: boolean;
-
   /** Written from `@RegisterResource` on every sync; never edited by an admin. */
   @Column('text', { array: true, name: 'action_names', default: '{}' })
   actionNames: string[];

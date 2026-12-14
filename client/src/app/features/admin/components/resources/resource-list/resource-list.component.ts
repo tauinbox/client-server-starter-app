@@ -113,16 +113,6 @@ export class ResourceListComponent {
   readonly filterControls: readonly ListFilterControl<ResourceListQuery>[] = [
     {
       kind: 'select',
-      key: 'isSystem',
-      label: 'admin.roles.tableHeaderType',
-      allLabel: 'common.all',
-      options: [
-        { value: true, label: 'admin.roles.typeSystem' },
-        { value: false, label: 'admin.roles.typeCustom' }
-      ]
-    },
-    {
-      kind: 'select',
       key: 'isOrphaned',
       label: 'admin.resources.tableHeaderStatus',
       allLabel: 'common.all',

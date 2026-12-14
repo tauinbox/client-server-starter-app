@@ -92,7 +92,6 @@ const cases: Record<ListUrlKey, ListCase> = {
           subject: `Seeded${i}`,
           displayName: `Seeded ${i}`,
           description: null,
-          isSystem: false,
           isOrphaned: false,
           isRegistered: true,
           actionNames: ['read'],

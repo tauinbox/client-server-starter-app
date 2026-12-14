@@ -407,7 +407,6 @@ export class ResourceService {
     subject: string;
     displayName: string;
     description: string;
-    isSystem?: boolean;
     actionNames: string[];
     conditionalActionNames: string[];
   }): Promise<Resource> {
@@ -453,7 +452,6 @@ export class ResourceService {
     const resource = this.resourceRepository.create({
       ...data,
       subject: normalizedSubject,
-      isSystem: data.isSystem ?? false,
       lastSyncedAt: new Date()
     });
 

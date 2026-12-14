@@ -404,7 +404,6 @@ const STATES: Record<StateFixture, (ctx: Context) => Promise<void>> = {
       subject: `ScenarioResource${sequence}`,
       displayName: 'Scenario resource',
       description: null,
-      isSystem: false,
       isOrphaned: false,
       isRegistered: true,
       actionNames: ['read', 'update'],

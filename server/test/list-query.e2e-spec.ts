@@ -270,9 +270,9 @@ runWithInfra('List search and filters (e2e)', () => {
       return sorted(rows.map((row) => row.name));
     }
 
-    it('searches the subject and filters on isOrphaned and isSystem', async () => {
+    it('searches the subject and filters on isOrphaned', async () => {
       await expect(
-        resourceNames(`q=lq${stamp}orphaned&isOrphaned=true&isSystem=false`)
+        resourceNames(`q=lq${stamp}orphaned&isOrphaned=true`)
       ).resolves.toEqual([orphaned]);
       await expect(
         resourceNames(`q=${stamp}&isOrphaned=false`)
@@ -280,9 +280,6 @@ runWithInfra('List search and filters (e2e)', () => {
       await expect(
         resourceNames('q=roles&isOrphaned=false')
       ).resolves.toContain('roles');
-      await expect(resourceNames(`q=${stamp}&isSystem=true`)).resolves.toEqual(
-        []
-      );
     });
 
     it('serves the whole catalog from /rbac/resources only, ordered by name', async () => {

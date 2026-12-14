@@ -1443,5 +1443,15 @@
     "sentence": "The controllers of a module are in `<module>/controllers/`.",
     "kept": "The controllers of a module are in `server/src/modules/<module>/controllers/`.",
     "file": "server/README.md"
+  },
+  {
+    "sentence": "`Permission` uses `id`, `name`, `subject`, `displayName` and `isSystem`, because its checks evaluate the condition against the `Resource` record.",
+    "kept": "`Permission` uses `id`, `name`, `subject` and `displayName`, because its checks evaluate the condition against the `Resource` record.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "UUID PK, unique `name`, unique `subject`, `displayName`, description, `isSystem` flag.",
+    "kept": "UUID PK, unique `name`, unique `subject`, `displayName`, description.",
+    "file": "docs/server/database.md"
   }
 ]
