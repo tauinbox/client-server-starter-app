@@ -1,7 +1,5 @@
 # Client structure
 
-A path on this page that does not start with a workspace folder is relative to `client/`.
-
 ## Component Structure
 
 All components are standalone components. No component uses an NgModule. All components use `OnPush`
@@ -622,7 +620,7 @@ src/app/
 | `/forgot-password` | ForgotPasswordComponent | guestGuard |
 | `/reset-password` | ResetPasswordComponent | guestGuard |
 | `/oauth/callback` | OAuthCallbackComponent | - |
-| `/residence` | ResidenceComponent | residenceGuard (signed in; an account with a country goes on to its `returnUrl`). `ensureAuthenticated`, which every guard of a signed-in page calls, sends an account with `residenceCountry: null` here first. Staff is not sent here: `AuthStore.mustDeclareResidence` is false when the ability grants one of `ADMIN_PANEL_CHECKS` (`features/auth/casl/admin-panel-checks.ts`), the list that `canAccessAdminPanel` reads too |
+| `/residence` | ResidenceComponent | residenceGuard (signed in; an account with a country goes on to its `returnUrl`). `ensureAuthenticated`, which every guard of a signed-in page calls, sends an account with `residenceCountry: null` here first. Staff is not sent here: `AuthStore.mustDeclareResidence` is false when the ability grants one of `ADMIN_PANEL_CHECKS` (`client/src/app/features/auth/casl/admin-panel-checks.ts`), the list that `canAccessAdminPanel` reads too |
 | `/legal/:jurisdiction/:kind` | LegalDocumentComponent | legalDocumentGuard (canMatch; public; a draft only outside a production build) |
 | `/forbidden` | ForbiddenComponent | - |
 | `/**` | PageNotFoundComponent | - |
@@ -635,8 +633,8 @@ no enrolment, the guard answers with a redirect to `/profile` instead of the rou
 
 | Alias | Path |
 |-------|------|
-| `@core/*` | `src/app/core/*` |
-| `@features/*` | `src/app/features/*` |
-| `@shared/*` | `src/app/shared/*` |
-| `@environments/*` | `src/environments/*` |
-| `@app/shared/*` | `../shared/src/*` (the shared types and constants of all 3 workspaces) |
+| `@core/*` | `client/src/app/core/*` |
+| `@features/*` | `client/src/app/features/*` |
+| `@shared/*` | `client/src/app/shared/*` |
+| `@environments/*` | `client/src/environments/*` |
+| `@app/shared/*` | `shared/src/*` (the shared types and constants of all 3 workspaces) |

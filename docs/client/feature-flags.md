@@ -1,14 +1,12 @@
 # Feature flags: use of the client primitives
 
-A path on this page that does not start with a workspace folder is relative to `client/`.
-
 On the server, a flag is an entity with optional rules. A rule has the type user, role, percentage or
 attribute. A rule includes or excludes.
 
 A client sees the **evaluated booleans** only. It never sees the raw rules. The rule set is
 administrator-only configuration, and it can show the segmentation strategy.
 
-The client core is in `src/app/features/feature-flags/`.
+The client core is in `client/src/app/features/feature-flags/`.
 
 | Piece | Use it for |
 |-------|------------|
@@ -75,7 +73,7 @@ role-bound rule can change for that user when their roles change.
 `/admin/feature-flags` is the management UI. It uses `permissionGuard('search', 'FeatureFlag')`, and
 the list shows the create, toggle, edit and delete controls only for `create`, `update` and `delete`
 on `FeatureFlag`. It is the fourth admin section in the sidenav (`ADMIN_SECTIONS`). Its components are in
-`features/admin/components/feature-flags/`.
+`client/src/app/features/admin/components/feature-flags/`.
 
 **`FeatureFlagListComponent`** shows a `mat-table` on a desktop. On a handset it shows a `mat-card`
 list with a `mat-fab` at the bottom. `LayoutService.isHandset()` selects the layout. Each row has a
@@ -134,7 +132,7 @@ rules makes one request. The dialog also blocks a save that names a key outside 
 set is a runtime fact of the server and a wrong key is a 422 that lands after the flag itself was
 written.
 
-The state and the HTTP calls are in `features/admin/{store,services}`:
+The state and the HTTP calls are in `client/src/app/features/admin/{store,services}`:
 
 - **`FeatureFlagsAdminStore`** is a route-level `signalStore` with
   `withEntities<FeatureFlagResponse>`. It has the same structure as `RolesStore`. `load()` uses
