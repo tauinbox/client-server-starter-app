@@ -229,7 +229,7 @@ src/
     └── users/              # User CRUD
 ```
 
-The controllers of a module are in `<module>/controllers/`. A sub-feature folder with its own
+The controllers of a module are in `server/src/modules/<module>/controllers/`. A sub-feature folder with its own
 service or module (`server/src/modules/auth/captcha/`, `server/src/modules/billing/webhooks/`, `server/src/modules/core/health/`, `server/src/modules/core/metrics/`) and the
 one-controller `notifications/` module keep their single controller beside the service.
 `npm run check:controllers` enforces this layout.

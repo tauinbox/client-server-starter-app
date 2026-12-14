@@ -27,7 +27,7 @@ scenarios below).
 
 ## One loader and one schema
 
-`shared/src/utils/route-contracts.ts` is the one loader of `routes/*.json`
+`shared/src/utils/route-contracts.ts` is the one loader of `contracts/routes/*.json`
 (`loadRouteContracts`, `loadRouteContractFiles`), and every consumer below uses
 it. It checks each file before it returns, and throws with every problem:
 
@@ -80,8 +80,8 @@ class must equal it, and so must the gate of the mock-server route.
 
 ## How it's consumed
 
-The loader globs `routes/*.json` and flattens every `routes` array, so there is
-no list of modules to maintain. **Adding a feature = drop a new `routes/<feature>.json`.**
+The loader globs `contracts/routes/*.json` and flattens every `routes` array, so there is
+no list of modules to maintain. **Adding a feature = drop a new `contracts/routes/<feature>.json`.**
 
 - `server/scripts/check-routes.ts` (`npm run check:routes`) — verifies the manifest
   matches the routes extracted from server controllers, and that `version` matches
@@ -97,8 +97,8 @@ no list of modules to maintain. **Adding a feature = drop a new `routes/<feature
 
 ## Request scenarios (`scenarios/`)
 
-`scenarios/<feature>.json` holds request scenarios for the routes of
-`routes/<feature>.json`. A scenario is one request (or the same request sent
+`contracts/scenarios/<feature>.json` holds request scenarios for the routes of
+`contracts/routes/<feature>.json`. A scenario is one request (or the same request sent
 `repeat` times), the account that sends it and the state before it, and the
 expected status, `errorKey` and audit actions:
 
@@ -112,7 +112,7 @@ expected status, `errorKey` and audit actions:
 }] }
 ```
 
-- `route` is one entry of `routes/<feature>.json`. `path` replaces its path
+- `route` is one entry of `contracts/routes/<feature>.json`. `path` replaces its path
   when the entry holds a sample id (`/api/v1/auth/sessions/$otherSessionId`).
 - `actor`, `target` and `state` name fixtures from closed lists, and a string
   that is exactly a placeholder (`$email`, `$password`, `$code` ...) gets its
@@ -175,6 +175,6 @@ Rate limiting is an allowed difference between the server and the mock, so a
 scenario does not depend on a 429. Each server scenario starts with a full rate
 limit budget.
 
-When adding or removing a server endpoint, update the matching `routes/<feature>.json`
+When adding or removing a server endpoint, update the matching `contracts/routes/<feature>.json`
 with `expectedStatus: 401` for an authenticated endpoint (`npm run check:routes` checks it). The new route
 must also exist in `mock-server/` and return its declared status in the same change.

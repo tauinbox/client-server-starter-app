@@ -5,8 +5,9 @@
  *
  * The check reads each inline code span outside a code block (`fenceStates`
  * of `check-doc-preservation.mjs`) of the docs of `docsOfTree`. A span is a
- * path when it has an inner `/`, no white space, no glob character (`*`, `{`)
- * and no `...` or `://`, and does not start with `/`, `./` or `../`. The span
+ * path when it has an inner `/`, no white space and no `...` or `://`, and
+ * does not start with `/`, `./` or `../`. For a glob or a `<placeholder>`,
+ * the path is the folder before the first pattern character. The span
  * passes when it is a tracked file or folder. It fails when one or more
  * tracked files or folders end in `/<span>`; the error lists them. Only
  * tracked paths count, so an untracked file on disk changes no verdict. A
@@ -34,13 +35,23 @@ export const ALLOWED = [];
 
 const CODE_SPAN = /(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)/g;
 
-/** The path that `span` names, or null when the span is not a path. */
+const PATTERN = /[*{}<>]/;
+
+/**
+ * The path that `span` names, or null when the span is not a path. For a
+ * pattern (a glob or a `<placeholder>`) it is the folder before the first
+ * pattern character, even of one segment: `routes/*.json` names a folder.
+ */
 export function pathOf(span) {
   const text = span.trim();
 
-  if (/\s|[*{}]|\.\.\.|:\/\//.test(text)) return null;
+  if (/\s|\.\.\.|:\/\//.test(text)) return null;
 
   if (/^(?:\/|\.\.?\/)/.test(text)) return null;
+
+  const at = text.search(PATTERN);
+
+  if (at !== -1) return text.slice(0, text.lastIndexOf('/', at)) || null;
 
   const path = text.endsWith('/') ? text.slice(0, -1) : text;
 
@@ -172,7 +183,23 @@ function selfTest() {
       0
     ],
     ['a path that no file ends in passes', doc('`users/x.ts`'), [], 0],
-    ['a glob passes', doc('`modules/*/users.service.ts`'), [], 0],
+    ['a glob in a short folder fails', doc('`modules/*/x.ts`'), [], 1],
+    [
+      'a glob in a short folder of one segment fails',
+      doc('`scripts/*.mjs`'),
+      [],
+      1
+    ],
+    ['a placeholder in a short folder fails', doc('`users/<name>.ts`'), [], 1],
+    ['a glob in a root folder passes', doc('`server/src/**/*.ts`'), [], 0],
+    ['a glob with no folder passes', doc('`**/*.spec.ts`'), [], 0],
+    [
+      'a placeholder as the first segment passes',
+      doc('`<module>/x.ts`'),
+      [],
+      0
+    ],
+    ['a generic type passes', doc('`Promise<User>`'), [], 0],
     ['an ellipsis passes', doc('`server/.../main.ts`'), [], 0],
     ['a URL passes', doc('`https://x.org/src/main.ts`'), [], 0],
     ['a route passes', doc('`/src/main.ts`'), [], 0],

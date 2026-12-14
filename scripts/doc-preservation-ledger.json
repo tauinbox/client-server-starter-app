@@ -1408,5 +1408,40 @@
     "sentence": "- **Transloco.** Use the scope `*transloco=\"let t; scope: 'billing'\"` and the files   `features/billing/i18n/{en,ru}.json`.",
     "kept": "- **Transloco.** Use the scope `*transloco=\"let t; scope: 'billing'\"` and the files   `client/src/app/features/billing/i18n/{en,ru}.json`.",
     "file": "docs/design/billing-design.md"
+  },
+  {
+    "sentence": "`shared/src/utils/route-contracts.ts` is the one loader of `routes/*.json` (`loadRouteContracts`, `loadRouteContractFiles`), and every consumer below uses it.",
+    "kept": "`shared/src/utils/route-contracts.ts` is the one loader of `contracts/routes/*.json` (`loadRouteContracts`, `loadRouteContractFiles`), and every consumer below uses it.",
+    "file": "contracts/README.md"
+  },
+  {
+    "sentence": "The loader globs `routes/*.json` and flattens every `routes` array, so there is no list of modules to maintain.",
+    "kept": "The loader globs `contracts/routes/*.json` and flattens every `routes` array, so there is no list of modules to maintain.",
+    "file": "contracts/README.md"
+  },
+  {
+    "sentence": "**Adding a feature = drop a new `routes/<feature>.json`.**",
+    "kept": "**Adding a feature = drop a new `contracts/routes/<feature>.json`.**",
+    "file": "contracts/README.md"
+  },
+  {
+    "sentence": "`scenarios/<feature>.json` holds request scenarios for the routes of `routes/<feature>.json`.",
+    "kept": "`contracts/scenarios/<feature>.json` holds request scenarios for the routes of `contracts/routes/<feature>.json`.",
+    "file": "contracts/README.md"
+  },
+  {
+    "sentence": "- `route` is one entry of `routes/<feature>.json`.",
+    "kept": "- `route` is one entry of `contracts/routes/<feature>.json`.",
+    "file": "contracts/README.md"
+  },
+  {
+    "sentence": "When adding or removing a server endpoint, update the matching `routes/<feature>.json` with `expectedStatus: 401` for an authenticated endpoint (`npm run check:routes` checks it).",
+    "kept": "When adding or removing a server endpoint, update the matching `contracts/routes/<feature>.json` with `expectedStatus: 401` for an authenticated endpoint (`npm run check:routes` checks it).",
+    "file": "contracts/README.md"
+  },
+  {
+    "sentence": "The controllers of a module are in `<module>/controllers/`.",
+    "kept": "The controllers of a module are in `server/src/modules/<module>/controllers/`.",
+    "file": "server/README.md"
   }
 ]
