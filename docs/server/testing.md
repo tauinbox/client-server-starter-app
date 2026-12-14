@@ -15,11 +15,11 @@
   outside Nest (`run-*.ts`, `seed-admin.ts`). Runtime code uses the logger.
 
   The reusable fakes for a context, a configuration and an Express object are in
-  `src/common/testing/`. A test that needs a real `ConfigService` builds it with
+  `server/src/common/testing/`. A test that needs a real `ConfigService` builds it with
   `isolatedConfig(values)` from the same folder: the plain constructor falls back to `process.env`
   for a key that the test did not give, so the result changes with the shell or the CI job env.
   ESLint refuses `new ConfigService(` in `*.spec.ts` and `test/`. The billing service specs share their repository and provider stubs
-  through `src/modules/billing/testing/`. The production build excludes each `testing/` directory.
+  through `server/src/modules/billing/testing/`. The production build excludes each `testing/` directory.
 
 ```bash
 npm test                   # Run all
@@ -30,7 +30,7 @@ npm test -- --testPathPatterns=auth   # Run specific tests
 
 ## E2E Tests (Jest)
 
-The configuration is separate, in `test/jest-e2e.json`.
+The configuration is separate, in `server/test/jest-e2e.json`.
 
 ```bash
 npm run test:e2e
@@ -52,7 +52,7 @@ or unmigrated is reported one time, by name, and not one time for each suite.
 `RenewalService.runDueRenewals` charges every due self-managed subscription in the table, thus a
 scan in one suite charged a row that another suite had seeded. Each suite that writes a
 self-managed (`lifecycleOwner: 'self'`) subscription or runs the scan calls `holdBillingDbLock()`
-from `test/billing-db-lock.ts` in its `beforeAll`, with `BILLING_DB_LOCK_TIMEOUT_MS` as the hook
+from `server/test/billing-db-lock.ts` in its `beforeAll`, with `BILLING_DB_LOCK_TIMEOUT_MS` as the hook
 timeout, and releases it in `afterAll`. The lock is a Postgres advisory lock on an administrator
 connection of its own, thus those suites run one at a time and each other suite stays parallel. A
 new suite of that kind must take the lock too.
@@ -60,21 +60,21 @@ new suite of that kind must take the lock too.
 **Suites on a container that every work tree shares.** `region-topology.e2e-spec.ts` (the settings
 primary on port 5433) and `redis-full.e2e-spec.ts` (the full Redis on port 6380) each hold a lock
 in the database `postgres` for their whole run (`holdSharedContainerLock` of
-`test/shared-container-lock.ts`), so the same suite started in a second work tree waits. Every
-session advisory lock of the e2e suites goes through `holdAdvisoryLock` of `test/advisory-lock.ts`,
+`server/test/shared-container-lock.ts`), so the same suite started in a second work tree waits. Every
+session advisory lock of the e2e suites goes through `holdAdvisoryLock` of `server/test/advisory-lock.ts`,
 which keeps the connection out of the pool: the pool closes an idle connection, and its lock, after
 10 s. A new lock takes a new key in `ADVISORY_LOCK_KEYS`.
 
 **Mail settings.** The run resolves `SMTP_HOST`, `SMTP_PORT` and `MAILPIT_URL` in the same way.
-`test/email-delivery.e2e-spec.ts` and `test/region-topology.e2e-spec.ts` run only when `SMTP_HOST` has
-a value. The two suites share one Mailpit (`test/mailpit.ts`): each one selects its mail by an address
+`server/test/email-delivery.e2e-spec.ts` and `server/test/region-topology.e2e-spec.ts` run only when `SMTP_HOST` has
+a value. The two suites share one Mailpit (`server/test/mailpit.ts`): each one selects its mail by an address
 of its own, and deletes no message.
 
 To exercise the delivery path locally, point that variable at a local Mailpit instance, that is
 `SMTP_HOST=localhost` and `SMTP_PORT=1025`, in `.env`. To skip these tests, leave the variable empty.
 
 **Rate-limit counters.** A suite that logs in more than a few times pins the throttler to an
-in-memory store for each application (`test/private-throttler.ts`).
+in-memory store for each application (`server/test/private-throttler.ts`).
 
 Without Redis, which is how the main CI e2e run works, each application already gets its own store. A local run with
 Redis shares one store across each worker. The `/auth/login` limit of 3 calls each minute for each IP

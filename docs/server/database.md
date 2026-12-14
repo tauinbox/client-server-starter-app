@@ -5,7 +5,7 @@ TypeORM migrations manage the core tables.
 Each timestamp column that a keyset `sortBy` value can name is a `timestamptz(3)` column. The cursor
 encodes the sort value with millisecond precision. Thus a column with more precision names a point
 before the row that gave it, and pages then drop or repeat rows silently.
-`test/instants-timestamptz.e2e-spec.ts` enforces this rule.
+`server/test/instants-timestamptz.e2e-spec.ts` enforces this rule.
 
 | Table | Description |
 |-------|-------------|
@@ -28,7 +28,7 @@ The money and quantity columns that can overflow are `bigint` columns. They are
 `billing_credit_balances.balance_units`, `billing_credit_ledger.delta` and
 `billing_usage_records.quantity`.
 
-`moneyColumnTransformer` (`common/utils/money-column.transformer.ts`) decodes such a column into a
+`moneyColumnTransformer` (`server/src/common/utils/money-column.transformer.ts`) decodes such a column into a
 `Money` BigInt value object. `@MoneyToNumber()` serializes it to a `number` on the wire. A pure
 counter stays an `integer` column.
 
@@ -55,7 +55,7 @@ a currency with zero decimals and a currency with three decimals correctly.
 Each migration command and each seed command operates on the compiled JS in `dist/`. Always run
 `npm run build` first.
 
-Each seeder in `src/seeders/` is idempotent. The seeders cover RBAC, the feature flags, and the
+Each seeder in `server/src/seeders/` is idempotent. The seeders cover RBAC, the feature flags, and the
 billing plans and products. Each one finds a row by its natural key, that is `name` or `key`, and
 inserts only what is missing. Thus `npm run seed:run` is safe against a database that already has the
 data.

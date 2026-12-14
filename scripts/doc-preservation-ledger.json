@@ -653,5 +653,795 @@
     "sentence": "`webServer.timeout` is 180 s for the `E2E_DEV_SERVER=1` mode: a first `ng serve` with an empty `.angular/cache` can take much more than the Playwright default of 60 s on a slow or loaded machine.",
     "kept": "A first `ng serve` with an empty `client/.angular/cache` can take more than the Playwright default of 60 s on a slow or loaded machine.",
     "file": "docs/client/testing.md"
+  },
+  {
+    "sentence": "The server turns the two rules off for `src/migrations/`, which Prettier also skips.",
+    "kept": "The server turns the two rules off for `server/src/migrations/`, which Prettier also skips.",
+    "file": "CONTRIBUTING.md"
+  },
+  {
+    "sentence": "Client SCSS (recess property order, no `px` unit outside a breakpoint, no `!important`, no `--mat-dialog-*` token outside `_dialogs.scss`, no colour literal outside `src/styles/theme/`, no literal duration in `transition` or `animation`, no literal border radius, font weight or app z-index).",
+    "kept": "Client SCSS (recess property order, no `px` unit outside a breakpoint, no `!important`, no `--mat-dialog-*` token outside `_dialogs.scss`, no colour literal outside `client/src/styles/theme/`, no literal duration in `transition` or `animation`, no literal border radius, font weight or app z-index).",
+    "file": "CONTRIBUTING.md"
+  },
+  {
+    "sentence": "`npm run check:styles` adds the checks of the global styles: no unused or unprefixed global class, no relative `@use` of `src/styles`, no `min-width`/`max-width` query, no literal text size, no `@use` whose namespace is never read",
+    "kept": "`npm run check:styles` adds the checks of the global styles: no unused or unprefixed global class, no relative `@use` of `client/src/styles`, no `min-width`/`max-width` query, no literal text size, no `@use` whose namespace is never read",
+    "file": "CONTRIBUTING.md"
+  },
+  {
+    "sentence": "**A file inside `shared/src/` is exempt and must keep its deep paths.** A path through the barrels    closes a cycle: `types/index.ts` re-exports `feature-flag.types`, which imports    `../constants/feature-flag.constants`.",
+    "kept": "**A file inside `shared/src/` is exempt and must keep its deep paths.** A path through the barrels    closes a cycle: `shared/src/types/index.ts` re-exports `feature-flag.types`, which imports    `../constants/feature-flag.constants`.",
+    "file": "CONTRIBUTING.md"
+  },
+  {
+    "sentence": "At the same time, `constants/index.ts` re-exports    `billing-flags.constants`, which imports `../types/billing.types`.",
+    "kept": "At the same time, `shared/src/constants/index.ts` re-exports    `billing-flags.constants`, which imports `../types/billing.types`.",
+    "file": "CONTRIBUTING.md"
+  },
+  {
+    "sentence": "The parity specs in `src/__tests__/` assert that its answers agree with the server",
+    "kept": "The parity specs in `mock-server/src/__tests__/` assert that its answers agree with the server",
+    "file": "CONTRIBUTING.md"
+  },
+  {
+    "sentence": "In `client/`, `scripts/version.mjs` makes the version string at build time, at start time and at test time.",
+    "kept": "In `client/`, `client/scripts/version.mjs` makes the version string at build time, at start time and at test time.",
+    "file": "CONTRIBUTING.md"
+  },
+  {
+    "sentence": "`mockId()` (`utils/mock-id.ts`) makes the id from a readable slug, because the server guards each id path parameter with `ParseUUIDPipe`.",
+    "kept": "`mockId()` (`mock-server/src/utils/mock-id.ts`) makes the id from a readable slug, because the server guards each id path parameter with `ParseUUIDPipe`.",
+    "file": "README.md"
+  },
+  {
+    "sentence": "The app has three top-level parts in `src/app/`.",
+    "kept": "The app has three top-level parts in `client/src/app/`.",
+    "file": "client/README.md"
+  },
+  {
+    "sentence": "`{ region, publicRegions }`: `DATA_REGION` of this pool and the public regions of the settings registry (`core/region-registry/`, `RegionConfigController`)",
+    "kept": "`{ region, publicRegions }`: `DATA_REGION` of this pool and the public regions of the settings registry (`server/src/modules/core/region-registry/`, `RegionConfigController`)",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "The provider halves throw `AccountRefusedException` (`auth/exceptions/account-refused.exception.ts`), which carries the account id and the reason.",
+    "kept": "The provider halves throw `AccountRefusedException` (`server/src/modules/auth/exceptions/account-refused.exception.ts`), which carries the account id and the reason.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "`OAuthAuthenticationExceptionFilter` logs it and writes its audit row through `OAuthFailureAudit` (`auth/utils/oauth-failure-audit.ts`), the class that the callback handler also uses.",
+    "kept": "`OAuthAuthenticationExceptionFilter` logs it and writes its audit row through `OAuthFailureAudit` (`server/src/modules/auth/utils/oauth-failure-audit.ts`), the class that the callback handler also uses.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "`claimedFlow` (`auth/utils/auth-cookies.ts`) selects the flow from the intents that this request claimed, and the guard redirect, the error key and the audit row all follow it.",
+    "kept": "`claimedFlow` (`server/src/modules/auth/utils/auth-cookies.ts`) selects the flow from the intents that this request claimed, and the guard redirect, the error key and the audit row all follow it.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "The guard sets `fault` of `OAuthAuthenticationFailedException` from `providerFault` (`auth/utils/oauth-provider-fault.ts`).",
+    "kept": "The guard sets `fault` of `OAuthAuthenticationFailedException` from `providerFault` (`server/src/modules/auth/utils/oauth-provider-fault.ts`).",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "Every server cookie shares the path `/`, and outside `local` it carries the `__Host-` prefix (`common/utils/host-cookie.ts`), so a sibling host of the same registrable domain cannot plant one.",
+    "kept": "Every server cookie shares the path `/`, and outside `local` it carries the `__Host-` prefix (`server/src/common/utils/host-cookie.ts`), so a sibling host of the same registrable domain cannot plant one.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "The locks: `lockUserWithRoles` (`users/utils/lock-user.ts`; the user row, then its roles by a second query) for `UsersService.update`, `remove`, `restore` and `MfaService.resetByAdmin` (which takes the check of the caller as its `check` option); `RoleService.lockRole` for every change of a role, of its grants and of its holders; `ResourceService.lockResource` for the edit and the restore; `FeatureFlagService.delete` locks the flag.",
+    "kept": "The locks: `lockUserWithRoles` (`server/src/modules/users/utils/lock-user.ts`; the user row, then its roles by a second query) for `UsersService.update`, `remove`, `restore` and `MfaService.resetByAdmin` (which takes the check of the caller as its `check` option); `RoleService.lockRole` for every change of a role, of its grants and of its holders; `ResourceService.lockResource` for the edit and the restore; `FeatureFlagService.delete` locks the flag.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "The analysis is in `modules/auth/utils/grant-scope-report.ts`, and it has unit tests.",
+    "kept": "The analysis is in `server/src/modules/auth/utils/grant-scope-report.ts`, and it has unit tests.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "The report builds the ability of each author with `buildAbility` (`modules/auth/casl/build-ability.ts`), the same function that `CaslAbilityFactory` calls.",
+    "kept": "The report builds the ability of each author with `buildAbility` (`server/src/modules/auth/casl/build-ability.ts`), the same function that `CaslAbilityFactory` calls.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "A card that holds the FAB gets `padding-bottom: rem(80)` from `.mat-mdc-card:has(.create-fab)` in `styles/material/_cards.scss`, so the last row scrolls clear of it.",
+    "kept": "A card that holds the FAB gets `padding-bottom: rem(80)` from `.mat-mdc-card:has(.create-fab)` in `client/src/styles/material/_cards.scss`, so the last row scrolls clear of it.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "`reloadOnStaleChunk` (`core/navigation/stale-chunk-reload.ts`, registered with `withNavigationErrorHandler` in `app.config.ts`) catches the failed `import()` (the Chromium, Firefox and Safari messages) and loads the target URL in full, but only an app path (it starts with `/` and not with `//`); the refresh cookie restores the session.",
+    "kept": "`reloadOnStaleChunk` (`client/src/app/core/navigation/stale-chunk-reload.ts`, registered with `withNavigationErrorHandler` in `app.config.ts`) catches the failed `import()` (the Chromium, Firefox and Safari messages) and loads the target URL in full, but only an app path (it starts with `/` and not with `//`); the refresh cookie restores the session.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "It passes a narrow predicate from `features/auth/store/storage-guards.ts` to `getItem`, so a stale entry written by an earlier deploy - or any other malformed payload - is discarded rather than cast.",
+    "kept": "It passes a narrow predicate from `client/src/app/features/auth/store/storage-guards.ts` to `getItem`, so a stale entry written by an earlier deploy - or any other malformed payload - is discarded rather than cast.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "This is a *feature-level* dependency in both directions (`features/billing` imports `authGuard` and `AuthStore`), which neither `import-x/no-cycle` nor `npm run check:imports` reports, because no file-level cycle exists.",
+    "kept": "This is a *feature-level* dependency in both directions (`client/src/app/features/billing` imports `authGuard` and `AuthStore`), which neither `import-x/no-cycle` nor `npm run check:imports` reports, because no file-level cycle exists.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "The inverse design puts a session-lifecycle signal in `core/`, and each feature store subscribes to, the shape used when the role catalog moved to `core/services/role-catalog.service.ts`.",
+    "kept": "The inverse design puts a session-lifecycle signal in `core/`, and each feature store subscribes to, the shape used when the role catalog moved to `client/src/app/core/services/role-catalog.service.ts`.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "- Setup file: `src/test-setup.ts` (matchMedia polyfill)",
+    "kept": "- Setup file: `client/src/test-setup.ts` (matchMedia polyfill)",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "- Modular fixture architecture in `e2e/fixtures/`:",
+    "kept": "- Modular fixture architecture in `client/e2e/fixtures/`:",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "- Tests organized by module: `e2e/auth/` and `e2e/users/`",
+    "kept": "- Tests organized by module: `client/e2e/auth/` and `client/e2e/users/`",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "`/api/__mock-billing` (`mock-server/src/routes/mock-billing-lab.ts`) puts a user in a billing state (`helpers/billing-presets.helpers.ts`), records usage, adds credits, runs the renewal clock, sets the trial days of a paid plan, turns a provider on or off and resets the state, for the manual check of every billing mode on `ng serve`.",
+    "kept": "`/api/__mock-billing` (`mock-server/src/routes/mock-billing-lab.ts`) puts a user in a billing state (`mock-server/src/helpers/billing-presets.helpers.ts`), records usage, adds credits, runs the renewal clock, sets the trial days of a paid plan, turns a provider on or off and resets the state, for the manual check of every billing mode on `ng serve`.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "The renewal clock and the provider switch live in `helpers/billing-clock.helpers.ts`, which `/__control/billing/advance-renewal` and `/provider-enabled` call too.",
+    "kept": "The renewal clock and the provider switch live in `mock-server/src/helpers/billing-clock.helpers.ts`, which `/__control/billing/advance-renewal` and `/provider-enabled` call too.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "The specs read an error answer through `readErrorBody` (`src/utils/error-body.ts`), which checks the three envelope fields and returns the rest for an exact comparison.",
+    "kept": "The specs read an error answer through `readErrorBody` (`mock-server/src/utils/error-body.ts`), which checks the three envelope fields and returns the rest for an exact comparison.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "That flattening is in `nestedErrors` (`src/utils/validation.ts`), which the role permission routes use too; below the top level the pipe keeps the messages of a nested property after those of its entries (`items.0.conditions must be an object`).",
+    "kept": "That flattening is in `nestedErrors` (`mock-server/src/utils/validation.ts`), which the role permission routes use too; below the top level the pipe keeps the messages of a nested property after those of its entries (`items.0.conditions must be an object`).",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "`src/__tests__/feature-flag-validation-parity.spec.ts` asserts the DTO lists with the server output, and `src/__tests__/validation-error-envelope-parity.spec.ts` asserts the envelope",
+    "kept": "`mock-server/src/__tests__/feature-flag-validation-parity.spec.ts` asserts the DTO lists with the server output, and `mock-server/src/__tests__/validation-error-envelope-parity.spec.ts` asserts the envelope",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "`mockId()` (`src/utils/mock-id.ts`) makes it from a readable slug.",
+    "kept": "`mockId()` (`mock-server/src/utils/mock-id.ts`) makes it from a readable slug.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "`requireUuid(...names)` (`src/helpers/validation-error.helpers.ts`) mirrors `ParseUUIDPipe`.",
+    "kept": "`requireUuid(...names)` (`mock-server/src/helpers/validation-error.helpers.ts`) mirrors `ParseUUIDPipe`.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "The client re-exports the function from `e2e/fixtures/ids.ts`.",
+    "kept": "The client re-exports the function from `client/e2e/fixtures/ids.ts`.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "`isValidEmail` (`src/utils/validation.ts`) calls `validator.isEmail` with the default options, which is what `@IsEmail()` calls on the server.",
+    "kept": "`isValidEmail` (`mock-server/src/utils/validation.ts`) calls `validator.isEmail` with the default options, which is what `@IsEmail()` calls on the server.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "The mock functions `validateMaxLength`, `validateMinLength` and `isValidEmail` (`src/utils/validation.ts`) take an `unknown` value.",
+    "kept": "The mock functions `validateMaxLength`, `validateMinLength` and `isValidEmail` (`mock-server/src/utils/validation.ts`) take an `unknown` value.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "`src/__tests__/billing-pagination-parity.spec.ts` and `src/__tests__/users-pagination-parity.spec.ts` assert this.",
+    "kept": "`mock-server/src/__tests__/billing-pagination-parity.spec.ts` and `mock-server/src/__tests__/users-pagination-parity.spec.ts` assert this.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "`rejectInvalidCursor(res, query)` mirrors `decodeCursor`: each list route calls it after the validation check, and a cursor that does not decode is a 400 with `errorKey: errors.general.invalidCursor` (`src/__tests__/invalid-cursor-parity.spec.ts`).",
+    "kept": "`rejectInvalidCursor(res, query)` mirrors `decodeCursor`: each list route calls it after the validation check, and a cursor that does not decode is a 400 with `errorKey: errors.general.invalidCursor` (`mock-server/src/__tests__/invalid-cursor-parity.spec.ts`).",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "`src/__tests__/list-filters-parity.spec.ts` and `src/__tests__/users-search-parity.spec.ts` assert the parity; `server/test/list-query.e2e-spec.ts` runs every list on real Postgres with `limit=1` paging.",
+    "kept": "`mock-server/src/__tests__/list-filters-parity.spec.ts` and `mock-server/src/__tests__/users-search-parity.spec.ts` assert the parity; `server/test/list-query.e2e-spec.ts` runs every list on real Postgres with `limit=1` paging.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "The `common/utils/cursor.util.ts` wrapper on the server throws `ApiError(INVALID_CURSOR)`, a 400.",
+    "kept": "The `server/src/common/utils/cursor.util.ts` wrapper on the server throws `ApiError(INVALID_CURSOR)`, a 400.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "The conflict check reads `findUserByEmail(email) || findUserByPendingEmail(email)` from `src/state.ts`, matching the server's `[{ email }, { pendingEmail: email }]` in `AuthService.register` and `UsersService.create`: an address parked by an unconfirmed email change is taken on both paths.",
+    "kept": "The conflict check reads `findUserByEmail(email) || findUserByPendingEmail(email)` from `mock-server/src/state.ts`, matching the server's `[{ email }, { pendingEmail: email }]` in `AuthService.register` and `UsersService.create`: an address parked by an unconfirmed email change is taken on both paths.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "Asserted by `src/__tests__/create-user-pending-email-parity.spec.ts`",
+    "kept": "Asserted by `mock-server/src/__tests__/create-user-pending-email-parity.spec.ts`",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "Asserted by `src/__tests__/validation-error-list-parity.spec.ts` (the update, token, step-up and MFA routes) and `src/__tests__/create-user-validation-parity.spec.ts`",
+    "kept": "Asserted by `mock-server/src/__tests__/validation-error-list-parity.spec.ts` (the update, token, step-up and MFA routes) and `mock-server/src/__tests__/create-user-validation-parity.spec.ts`",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "Asserted by `src/__tests__/billing-renewal-control.spec.ts` and `src/__tests__/billing-usage-summary.spec.ts`",
+    "kept": "Asserted by `mock-server/src/__tests__/billing-renewal-control.spec.ts` and `mock-server/src/__tests__/billing-usage-summary.spec.ts`",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "Asserted by `src/__tests__/billing-usage.spec.ts` and the shared scenario files.",
+    "kept": "Asserted by `mock-server/src/__tests__/billing-usage.spec.ts` and the shared scenario files.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "When a Redis URL is configured, from the environment or from `.env`, `test/global-setup.ts` pins the run to a dedicated logical database.",
+    "kept": "When a Redis URL is configured, from the environment or from `.env`, `server/test/global-setup.ts` pins the run to a dedicated logical database.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "Fails when a committed file (`dependency-graph.md`, `docker-graph.md`, `system-model.json`, `README.md` or `likec4/system.c4`) differs from what the tree gives, when the system model finds a fact with no class, or when a view of the overview is over its readability budget.",
+    "kept": "Fails when a committed file (`dependency-graph.md`, `docker-graph.md`, `system-model.json`, `README.md` or `architecture/likec4/system.c4`) differs from what the tree gives, when the system model finds a fact with no class, or when a view of the overview is over its readability budget.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "The `ng build` command of the client covers the `app` project only, that is `src/main.ts` and its import graph.",
+    "kept": "The `ng build` command of the client covers the `app` project only, that is `client/src/main.ts` and its import graph.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "A browser response body is read with `recordApiCalls` (`e2e/fixtures/helpers.ts`) in a route, never with `(await page.waitForResponse(...)).json()`: Chromium can drop the body of a routed response first.",
+    "kept": "A browser response body is read with `recordApiCalls` (`client/e2e/fixtures/helpers.ts`) in a route, never with `(await page.waitForResponse(...)).json()`: Chromium can drop the body of a routed response first.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "**Per-file test timeout for the axe suite:** `e2e/a11y.spec.ts` raises its own test timeout to 60 s through `test.describe.configure`.",
+    "kept": "**Per-file test timeout for the axe suite:** `client/e2e/a11y.spec.ts` raises its own test timeout to 60 s through `test.describe.configure`.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "`DATA_REGIONS` in `shared/src/constants/data-region.constants.ts`; `DATA_REGION` (required) and `PEER_REGIONS` (JSON, default `{}`) validated in `config-validation.schema.ts`; the issuer `nexus-api@<region>` in `jwt-module-options.factory.ts`; `GET /api/v1/config/region` in `core/region-registry/` (`RegionConfigController`, with `RegionService` of `core/region/`); the mock is an `intl` cell with no peers until a test sets them through `POST /__control/region-peers`.",
+    "kept": "`DATA_REGIONS` in `shared/src/constants/data-region.constants.ts`; `DATA_REGION` (required) and `PEER_REGIONS` (JSON, default `{}`) validated in `config-validation.schema.ts`; the issuer `nexus-api@<region>` in `jwt-module-options.factory.ts`; `GET /api/v1/config/region` in `server/src/modules/core/region-registry/` (`RegionConfigController`, with `RegionService` of `server/src/modules/core/region/`); the mock is an `intl` cell with no peers until a test sets them through `POST /__control/region-peers`.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "Staff is not sent there: `AuthStore.mustDeclareResidence` is false for an account whose ability grants one of `ADMIN_PANEL_CHECKS` (`features/auth/casl/admin-panel-checks.ts`, the same list that `canAccessAdminPanel` reads), because an administrator works in every region whatever the country of the administrator (decision of 2026-11-18, [section 12.6](#section-12-6)).",
+    "kept": "Staff is not sent there: `AuthStore.mustDeclareResidence` is false for an account whose ability grants one of `ADMIN_PANEL_CHECKS` (`client/src/app/features/auth/casl/admin-panel-checks.ts`, the same list that `canAccessAdminPanel` reads), because an administrator works in every region whatever the country of the administrator (decision of 2026-11-18, [section 12.6](#section-12-6)).",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "Two migration sets from 2026-11-25: `migrations/settings/` (the settings tables; table `settings_migrations`; the home pool only) and `migrations/regional/` (every other table; table `migrations`; every pool); `server/src/migrations/` holds no file.",
+    "kept": "Two migration sets from 2026-11-25: `server/src/migrations/settings/` (the settings tables; table `settings_migrations`; the home pool only) and `server/src/migrations/regional/` (every other table; table `migrations`; every pool); `server/src/migrations/` holds no file.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "Postgres: `DB_HOST` and `SETTINGS_DB_HOST` take a list `host[:port],...`; `src/postgres-hosts.ts` gives TypeORM a `pg` module whose pool connects to the first host that accepts writes, as libpq does with `target_session_attrs=read-write` (pg has no host list), resolves each host name with one lookup at a time, and the connection budget counts each host.",
+    "kept": "Postgres: `DB_HOST` and `SETTINGS_DB_HOST` take a list `host[:port],...`; `server/src/postgres-hosts.ts` gives TypeORM a `pg` module whose pool connects to the first host that accepts writes, as libpq does with `target_session_attrs=read-write` (pg has no host list), resolves each host name with one lookup at a time, and the connection budget counts each host.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "Redis: `REDIS_URL` takes the form `redis-sentinel://[[user]:password@]host[:port],...[/db]?name=<master>` (`parseRedisSentinelUrl` of `common/utils/parse-redis-connection.ts`); each ioredis client (throttler storage, health check, notifications bus, BullMQ) and the cache client of `@keyv/redis` ask the sentinels for the master.",
+    "kept": "Redis: `REDIS_URL` takes the form `redis-sentinel://[[user]:password@]host[:port],...[/db]?name=<master>` (`parseRedisSentinelUrl` of `server/src/common/utils/parse-redis-connection.ts`); each ioredis client (throttler storage, health check, notifications bus, BullMQ) and the cache client of `@keyv/redis` ask the sentinels for the master.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "Instance checks `users.service.ts` (`assertCanWrite(ability: AppAbility`), `AccessRefusalService.assertNotSuperTarget` (`audit/access-refusal.service.ts`); sessions scoped by user `refresh-token.service.ts` (`async deleteUserSession(`); stored notices scoped by owner: `GET /notifications`, `GET /notifications/unread-count` and `POST /notifications/:id/read` take the user from the token only, every query of `UserNotificationsService` filters on `userId`, and a read of a notice of another user answers `errors.notifications.notFound`, as a missing id does, and changes nothing (mock `middleware/notifications.middleware.ts` the same); `POST` and `PATCH /auth/profile/residence` write only the row of the user of the access token (`UsersService.declareResidence`, keyed on that id and on the country its caller read; a server-held key, so the method takes no ability and the server ESLint refuses a controller call of it); a condition is accepted only on an action in `conditionalActions` (every route of it checks the record): a condition names only the fields in `CONDITION_FIELDS` (`shared/src/constants/permission.constants.ts`), so no condition reads an `@Exclude()` column and a misspelt deny cannot deny nothing: write refusal `role.service.ts` (`private async assertGrantsApplicable(`) (it also refuses an allow of the universal `user` role outside `USER_ROLE_PERMISSION_CEILING`, `permission.constants.ts`, with `errors.roles.grantOutsideUserRole`; `PermissionService.getPermissionsForUser` and the mock `getResolvedPermissionsForUser` drop such a row when they flatten the roles, so a row written in SQL opens nothing to every account), runtime fail-closed `shared/src/utils/ability-rules.ts` (`export function compileAbilityRules<`) (which the server and the mock both call; an allow outside the offered actions, with an unread condition or with an unknown field registers nothing; such a deny denies everything); a condition must be an object (`@IsObject()` in `assign-permissions.dto.ts`), and a row stored as an array before that check is vetoed by `resolveConditions` and is a deny when any entry is one (`isDenyCondition`, `shared/src/utils/grant-scope.ts`); each service that reads or writes one record of a conditional subject takes a required `AbilityOrSystem` and runs `AccessRefusalService.assertCan` itself, and no controller calls it (rule in `architecture.md` [§2.5](./architecture.md#section-2-5)); feature flags: `FeatureFlagService` checks every read and write of one flag, before and after the write for update (`feature-flag.service.ts` (`async update(`)); user, role and resource updates check `update` on the record before and after the write too (`users.service.ts` (`private assertCanUpdate(`), `role.service.ts` (`private assertCanEditRole(`), `resource.service.ts` (`private assertCanEdit(`); the record after the write comes from `withChanges`, `shared/src/utils/changed-fields.ts`); each write of one user, role or resource, of the grants or holders of a role, an administrator MFA reset and a flag delete runs its instance checks again on the row read `FOR UPDATE` in the transaction of the write (`lockUserWithRoles`, `users/utils/lock-user.ts`; `RoleService.lockRole`; `ResourceService.lockResource`; `FeatureFlagService.delete`), so a concurrent change cannot move the record out of the rights of the caller between the check and the write; a flag update is keyed on the version that its checks read; `npm run check:race` refuses an instance check that runs before the transaction of a write and not inside it; a narrowed or orphaned action keeps its role rows, so only a super caller may offer it again or restore its resource (`resource.service.ts` (`private assertCanWiden(`), mock `helpers/grant-scope.helpers.ts` `assertCanWiden`), lists filtered in SQL (`common/utils/apply-ability.util.ts` (`export function applyAbilityToQuery<`)); role assignment checks `assign` on the role (`role.service.ts` (`private assertCanChangeHolder(`)), and an assignment checks again that the caller holds every grant of the role on the locked role (`assertCanAssignRole`); `user_crud_events` check `search` on the record of the user, read with soft-deleted rows (`notifications.listener.ts` (`async #pushUserCrudEvent(`), mock `helpers/user-list-events.helpers.ts` `pushUserCrudEvent`); `user_list_stale` names no user and checks `search` on the `User` type (`notifications.listener.ts` (`#pushUserListStale(`))",
+    "kept": "Instance checks `users.service.ts` (`assertCanWrite(ability: AppAbility`), `AccessRefusalService.assertNotSuperTarget` (`server/src/modules/audit/access-refusal.service.ts`); sessions scoped by user `refresh-token.service.ts` (`async deleteUserSession(`); stored notices scoped by owner: `GET /notifications`, `GET /notifications/unread-count` and `POST /notifications/:id/read` take the user from the token only, every query of `UserNotificationsService` filters on `userId`, and a read of a notice of another user answers `errors.notifications.notFound`, as a missing id does, and changes nothing (mock `mock-server/src/middleware/notifications.middleware.ts` the same); `POST` and `PATCH /auth/profile/residence` write only the row of the user of the access token (`UsersService.declareResidence`, keyed on that id and on the country its caller read; a server-held key, so the method takes no ability and the server ESLint refuses a controller call of it); a condition is accepted only on an action in `conditionalActions` (every route of it checks the record): a condition names only the fields in `CONDITION_FIELDS` (`shared/src/constants/permission.constants.ts`), so no condition reads an `@Exclude()` column and a misspelt deny cannot deny nothing: write refusal `role.service.ts` (`private async assertGrantsApplicable(`) (it also refuses an allow of the universal `user` role outside `USER_ROLE_PERMISSION_CEILING`, `permission.constants.ts`, with `errors.roles.grantOutsideUserRole`; `PermissionService.getPermissionsForUser` and the mock `getResolvedPermissionsForUser` drop such a row when they flatten the roles, so a row written in SQL opens nothing to every account), runtime fail-closed `shared/src/utils/ability-rules.ts` (`export function compileAbilityRules<`) (which the server and the mock both call; an allow outside the offered actions, with an unread condition or with an unknown field registers nothing; such a deny denies everything); a condition must be an object (`@IsObject()` in `assign-permissions.dto.ts`), and a row stored as an array before that check is vetoed by `resolveConditions` and is a deny when any entry is one (`isDenyCondition`, `shared/src/utils/grant-scope.ts`); each service that reads or writes one record of a conditional subject takes a required `AbilityOrSystem` and runs `AccessRefusalService.assertCan` itself, and no controller calls it (rule in `architecture.md` [§2.5](./architecture.md#section-2-5)); feature flags: `FeatureFlagService` checks every read and write of one flag, before and after the write for update (`feature-flag.service.ts` (`async update(`)); user, role and resource updates check `update` on the record before and after the write too (`users.service.ts` (`private assertCanUpdate(`), `role.service.ts` (`private assertCanEditRole(`), `resource.service.ts` (`private assertCanEdit(`); the record after the write comes from `withChanges`, `shared/src/utils/changed-fields.ts`); each write of one user, role or resource, of the grants or holders of a role, an administrator MFA reset and a flag delete runs its instance checks again on the row read `FOR UPDATE` in the transaction of the write (`lockUserWithRoles`, `server/src/modules/users/utils/lock-user.ts`; `RoleService.lockRole`; `ResourceService.lockResource`; `FeatureFlagService.delete`), so a concurrent change cannot move the record out of the rights of the caller between the check and the write; a flag update is keyed on the version that its checks read; `npm run check:race` refuses an instance check that runs before the transaction of a write and not inside it; a narrowed or orphaned action keeps its role rows, so only a super caller may offer it again or restore its resource (`resource.service.ts` (`private assertCanWiden(`), mock `mock-server/src/helpers/grant-scope.helpers.ts` `assertCanWiden`), lists filtered in SQL (`server/src/common/utils/apply-ability.util.ts` (`export function applyAbilityToQuery<`)); role assignment checks `assign` on the role (`role.service.ts` (`private assertCanChangeHolder(`)), and an assignment checks again that the caller holds every grant of the role on the locked role (`assertCanAssignRole`); `user_crud_events` check `search` on the record of the user, read with soft-deleted rows (`notifications.listener.ts` (`async #pushUserCrudEvent(`), mock `mock-server/src/helpers/user-list-events.helpers.ts` `pushUserCrudEvent`); `user_list_stale` names no user and checks `search` on the `User` type (`notifications.listener.ts` (`#pushUserListStale(`))",
+    "file": "docs/design/asvs-auth-coverage.md"
+  },
+  {
+    "sentence": "success and failure on every path: `sign-in-completion.service.ts` (`this.auditService.logFireAndForget({`) (password, second-factor and provider sign-in, the provider sign-up `POST /auth/oauth/signup` included: it writes `USER_REGISTER` and then `USER_LOGIN_SUCCESS`; an address taken after the callback writes `USER_LOGIN_FAILURE` with `reason: 'email_already_registered'` and no target, `OAuthController.signUpWithOAuth`; an address that the provider did not assert writes `USER_REGISTER` and then `USER_LOGIN_FAILURE` with `reason: 'email_not_verified'` and the new account as the target; a refused country writes no row, as at registration, and a missing, spent or forged `oauth_signup` cookie writes none, as at the exchange), `oauth.controller.ts` (`private async handleOAuthCallback(`) (provider failure; a refusal for an account found by its linked identity, `AccountRefusedException`, names it as the target, a soft-deleted owner included, with `reason` `account_not_found` or `account_deactivated`, and so does an unverified address, `accountId` of `OAuthAuthenticationFailedException`, with `reason` `email_not_verified`), `oauth.controller.ts` (`async exchangeOAuthData(`) (`USER_LOGIN_FAILURE` with the account of the signed `oauth_data` cookie as the target and `reason` `account_not_found`, `account_deactivated` or `session_revoked`, for an exchange that the account state refuses), `mfa.service.ts` (`private refusedPendingSignIn(`: the same row with `factor: 'mfa'` for a valid pending token whose account is refused, and `reason: 'mfa_not_enabled'` too; a token that does not verify names no account and writes no row), `oauth.controller.ts` (`private async handleOAuthReauth(`) (`STEP_UP_FAILURE` for a refused provider step-up) and `oauth.controller.ts` (`private async handleOAuthLink(`) (`OAUTH_LINK_FAILURE` for a refused link); both write `account_not_found`, `account_deactivated` or `session_revoked` for an account that the intent names and its state refuses (`AccountRefusedException` of `oauth.service.ts` (`private validIntentHolder(`)), `identity_not_linked` for a step-up with an identity of another account, `identity_linked_elsewhere` or `provider_already_linked` for a refused link (`OAUTH_REFUSAL_REASONS` of `oauth.controller.ts`), with the actor id and email that a verified intent carries, with no actor and `reason: 'intent_invalid'` for an intent that does not verify, and with no provider id; a failure at the Passport guard, written by `oauth-authentication-exception.filter.ts` (`this.failureAudit.guardFailure(request, exception)`) through the same `OAuthFailureAudit` (`auth/utils/oauth-failure-audit.ts` (`guardFailure(`), routed by `claimedFlow` of `auth-cookies.ts`, which also selects the redirect and the error key of `oauth-provider.guard.ts`): the step-up or link row of an intent that this flow claimed, with the actor when the intent verifies, else `USER_LOGIN_FAILURE` with no actor; its reason is the `oauth_error` code for a refusal and `unexpected_error` for a provider fault (`fault` of `oauth-authentication-failed.exception.ts`, set by the guard from `providerFault` of `auth/utils/oauth-provider-fault.ts`: any Passport error but a failure that the browser causes, which `BROWSER_REFUSALS` lists for each provider: a `TokenError` with `invalid_grant` at every provider, and at Facebook also a `FacebookTokenError` with code 100 and the message \"This authorization code has been used.\" or \"This authorization code has expired.\"; an error redirect (`AuthorizationError`, `FacebookAuthorizationError`) is a fault only when its state matches a flow that this browser started, `CookieStateStore.issued`); `EMAIL_VERIFIED` for each completed email verification, by the mailed link (`auth.service.ts` (`async verifyEmail(`), `details.source: 'link'`) by a provider that vouches for the address (`oauth.service.ts` (`private async findUserForOAuth(`), `details.source: 'oauth'` with the provider), by a password reset (`auth.service.ts` (`async resetPassword(`), `details.source: 'reset'`) and by a self-service email-change confirmation (`auth.service.ts` (`async confirmEmailChange(`), `details.source: 'email_change'`), written only when the conditional verification write changed the row (for the reset and the confirmation, a write keyed on `isEmailVerified: false` in the same transaction); `STEP_UP_FAILURE` of `assertStepUp` on every refused factor, the attempt that bars the code or the password included, and every attempt on an account that is already barred (`isValidStepUpCode` and `stepUpFailure` return `lockedMs` rather than throwing); `MFA_CHALLENGE_FAILURE` with the attempt number for every refused sign-in or step-up code, also on a barred account (`verifyChallenge`, `isValidStepUpCode`); `USER_LOGIN_FAILURE` with `reason: 'email_not_verified'` for a correct password on an unverified account (`validateUser`); `auth.service.ts` (`private invalidCredentials(`, `private lockedLogin(`), refresh failures `auth.service.ts` (`async refreshTokens(`) (every refusal but reuse through `refreshRefusal`).",
+    "kept": "success and failure on every path: `sign-in-completion.service.ts` (`this.auditService.logFireAndForget({`) (password, second-factor and provider sign-in, the provider sign-up `POST /auth/oauth/signup` included: it writes `USER_REGISTER` and then `USER_LOGIN_SUCCESS`; an address taken after the callback writes `USER_LOGIN_FAILURE` with `reason: 'email_already_registered'` and no target, `OAuthController.signUpWithOAuth`; an address that the provider did not assert writes `USER_REGISTER` and then `USER_LOGIN_FAILURE` with `reason: 'email_not_verified'` and the new account as the target; a refused country writes no row, as at registration, and a missing, spent or forged `oauth_signup` cookie writes none, as at the exchange), `oauth.controller.ts` (`private async handleOAuthCallback(`) (provider failure; a refusal for an account found by its linked identity, `AccountRefusedException`, names it as the target, a soft-deleted owner included, with `reason` `account_not_found` or `account_deactivated`, and so does an unverified address, `accountId` of `OAuthAuthenticationFailedException`, with `reason` `email_not_verified`), `oauth.controller.ts` (`async exchangeOAuthData(`) (`USER_LOGIN_FAILURE` with the account of the signed `oauth_data` cookie as the target and `reason` `account_not_found`, `account_deactivated` or `session_revoked`, for an exchange that the account state refuses), `mfa.service.ts` (`private refusedPendingSignIn(`: the same row with `factor: 'mfa'` for a valid pending token whose account is refused, and `reason: 'mfa_not_enabled'` too; a token that does not verify names no account and writes no row), `oauth.controller.ts` (`private async handleOAuthReauth(`) (`STEP_UP_FAILURE` for a refused provider step-up) and `oauth.controller.ts` (`private async handleOAuthLink(`) (`OAUTH_LINK_FAILURE` for a refused link); both write `account_not_found`, `account_deactivated` or `session_revoked` for an account that the intent names and its state refuses (`AccountRefusedException` of `oauth.service.ts` (`private validIntentHolder(`)), `identity_not_linked` for a step-up with an identity of another account, `identity_linked_elsewhere` or `provider_already_linked` for a refused link (`OAUTH_REFUSAL_REASONS` of `oauth.controller.ts`), with the actor id and email that a verified intent carries, with no actor and `reason: 'intent_invalid'` for an intent that does not verify, and with no provider id; a failure at the Passport guard, written by `oauth-authentication-exception.filter.ts` (`this.failureAudit.guardFailure(request, exception)`) through the same `OAuthFailureAudit` (`server/src/modules/auth/utils/oauth-failure-audit.ts` (`guardFailure(`), routed by `claimedFlow` of `auth-cookies.ts`, which also selects the redirect and the error key of `oauth-provider.guard.ts`): the step-up or link row of an intent that this flow claimed, with the actor when the intent verifies, else `USER_LOGIN_FAILURE` with no actor; its reason is the `oauth_error` code for a refusal and `unexpected_error` for a provider fault (`fault` of `oauth-authentication-failed.exception.ts`, set by the guard from `providerFault` of `server/src/modules/auth/utils/oauth-provider-fault.ts`: any Passport error but a failure that the browser causes, which `BROWSER_REFUSALS` lists for each provider: a `TokenError` with `invalid_grant` at every provider, and at Facebook also a `FacebookTokenError` with code 100 and the message \"This authorization code has been used.\" or \"This authorization code has expired.\"; an error redirect (`AuthorizationError`, `FacebookAuthorizationError`) is a fault only when its state matches a flow that this browser started, `CookieStateStore.issued`); `EMAIL_VERIFIED` for each completed email verification, by the mailed link (`auth.service.ts` (`async verifyEmail(`), `details.source: 'link'`) by a provider that vouches for the address (`oauth.service.ts` (`private async findUserForOAuth(`), `details.source: 'oauth'` with the provider), by a password reset (`auth.service.ts` (`async resetPassword(`), `details.source: 'reset'`) and by a self-service email-change confirmation (`auth.service.ts` (`async confirmEmailChange(`), `details.source: 'email_change'`), written only when the conditional verification write changed the row (for the reset and the confirmation, a write keyed on `isEmailVerified: false` in the same transaction); `STEP_UP_FAILURE` of `assertStepUp` on every refused factor, the attempt that bars the code or the password included, and every attempt on an account that is already barred (`isValidStepUpCode` and `stepUpFailure` return `lockedMs` rather than throwing); `MFA_CHALLENGE_FAILURE` with the attempt number for every refused sign-in or step-up code, also on a barred account (`verifyChallenge`, `isValidStepUpCode`); `USER_LOGIN_FAILURE` with `reason: 'email_not_verified'` for a correct password on an unverified account (`validateUser`); `auth.service.ts` (`private invalidCredentials(`, `private lockedLogin(`), refresh failures `auth.service.ts` (`async refreshTokens(`) (every refusal but reuse through `refreshRefusal`).",
+    "file": "docs/design/asvs-auth-coverage.md"
+  },
+  {
+    "sentence": "every authorization refusal goes through `AccessRefusalService.refuse` (`audit/access-refusal.service.ts`), which writes `PERMISSION_CHECK_FAILURE` or `PERMISSION_GRANT_DENIED` with the IP and the request id.",
+    "kept": "every authorization refusal goes through `AccessRefusalService.refuse` (`server/src/modules/audit/access-refusal.service.ts`), which writes `PERMISSION_CHECK_FAILURE` or `PERMISSION_GRANT_DENIED` with the IP and the request id.",
+    "file": "docs/design/asvs-auth-coverage.md"
+  },
+  {
+    "sentence": "The guard binds the request context to the ability (`auth/casl/ability-context.ts`)",
+    "kept": "The guard binds the request context to the ability (`server/src/modules/auth/casl/ability-context.ts`)",
+    "file": "docs/design/asvs-auth-coverage.md"
+  },
+  {
+    "sentence": "**The system computes the YooKassa values** in the dedicated `ProrationCalculator` (`rating/proration-calculator.ts`), with whole-day granularity as in [section 17.4](#section-17-4).",
+    "kept": "**The system computes the YooKassa values** in the dedicated `ProrationCalculator` (`server/src/modules/billing/rating/proration-calculator.ts`), with whole-day granularity as in [section 17.4](#section-17-4).",
+    "file": "docs/design/billing-design.md"
+  },
+  {
+    "sentence": "The service now lives in its own `EntitlementsModule` at `modules/entitlements/`.",
+    "kept": "The service now lives in its own `EntitlementsModule` at `server/src/modules/entitlements/`.",
+    "file": "docs/design/billing-design.md"
+  },
+  {
+    "sentence": "They take `InvoiceCursorQueryDto` or `SubscriptionCursorQueryDto` (`billing/dtos/billing-cursor-query.dto.ts`).",
+    "kept": "They take `InvoiceCursorQueryDto` or `SubscriptionCursorQueryDto` (`server/src/modules/billing/dtos/billing-cursor-query.dto.ts`).",
+    "file": "docs/design/billing-design.md"
+  },
+  {
+    "sentence": "A value maps to a column through `INVOICE_LIST_COLUMNS` and `SUBSCRIPTION_LIST_COLUMNS` (`billing/utils/list-order.util.ts`), which `applyList` reads.",
+    "kept": "A value maps to a column through `INVOICE_LIST_COLUMNS` and `SUBSCRIPTION_LIST_COLUMNS` (`server/src/modules/billing/utils/list-order.util.ts`), which `applyList` reads.",
+    "file": "docs/design/billing-design.md"
+  },
+  {
+    "sentence": "`isStaleStateRefusal` (`shared/utils/http-error.utils.ts`) recognises these two statuses.",
+    "kept": "`isStaleStateRefusal` (`client/src/app/shared/utils/http-error.utils.ts`) recognises these two statuses.",
+    "file": "docs/design/billing-design.md"
+  },
+  {
+    "sentence": "`catalogText` (`features/billing/utils/catalog-text.ts`) and the template form `CatalogTextPipe` (`features/billing/pipes/`) return the translation when the key exists.",
+    "kept": "`catalogText` (`client/src/app/features/billing/utils/catalog-text.ts`) and the template form `CatalogTextPipe` (`client/src/app/features/billing/pipes/`) return the translation when the key exists.",
+    "file": "docs/design/billing-design.md"
+  },
+  {
+    "sentence": "The navigation to a hosted checkout goes through `CheckoutRedirectService` (`features/billing/services/`).",
+    "kept": "The navigation to a hosted checkout goes through `CheckoutRedirectService` (`client/src/app/features/billing/services/`).",
+    "file": "docs/design/billing-design.md"
+  },
+  {
+    "sentence": "`PaddleCheckoutService` (`features/billing/services/`) opens the Paddle overlay of a transaction id.",
+    "kept": "`PaddleCheckoutService` (`client/src/app/features/billing/services/`) opens the Paddle overlay of a transaction id.",
+    "file": "docs/design/billing-design.md"
+  },
+  {
+    "sentence": "It puts a user in a preset state (`helpers/billing-presets.helpers.ts`: Free, Pro, Business, pay as you go with or without recorded units, a Pro trial, Pro past due, Pro with a cancel at the period end) on YooKassa or Paddle, and sets the region override to match.",
+    "kept": "It puts a user in a preset state (`mock-server/src/helpers/billing-presets.helpers.ts`: Free, Pro, Business, pay as you go with or without recorded units, a Pro trial, Pro past due, Pro with a cancel at the period end) on YooKassa or Paddle, and sets the region override to match.",
+    "file": "docs/design/billing-design.md"
+  },
+  {
+    "sentence": "The renewal clock, the usage record and the provider switch are in `helpers/billing-clock.helpers.ts`, which the `/__control/billing/*` routes call too, so a manual check and an E2E test write the same rows.",
+    "kept": "The renewal clock, the usage record and the provider switch are in `mock-server/src/helpers/billing-clock.helpers.ts`, which the `/__control/billing/*` routes call too, so a manual check and an E2E test write the same rows.",
+    "file": "docs/design/billing-design.md"
+  },
+  {
+    "sentence": "The administrator billing route is a child in `features/admin/admin.routes.ts`, with   `path: 'billing'` and `canActivate: [permissionGuard('read','Billing')]`.",
+    "kept": "The administrator billing route is a child in `client/src/app/features/admin/admin.routes.ts`, with   `path: 'billing'` and `canActivate: [permissionGuard('read','Billing')]`.",
+    "file": "docs/design/billing-design.md"
+  },
+  {
+    "sentence": "The pattern is in `seeders/feature-flags.seeder.ts`.",
+    "kept": "The pattern is in `server/src/seeders/feature-flags.seeder.ts`.",
+    "file": "docs/design/billing-design.md"
+  },
+  {
+    "sentence": "`isPlantedBeforeCharge` (`billing/utils/charge-keys.util.ts`) is the single place that says which flows have earned the alarm.",
+    "kept": "`isPlantedBeforeCharge` (`server/src/modules/billing/utils/charge-keys.util.ts`) is the single place that says which flows have earned the alarm.",
+    "file": "docs/design/billing-design.md"
+  },
+  {
+    "sentence": "**Mechanism: reuse the verified pattern of the OAuth provider flags.** That pattern holds `shared/src/constants/oauth-provider-flags.constants.ts`, the server `OAuthProviderFlagAttributesRegistrar`, the attribute rules in `seeders/feature-flags.seeder.ts`, the client that hides the OAuth block when no flag resolves true, and the mock `OAUTH_CONFIGURED_ATTRIBUTES`, which treats each provider as configured.",
+    "kept": "**Mechanism: reuse the verified pattern of the OAuth provider flags.** That pattern holds `shared/src/constants/oauth-provider-flags.constants.ts`, the server `OAuthProviderFlagAttributesRegistrar`, the attribute rules in `server/src/seeders/feature-flags.seeder.ts`, the client that hides the OAuth block when no flag resolves true, and the mock `OAUTH_CONFIGURED_ATTRIBUTES`, which treats each provider as configured.",
+    "file": "docs/design/billing-design.md"
+  },
+  {
+    "sentence": "The reason   column is `varchar(16)` (`migrations/regional/1795600000000-regional-baseline.ts`), thus the reason set needs no   enum migration.",
+    "kept": "The reason   column is `varchar(16)` (`server/src/migrations/regional/1795600000000-regional-baseline.ts`), thus the reason set needs no   enum migration.",
+    "file": "docs/design/billing-design.md"
+  },
+  {
+    "sentence": "- `billing_usage_records.subscription_id` is nullable (`migrations/regional/1795600000000-regional-baseline.ts`;   it was `NOT NULL` until `1794575232003-prepaid-pay-as-you-go`): a wallet use has no subscription.",
+    "kept": "- `billing_usage_records.subscription_id` is nullable (`server/src/migrations/regional/1795600000000-regional-baseline.ts`;   it was `NOT NULL` until `1794575232003-prepaid-pay-as-you-go`): a wallet use has no subscription.",
+    "file": "docs/design/billing-design.md"
+  },
+  {
+    "sentence": "**Mock.** The same three routes, and `helpers/billing-notices.helpers.ts` stores the same notices at the matching points of the mock flows: the settlement of a checkout or a purchase, the renewal clock (a paid period, a failed one, the end of a cancel), both cancel routes, the card removal, the admin refund, the plan-change proration and the credit debit or clawback.",
+    "kept": "**Mock.** The same three routes, and `mock-server/src/helpers/billing-notices.helpers.ts` stores the same notices at the matching points of the mock flows: the settlement of a checkout or a purchase, the renewal clock (a paid period, a failed one, the end of a cancel), both cancel routes, the card removal, the admin refund, the plan-change proration and the credit debit or clawback.",
+    "file": "docs/design/billing-design.md"
+  },
+  {
+    "sentence": "One resolver on the client (`shared/utils/http-error.utils.ts`) turns each error payload into text for the user.",
+    "kept": "One resolver on the client (`client/src/app/shared/utils/http-error.utils.ts`) turns each error payload into text for the user.",
+    "file": "docs/design/project-spec.md"
+  },
+  {
+    "sentence": "The links come from `SidenavStateService.navLinks`: a tree of at most three levels (a rail link, a page, a tab of the page), typed by `NavRoot`, `NavBranch` and `NavLeaf` in `core/services/nav-tree.ts`, so a fourth level does not compile.",
+    "kept": "The links come from `SidenavStateService.navLinks`: a tree of at most three levels (a rail link, a page, a tab of the page), typed by `NavRoot`, `NavBranch` and `NavLeaf` in `client/src/app/core/services/nav-tree.ts`, so a fourth level does not compile.",
+    "file": "docs/design/project-spec.md"
+  },
+  {
+    "sentence": "A route that renders a page and has no node of the tree carries `navExempt(<kind>)` in its `data` (`detail`, `flow`, `entry`, `alias`, `fallback`); `core/services/nav-route-coverage.spec.ts` walks the route config, the lazy sets included, and fails on a page that is neither in the tree nor exempt.",
+    "kept": "A route that renders a page and has no node of the tree carries `navExempt(<kind>)` in its `data` (`detail`, `flow`, `entry`, `alias`, `fallback`); `client/src/app/core/services/nav-route-coverage.spec.ts` walks the route config, the lazy sets included, and fails on a page that is neither in the tree nor exempt.",
+    "file": "docs/design/project-spec.md"
+  },
+  {
+    "sentence": "Its reason is the `oauth_error` code for a refusal and `unexpected_error` for a provider fault (`providerFault` of `auth/utils/oauth-provider-fault.ts`: any Passport error but a failure that the browser causes, which `BROWSER_REFUSALS` lists for each provider: a `TokenError` with `invalid_grant` at every provider, and at Facebook also a `FacebookTokenError` with code 100 and the message \"This authorization code has been used.\" or \"This authorization code has expired.\"; an error redirect (`AuthorizationError`, `FacebookAuthorizationError`) is a fault only when its state matches a flow that this browser started, `CookieStateStore.issued`), which the filter also logs at error",
+    "kept": "Its reason is the `oauth_error` code for a refusal and `unexpected_error` for a provider fault (`providerFault` of `server/src/modules/auth/utils/oauth-provider-fault.ts`: any Passport error but a failure that the browser causes, which `BROWSER_REFUSALS` lists for each provider: a `TokenError` with `invalid_grant` at every provider, and at Facebook also a `FacebookTokenError` with code 100 and the message \"This authorization code has been used.\" or \"This authorization code has expired.\"; an error redirect (`AuthorizationError`, `FacebookAuthorizationError`) is a fault only when its state matches a flow that this browser started, `CookieStateStore.issued`), which the filter also logs at error",
+    "file": "docs/design/project-spec.md"
+  },
+  {
+    "sentence": "`safeReturnUrl()` (`features/auth/utils/`) is the single owner of the rule.",
+    "kept": "`safeReturnUrl()` (`client/src/app/features/auth/utils/`) is the single owner of the rule.",
+    "file": "docs/design/project-spec.md"
+  },
+  {
+    "sentence": "`MetricsModule` (`src/modules/core/metrics/metrics.module.ts`) exposes `GET /metrics`.",
+    "kept": "`MetricsModule` (`server/src/modules/core/metrics/metrics.module.ts`) exposes `GET /metrics`.",
+    "file": "docs/operations/observability.md"
+  },
+  {
+    "sentence": "`InternalNetworkGuard` (`src/modules/core/metrics/internal-network.guard.ts`) gates it instead.",
+    "kept": "`InternalNetworkGuard` (`server/src/modules/core/metrics/internal-network.guard.ts`) gates it instead.",
+    "file": "docs/operations/observability.md"
+  },
+  {
+    "sentence": "`src/run-boot-steps.ts` first checks the connection budget (`assertConnectionBudget`, `src/connection-budget.ts`; see `SERVER_NODES`), then runs the boot steps under a Postgres advisory lock (`runSerializedInPool`, `src/common/utils/pool-lock.util.ts`).",
+    "kept": "`server/src/run-boot-steps.ts` first checks the connection budget (`assertConnectionBudget`, `server/src/connection-budget.ts`; see `SERVER_NODES`), then runs the boot steps under a Postgres advisory lock (`runSerializedInPool`, `server/src/common/utils/pool-lock.util.ts`).",
+    "file": "docs/operations/server-boot.md"
+  },
+  {
+    "sentence": "The migration step (`runMigrationSets`, `src/migration-sets.ts`) first creates the `settings` schema.",
+    "kept": "The migration step (`runMigrationSets`, `server/src/migration-sets.ts`) first creates the `settings` schema.",
+    "file": "docs/operations/server-boot.md"
+  },
+  {
+    "sentence": "A pool with a replica of the settings (`SETTINGS_PRIMARY_URL`) runs no settings migration, because the rows come from the primary, but it runs the DDL of each one (`SettingsMigration`, `src/settings-migration.ts`): `expand` before the check, `contract` after it.",
+    "kept": "A pool with a replica of the settings (`SETTINGS_PRIMARY_URL`) runs no settings migration, because the rows come from the primary, but it runs the DDL of each one (`SettingsMigration`, `server/src/settings-migration.ts`): `expand` before the check, `contract` after it.",
+    "file": "docs/operations/server-boot.md"
+  },
+  {
+    "sentence": "The administrator seeder (`src/seed-admin.ts`) reads `ADMIN_EMAIL`, `ADMIN_PASSWORD` and `ADMIN_NAME` from the environment.",
+    "kept": "The administrator seeder (`server/src/seed-admin.ts`) reads `ADMIN_EMAIL`, `ADMIN_PASSWORD` and `ADMIN_NAME` from the environment.",
+    "file": "docs/operations/server-boot.md"
+  },
+  {
+    "sentence": "The state is `FailedAttemptCounter` (`common/utils/failed-attempt-counter.ts`), not a column.",
+    "kept": "The state is `FailedAttemptCounter` (`server/src/common/utils/failed-attempt-counter.ts`), not a column.",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "The e2e suite `test/scenarios.e2e-spec.ts` runs them against the real server and database, and `mock-server/src/__tests__/scenarios.spec.ts` runs the same files against the mock server.",
+    "kept": "The e2e suite `server/test/scenarios.e2e-spec.ts` runs them against the real server and database, and `mock-server/src/__tests__/scenarios.spec.ts` runs the same files against the mock server.",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "`PermissionConditionDto` enforces the same shape rules at the input, through the custom validators in `common/validators/permission-condition-shape.validator.ts`.",
+    "kept": "`PermissionConditionDto` enforces the same shape rules at the input, through the custom validators in `server/src/common/validators/permission-condition-shape.validator.ts`.",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "`AccessRefusalService.assertNotSuperTarget` (`modules/audit/access-refusal.service.ts`) runs after `assertCan` in `UsersService.update`, `remove` and `restore` (through `UsersService.assertCanWrite`) and in `RoleService.assignRoleToUser` and `removeRoleFromUser`.",
+    "kept": "`AccessRefusalService.assertNotSuperTarget` (`server/src/modules/audit/access-refusal.service.ts`) runs after `assertCan` in `UsersService.update`, `remove` and `restore` (through `UsersService.assertCanWrite`) and in `RoleService.assignRoleToUser` and `removeRoleFromUser`.",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "The validated `CLIENT_URL` value comes from one provider (`auth/providers/client-url.provider.ts`), which the controller and the filter share.",
+    "kept": "The validated `CLIENT_URL` value comes from one provider (`server/src/modules/auth/providers/client-url.provider.ts`), which the controller and the filter share.",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "`moneyColumnTransformer` (`common/utils/money-column.transformer.ts`) decodes such a column into a `Money` BigInt value object.",
+    "kept": "`moneyColumnTransformer` (`server/src/common/utils/money-column.transformer.ts`) decodes such a column into a `Money` BigInt value object.",
+    "file": "docs/server/database.md"
+  },
+  {
+    "sentence": "Each seeder in `src/seeders/` is idempotent.",
+    "kept": "Each seeder in `server/src/seeders/` is idempotent.",
+    "file": "docs/server/database.md"
+  },
+  {
+    "sentence": "- **Delivery test.** `test/email-delivery.e2e-spec.ts` starts the full app.",
+    "kept": "- **Delivery test.** `server/test/email-delivery.e2e-spec.ts` starts the full app.",
+    "file": "docs/server/email.md"
+  },
+  {
+    "sentence": "Each transactional email comes from a shared branded Handlebars layout (`mail/email.template.ts`).",
+    "kept": "Each transactional email comes from a shared branded Handlebars layout (`server/src/modules/mail/email.template.ts`).",
+    "file": "docs/server/email.md"
+  },
+  {
+    "sentence": "The copy for each locale is in `mail/mail-content.ts`.",
+    "kept": "The copy for each locale is in `server/src/modules/mail/mail-content.ts`.",
+    "file": "docs/server/email.md"
+  },
+  {
+    "sentence": "Every field that sets a password uses one decorator,   `IsNewPassword()` (`src/common/validators/is-new-password.ts`), so every route gives the same 400   list for the same value.",
+    "kept": "Every field that sets a password uses one decorator,   `IsNewPassword()` (`server/src/common/validators/is-new-password.ts`), so every route gives the same 400   list for the same value.",
+    "file": "docs/server/internals.md"
+  },
+  {
+    "sentence": "The byte count does not   matter: `src/common/utils/password-hash.ts` pre-hashes the value with HMAC-SHA-256 before bcrypt,   so bcrypt always reads a 44-character input.",
+    "kept": "The byte count does not   matter: `server/src/common/utils/password-hash.ts` pre-hashes the value with HMAC-SHA-256 before bcrypt,   so bcrypt always reads a 44-character input.",
+    "file": "docs/server/internals.md"
+  },
+  {
+    "sentence": "A shutdown waits for the open fire-and-forget writes and the runs of the scheduled jobs, for at most 5 s in all (`ShutdownWaitService` of `core/shutdown-wait.service.ts`), and logs at error the count of tasks that did not end, because the counter stops with the process.",
+    "kept": "A shutdown waits for the open fire-and-forget writes and the runs of the scheduled jobs, for at most 5 s in all (`ShutdownWaitService` of `server/src/modules/core/shutdown-wait.service.ts`), and logs at error the count of tasks that did not end, because the counter stops with the process.",
+    "file": "docs/server/modules.md"
+  },
+  {
+    "sentence": "Each node of a pool fires each cron job, and `runOncePerPool` (`common/utils/pool-lock.util.ts`) lets one node run it: the node that gets the Postgres advisory lock of the job runs it, and the others skip that fire.",
+    "kept": "Each node of a pool fires each cron job, and `runOncePerPool` (`server/src/common/utils/pool-lock.util.ts`) lets one node run it: the node that gets the Postgres advisory lock of the job runs it, and the others skip that fire.",
+    "file": "docs/server/modules.md"
+  },
+  {
+    "sentence": "It sets `is_orphaned` on each resource outside `RESOURCE_NAMES` (`auth/constants/resource-names.ts`), the closed list of the names that `@RegisterResource` accepts.",
+    "kept": "It sets `is_orphaned` on each resource outside `RESOURCE_NAMES` (`server/src/modules/auth/constants/resource-names.ts`), the closed list of the names that `@RegisterResource` accepts.",
+    "file": "docs/server/modules.md"
+  },
+  {
+    "sentence": "It calls `common/utils/host-cookie.ts`.",
+    "kept": "It calls `server/src/common/utils/host-cookie.ts`.",
+    "file": "docs/server/modules.md"
+  },
+  {
+    "sentence": "`audit-api.module.ts` holds `AuditApiModule`, the read API of the log: `AuditLogListService` (`applyList` over `AUDIT_LOG_LIST_QUERY`) and `controllers/audit-logs-admin.controller.ts` (`GET /admin/audit-logs`, resource `audit`, `search:AuditLog`).",
+    "kept": "`audit-api.module.ts` holds `AuditApiModule`, the read API of the log: `AuditLogListService` (`applyList` over `AUDIT_LOG_LIST_QUERY`) and `server/src/modules/audit/controllers/audit-logs-admin.controller.ts` (`GET /admin/audit-logs`, resource `audit`, `search:AuditLog`).",
+    "file": "docs/server/modules.md"
+  },
+  {
+    "sentence": "`SettingsChanged` is a batch of the settings change log (`core/settings-change-log/`): a change of a `roles` row sends `user_list_stale` to the clients that may search users, and a change of `resources`, `permissions` or `actions` sends `permissions_updated` to every connected user, because a holder of a grant on a resource can be in any role.",
+    "kept": "`SettingsChanged` is a batch of the settings change log (`server/src/modules/core/settings-change-log/`): a change of a `roles` row sends `user_list_stale` to the clients that may search users, and a change of `resources`, `permissions` or `actions` sends `permissions_updated` to every connected user, because a holder of a grant on a resource can be in any role.",
+    "file": "docs/server/modules.md"
+  },
+  {
+    "sentence": "The reserve and release primitives are in `utils/refund-reservation.util.ts`.",
+    "kept": "The reserve and release primitives are in `server/src/modules/billing/utils/refund-reservation.util.ts`.",
+    "file": "docs/server/modules.md"
+  },
+  {
+    "sentence": "**Events (`events/billing.events.ts`).** The events are `SubscriptionActivated`, `SubscriptionRenewed`, `SubscriptionPastDue`, `SubscriptionCanceled`, `PlanChanged`, `InvoicePaid`, `InvoiceRefunded` and `PaymentFailed`.",
+    "kept": "**Events (`server/src/modules/billing/events/billing.events.ts`).** The events are `SubscriptionActivated`, `SubscriptionRenewed`, `SubscriptionPastDue`, `SubscriptionCanceled`, `PlanChanged`, `InvoicePaid`, `InvoiceRefunded` and `PaymentFailed`.",
+    "file": "docs/server/modules.md"
+  },
+  {
+    "sentence": "It reports only the flows that record   before the charge, that is `change-charge:`, as `utils/charge-keys.util.ts` says.",
+    "kept": "It reports only the flows that record   before the charge, that is `change-charge:`, as `server/src/modules/billing/utils/charge-keys.util.ts` says.",
+    "file": "docs/server/modules.md"
+  },
+  {
+    "sentence": "The module reads four row types from `billing/entities/`.",
+    "kept": "The module reads four row types from `server/src/modules/billing/entities/`.",
+    "file": "docs/server/modules.md"
+  },
+  {
+    "sentence": "The per-user cache key carries the `CacheVersionCounter` value of that user (`common/utils/cache-version-counter.ts`), which `invalidateUser` increments on a subscription change.",
+    "kept": "The per-user cache key carries the `CacheVersionCounter` value of that user (`server/src/common/utils/cache-version-counter.ts`), which `invalidateUser` increments on a subscription change.",
+    "file": "docs/server/modules.md"
+  },
+  {
+    "sentence": "It stays in `billing/listeners/`, because it binds events that billing owns and pushes through `NotificationsService`.",
+    "kept": "It stays in `server/src/modules/billing/listeners/`, because it binds events that billing owns and pushes through `NotificationsService`.",
+    "file": "docs/server/modules.md"
+  },
+  {
+    "sentence": "`findCursorPaginated` narrows the query with `applyAbilityToUserQuery` (`common/utils/apply-ability.util.ts`), and it hides a soft-deleted user unless `includeDeleted` is true.",
+    "kept": "`findCursorPaginated` narrows the query with `applyAbilityToUserQuery` (`server/src/common/utils/apply-ability.util.ts`), and it hides a soft-deleted user unless `includeDeleted` is true.",
+    "file": "docs/server/modules.md"
+  },
+  {
+    "sentence": "`User.roles` is not a relation: `utils/user-roles.ts` reads the membership rows, then the roles, in two queries with no join, because the roles are settings and the memberships are personal data.",
+    "kept": "`User.roles` is not a relation: `server/src/modules/users/utils/user-roles.ts` reads the membership rows, then the roles, in two queries with no join, because the roles are settings and the memberships are personal data.",
+    "file": "docs/server/modules.md"
+  },
+  {
+    "sentence": "A route that verifies a secret beside fields that verify none marks the secret with `@CountFailuresOnlyWhenBody('<field>')` (`modules/core/failure-counter.decorator.ts`).",
+    "kept": "A route that verifies a secret beside fields that verify none marks the secret with `@CountFailuresOnlyWhenBody('<field>')` (`server/src/modules/core/failure-counter.decorator.ts`).",
+    "file": "docs/server/rate-limiting.md"
+  },
+  {
+    "sentence": "A step-up route (a `StepUpFactorsDto` or `MfaSetupDto` body) uses `@StepUpRoute(dto, throttle?)` (`modules/auth/decorators/step-up-route.decorator.ts`).",
+    "kept": "A step-up route (a `StepUpFactorsDto` or `MfaSetupDto` body) uses `@StepUpRoute(dto, throttle?)` (`server/src/modules/auth/decorators/step-up-route.decorator.ts`).",
+    "file": "docs/server/rate-limiting.md"
+  },
+  {
+    "sentence": "`buildThrottlerOptions(REDIS_URL)` (`modules/core/throttler-options.ts`) builds the two throttlers.",
+    "kept": "`buildThrottlerOptions(REDIS_URL)` (`server/src/modules/core/throttler-options.ts`) builds the two throttlers.",
+    "file": "docs/server/rate-limiting.md"
+  },
+  {
+    "sentence": "The reusable fakes for a context, a configuration and an Express object are in   `src/common/testing/`.",
+    "kept": "The reusable fakes for a context, a configuration and an Express object are in   `server/src/common/testing/`.",
+    "file": "docs/server/testing.md"
+  },
+  {
+    "sentence": "The billing service specs share their repository and provider stubs   through `src/modules/billing/testing/`.",
+    "kept": "The billing service specs share their repository and provider stubs   through `server/src/modules/billing/testing/`.",
+    "file": "docs/server/testing.md"
+  },
+  {
+    "sentence": "The configuration is separate, in `test/jest-e2e.json`.",
+    "kept": "The configuration is separate, in `server/test/jest-e2e.json`.",
+    "file": "docs/server/testing.md"
+  },
+  {
+    "sentence": "Each suite that writes a self-managed (`lifecycleOwner: 'self'`) subscription or runs the scan calls `holdBillingDbLock()` from `test/billing-db-lock.ts` in its `beforeAll`, with `BILLING_DB_LOCK_TIMEOUT_MS` as the hook timeout, and releases it in `afterAll`.",
+    "kept": "Each suite that writes a self-managed (`lifecycleOwner: 'self'`) subscription or runs the scan calls `holdBillingDbLock()` from `server/test/billing-db-lock.ts` in its `beforeAll`, with `BILLING_DB_LOCK_TIMEOUT_MS` as the hook timeout, and releases it in `afterAll`.",
+    "file": "docs/server/testing.md"
+  },
+  {
+    "sentence": "**Suites on a container that every work tree shares.** `region-topology.e2e-spec.ts` (the settings primary on port 5433) and `redis-full.e2e-spec.ts` (the full Redis on port 6380) each hold a lock in the database `postgres` for their whole run (`holdSharedContainerLock` of `test/shared-container-lock.ts`), so the same suite started in a second work tree waits.",
+    "kept": "**Suites on a container that every work tree shares.** `region-topology.e2e-spec.ts` (the settings primary on port 5433) and `redis-full.e2e-spec.ts` (the full Redis on port 6380) each hold a lock in the database `postgres` for their whole run (`holdSharedContainerLock` of `server/test/shared-container-lock.ts`), so the same suite started in a second work tree waits.",
+    "file": "docs/server/testing.md"
+  },
+  {
+    "sentence": "Every session advisory lock of the e2e suites goes through `holdAdvisoryLock` of `test/advisory-lock.ts`, which keeps the connection out of the pool: the pool closes an idle connection, and its lock, after 10 s.",
+    "kept": "Every session advisory lock of the e2e suites goes through `holdAdvisoryLock` of `server/test/advisory-lock.ts`, which keeps the connection out of the pool: the pool closes an idle connection, and its lock, after 10 s.",
+    "file": "docs/server/testing.md"
+  },
+  {
+    "sentence": "`test/email-delivery.e2e-spec.ts` and `test/region-topology.e2e-spec.ts` run only when `SMTP_HOST` has a value.",
+    "kept": "`server/test/email-delivery.e2e-spec.ts` and `server/test/region-topology.e2e-spec.ts` run only when `SMTP_HOST` has a value.",
+    "file": "docs/server/testing.md"
+  },
+  {
+    "sentence": "The two suites share one Mailpit (`test/mailpit.ts`): each one selects its mail by an address of its own, and deletes no message.",
+    "kept": "The two suites share one Mailpit (`server/test/mailpit.ts`): each one selects its mail by an address of its own, and deletes no message.",
+    "file": "docs/server/testing.md"
+  },
+  {
+    "sentence": "**Rate-limit counters.** A suite that logs in more than a few times pins the throttler to an in-memory store for each application (`test/private-throttler.ts`).",
+    "kept": "**Rate-limit counters.** A suite that logs in more than a few times pins the throttler to an in-memory store for each application (`server/test/private-throttler.ts`).",
+    "file": "docs/server/testing.md"
+  },
+  {
+    "sentence": "`npm run check:migration-sets` fails on a file at the top of `src/migrations/`, on a set with no baseline or with a migration older than it, on a migration in `settings/` that names a regional table, on a migration in `regional/` that names a settings table, on a settings migration that does not extend `SettingsMigration` or holds a statement in the wrong part (`expand`, `rows`, `contract`), and on a seeder that does not call `assertSettingsWriter()`.",
+    "kept": "`npm run check:migration-sets` fails on a file at the top of `server/src/migrations/`, on a set with no baseline or with a migration older than it, on a migration in `settings/` that names a regional table, on a migration in `regional/` that names a settings table, on a settings migration that does not extend `SettingsMigration` or holds a statement in the wrong part (`expand`, `rows`, `contract`), and on a seeder that does not call `assertSettingsWriter()`.",
+    "file": "server/README.md"
+  },
+  {
+    "sentence": "`npm run check:race` scans each service and listener method under `src/modules`.",
+    "kept": "`npm run check:race` scans each service and listener method under `server/src/modules`.",
+    "file": "server/README.md"
+  },
+  {
+    "sentence": "It fails on an entity loaded by `find*` without a pessimistic lock and then given to `save`, in the method or through a parameter of a method of the same file: `save` writes back every column of the loaded copy, so write the changed columns with a keyed update (`keyedUpdate` in `src/common/utils/keyed-update.util.ts`).",
+    "kept": "It fails on an entity loaded by `find*` without a pessimistic lock and then given to `save`, in the method or through a parameter of a method of the same file: `save` writes back every column of the loaded copy, so write the changed columns with a keyed update (`keyedUpdate` in `server/src/common/utils/keyed-update.util.ts`).",
+    "file": "server/README.md"
+  },
+  {
+    "sentence": "`npm run check:regex-modifiers` (`scripts/check-regex-modifiers.ts`) scans `shared/src`.",
+    "kept": "`npm run check:regex-modifiers` (`server/scripts/check-regex-modifiers.ts`) scans `shared/src`.",
+    "file": "server/README.md"
+  },
+  {
+    "sentence": "`npm run check:session-sql` (`scripts/check-session-sql.ts`) scans the production files of `src/`.",
+    "kept": "`npm run check:session-sql` (`server/scripts/check-session-sql.ts`) scans the production files of `src/`.",
+    "file": "server/README.md"
+  },
+  {
+    "sentence": "`npm run check:duplicate-functions` (`scripts/check-duplicate-functions.ts`) scans `server/src`, `mock-server/src` and `client/src`.",
+    "kept": "`npm run check:duplicate-functions` (`server/scripts/check-duplicate-functions.ts`) scans `server/src`, `mock-server/src` and `client/src`.",
+    "file": "server/README.md"
+  },
+  {
+    "sentence": "`npm run check:jsdoc-placement` (`scripts/check-jsdoc-placement.ts`) scans the production files of `server/src`, `mock-server/src`, `shared/src` and `client/src`.",
+    "kept": "`npm run check:jsdoc-placement` (`server/scripts/check-jsdoc-placement.ts`) scans the production files of `server/src`, `mock-server/src`, `shared/src` and `client/src`.",
+    "file": "server/README.md"
+  },
+  {
+    "sentence": "It builds the ability of each author with `buildAbility` (`src/modules/auth/casl/build-ability.ts`), the same function that `CaslAbilityFactory` calls.",
+    "kept": "It builds the ability of each author with `buildAbility` (`server/src/modules/auth/casl/build-ability.ts`), the same function that `CaslAbilityFactory` calls.",
+    "file": "server/README.md"
+  },
+  {
+    "sentence": "With a list, each pool connects to the first host that accepts writes, as libpq does with `target_session_attrs=read-write`, and moves to the next host after a refused connection or a standby (`src/postgres-hosts.ts`).",
+    "kept": "With a list, each pool connects to the first host that accepts writes, as libpq does with `target_session_attrs=read-write`, and moves to the next host after a refused connection or a standby (`server/src/postgres-hosts.ts`).",
+    "file": "server/README.md"
+  },
+  {
+    "sentence": "The database of the settings data source and its administrator login (`settingsConnection` of `src/postgres.config.ts`).",
+    "kept": "The database of the settings data source and its administrator login (`settingsConnection` of `server/src/postgres.config.ts`).",
+    "file": "server/README.md"
+  },
+  {
+    "sentence": "Optional, the home pool only (`src/settings-replication.ts`).",
+    "kept": "Optional, the home pool only (`server/src/settings-replication.ts`).",
+    "file": "server/README.md"
+  },
+  {
+    "sentence": "The form `redis-sentinel://[[user]:password@]host[:port],...[/db]?name=<master>` names sentinels (port 26379 by default) and the master group: each Redis client of the server asks them for the master and follows a failover (`src/common/utils/parse-redis-connection.ts`).",
+    "kept": "The form `redis-sentinel://[[user]:password@]host[:port],...[/db]?name=<master>` names sentinels (port 26379 by default) and the master group: each Redis client of the server asks them for the master and follows a failover (`server/src/common/utils/parse-redis-connection.ts`).",
+    "file": "server/README.md"
+  },
+  {
+    "sentence": "The port of the Postgres server of the settings primary of `test/region-topology.e2e-spec.ts` on `DB_HOST` (`postgres-settings` of `server/docker-compose.yml`, `5433`).",
+    "kept": "The port of the Postgres server of the settings primary of `server/test/region-topology.e2e-spec.ts` on `DB_HOST` (`postgres-settings` of `server/docker-compose.yml`, `5433`).",
+    "file": "server/README.md"
+  },
+  {
+    "sentence": "`splitPoolMax` (`src/data-sources.ts`) divides it between the regional pool and the settings pool: the settings pool takes a fifth, at least 1, so the sum does not grow",
+    "kept": "`splitPoolMax` (`server/src/data-sources.ts`) divides it between the regional pool and the settings pool: the settings pool takes a fifth, at least 1, so the sum does not grow",
+    "file": "server/README.md"
+  },
+  {
+    "sentence": "The boot steps refuse to start when `(SERVER_NODES + 1) * DB_POOL_MAX + 5` exceeds the connections that a database server allows (`assertConnectionBudget`, `src/connection-budget.ts`); the `+ 1` is the extra node of a rolling deploy.",
+    "kept": "The boot steps refuse to start when `(SERVER_NODES + 1) * DB_POOL_MAX + 5` exceeds the connections that a database server allows (`assertConnectionBudget`, `server/src/connection-budget.ts`); the `+ 1` is the extra node of a rolling deploy.",
+    "file": "server/README.md"
+  },
+  {
+    "sentence": "A sub-feature folder with its own service or module (`auth/captcha/`, `billing/webhooks/`, `core/health/`, `core/metrics/`) and the one-controller `notifications/` module keep their single controller beside the service.",
+    "kept": "A sub-feature folder with its own service or module (`server/src/modules/auth/captcha/`, `server/src/modules/billing/webhooks/`, `server/src/modules/core/health/`, `server/src/modules/core/metrics/`) and the one-controller `notifications/` module keep their single controller beside the service.",
+    "file": "server/README.md"
+  },
+  {
+    "sentence": "Paths are relative to the repository root.",
+    "kept": "Each file path in an inline code span of the public docs starts at the repository root.",
+    "file": "CONTRIBUTING.md"
+  },
+  {
+    "sentence": "- `client/scripts/version.mjs` makes `src/environments/version.ts` automatically before each build,   start and test.",
+    "kept": "- `client/scripts/version.mjs` makes `client/src/environments/version.ts` automatically before each build,   start and test.",
+    "file": "CONTRIBUTING.md"
+  },
+  {
+    "sentence": "It writes `src/environments/version.ts`, which is in `.gitignore`:",
+    "kept": "It writes `client/src/environments/version.ts`, which is in `.gitignore`:",
+    "file": "CONTRIBUTING.md"
+  },
+  {
+    "sentence": "`npm run typecheck:e2e` uses `tsconfig.e2e.json`, which covers `e2e/**` and `playwright.config.ts`.",
+    "kept": "`npm run typecheck:e2e` uses `tsconfig.e2e.json`, which covers `client/e2e/**` and `playwright.config.ts`.",
+    "file": "client/README.md"
+  },
+  {
+    "sentence": "The server and the mock-server lint apply it to all their files, the client lint to `*.spec.ts` and `e2e/**` only, because `npm run check:i18n-keys` resolves each key literal in client production files.",
+    "kept": "The server and the mock-server lint apply it to all their files, the client lint to `*.spec.ts` and `client/e2e/**` only, because `npm run check:i18n-keys` resolves each key literal in client production files.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "Thus nothing compiles `e2e/**` and `playwright.config.ts`, and Playwright transpiles the tests without a typecheck.",
+    "kept": "Thus nothing compiles `client/e2e/**` and `playwright.config.ts`, and Playwright transpiles the tests without a typecheck.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "`typecheck:e2e` covers `tsconfig.e2e.json` (`e2e/**` + `playwright.config.ts`) and runs in `Client E2E`, after that job installs `mock-server/`.",
+    "kept": "`typecheck:e2e` covers `tsconfig.e2e.json` (`client/e2e/**` + `playwright.config.ts`) and runs in `Client E2E`, after that job installs `mock-server/`.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "The `pretypecheck` hook exists because `src/environments/version.ts` is generated and gitignored.",
+    "kept": "The `pretypecheck` hook exists because `client/src/environments/version.ts` is generated and gitignored.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "The keys are `billing.catalog.plans.<key>.{name,description}` and `billing.catalog.products.<key>.{name,description}` in `features/billing/i18n/{en,ru}.json`.",
+    "kept": "The keys are `billing.catalog.plans.<key>.{name,description}` and `billing.catalog.products.<key>.{name,description}` in `client/src/app/features/billing/i18n/{en,ru}.json`.",
+    "file": "docs/design/billing-design.md"
+  },
+  {
+    "sentence": "- **Transloco.** Use the scope `*transloco=\"let t; scope: 'billing'\"` and the files   `features/billing/i18n/{en,ru}.json`.",
+    "kept": "- **Transloco.** Use the scope `*transloco=\"let t; scope: 'billing'\"` and the files   `client/src/app/features/billing/i18n/{en,ru}.json`.",
+    "file": "docs/design/billing-design.md"
+  },
+  {
+    "sentence": "`shared/src/utils/route-contracts.ts` is the one loader of `routes/*.json` (`loadRouteContracts`, `loadRouteContractFiles`), and every consumer below uses it.",
+    "kept": "`shared/src/utils/route-contracts.ts` is the one loader of `contracts/routes/*.json` (`loadRouteContracts`, `loadRouteContractFiles`), and every consumer below uses it.",
+    "file": "contracts/README.md"
+  },
+  {
+    "sentence": "The loader globs `routes/*.json` and flattens every `routes` array, so there is no list of modules to maintain.",
+    "kept": "The loader globs `contracts/routes/*.json` and flattens every `routes` array, so there is no list of modules to maintain.",
+    "file": "contracts/README.md"
+  },
+  {
+    "sentence": "**Adding a feature = drop a new `routes/<feature>.json`.**",
+    "kept": "**Adding a feature = drop a new `contracts/routes/<feature>.json`.**",
+    "file": "contracts/README.md"
+  },
+  {
+    "sentence": "`scenarios/<feature>.json` holds request scenarios for the routes of `routes/<feature>.json`.",
+    "kept": "`contracts/scenarios/<feature>.json` holds request scenarios for the routes of `contracts/routes/<feature>.json`.",
+    "file": "contracts/README.md"
+  },
+  {
+    "sentence": "- `route` is one entry of `routes/<feature>.json`.",
+    "kept": "- `route` is one entry of `contracts/routes/<feature>.json`.",
+    "file": "contracts/README.md"
+  },
+  {
+    "sentence": "When adding or removing a server endpoint, update the matching `routes/<feature>.json` with `expectedStatus: 401` for an authenticated endpoint (`npm run check:routes` checks it).",
+    "kept": "When adding or removing a server endpoint, update the matching `contracts/routes/<feature>.json` with `expectedStatus: 401` for an authenticated endpoint (`npm run check:routes` checks it).",
+    "file": "contracts/README.md"
+  },
+  {
+    "sentence": "The controllers of a module are in `<module>/controllers/`.",
+    "kept": "The controllers of a module are in `server/src/modules/<module>/controllers/`.",
+    "file": "server/README.md"
   }
 ]

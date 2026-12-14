@@ -146,22 +146,36 @@ export function styleSentences(text) {
     .filter(({ norm }) => norm !== '');
 }
 
-/** The new sentences of `head` that break a rule. */
+// The rules read only this form, so two sentences with one form have the same problems.
+const ruleForm = (raw) => plain(raw).replaceAll(/\s+/g, ' ').trim();
+
+/**
+ * The new sentences of `head` that break a rule. A sentence that changes only
+ * the text of a code span has the rule form of a base sentence: it is not new.
+ */
 export function findProblems({ base, head }) {
   const known = new Set();
+  const knownForms = new Set();
   // Only a base doc with a lost fence read prose as code.
   const whole = [...base.values()]
     .filter((text) => fenceProblems(text).length > 0)
     .map(wholeText);
 
   for (const text of base.values())
-    for (const { norm } of styleSentences(text)) known.add(norm);
+    for (const { raw, norm } of styleSentences(text)) {
+      known.add(norm);
+      knownForms.add(ruleForm(raw));
+    }
 
   const found = [];
 
   for (const [file, text] of head)
     for (const { raw, norm } of styleSentences(text)) {
-      if (known.has(norm) || whole.some((t) => t.includes(` ${norm} `)))
+      if (
+        known.has(norm) ||
+        knownForms.has(ruleForm(raw)) ||
+        whole.some((t) => t.includes(` ${norm} `))
+      )
         continue;
 
       known.add(norm);
@@ -256,6 +270,23 @@ function selfTest() {
 
   if (found.length !== 1 || !found[0].raw.includes('bus'))
     fail('only a sentence that the base does not hold is checked');
+
+  const longSpan = (path, tail) =>
+    new Map([['a.md', `The \`${path}\` ${filler(30)}${tail}.\n`]]);
+  const spanOnly = findProblems({
+    base: longSpan('src/a.ts', ''),
+    head: longSpan('server/src/a.ts', '')
+  });
+  const spanAndProse = findProblems({
+    base: longSpan('src/a.ts', ''),
+    head: longSpan('server/src/a.ts', ' more')
+  });
+
+  if (spanOnly.length !== 0)
+    fail('a long sentence that changes only a code span is not new');
+
+  if (spanAndProse.length !== 1)
+    fail('a long sentence that changes a code span and a word is new');
 
   const longProse = `The ${filler(30)}.`;
   const inFence = `\`\`\`\n${longProse}\n\`\`\`\n`;

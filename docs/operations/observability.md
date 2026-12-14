@@ -2,11 +2,11 @@
 
 ## Prometheus metrics
 
-`MetricsModule` (`src/modules/core/metrics/metrics.module.ts`) exposes `GET /metrics`. That route is
+`MetricsModule` (`server/src/modules/core/metrics/metrics.module.ts`) exposes `GET /metrics`. That route is
 outside the `/api` prefix.
 
 The route carries no bearer token, because it is `@Public()`. `InternalNetworkGuard`
-(`src/modules/core/metrics/internal-network.guard.ts`) gates it instead. The server answers only a
+(`server/src/modules/core/metrics/internal-network.guard.ts`) gates it instead. The server answers only a
 request whose `req.ip` value is a loopback, private or unique-local address. Each other source gets a
 `403`.
 
@@ -40,7 +40,7 @@ These are the counters and the histograms:
 
 Each counter with a closed label set starts every series at 0 when the app starts, because a series
 that appears at 1 has no earlier sample and `increase()` reads 0 for its first event.
-`test/metric-series-at-startup.e2e-spec.ts` boots the app and fails on a counter with no series,
+`server/test/metric-series-at-startup.e2e-spec.ts` boots the app and fails on a counter with no series,
 unless `OPEN_LABEL_COUNTERS` lists it with its reason (today `http_requests_total`, whose first 5xx
 `http_server_errors_total` carries).
 
@@ -48,7 +48,7 @@ unless `OPEN_LABEL_COUNTERS` lists it with its reason (today `http_requests_tota
 event-loop lag and the file descriptors. The event-loop lag statistics (`nodejs_eventloop_lag_p99_seconds`
 and the others from `monitorEventLoopDelay`) record the whole interval of a timer, which
 `EVENT_LOOP_RESOLUTION_MS` (`runtime.gauges.ts`) sets to 10 ms. An idle process reports about 10 ms,
-so the dashboard subtracts 10 ms from each statistic. `test/grafana-metric-names.e2e-spec.ts` fails
+so the dashboard subtracts 10 ms from each statistic. `server/test/grafana-metric-names.e2e-spec.ts` fails
 when a dashboard or alert query names a metric that the server does not register, or reads an
 event-loop statistic without that subtraction.
 

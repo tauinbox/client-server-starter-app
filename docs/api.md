@@ -19,7 +19,7 @@ in `server/`. CI fails when a table and the code are different.
 
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
-| GET | `/config/region` | None | `{ region, publicRegions }`: `DATA_REGION` of this pool and the public regions of the settings registry (`core/region-registry/`, `RegionConfigController`) |
+| GET | `/config/region` | None | `{ region, publicRegions }`: `DATA_REGION` of this pool and the public regions of the settings registry (`server/src/modules/core/region-registry/`, `RegionConfigController`) |
 
 <!-- /openapi -->
 

@@ -122,7 +122,7 @@ shut: a brake that closes every door lets a caller who holds only the password d
 account. The enrolment stage is not counted either, because that caller is an authenticated owner
 setting up their own device.
 
-The state is `FailedAttemptCounter` (`common/utils/failed-attempt-counter.ts`), not a column. With
+The state is `FailedAttemptCounter` (`server/src/common/utils/failed-attempt-counter.ts`), not a column. With
 Redis it is one Lua script: `INCR`, then `PEXPIRE` when the key has no expiry. Redis runs a script
 atomically, so the key cannot expire between the two steps. Separate commands can leave a counter
 with no expiry, that is an account barred for ever. The script also repairs a key that already has
@@ -218,7 +218,7 @@ failure.
 **Request scenarios** (`contracts/scenarios/`) state the result of one request: the actor, the state
 before the request, the status, the `errorKey` and the audit rows it writes (the action, or the
 action with its reason and target). The e2e suite
-`test/scenarios.e2e-spec.ts` runs them against the real server and database, and
+`server/test/scenarios.e2e-spec.ts` runs them against the real server and database, and
 `mock-server/src/__tests__/scenarios.spec.ts` runs the same files against the mock server. Thus a
 difference between the two servers fails one of the two runs. `npm run check:scenarios` fails when a
 POST, PUT, PATCH or DELETE route has no scenario with a status below 400. The routes in its
@@ -228,7 +228,7 @@ CI runs the check with `-- --base origin/master`, which refuses a listed route t
 on `master`, so the list can only get shorter. The check also refuses a sign-in route (password,
 refresh, provider exchange, code, recovery code) with no scenario for one of the account states
 (deactivated, soft-deleted, revoked, locked, not verified, no password), and a refused sign-in whose
-audit reason is not in `SIGN_IN_REFUSAL_REASONS`. `test/sign-in-state-matrix.e2e-spec.ts` runs the
+audit reason is not in `SIGN_IN_REFUSAL_REASONS`. `server/test/sign-in-state-matrix.e2e-spec.ts` runs the
 provider callback, link and step-up, which the mock cannot run, against the same states.
 Before the coverage rules, the check validates each scenario against one schema: an unknown key, a
 value outside its closed list (a fixture, a placeholder, an error key of `ERROR_STATUS`, an
@@ -304,7 +304,7 @@ authored restriction silently. Only a condition with no branch, that is a bare `
 unconditionally.
 
 `PermissionConditionDto` enforces the same shape rules at the input, through the custom validators in
-`common/validators/permission-condition-shape.validator.ts`. Thus the server rejects a partly
+`server/src/common/validators/permission-condition-shape.validator.ts`. Thus the server rejects a partly
 malformed condition with a 422 at authoring time.
 
 **Instance-level enforcement.** The service behind each single-entity endpoint loads the target
@@ -350,7 +350,7 @@ change cannot move the record out of the rights of the caller between the check 
 The server blocks the assignment and the removal of a super role for every actor, a super actor
 included. No API path grants or removes a super role.
 
-`AccessRefusalService.assertNotSuperTarget` (`modules/audit/access-refusal.service.ts`) runs after `assertCan` in
+`AccessRefusalService.assertNotSuperTarget` (`server/src/modules/audit/access-refusal.service.ts`) runs after `assertCan` in
 `UsersService.update`, `remove` and `restore` (through `UsersService.assertCanWrite`) and in
 `RoleService.assignRoleToUser` and `removeRoleFromUser`. It refuses an actor without `manage all`
 when the target holds a super role: 403 with `errors.users.superTargetForbidden`, a
@@ -648,7 +648,7 @@ correct password, and no session exists until the code is accepted. The applicat
 `amr` or `acr` from a provider, so it cannot know whether a second factor was presented there.
 
 A provider that nobody configured still returns 404. The validated `CLIENT_URL` value comes from one
-provider (`auth/providers/client-url.provider.ts`), which the controller and the filter share.
+provider (`server/src/modules/auth/providers/client-url.provider.ts`), which the controller and the filter share.
 
 **The OAuth state is scoped for each provider and for each flow in progress.** `CookieStateStore`
 writes an `oauth_state_<provider>` cookie. The cookie is `httpOnly`, uses `sameSite: 'lax'` and the

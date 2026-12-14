@@ -21,7 +21,7 @@ export class RegionConfigController {
   @ApiOperation({
     summary: 'Get the data region of this deployment and the public regions',
     description:
-      '`{ region, publicRegions }`: `DATA_REGION` of this pool and the public regions of the settings registry (`core/region-registry/`, `RegionConfigController`)'
+      '`{ region, publicRegions }`: `DATA_REGION` of this pool and the public regions of the settings registry (`server/src/modules/core/region-registry/`, `RegionConfigController`)'
   })
   @ApiOkResponse({ description: 'Region and public regions' })
   async getRegion(): Promise<RegionConfigResponse> {

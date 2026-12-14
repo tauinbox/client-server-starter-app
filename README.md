@@ -180,7 +180,7 @@ fullstack-starter-app/
                                # invalidate-access-tokens, change-user-roles)
 ```
 
-Each seed entity has a UUID id. `mockId()` (`utils/mock-id.ts`) makes the id from a readable slug,
+Each seed entity has a UUID id. `mockId()` (`mock-server/src/utils/mock-id.ts`) makes the id from a readable slug,
 because the server guards each id path parameter with `ParseUUIDPipe`. `requireUuid()` mirrors that
 guard on the mock routes. Thus a malformed id is a 400 in the two servers, before any lookup.
 
@@ -209,7 +209,7 @@ in the flag service, after the lookup.
 The pipe also runs with `whitelist` and `forbidNonWhitelisted`. Thus a property that no DTO declares
 is a 422 by itself.
 
-`utils/validation.ts` mirrors the individual class-validator constraints. The mirrors are
+`mock-server/src/utils/validation.ts` mirrors the individual class-validator constraints. The mirrors are
 `unknownPropertyErrors`, `stringErrors`, `trimmedStringErrors`, `stringArrayErrors`, `emailErrors`,
 `objectErrors`, `booleanErrors`, `intErrors`, `uuidErrors`, `iso8601Errors` and `oneOfErrors`. Take `stringErrors` for a field with no
 `@Transform(trim)`, because a trim here accepts a value that the server rejects on length. Set the
