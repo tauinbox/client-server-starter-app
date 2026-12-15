@@ -235,21 +235,27 @@ describe('ErrorCaptureService', () => {
       expect(JSON.stringify(event.payload)).not.toContain('ann@example.com');
     });
 
-    it('reads the class from the stack of an Error built from a stack string', async () => {
-      const wrapper = new Error('listener failed');
+    it.each([
+      ['with a message', new TypeError('listener failed')],
+      ['with no message', new TypeError()]
+    ])(
+      'reads the class from the stack of an Error built from a stack string, %s',
+      async (_label, thrown) => {
+        const wrapper = new Error(thrown.message);
 
-      wrapper.stack = new TypeError('listener failed').stack;
-      service.captureLogged({
-        error: wrapper,
-        message: 'listener failed',
-        context: 'EventSubscribersLoader'
-      });
-      await storedEvents();
+        wrapper.stack = thrown.stack;
+        service.captureLogged({
+          error: wrapper,
+          message: thrown.message,
+          context: 'EventSubscribersLoader'
+        });
+        await storedEvents();
 
-      const [[, params]] = query.mock.calls as [[string, unknown[]]];
+        const [[, params]] = query.mock.calls as [[string, unknown[]]];
 
-      expect(params[3]).toBe('TypeError');
-    });
+        expect(params[3]).toBe('TypeError');
+      }
+    );
 
     it('skips the log lines of the capture service itself', async () => {
       service.captureLogged({

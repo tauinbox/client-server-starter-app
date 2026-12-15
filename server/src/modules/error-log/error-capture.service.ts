@@ -110,7 +110,7 @@ function claimForLog(error: Error): boolean {
   return true;
 }
 
-const STACK_CLASS = /^([A-Za-z_$][\w$.]*)(?::|$)/;
+const STACK_CLASS = /^([A-Za-z_$][\w$.]*)(?::|$)/m;
 
 /**
  * A log line that passes a stack string (`@OnEvent` and the Nest exception
