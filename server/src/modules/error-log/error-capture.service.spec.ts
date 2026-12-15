@@ -7,6 +7,7 @@ import {
   ErrorCaptureService
 } from './error-capture.service';
 import type { CapturedError } from './error-log.types';
+import type { ErrorEvent } from './entities/error-event.entity';
 
 function captured(message = 'boom'): CapturedError {
   return {
@@ -109,6 +110,17 @@ describe('ErrorCaptureService', () => {
     await service.flush();
 
     expect(query).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a stored text well formed when the cut splits a surrogate pair', async () => {
+    service.capture(captured(`${'a'.repeat(1999)}\u{1F600}`));
+    await service.flush();
+
+    const [[, [event]]] = insert.mock.calls as [[unknown, [ErrorEvent]]];
+    const { message } = event.payload as { message: string };
+
+    expect(message).toHaveLength(2000);
+    expect(message.isWellFormed()).toBe(true);
   });
 
   it('masks an email in the message and the stack', async () => {

@@ -52,10 +52,6 @@ const UPSERT_ISSUE = `
       THEN 'unresolved' ELSE t."status" END
   RETURNING "id"`;
 
-function truncate(text: string, max: number): string {
-  return text.length > max ? text.slice(0, max) : text;
-}
-
 /**
  * Postgres refuses a NUL in text and jsonb, and a lone surrogate in jsonb. An
  * error text can quote the input of a caller, so one such event would fail
@@ -63,6 +59,11 @@ function truncate(text: string, max: number): string {
  */
 function storableText(text: string): string {
   return text.replaceAll('\u0000', '').toWellFormed();
+}
+
+// A cut can split a surrogate pair, so the text is made storable after it.
+function truncate(text: string, max: number): string {
+  return storableText(text.length > max ? text.slice(0, max) : text);
 }
 
 function storableValue(value: unknown): unknown {
@@ -115,15 +116,12 @@ export class ErrorCaptureService implements BeforeApplicationShutdown {
       }
 
       const stack = error.stack
-        ? truncate(storableText(maskEmailsInText(error.stack)), MAX_STACK)
+        ? truncate(maskEmailsInText(error.stack), MAX_STACK)
         : null;
       const prepared: CapturedError = {
         ...error,
-        type: truncate(storableText(error.type), MAX_TYPE),
-        message: truncate(
-          storableText(maskEmailsInText(error.message)),
-          MAX_MESSAGE
-        ),
+        type: truncate(error.type, MAX_TYPE),
+        message: truncate(maskEmailsInText(error.message), MAX_MESSAGE),
         stack,
         context: storableValue(error.context) as Record<string, unknown>
       };
