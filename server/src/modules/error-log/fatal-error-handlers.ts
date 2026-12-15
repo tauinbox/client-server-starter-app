@@ -1,4 +1,6 @@
+import { writeSync } from 'node:fs';
 import { Logger } from '@nestjs/common';
+import { maskEmailsInText } from '../core/logger-options';
 import type { ErrorCaptureService } from './error-capture.service';
 
 /** The time that the last flush of a failing process may take. */
@@ -33,6 +35,12 @@ export function fatalErrorHandler(
         ? reason
         : new Error(`${kind}: ${String(reason)}`);
 
+    // As Node with no handler: a failed boot exits before pino writes a line,
+    // so only a synchronous write keeps the stack.
+    writeSync(
+      process.stderr.fd,
+      `${kind}: ${maskEmailsInText(error.stack ?? error.message)}\n`
+    );
     logger.fatal(`${kind}, the process exits`, error);
 
     try {
