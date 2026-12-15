@@ -14,20 +14,13 @@ import { publicRegions } from '@app/shared/utils/public-regions';
 import { AuditAction } from '@app/shared/enums/audit-action.enum';
 import { ApiError } from '../../../common/errors/api-error';
 import { SETTINGS_DATA_SOURCE } from '../../../data-sources';
-import { AuditService, type AuditContext } from '../../audit/audit.service';
+import { AuditService, type AuditActor } from '../../audit/audit.service';
 import { RegionService } from '../region/region.service';
 import {
   SettingsChangeLogService,
   writeSettings
 } from '../settings-change-log/settings-change-log.service';
 import { RegionRegistryEntry } from './entities/region-registry-entry.entity';
-
-/** The actor of a status change, as its audit row records it. */
-export interface RegionAuditActor {
-  actorId: string | null;
-  actorEmail: string | null;
-  context: AuditContext;
-}
 
 /**
  * The public status of each region: whether it takes new accounts. Only the
@@ -84,7 +77,7 @@ export class RegionRegistryService {
   /** Opens or closes a region for new accounts. A repeat changes nothing. */
   async setPublic(
     region: string,
-    { isPublic, actor }: { isPublic: boolean; actor: RegionAuditActor }
+    { isPublic, actor }: { isPublic: boolean; actor: AuditActor }
   ): Promise<RegionStatusResponse> {
     if (!isDataRegion(region)) {
       throw new ApiError(ErrorKeys.REGIONS.NOT_FOUND, 'Region not found');

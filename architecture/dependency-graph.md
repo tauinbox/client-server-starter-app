@@ -191,9 +191,14 @@ H-->13
 H-->18
 H-->19
 H-->D
+I-->13
 I-->F
-I-->19
 I-->2
+I-->19
+I-->D
+I-->18
+I-->C
+I-->15
 J-->6
 J-->13
 J-->18
@@ -295,7 +300,7 @@ subgraph 6["core"]
 7["core.module.ts"]
 subgraph C["region-registry"]
 D["region-registry.module.ts"]
-18["region-registry-api.module.ts"]
+19["region-registry-api.module.ts"]
 end
 subgraph E["region"]
 F["region.module.ts"]
@@ -306,8 +311,8 @@ end
 subgraph Z["metrics"]
 10["metrics.module.ts"]
 end
-subgraph 16["health"]
-17["health.module.ts"]
+subgraph 17["health"]
+18["health.module.ts"]
 end
 end
 subgraph 8["audit"]
@@ -331,7 +336,7 @@ J["entitlements.module.ts"]
 end
 subgraph K["users"]
 L["users.module.ts"]
-15["users-api.module.ts"]
+16["users-api.module.ts"]
 end
 subgraph T["billing"]
 U["billing.module.ts"]
@@ -343,10 +348,11 @@ subgraph X["notifications"]
 Y["notifications.module.ts"]
 end
 subgraph 11["error-log"]
-12["error-log.module.ts"]
+12["error-log-api.module.ts"]
+13["error-log.module.ts"]
 end
-subgraph 13["mail"]
-14["mail.module.ts"]
+subgraph 14["mail"]
+15["mail.module.ts"]
 end
 end
 end
@@ -356,14 +362,15 @@ end
 7-->B
 7-->U
 7-->12
+7-->13
 7-->W
-7-->14
-7-->Y
 7-->15
+7-->Y
+7-->16
 7-->L
-7-->17
-7-->10
 7-->18
+7-->10
+7-->19
 7-->F
 9-->B
 B-->4
@@ -392,12 +399,13 @@ W-->L
 Y-->B
 Y-->R
 Y-->L
-14-->F
-15-->B
-15-->L
-18-->B
-18-->F
-18-->D
+12-->B
+15-->F
+16-->B
+16-->L
+19-->B
+19-->F
+19-->D
 ```
 
 ## Client modules

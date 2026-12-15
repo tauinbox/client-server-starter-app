@@ -939,6 +939,29 @@ Database errors are automatically mapped to user-friendly responses:
 - **Response (200):** `CursorPaginatedResponse<AuditLogResponse>`: `id`, `action`, `actorId`, `actorEmail`, `targetId`, `targetType`, `details`, `ipAddress`, `requestId`, `createdAt`. The internal `settingsOutcome` column is not sent (`@Exclude`).
 - **Scope:** the entries of the region of the pool ([MR-05](./architecture.md#mr-05)).
 
+<a id="section-3-8-1"></a>
+
+### 3.8.1 Error Log API (`/api/v1/admin/error-logs`)
+
+- **Auth:** the resource `error-log` with the subject `ErrorLog`, and no conditional action. The three reads need `search:ErrorLog`, and the status change needs `update:ErrorLog`. No role has them by default. No session answers 401, and an account with no grant answers 403 `errors.general.insufficientPermissions`.
+- **Scope:** the issues of the region of the pool ([MR-05](./architecture.md#mr-05)). An issue id of another pool answers 404 `errors.errorLog.issueNotFound`.
+
+#### `GET /api/v1/admin/error-logs/issues`
+- **Query:** `cursor`, `limit`, `sortBy` (`createdAt`, `lastSeen` or `eventCount`), `sortOrder` (default `desc`), and the filters of `ERROR_ISSUE_LIST_QUERY`. `q` is a substring of `type`, `message` or `culprit`. `status`, `level` and `source` each take one value of their list, and another value is a 400.
+- **Response (200):** `CursorPaginatedResponse<ErrorIssueResponse>`: `id`, `fingerprint`, `source`, `level`, `type`, `message`, `culprit`, `status`, `eventCount` (a number), `createdAt` (the first event), `lastSeen`, `lastRelease`, `regressedAt`.
+
+#### `GET /api/v1/admin/error-logs/issues/:id`
+- **Response (200):** `ErrorIssueResponse`. An unknown id answers 404 `errors.errorLog.issueNotFound`, and an id that is not a UUID answers 400.
+
+#### `GET /api/v1/admin/error-logs/issues/:id/events`
+- **Query:** `cursor`, `limit`, `sortBy` (`createdAt`), `sortOrder` (default `desc`).
+- **Response (200):** `CursorPaginatedResponse<ErrorEventResponse>`: `id`, `issueId`, `createdAt`, `release`, `requestId`, `userId`, `payload` (the stack and the context of the source). An unknown issue answers 404 `errors.errorLog.issueNotFound`.
+
+#### `PATCH /api/v1/admin/error-logs/issues/:id`
+- **Request:** `{ status }`, one of `unresolved`, `resolved` and `ignored`. Another value answers 422.
+- **Response (200):** `ErrorIssueResponse` with the new status.
+- **Audit:** one `ERROR_ISSUE_STATUS_UPDATE` row with `details: { status, previousStatus }`, in the transaction of the change. A repeat of the current status writes no row.
+
 <a id="section-3-9"></a>
 
 ### 3.9 DTOs Reference

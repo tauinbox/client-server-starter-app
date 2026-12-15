@@ -169,6 +169,19 @@ the life of a request, thus the recycle stops unbounded growth on a tab that sta
 
 <!-- /openapi -->
 
+## Error log (`/api/v1/admin/error-logs`)
+
+<!-- openapi:tag=Error Log Admin API -->
+
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| GET | `/admin/error-logs/issues` | `search:ErrorLog` | The issues of the region of the pool, cursor paginated (`ERROR_ISSUE_LIST_QUERY`). Filters: `q` (type, message or culprit), `status`, `level`, `source`. Sort: `createdAt` (the first event), `lastSeen`, `eventCount`. No role has the grant by default, so only a super role sees it |
+| GET | `/admin/error-logs/issues/:id` | `search:ErrorLog` | One issue of the pool. An id of another pool answers 404 `errors.errorLog.issueNotFound` |
+| PATCH | `/admin/error-logs/issues/:id` | `update:ErrorLog` | Sets the status of the issue (`{ status }`) and writes an `ERROR_ISSUE_STATUS_UPDATE` audit row. A repeat of the current status writes nothing. A new event of a resolved issue sets it to `unresolved` again |
+| GET | `/admin/error-logs/issues/:id/events` | `search:ErrorLog` | The events of the issue, newest first, cursor paginated (`ERROR_EVENT_LIST_QUERY`). An event is kept `ERROR_LOG_RETENTION_DAYS` days (default 30); the newest 200 events of each issue stay longer |
+
+<!-- /openapi -->
+
 ## Regions (`/api/v1/admin/regions`)
 
 <!-- openapi:tag=Regions Admin API -->

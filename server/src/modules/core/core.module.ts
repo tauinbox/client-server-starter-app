@@ -37,6 +37,7 @@ import { RegionRegistryApiModule } from './region-registry/region-registry-api.m
 import { AuditModule } from '../audit/audit.module';
 import { AuditApiModule } from '../audit/audit-api.module';
 import { ErrorLogModule } from '../error-log/error-log.module';
+import { ErrorLogApiModule } from '../error-log/error-log-api.module';
 import { RequestIdMiddleware } from './middleware/request-id.middleware';
 import { RequestLoggingMiddleware } from './middleware/request-logging.middleware';
 import { NoStoreMiddleware } from './middleware/no-store.middleware';
@@ -137,6 +138,7 @@ export class CoreModule implements NestModule {
         AuditModule,
         AuditApiModule,
         ErrorLogModule,
+        ErrorLogApiModule,
         AuthModule,
         UsersModule,
         UsersApiModule,

@@ -1,22 +1,4 @@
-export const ERROR_SOURCES = [
-  'client',
-  'server_http',
-  'server_background'
-] as const;
-
-export type ErrorSource = (typeof ERROR_SOURCES)[number];
-
-export const ERROR_LEVELS = ['error', 'warning'] as const;
-
-export type ErrorLevel = (typeof ERROR_LEVELS)[number];
-
-export const ERROR_ISSUE_STATUSES = [
-  'unresolved',
-  'resolved',
-  'ignored'
-] as const;
-
-export type ErrorIssueStatus = (typeof ERROR_ISSUE_STATUSES)[number];
+import type { ErrorLevel, ErrorSource } from '@app/shared/constants';
 
 /**
  * `buffer_full`: the buffer held its limit, so the event was not kept.

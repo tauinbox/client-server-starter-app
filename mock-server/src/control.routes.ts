@@ -105,7 +105,9 @@ function buildStateSnapshot(state: State): StateSnapshot {
     billingWebhookEvents: Array.from(state.billingWebhookEvents.values()),
     billingConsents: state.billingConsents,
     legalTermsOverrides: state.legalTermsOverrides,
-    userNotifications: Array.from(state.userNotifications.values())
+    userNotifications: Array.from(state.userNotifications.values()),
+    errorIssues: Array.from(state.errorIssues.values()),
+    errorEvents: Array.from(state.errorEvents.values())
   };
 }
 
@@ -455,6 +457,14 @@ router.post(
 router.post(
   '/notifications',
   seedRowsById('notification', (state) => state.userNotifications)
+);
+router.post(
+  '/error-issues',
+  seedRowsById('error issue', (state) => state.errorIssues)
+);
+router.post(
+  '/error-events',
+  seedRowsById('error event', (state) => state.errorEvents)
 );
 
 // POST /__control/role-permissions — replace all role-permission assignments

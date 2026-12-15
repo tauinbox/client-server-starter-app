@@ -54,8 +54,10 @@ import { percentageBucket } from '@app/shared/utils/feature-flag-evaluator';
 import type { JwtAuthRequest } from '../src/modules/auth/types/auth.request';
 import type { FeatureFlagRulePayload } from '@app/shared/types';
 import type { FeatureFlagRuleDto } from '../src/modules/feature-flags/dtos/feature-flag-rule.dto';
-import type { FlagAuditActor } from '../src/modules/feature-flags/services/feature-flag.service';
-import { AuditService } from '../src/modules/audit/audit.service';
+import {
+  AuditService,
+  type AuditActor
+} from '../src/modules/audit/audit.service';
 import { fakeSettingsAuditTrail } from './audit-fakes';
 import { createMockConfigService } from '../src/common/testing/config-service.mock';
 import { flagAuditActor } from './flag-audit-actor';
@@ -101,7 +103,7 @@ const version = (v: number): IfMatchCondition => ({
 async function setRules(
   service: FeatureFlagService,
   id: string,
-  { rules, actor }: { rules: FeatureFlagRuleDto[]; actor: FlagAuditActor }
+  { rules, actor }: { rules: FeatureFlagRuleDto[]; actor: AuditActor }
 ): Promise<FeatureFlag> {
   const current = await service.findOne(id, SYSTEM_ABILITY);
 

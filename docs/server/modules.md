@@ -399,6 +399,8 @@ global `AuditModule`: a separate module keeps both edges one-way. `created_at` i
 `../../common/utils/audit-context.util.ts` holds `extractAuditContext(req)`. It reads `req.ip` and
 `req.requestId`, which is the value `RequestIdMiddleware` validated. It never reads the raw
 `x-request-id` header, so the audit row, the response header and the log line always agree.
+`extractAuditActor(req)` adds the user id and the email of the session to that context. An admin
+write passes this `AuditActor` to its service, which writes the audit row.
 
 `audit-cleanup.service.ts` holds `AuditCleanupService`. A nightly cron job deletes an entry that is
 older than `AUDIT_LOG_RETENTION_DAYS` days.
@@ -442,6 +444,13 @@ its connections, the buffer is written, and the process exits with code 1.
 events that are older than `ERROR_LOG_RETENTION_DAYS` days. It keeps the newest 200 events of an
 issue, and it deletes an `unresolved` issue with no event left. The design is in
 [the observability section of the architecture](../design/architecture.md).
+
+`error-log-api.module.ts` holds `ErrorLogApiModule`, the admin API of the log. It is a module of
+its own because the controller needs `AuthModule`, and the global `ErrorLogModule` captures the
+errors of every module. `ErrorLogAdminService` lists the issues and the events with `applyList`.
+It also sets the status of an issue and writes the audit row in the same transaction.
+`server/src/modules/error-log/controllers/error-logs-admin.controller.ts` holds the four routes of
+`/admin/error-logs`.
 
 ## mail
 

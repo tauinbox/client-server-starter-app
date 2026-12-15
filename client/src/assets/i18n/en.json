@@ -224,6 +224,9 @@
       "cannotCloseHome": "The home region always takes new accounts and cannot be closed",
       "settingsReadOnly": "Settings can be changed only in the home region"
     },
+    "errorLog": {
+      "issueNotFound": "Error issue not found"
+    },
     "notifications": {
       "notFound": "Notification not found"
     },

@@ -93,7 +93,9 @@ export function freshState(): State {
     billingWebhookEvents: new Map(),
     billingConsents: [],
     legalTermsOverrides: {},
-    userNotifications: new Map()
+    userNotifications: new Map(),
+    errorIssues: new Map(),
+    errorEvents: new Map()
   };
 }
 

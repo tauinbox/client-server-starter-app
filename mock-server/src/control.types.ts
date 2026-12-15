@@ -7,6 +7,8 @@ import type {
 } from '@app/shared/types';
 import type {
   MockAuditLog,
+  MockErrorEvent,
+  MockErrorIssue,
   MockFeatureFlag,
   MockPermission,
   MockResource,
@@ -55,6 +57,10 @@ export type ControlApi = {
   seedResources(resources: MockResource[]): Promise<void>;
   seedFeatureFlags(flags: MockFeatureFlag[]): Promise<void>;
   seedNotifications(notifications: MockUserNotification[]): Promise<void>;
+  // The mock captures no error, so a test adds the issues and the events of
+  // the error log itself.
+  seedErrorIssues(issues: MockErrorIssue[]): Promise<void>;
+  seedErrorEvents(events: MockErrorEvent[]): Promise<void>;
   // Sets user.tokenRevokedAt = now so existing access tokens fail authentication
   // on the next call. Refresh tokens stay valid — interceptor can recover.
   invalidateAccessTokens(userId: string): Promise<void>;

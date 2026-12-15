@@ -49,7 +49,7 @@ CoreModule.forRoot() (global dynamic module, core/core.module.ts)
 │     ├── TypeOrmModule.forRootAsync → the regional data source
 │     ├── TypeOrmModule.forRootAsync → SETTINGS_DATA_SOURCE
 │     ├── MetricsModule, MailModule.forRoot()
-│     ├── AuditModule, AuditApiModule, ErrorLogModule
+│     ├── AuditModule, AuditApiModule, ErrorLogModule, ErrorLogApiModule
 │     ├── AuthModule, UsersModule, UsersApiModule
 │     ├── HealthModule, RegionModule, RegionRegistryApiModule
 │     ├── NotificationsModule, FeatureFlagsModule
@@ -94,6 +94,11 @@ ErrorLogModule (@Global, error-log/)
 ├── imports: TypeOrmModule.forFeature([ErrorIssue, ErrorEvent])
 ├── providers: ErrorCaptureService, ErrorLogCleanupService
 └── exports: ErrorCaptureService
+
+ErrorLogApiModule (error-log/)
+├── imports: TypeOrmModule.forFeature([ErrorIssue, ErrorEvent]), AuthModule
+├── providers: ErrorLogAdminService
+└── controllers: ErrorLogsAdminController
 
 AuthModule (auth/)
 ├── imports: UsersModule, CaslModule, CryptoModule, CaptchaModule,
@@ -304,6 +309,8 @@ read-only, gives the whole Docker API, with the env of every container of the ho
 The background errors of the server come from the logger. The `logMethod` hook of the pino options (`server/src/modules/core/logger-options.ts`) reads each log line at the `error` or `fatal` level. When the line carries an Error, the hook sends it to a sink. `ErrorCaptureService` sets that sink when its module starts. Thus a cron job, an event listener, a queue worker and any other code that logs an Error make a `server_background` event. The event holds the logger context, the log message and the node. The lines of `ErrorCaptureService` itself are not captured, so a failed write cannot feed the next one. A log line and a request capture of one Error make one event. The filters capture a failed request before they log it, and the log line of a captured Error is skipped. When code logs an Error and then throws it, the request capture of that Error is skipped. Requests that fail with one shared Error still make one event each. An unhandled rejection or an uncaught exception is logged at the `fatal` level. Then the HTTP server closes with all its connections, because the state of the process is not known. Then the buffer is written after a write that runs (at most 5 seconds in all), and the process exits with code 1. The container starts Node with `--enable-source-maps`, so a stack shows the lines of the TypeScript source.
 
 Events with the same fingerprint make one issue (`error_issues`). The fingerprint is the SHA-256 of the source, the class, the normalised message and the top five application frames. A refusal groups by its status, method and route instead. A new event of a `resolved` issue sets it to `unresolved` and records `regressed_at`. An `ignored` issue stays ignored. A capture never waits for the database. It goes into a buffer of 1000 events, which each node writes every 5 seconds, or at 100 events. One write runs at a time, and each write stores at most 10 events of one fingerprint, but it counts all of them. A full buffer or a failed write drops the events and counts them in `app_errors_dropped_total`. Each night `ErrorLogCleanupService` deletes the events older than `ERROR_LOG_RETENTION_DAYS` (default 30). It keeps the newest 200 events of each issue, and it deletes each `unresolved` issue that has no event left.
+
+The admin API (`/api/v1/admin/error-logs`, resource `error-log`) lists the issues and the events of each issue of the pool. It uses the subject `ErrorLog` with the actions `search` and `update`, and no role has them by default. An administrator sets the status of an issue to `resolved`, `ignored` or `unresolved`. The change and its `ERROR_ISSUE_STATUS_UPDATE` audit row go in one transaction, and a repeat of the current status writes nothing. The issue list sorts on `createdAt` (the first event), `lastSeen` and `eventCount`.
 
 **Metrics collected:**
 

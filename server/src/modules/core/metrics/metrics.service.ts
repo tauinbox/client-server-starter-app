@@ -1,19 +1,17 @@
 import { Injectable } from '@nestjs/common';
 import { InjectMetric } from '@willsoto/nestjs-prometheus';
 import type { Counter, Histogram } from 'prom-client';
-import { BILLING_PROVIDER_FLAGS } from '@app/shared/constants';
+import {
+  BILLING_PROVIDER_FLAGS,
+  ERROR_LEVELS,
+  ERROR_SOURCES,
+  type ErrorLevel,
+  type ErrorSource
+} from '@app/shared/constants';
 import type { BillingProviderId } from '@app/shared/types';
 import { AuditAction } from '@app/shared/enums/audit-action.enum';
-import {
-  ERROR_DROP_REASONS,
-  ERROR_LEVELS,
-  ERROR_SOURCES
-} from '../../error-log/error-log.types';
-import type {
-  ErrorDropReason,
-  ErrorLevel,
-  ErrorSource
-} from '../../error-log/error-log.types';
+import { ERROR_DROP_REASONS } from '../../error-log/error-log.types';
+import type { ErrorDropReason } from '../../error-log/error-log.types';
 
 export const AUTH_EVENTS = [
   'login_success',

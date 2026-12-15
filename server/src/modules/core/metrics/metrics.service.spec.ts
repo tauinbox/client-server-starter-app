@@ -11,11 +11,8 @@ import {
   MAIL_JOB_OUTCOMES,
   MetricsService
 } from './metrics.service';
-import {
-  ERROR_DROP_REASONS,
-  ERROR_LEVELS,
-  ERROR_SOURCES
-} from '../../error-log/error-log.types';
+import { ERROR_LEVELS, ERROR_SOURCES } from '@app/shared/constants';
+import { ERROR_DROP_REASONS } from '../../error-log/error-log.types';
 
 const mockCounter: jest.Mocked<Pick<Counter<string>, 'inc'>> = {
   inc: jest.fn()

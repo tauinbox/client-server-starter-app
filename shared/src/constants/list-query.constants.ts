@@ -6,7 +6,14 @@ import type {
 import { AuditAction } from '../enums/audit-action.enum';
 import { APP_ENVIRONMENTS } from './environment.constants';
 import {
+  ERROR_ISSUE_STATUSES,
+  ERROR_LEVELS,
+  ERROR_SOURCES
+} from './error-log.constants';
+import {
   ALLOWED_AUDIT_LOG_SORT_COLUMNS,
+  ALLOWED_ERROR_EVENT_SORT_COLUMNS,
+  ALLOWED_ERROR_ISSUE_SORT_COLUMNS,
   ALLOWED_FEATURE_FLAG_SORT_COLUMNS,
   ALLOWED_INVOICE_SORT_COLUMNS,
   ALLOWED_RESOURCE_SORT_COLUMNS,
@@ -100,9 +107,27 @@ export const AUDIT_LOG_LIST_QUERY = {
   sort: ALLOWED_AUDIT_LOG_SORT_COLUMNS
 } as const satisfies ListQuerySpec;
 
+export const ERROR_ISSUE_LIST_QUERY = {
+  search: ['type', 'message', 'culprit'],
+  filters: {
+    status: { kind: 'oneOf', values: ERROR_ISSUE_STATUSES },
+    level: { kind: 'oneOf', values: ERROR_LEVELS },
+    source: { kind: 'oneOf', values: ERROR_SOURCES }
+  },
+  sort: ALLOWED_ERROR_ISSUE_SORT_COLUMNS
+} as const satisfies ListQuerySpec;
+
+/** The events of one issue; the route names the issue. */
+export const ERROR_EVENT_LIST_QUERY = {
+  search: [],
+  filters: {},
+  sort: ALLOWED_ERROR_EVENT_SORT_COLUMNS
+} as const satisfies ListQuerySpec;
+
 export type UserListQuery = ListQuery<typeof USER_LIST_QUERY>;
 export type UserListFilters = ListFilters<typeof USER_LIST_QUERY>;
 export type FeatureFlagListQuery = ListQuery<typeof FEATURE_FLAG_LIST_QUERY>;
 export type RoleListQuery = ListQuery<typeof ROLE_LIST_QUERY>;
 export type ResourceListQuery = ListQuery<typeof RESOURCE_LIST_QUERY>;
 export type AuditLogListQuery = ListQuery<typeof AUDIT_LOG_LIST_QUERY>;
+export type ErrorIssueListQuery = ListQuery<typeof ERROR_ISSUE_LIST_QUERY>;

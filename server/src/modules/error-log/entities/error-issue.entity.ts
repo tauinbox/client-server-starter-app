@@ -2,13 +2,12 @@ import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
 import {
   ERROR_ISSUE_STATUSES,
   ERROR_LEVELS,
-  ERROR_SOURCES
-} from '../error-log.types';
-import type {
-  ErrorIssueStatus,
-  ErrorLevel,
-  ErrorSource
-} from '../error-log.types';
+  ERROR_SOURCES,
+  type ErrorIssueStatus,
+  type ErrorLevel,
+  type ErrorSource
+} from '@app/shared/constants';
+import { bigintNumberTransformer } from '../../../common/utils/bigint-number.transformer';
 
 /** The events of one fingerprint. */
 @Entity('error_issues')
@@ -37,12 +36,17 @@ export class ErrorIssue {
   @Column({ type: 'enum', enum: ERROR_ISSUE_STATUSES, default: 'unresolved' })
   status: ErrorIssueStatus;
 
-  // A bigint column reads as a string: the count can pass 2^53.
-  @Column({ name: 'event_count', type: 'bigint' })
-  eventCount: string;
+  @Column({
+    name: 'event_count',
+    type: 'bigint',
+    transformer: bigintNumberTransformer
+  })
+  eventCount: number;
 
+  // The time of the first event. Named `createdAt`, the default sort key of
+  // every list.
   @Column({ name: 'first_seen', type: 'timestamptz', precision: 3 })
-  firstSeen: Date;
+  createdAt: Date;
 
   @Column({ name: 'last_seen', type: 'timestamptz', precision: 3 })
   lastSeen: Date;

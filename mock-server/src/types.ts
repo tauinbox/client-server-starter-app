@@ -8,10 +8,18 @@ import type {
 } from '@app/shared/constants';
 import type {
   CaptchaConfigResponse,
+  ErrorEventResponse,
+  ErrorIssueResponse,
   MfaRequiredResponse,
   PaddleClientConfigResponse,
   UserNotificationResponse
 } from '@app/shared/types';
+
+/** A row of `error_issues`, in its wire form. */
+export type MockErrorIssue = ErrorIssueResponse;
+
+/** A row of `error_events`, in its wire form. */
+export type MockErrorEvent = ErrorEventResponse;
 
 export type {
   AdminUserResponse,
@@ -508,6 +516,10 @@ export interface State {
   billingConsents: MockBillingConsent[];
   // Stored notices, keyed by id, mirroring `user_notifications`.
   userNotifications: Map<string, MockUserNotification>;
+  // The error log, keyed by id, mirroring `error_issues` and `error_events`.
+  // The mock captures no error, so only a test adds a row.
+  errorIssues: Map<string, MockErrorIssue>;
+  errorEvents: Map<string, MockErrorEvent>;
   // The terms versions that replace LEGAL_DOCUMENTS. Default: none. Tests set
   // one through /__control/billing/terms to reach a published version.
   legalTermsOverrides: Partial<Record<LegalJurisdiction, LegalDocumentVersion>>;

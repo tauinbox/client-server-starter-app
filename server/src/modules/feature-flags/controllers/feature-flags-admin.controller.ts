@@ -40,12 +40,9 @@ import { Authorize } from '../../auth/decorators/authorize.decorator';
 import { CurrentAbility } from '../../auth/decorators/current-ability.decorator';
 import type { AppAbility } from '../../auth/casl/app-ability';
 import { RegisterResource } from '../../auth/decorators/register-resource.decorator';
-import { extractAuditContext } from '../../../common/utils/audit-context.util';
+import { extractAuditActor } from '../../../common/utils/audit-context.util';
 import { JwtAuthRequest } from '../../auth/types/auth.request';
-import {
-  FeatureFlagService,
-  type FlagAuditActor
-} from '../services/feature-flag.service';
+import { FeatureFlagService } from '../services/feature-flag.service';
 import { CreateFeatureFlagDto } from '../dtos/create-feature-flag.dto';
 import { UpdateFeatureFlagDto } from '../dtos/update-feature-flag.dto';
 import { FeatureFlagResponseDto } from '../dtos/feature-flag-response.dto';
@@ -142,7 +139,7 @@ export class FeatureFlagsAdminController {
     const flag = await this.flagService.create(
       dto,
       ability,
-      this.auditActor(req)
+      extractAuditActor(req)
     );
 
     res.setHeader('ETag', versionEtag(flag.version));
@@ -179,7 +176,7 @@ export class FeatureFlagsAdminController {
     const flag = await this.flagService.update(id, dto, {
       ifMatch: condition,
       ability,
-      actor: this.auditActor(req)
+      actor: extractAuditActor(req)
     });
 
     res.setHeader('ETag', versionEtag(flag.version));
@@ -203,7 +200,7 @@ export class FeatureFlagsAdminController {
     @Req() req: JwtAuthRequest,
     @CurrentAbility() ability: AppAbility
   ) {
-    await this.flagService.delete(id, ability, this.auditActor(req));
+    await this.flagService.delete(id, ability, extractAuditActor(req));
   }
 
   @Post(':id/preview')
@@ -229,14 +226,6 @@ export class FeatureFlagsAdminController {
     const flag = await this.flagService.findOne(id, ability, req.user?.userId);
 
     return this.flagService.preview(flag, dto);
-  }
-
-  private auditActor(req: JwtAuthRequest): FlagAuditActor {
-    return {
-      actorId: req.user?.userId ?? null,
-      actorEmail: req.user?.email ?? null,
-      context: extractAuditContext(req)
-    };
   }
 
   private parseIfMatch(header: string | undefined): IfMatchCondition {

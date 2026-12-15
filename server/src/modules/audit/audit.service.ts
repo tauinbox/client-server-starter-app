@@ -13,6 +13,13 @@ export interface AuditContext {
   requestId?: string;
 }
 
+/** The account that made an admin write, as its audit row records it. */
+export interface AuditActor {
+  actorId: string | null;
+  actorEmail: string | null;
+  context: AuditContext;
+}
+
 export interface AuditLogParams {
   action: AuditAction;
   actorId?: string | null;

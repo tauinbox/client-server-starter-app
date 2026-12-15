@@ -108,6 +108,12 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
       async seedNotifications(notifications) {
         await control('notifications', notifications);
       },
+      async seedErrorIssues(issues) {
+        await control('error-issues', issues);
+      },
+      async seedErrorEvents(events) {
+        await control('error-events', events);
+      },
       async invalidateAccessTokens(userId) {
         await control('invalidate-access-tokens', { userId });
       },

@@ -65,7 +65,10 @@ export {
   INVOICE_LIST_QUERY,
   USER_NOTIFICATION_LIST_QUERY,
   AUDIT_LOG_LIST_QUERY,
+  ERROR_ISSUE_LIST_QUERY,
+  ERROR_EVENT_LIST_QUERY,
   type AuditLogListQuery,
+  type ErrorIssueListQuery,
   type UserListQuery,
   type UserListFilters,
   type FeatureFlagListQuery,
@@ -121,6 +124,15 @@ export {
 } from './data-region.constants';
 
 export { ErrorKeys } from './error-keys';
+
+export {
+  ERROR_SOURCES,
+  ERROR_LEVELS,
+  ERROR_ISSUE_STATUSES,
+  type ErrorSource,
+  type ErrorLevel,
+  type ErrorIssueStatus
+} from './error-log.constants';
 export { ERROR_STATUS, type ErrorKey, type ErrorStatus } from './error-status';
 
 export { httpStatusText } from './http-status.constants';
@@ -208,7 +220,10 @@ export {
   ALLOWED_RESOURCE_SORT_COLUMNS,
   ALLOWED_FEATURE_FLAG_SORT_COLUMNS,
   ALLOWED_AUDIT_LOG_SORT_COLUMNS,
+  ALLOWED_ERROR_ISSUE_SORT_COLUMNS,
+  ALLOWED_ERROR_EVENT_SORT_COLUMNS,
   type AuditLogSortColumn,
+  type ErrorIssueSortColumn,
   type InvoiceSortColumn,
   type UserNotificationSortColumn,
   type SubscriptionSortColumn,

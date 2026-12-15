@@ -33,6 +33,15 @@ export const ALLOWED_FEATURE_FLAG_SORT_COLUMNS = ['createdAt', 'key'] as const;
 
 export const ALLOWED_AUDIT_LOG_SORT_COLUMNS = ['createdAt'] as const;
 
+/** `createdAt` is the time of the first event of the issue. */
+export const ALLOWED_ERROR_ISSUE_SORT_COLUMNS = [
+  'createdAt',
+  'lastSeen',
+  'eventCount'
+] as const;
+
+export const ALLOWED_ERROR_EVENT_SORT_COLUMNS = ['createdAt'] as const;
+
 export type InvoiceSortColumn = (typeof ALLOWED_INVOICE_SORT_COLUMNS)[number];
 export type UserNotificationSortColumn =
   (typeof ALLOWED_USER_NOTIFICATION_SORT_COLUMNS)[number];
@@ -44,3 +53,5 @@ export type FeatureFlagSortColumn =
   (typeof ALLOWED_FEATURE_FLAG_SORT_COLUMNS)[number];
 export type AuditLogSortColumn =
   (typeof ALLOWED_AUDIT_LOG_SORT_COLUMNS)[number];
+export type ErrorIssueSortColumn =
+  (typeof ALLOWED_ERROR_ISSUE_SORT_COLUMNS)[number];

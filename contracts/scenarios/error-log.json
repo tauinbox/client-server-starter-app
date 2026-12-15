@@ -1,0 +1,77 @@
+{
+  "scenarios": [
+    {
+      "name": "an administrator resolves an error issue",
+      "route": "PATCH /api/v1/admin/error-logs/issues/1",
+      "path": "/api/v1/admin/error-logs/issues/$errorIssueId",
+      "actor": "admin",
+      "auth": "bearer",
+      "state": [
+        "error-issue"
+      ],
+      "body": {
+        "status": "resolved"
+      },
+      "expect": {
+        "status": 200,
+        "errorKey": null,
+        "audit": [
+          "ERROR_ISSUE_STATUS_UPDATE"
+        ]
+      }
+    },
+    {
+      "name": "a repeat of the status of an error issue writes nothing",
+      "route": "PATCH /api/v1/admin/error-logs/issues/1",
+      "path": "/api/v1/admin/error-logs/issues/$errorIssueId",
+      "actor": "admin",
+      "auth": "bearer",
+      "state": [
+        "error-issue"
+      ],
+      "body": {
+        "status": "unresolved"
+      },
+      "expect": {
+        "status": 200,
+        "errorKey": null,
+        "audit": []
+      }
+    },
+    {
+      "name": "a user with no grant on the error log may not change an issue",
+      "route": "PATCH /api/v1/admin/error-logs/issues/1",
+      "path": "/api/v1/admin/error-logs/issues/$errorIssueId",
+      "actor": "user",
+      "auth": "bearer",
+      "state": [
+        "error-issue"
+      ],
+      "body": {
+        "status": "ignored"
+      },
+      "expect": {
+        "status": 403,
+        "errorKey": "errors.general.insufficientPermissions",
+        "audit": [
+          "PERMISSION_CHECK_FAILURE"
+        ]
+      }
+    },
+    {
+      "name": "an error issue that does not exist is not found",
+      "route": "PATCH /api/v1/admin/error-logs/issues/1",
+      "path": "/api/v1/admin/error-logs/issues/00000000-0000-4000-8000-000000000000",
+      "actor": "admin",
+      "auth": "bearer",
+      "body": {
+        "status": "resolved"
+      },
+      "expect": {
+        "status": 404,
+        "errorKey": "errors.errorLog.issueNotFound",
+        "audit": []
+      }
+    }
+  ]
+}

@@ -116,3 +116,8 @@ export type {
   BillingRegionResponse
 } from './billing.types';
 export type { AuditActionName, AuditLogResponse } from './audit-log.types';
+export type {
+  ErrorIssueResponse,
+  ErrorEventResponse,
+  UpdateErrorIssueRequest
+} from './error-log.types';

@@ -673,6 +673,39 @@ const STATES: Record<StateFixture, (ctx: Context) => Promise<void>> = {
     ctx.values.$notificationId = notice.id;
 
     return Promise.resolve();
+  },
+  'error-issue': (ctx) => {
+    const now = new Date().toISOString();
+    const issueId = randomUUID();
+    const eventId = randomUUID();
+
+    getState().errorIssues.set(issueId, {
+      id: issueId,
+      fingerprint: `scenario-issue-${sequence}`,
+      source: 'server_background',
+      level: 'error',
+      type: 'Error',
+      message: `scenario-issue-${sequence}`,
+      culprit: null,
+      status: 'unresolved',
+      eventCount: 1,
+      createdAt: now,
+      lastSeen: now,
+      lastRelease: null,
+      regressedAt: null
+    });
+    getState().errorEvents.set(eventId, {
+      id: eventId,
+      issueId,
+      createdAt: now,
+      release: null,
+      requestId: null,
+      userId: null,
+      payload: { stack: null }
+    });
+    ctx.values.$errorIssueId = issueId;
+
+    return Promise.resolve();
   }
 };
 
