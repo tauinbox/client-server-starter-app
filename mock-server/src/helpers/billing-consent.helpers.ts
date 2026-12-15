@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Request, Response } from 'express';
+import { auditContext } from './audit-context.helpers';
 import {
   ErrorKeys,
   LEGAL_DOCUMENTS,
@@ -89,6 +90,6 @@ export function recordTerms(
     targetId: consent.id,
     targetType: 'BillingConsent',
     details: { jurisdiction, version },
-    ip: req.ip
+    context: auditContext(req)
   });
 }

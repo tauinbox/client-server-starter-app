@@ -40,7 +40,7 @@ import type { AppAbility } from '../casl/app-ability';
 import { AuditAction } from '@app/shared/enums/audit-action.enum';
 import { changedFields } from '@app/shared/utils/changed-fields';
 import type { AuditLogParams } from '../../audit/audit.service';
-import { extractAuditContext } from '../../../common/utils/audit-context.util';
+import { extractAuditActor } from '../../../common/utils/audit-context.util';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { UserRoleChangedEvent } from '../events/user-role-changed.event';
 import { UserUpdatedEvent } from '../../users/events/user-updated.event';
@@ -72,9 +72,7 @@ export class RolesController {
   ): AuditLogParams {
     return {
       ...row,
-      actorId: req.user?.userId ?? null,
-      actorEmail: req.user?.email ?? null,
-      context: extractAuditContext(req)
+      ...extractAuditActor(req)
     };
   }
 

@@ -1,4 +1,28 @@
-import { extractAuditContext } from './audit-context.util';
+import { extractAuditActor, extractAuditContext } from './audit-context.util';
+
+describe('extractAuditActor', () => {
+  it('reads the account of the request and its audit context', () => {
+    expect(
+      extractAuditActor({
+        ip: '203.0.113.7',
+        requestId: 'req-1',
+        user: { userId: 'u-1', email: 'admin@example.com' }
+      })
+    ).toEqual({
+      actorId: 'u-1',
+      actorEmail: 'admin@example.com',
+      context: { ip: '203.0.113.7', requestId: 'req-1' }
+    });
+  });
+
+  it('names no actor when the request has no account', () => {
+    expect(extractAuditActor({ ip: '127.0.0.1' })).toEqual({
+      actorId: null,
+      actorEmail: null,
+      context: { ip: '127.0.0.1', requestId: undefined }
+    });
+  });
+});
 
 describe('extractAuditContext', () => {
   it('uses req.ip verbatim (downstream of Express trust-proxy handling)', () => {

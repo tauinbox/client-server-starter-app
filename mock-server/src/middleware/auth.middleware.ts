@@ -1,4 +1,8 @@
 import { Router, type Response } from 'express';
+import {
+  auditContext,
+  type AuditContext
+} from '../helpers/audit-context.helpers';
 import { completeSignIn } from '../helpers/sign-in.helpers';
 import { normalizeIpAddress } from '../utils/ip-address';
 import { randomUUID } from 'crypto';
@@ -147,11 +151,11 @@ function respondInvalidCredentials(
   {
     email,
     failedLoginAttempts,
-    ip
+    context
   }: {
     email: string;
     failedLoginAttempts: number | null;
-    ip: string | undefined;
+    context: AuditContext;
   }
 ): void {
   logAudit('USER_LOGIN_FAILURE', {
@@ -160,7 +164,7 @@ function respondInvalidCredentials(
       reason: 'invalid_credentials' satisfies SignInRefusalReason,
       ...(failedLoginAttempts !== null ? { failedLoginAttempts } : {})
     },
-    ip
+    context
   });
   sendError(res, ErrorKeys.AUTH.INVALID_CREDENTIALS, 'Invalid credentials');
 }
@@ -199,7 +203,7 @@ router.post('/register', (req, res) => {
     ) {
       logAudit('USER_REGISTER_CONFLICT', {
         actorEmail: normalizeEmail(req.body?.email) ?? null,
-        ip: req.ip
+        context: auditContext(req)
       });
     }
 
@@ -230,7 +234,7 @@ router.post('/register', (req, res) => {
     actorEmail: user.email,
     targetId: user.id,
     targetType: 'User',
-    ip: req.ip
+    context: auditContext(req)
   });
   pushUserCrudEvent('created', user.id);
 
@@ -269,7 +273,7 @@ router.post('/login', (req, res) => {
     respondInvalidCredentials(res, {
       email,
       failedLoginAttempts: null,
-      ip: req.ip
+      context: auditContext(req)
     });
 
     return;
@@ -284,7 +288,7 @@ router.post('/login', (req, res) => {
         targetId: user.id,
         targetType: 'User',
         details: { reason: 'account_locked' satisfies SignInRefusalReason },
-        ip: req.ip
+        context: auditContext(req)
       });
       respondLocked(res, user.lockedUntil);
 
@@ -311,7 +315,7 @@ router.post('/login', (req, res) => {
             'account_locked_after_max_attempts' satisfies SignInRefusalReason,
           failedLoginAttempts: user.failedLoginAttempts
         },
-        ip: req.ip
+        context: auditContext(req)
       });
       respondLocked(res, user.lockedUntil);
 
@@ -321,7 +325,7 @@ router.post('/login', (req, res) => {
     respondInvalidCredentials(res, {
       email,
       failedLoginAttempts: user.failedLoginAttempts,
-      ip: req.ip
+      context: auditContext(req)
     });
 
     return;
@@ -339,7 +343,7 @@ router.post('/login', (req, res) => {
       targetId: user.id,
       targetType: 'User',
       details: { reason: 'email_not_verified' satisfies SignInRefusalReason },
-      ip: req.ip
+      context: auditContext(req)
     });
     sendError(
       res,
@@ -425,7 +429,7 @@ router.post('/verify-email', (req, res) => {
     targetId: user.id,
     targetType: 'User',
     details: { source: 'link' },
-    ip: req.ip
+    context: auditContext(req)
   });
 
   res.json({ message: 'Email verified successfully' });
@@ -492,7 +496,7 @@ router.post('/resend-verification', (req, res) => {
     actorEmail: email,
     targetId: user.id,
     targetType: 'User',
-    ip: req.ip
+    context: auditContext(req)
   });
 
   const verifyUrl = mailedTokenLink('verify-email', verificationToken);
@@ -562,7 +566,7 @@ router.post('/forgot-password', (req, res) => {
     actorEmail: email,
     targetId: user.id,
     targetType: 'User',
-    ip: req.ip
+    context: auditContext(req)
   });
 
   const resetUrl = mailedTokenLink('reset-password', resetToken);
@@ -672,7 +676,7 @@ router.post('/reset-password', (req, res) => {
     actorEmail: user.email,
     targetId: user.id,
     targetType: 'User',
-    ip: req.ip
+    context: auditContext(req)
   });
 
   if (verified) {
@@ -682,7 +686,7 @@ router.post('/reset-password', (req, res) => {
       targetId: user.id,
       targetType: 'User',
       details: { source: 'reset' },
-      ip: req.ip
+      context: auditContext(req)
     });
   }
 
@@ -692,7 +696,7 @@ router.post('/reset-password', (req, res) => {
   removeLinkedProviders(user, {
     actor: user,
     source: 'password_reset',
-    ip: req.ip
+    context: auditContext(req)
   });
 
   res.json({ message: 'Password has been reset successfully' });
@@ -742,7 +746,7 @@ router.post('/refresh-token', (req, res) => {
               ? null
               : ip === successor.ipAddress
         },
-        ip: req.ip
+        context: auditContext(req)
       });
       sendError(
         res,
@@ -759,7 +763,7 @@ router.post('/refresh-token', (req, res) => {
       targetId: reusedUserId,
       targetType: 'User',
       details: { sessionId: state.refreshSessions.get(cookieToken) },
-      ip: req.ip
+      context: auditContext(req)
     });
     revokeUserSessions(reusedUserId);
     sendError(
@@ -778,7 +782,7 @@ router.post('/refresh-token', (req, res) => {
       details: {
         reason: 'invalid_or_expired_token' satisfies SignInRefusalReason
       },
-      ip: req.ip
+      context: auditContext(req)
     });
     sendError(
       res,
@@ -800,7 +804,7 @@ router.post('/refresh-token', (req, res) => {
         reason:
           'session_absolute_lifetime_exceeded' satisfies SignInRefusalReason
       },
-      ip: req.ip
+      context: auditContext(req)
     });
     sendError(
       res,
@@ -823,7 +827,7 @@ router.post('/refresh-token', (req, res) => {
         ? { actorId: found.id, actorEmail: found.email }
         : { actorId: userId }),
       details: { reason: owner.refusal },
-      ip: req.ip
+      context: auditContext(req)
     });
     sendError(res, key, message);
 
@@ -843,7 +847,7 @@ router.post('/refresh-token', (req, res) => {
       actorId: user.id,
       actorEmail: user.email,
       details: { reason: 'session_revoked' satisfies SignInRefusalReason },
-      ip: req.ip
+      context: auditContext(req)
     });
     sendError(
       res,
@@ -908,7 +912,7 @@ router.post('/logout', authGuard, (req, res) => {
     actorId: user.id,
     actorEmail: user.email,
     details: { scope: endedSession ? 'session' : 'none' },
-    ip: req.ip
+    context: auditContext(req)
   });
 
   clearRefreshTokenCookie(res);
@@ -1023,14 +1027,14 @@ router.patch(
         targetId: user.id,
         targetType: 'User',
         details: { source: 'self' },
-        ip: req.ip
+        context: auditContext(req)
       });
 
       if (unlinkRequested === true && replacesPassword) {
         removeLinkedProviders(user, {
           actor: user,
           source: 'self',
-          ip: req.ip
+          context: auditContext(req)
         });
       }
 
@@ -1103,7 +1107,7 @@ router.post('/profile/residence', authGuard, (req, res) => {
     targetId: user.id,
     targetType: 'User',
     details: { changedFields: ['residenceCountry'], source: 'self' },
-    ip: req.ip
+    context: auditContext(req)
   });
   pushUserCrudEvent('updated', user.id);
   res.json(toUserResponse(user));
@@ -1163,7 +1167,7 @@ router.patch(
       targetId: user.id,
       targetType: 'User',
       details: { changedFields: ['residenceCountry'], source: 'self' },
-      ip: req.ip
+      context: auditContext(req)
     });
     pushUserCrudEvent('updated', user.id);
     console.log(
@@ -1238,7 +1242,7 @@ router.post(
       targetId: user.id,
       targetType: 'User',
       details: { newEmailDomain: domain, conflict },
-      ip: req.ip
+      context: auditContext(req)
     });
 
     if (conflict) {
@@ -1389,7 +1393,7 @@ router.post('/profile/email/confirm', (req, res) => {
     targetId: user.id,
     targetType: 'User',
     details: { oldEmail, newEmail },
-    ip: req.ip
+    context: auditContext(req)
   });
 
   if (verified) {
@@ -1399,7 +1403,7 @@ router.post('/profile/email/confirm', (req, res) => {
       targetId: user.id,
       targetType: 'User',
       details: { source: 'email_change' },
-      ip: req.ip
+      context: auditContext(req)
     });
   }
 

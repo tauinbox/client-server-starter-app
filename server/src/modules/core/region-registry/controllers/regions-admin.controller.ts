@@ -14,7 +14,7 @@ import type { RegionStatusResponse } from '@app/shared/types';
 import { Authorize } from '../../../auth/decorators/authorize.decorator';
 import { RegisterResource } from '../../../auth/decorators/register-resource.decorator';
 import { JwtAuthRequest } from '../../../auth/types/auth.request';
-import { extractAuditContext } from '../../../../common/utils/audit-context.util';
+import { extractAuditActor } from '../../../../common/utils/audit-context.util';
 import { RegionRegistryService } from '../region-registry.service';
 import { SetRegionStatusDto } from '../dtos/set-region-status.dto';
 import { RegionStatusResponseDto } from '../dtos/region-status-response.dto';
@@ -56,11 +56,7 @@ export class RegionsAdminController {
   ): Promise<RegionStatusResponse> {
     return this.registry.setPublic(region, {
       isPublic: dto.public,
-      actor: {
-        actorId: req.user?.userId ?? null,
-        actorEmail: req.user?.email ?? null,
-        context: extractAuditContext(req)
-      }
+      actor: extractAuditActor(req)
     });
   }
 }

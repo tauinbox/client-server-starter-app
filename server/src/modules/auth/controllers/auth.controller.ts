@@ -60,7 +60,10 @@ import { ConfirmEmailChangeDto } from '../dtos/confirm-email-change.dto';
 import { AuditService } from '../../audit/audit.service';
 import { AuditAction } from '@app/shared/enums/audit-action.enum';
 import type { UserPermissionsResponse } from '@app/shared/types';
-import { extractAuditContext } from '../../../common/utils/audit-context.util';
+import {
+  extractAuditActor,
+  extractAuditContext
+} from '../../../common/utils/audit-context.util';
 import { CountFailuresOnlyWhenBody } from '../../core/failure-counter.decorator';
 import { RegisterResource } from '../decorators/register-resource.decorator';
 import { Request as ExpressRequest } from 'express';
@@ -236,10 +239,8 @@ export class AuthController {
     this.setClearSiteData(res);
     this.auditService.logFireAndForget({
       action: AuditAction.USER_LOGOUT,
-      actorId: req.user.userId,
-      actorEmail: req.user.email,
-      details: { scope: endedSession ? 'session' : 'none' },
-      context: extractAuditContext(req)
+      ...extractAuditActor(req),
+      details: { scope: endedSession ? 'session' : 'none' }
     });
     this.metricsService.recordAuthEvent('logout');
 
@@ -339,15 +340,15 @@ export class AuthController {
       await this.authService.revokeAllUserSessions(req.user.userId);
       this.cookies.clearRefresh(res);
       this.cookies.clearIntents(res);
-      const actor = { actorId: req.user.userId, actorEmail: req.user.email };
+      const { context, ...actor } = extractAuditActor(req);
 
       this.auditService.logFireAndForget({
         action: AuditAction.PASSWORD_CHANGE,
         ...actor,
+        context,
         targetId: req.user.userId,
         targetType: 'User',
-        details: { source: 'self' },
-        context: extractAuditContext(req)
+        details: { source: 'self' }
       });
 
       // An owner who suspects that someone else knew the password can remove
@@ -357,7 +358,7 @@ export class AuthController {
         await this.authService.removeLinkedProviders(updatedUser, {
           source: 'self',
           actor,
-          auditContext: extractAuditContext(req)
+          auditContext: context
         });
       }
 

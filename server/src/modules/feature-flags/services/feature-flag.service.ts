@@ -38,7 +38,7 @@ import { SYSTEM_ABILITY } from '../../auth/casl/app-ability';
 import type { AbilityOrSystem, AppAbility } from '../../auth/casl/app-ability';
 import { AuditService } from '../../audit/audit.service';
 import { AccessRefusalService } from '../../audit/access-refusal.service';
-import type { AuditContext, AuditLogParams } from '../../audit/audit.service';
+import type { AuditActor, AuditLogParams } from '../../audit/audit.service';
 import { FeatureFlag } from '../entities/feature-flag.entity';
 import { FeatureFlagRule } from '../entities/feature-flag-rule.entity';
 
@@ -90,14 +90,7 @@ function versionConflict(): ApiError {
 export interface FlagUpdateOptions {
   ifMatch: IfMatchCondition;
   ability: AbilityOrSystem;
-  actor: FlagAuditActor;
-}
-
-/** The actor of a flag write, as its audit row records it. */
-export interface FlagAuditActor {
-  actorId: string | null;
-  actorEmail: string | null;
-  context: AuditContext;
+  actor: AuditActor;
 }
 
 @Injectable()
@@ -263,7 +256,7 @@ export class FeatureFlagService {
   async create(
     dto: CreateFeatureFlagDto,
     ability: AbilityOrSystem,
-    actor: FlagAuditActor
+    actor: AuditActor
   ): Promise<FeatureFlag> {
     this.#assertCan(ability, {
       action: 'create',
@@ -390,7 +383,7 @@ export class FeatureFlagService {
   async delete(
     id: string,
     ability: AbilityOrSystem,
-    actor: FlagAuditActor
+    actor: AuditActor
   ): Promise<void> {
     const check = (record: FeatureFlag) =>
       this.#assertCan(ability, {
@@ -430,7 +423,7 @@ export class FeatureFlagService {
   }
 
   #auditRow(
-    actor: FlagAuditActor,
+    actor: AuditActor,
     {
       action,
       flagId,

@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { auditContext } from '../helpers/audit-context.helpers';
 import { changedFields, withChanges } from '@app/shared/utils/changed-fields';
 import {
   grantableActionNames,
@@ -138,7 +139,7 @@ router.post(
       actorEmail: actor.email,
       targetId: id,
       targetType: 'Resource',
-      ip: req.ip
+      context: auditContext(req)
     });
 
     res.json(toResourceResponse(resource));
@@ -286,7 +287,7 @@ router.patch(
       targetId: id,
       targetType: 'Resource',
       details: { changedFields: changed },
-      ip: req.ip
+      context: auditContext(req)
     });
 
     res.json(toResourceResponse(resource));

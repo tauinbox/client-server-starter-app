@@ -77,6 +77,8 @@ import { FeatureFlag } from '../src/modules/feature-flags/entities/feature-flag.
 import { BillingService } from '../src/modules/billing/billing.service';
 import { BillingConsent } from '../src/modules/billing/entities/billing-consent.entity';
 import { UserNotification } from '../src/modules/notifications/entities/user-notification.entity';
+import { ErrorIssue } from '../src/modules/error-log/entities/error-issue.entity';
+import { ErrorEvent } from '../src/modules/error-log/entities/error-event.entity';
 import {
   LEGAL_DOCUMENT_VERSIONS,
   type LegalDocumentVersions
@@ -349,7 +351,9 @@ runWithInfra('Request scenarios (e2e)', () => {
       for (const [source, entity, column] of [
         [settingsDataSource, Plan, 'key'],
         [settingsDataSource, Product, 'key'],
-        [dataSource, WebhookEvent, 'provider_event_id']
+        [dataSource, WebhookEvent, 'provider_event_id'],
+        // The events of an issue go by ON DELETE CASCADE.
+        [dataSource, ErrorIssue, 'message']
       ] as const) {
         await source
           .getRepository(entity)
@@ -891,6 +895,33 @@ runWithInfra('Request scenarios (e2e)', () => {
       });
 
       ctx.values.$notificationId = notice.id;
+    },
+    'error-issue': async (ctx) => {
+      const now = new Date();
+      const issue = await dataSource.getRepository(ErrorIssue).save({
+        fingerprint: randomBytes(32).toString('hex'),
+        source: 'server_background',
+        level: 'error',
+        type: 'Error',
+        message: `${emailPrefix}issue-${sequence}`,
+        culprit: null,
+        status: 'unresolved',
+        eventCount: 1,
+        createdAt: now,
+        lastSeen: now,
+        lastRelease: null,
+        regressedAt: null
+      });
+
+      await dataSource.getRepository(ErrorEvent).save({
+        issueId: issue.id,
+        createdAt: now,
+        release: null,
+        requestId: null,
+        userId: null,
+        payload: { stack: null }
+      });
+      ctx.values.$errorIssueId = issue.id;
     }
   };
 

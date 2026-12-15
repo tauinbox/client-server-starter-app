@@ -138,6 +138,8 @@ export const STATE_FIXTURES = [
   'dead-letter-webhook-event',
   /** An unread `invoice_paid` notice of the actor; `$notificationId`. */
   'notification',
+  /** An `unresolved` error issue with one event; `$errorIssueId`. */
+  'error-issue',
   // The account states below change the actor: put them in `state` after the
   // fixtures that sign the actor in (`refresh-cookie`, `oauth-data`, `mfa-challenge`).
   /** The actor is deactivated. */
@@ -214,6 +216,7 @@ export const SCENARIO_PLACEHOLDERS = [
   '$meterKey',
   '$webhookEventId',
   '$notificationId',
+  '$errorIssueId',
   /**
    * The key of the plan of the `fixed-plan`, `subscription` and
    * `api-access-plan` states. No plan has it before the request.

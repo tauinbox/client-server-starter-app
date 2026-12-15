@@ -18,6 +18,8 @@
  *   <!-- doc-inventory: block source=<name> -->
  *     The next fenced block lists the same set, one key on each line that
  *     matches `SOURCES[name].line`: the `├── <job>` branches of `ci-jobs`.
+ *     A source with `words` takes every match on every line instead: the
+ *     values of `audit-actions`.
  *   <!-- doc-inventory: list dir=<dir> -->
  *     The next paragraph names, as `**name/**` or `name/` in backticks, every
  *     child directory of `dir`.
@@ -42,6 +44,7 @@ const MARKER = /^<!-- doc-inventory: (tree|table|block|list)\b(.*?)-->\s*$/;
 const LOCAL_DOCS = ['.claude/CLAUDE.md'];
 const ENV_SCHEMA = 'server/src/modules/core/config-validation.schema.ts';
 const CI_WORKFLOW = '.github/workflows/ci.yml';
+const AUDIT_ACTION_ENUM = 'shared/src/enums/audit-action.enum.ts';
 
 const REQUIRED = [
   { file: 'CONTRIBUTING.md', kind: 'table' },
@@ -50,6 +53,11 @@ const REQUIRED = [
     file: 'docs/design/architecture.md',
     kind: 'block',
     source: 'server-modules'
+  },
+  {
+    file: 'docs/design/project-spec.md',
+    kind: 'block',
+    source: 'audit-actions'
   },
   { file: 'README.md', kind: 'tree' },
   { file: 'server/README.md', kind: 'tree' },
@@ -118,6 +126,17 @@ function serverModuleNames(repo) {
   return { keys, errors: [] };
 }
 
+function auditActionNames(repo) {
+  return {
+    keys: new Set(
+      [...repo.read(AUDIT_ACTION_ENUM).matchAll(/^\s+([A-Z_]+) = '/gm)].map(
+        ([, name]) => name
+      )
+    ),
+    errors: []
+  };
+}
+
 /**
  * The source of each inventory, the pattern of a key in the first column of
  * a table, and the pattern of a key on a line of a fenced block.
@@ -129,7 +148,8 @@ const SOURCES = {
     key: /\*\*([^*]+)\*\*/g,
     line: /^[│ ]*[├└]── (.+?)(?: {2,}|$)/
   },
-  'server-modules': { read: serverModuleNames, line: /^([A-Z]\w*Module)\b/ }
+  'server-modules': { read: serverModuleNames, line: /^([A-Z]\w*Module)\b/ },
+  'audit-actions': { read: auditActionNames, words: /\b([A-Z][A-Z0-9_]+)\b/g }
 };
 
 function parseAttrs(text) {
@@ -319,7 +339,7 @@ function checkTable({ lines, index, attrs, file, repo }) {
 function checkBlock({ lines, index, attrs, file, repo }) {
   const source = SOURCES[attrs.source];
 
-  if (!source?.line)
+  if (!source?.line && !source?.words)
     return [`${file}:${index + 1}: unknown block source ${attrs.source}`];
 
   const start = blockAfter(lines, index);
@@ -330,12 +350,16 @@ function checkBlock({ lines, index, attrs, file, repo }) {
       `${file}:${index + 1}: block marker is not followed by a fenced block`
     ];
 
+  const body = lines.slice(start + 1, end);
   const listed = new Set(
-    lines
-      .slice(start + 1, end)
-      .map((line) => line.match(source.line)?.[1])
-      .filter(Boolean)
-      .map(dash)
+    source.words
+      ? body.flatMap((line) =>
+          [...line.matchAll(source.words)].map(([, key]) => key)
+        )
+      : body
+          .map((line) => line.match(source.line)?.[1])
+          .filter(Boolean)
+          .map(dash)
   );
 
   return sourceErrors({
@@ -471,6 +495,8 @@ function selfTest() {
         [ENV_SCHEMA]: '  DB_HOST: Joi.string(),\n  JWT_SECRET: Joi.string(),\n',
         'server/src/modules/auth/auth.module.ts':
           '@Module({})\nexport class AuthModule {}\n',
+        [AUDIT_ACTION_ENUM]:
+          "export enum AuditAction {\n  USER_LOGIN_SUCCESS = 'USER_LOGIN_SUCCESS',\n  USER_LOGOUT = 'USER_LOGOUT',\n  ROLE_CREATE = 'ROLE_CREATE'\n}\n",
         'server/src/modules/users/users.module.ts':
           'export class UsersModule {}\nexport class UsersApiModule {}\n',
         [CI_WORKFLOW]: [
@@ -539,6 +565,13 @@ function selfTest() {
       ...heads.flatMap((head) => [head, '├── imports: UsersModule', '']),
       '```'
     ].join('\n');
+  const actions = (rows) =>
+    [
+      '<!-- doc-inventory: block source=audit-actions -->',
+      '```',
+      ...rows,
+      '```'
+    ].join('\n');
   const cases = [
     {
       name: 'a complete module tree passes',
@@ -553,6 +586,20 @@ function selfTest() {
       name: 'a module tree that misses or adds a module fails',
       text: modules(['AuthModule (auth/)', 'UsersModule', 'RolesModule']),
       expect: ['block misses UsersApiModule', 'block lists RolesModule']
+    },
+    {
+      name: 'a complete audit action list passes',
+      text: actions(['USER_LOGIN_SUCCESS, USER_LOGOUT', 'ROLE_CREATE']),
+      expect: []
+    },
+    {
+      name: 'an audit action list that misses or adds a value fails',
+      text: actions(['USER_LOGIN_SUCCESS, ROLE_DELETE']),
+      expect: [
+        'block misses USER_LOGOUT',
+        'block misses ROLE_CREATE',
+        'block lists ROLE_DELETE'
+      ]
     },
     { name: 'a complete tree passes', text: goodTree, expect: [] },
     {

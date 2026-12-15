@@ -45,7 +45,10 @@ import { EventEmitter2 } from '@nestjs/event-emitter';
 import { UserDeletedEvent } from '../events/user-deleted.event';
 import { AuditService } from '../../audit/audit.service';
 import { AuditAction } from '@app/shared/enums/audit-action.enum';
-import { extractAuditContext } from '../../../common/utils/audit-context.util';
+import {
+  extractAuditActor,
+  extractAuditContext
+} from '../../../common/utils/audit-context.util';
 import { JwtAuthRequest } from '../../auth/types/auth.request';
 import { UserSessionRevocationRequiredEvent } from '../events/user-session-revocation-required.event';
 import { UserCreatedEvent } from '../events/user-created.event';
@@ -119,11 +122,9 @@ export class UsersController {
       audit: (user) => [
         {
           action: AuditAction.USER_CREATE,
-          actorId: req.user.userId,
-          actorEmail: req.user.email,
+          ...extractAuditActor(req),
           targetId: user.id,
-          targetType: 'User',
-          context: extractAuditContext(req)
+          targetType: 'User'
         }
       ]
     });
@@ -322,11 +323,9 @@ export class UsersController {
     }
 
     const rowFields = {
-      actorId: req.user.userId,
-      actorEmail: req.user.email,
+      ...extractAuditActor(req),
       targetId: id,
-      targetType: 'User',
-      context: extractAuditContext(req)
+      targetType: 'User'
     };
     const updatedUser = await this.usersService.update(id, changes, {
       ability,
@@ -548,12 +547,10 @@ export class UsersController {
     // row whose revocation failed gets a server error and the admin retries.
     await this.auditService.log({
       action: AuditAction.SESSION_REVOKE,
-      actorId: req.user.userId,
-      actorEmail: req.user.email,
+      ...extractAuditActor(req),
       targetId: id,
       targetType: 'User',
-      details: { scope: 'all', source: 'admin' },
-      context: extractAuditContext(req)
+      details: { scope: 'all', source: 'admin' }
     });
     await this.eventEmitter.emitAsync(
       UserSessionRevocationRequiredEvent.name,
@@ -622,12 +619,10 @@ export class UsersController {
       audit: (user) => [
         {
           action: AuditAction.USER_DELETE,
-          actorId: req.user.userId,
-          actorEmail: req.user.email,
+          ...extractAuditActor(req),
           targetId: id,
           targetType: 'User',
-          details: { targetEmail: user.email },
-          context: extractAuditContext(req)
+          details: { targetEmail: user.email }
         }
       ]
     });
@@ -668,12 +663,10 @@ export class UsersController {
       audit: (user) => [
         {
           action: AuditAction.USER_RESTORE,
-          actorId: req.user.userId,
-          actorEmail: req.user.email,
+          ...extractAuditActor(req),
           targetId: id,
           targetType: 'User',
-          details: { targetEmail: user.email },
-          context: extractAuditContext(req)
+          details: { targetEmail: user.email }
         }
       ]
     });

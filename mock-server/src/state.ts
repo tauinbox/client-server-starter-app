@@ -3,6 +3,7 @@ import { packRules } from '@casl/ability/extra';
 import { stampedBeforeRevocation } from '@app/shared/utils/token-revocation';
 import { capAuditField } from '@app/shared/utils/audit-field';
 import { generateSessionId } from './jwt.utils';
+import type { AuditContext } from './helpers/audit-context.helpers';
 import type {
   AdminUserResponse,
   MockAuditLog,
@@ -515,11 +516,11 @@ export function removeLinkedProviders(
   {
     actor,
     source,
-    ip
+    context
   }: {
     actor: { id: string; email: string };
     source: 'password_reset' | 'admin' | 'self';
-    ip?: string;
+    context: AuditContext;
   }
 ): void {
   const removed = getState().oauthAccounts.get(user.id) ?? [];
@@ -533,10 +534,10 @@ export function removeLinkedProviders(
       targetId: user.id,
       targetType: 'User',
       details: { provider, source },
-      ip
+      context
     });
     console.log(
-      `[PROVIDER UNLINKED] To: ${user.email}\n  Provider: ${provider} | IP: ${ip}`
+      `[PROVIDER UNLINKED] To: ${user.email}\n  Provider: ${provider} | IP: ${context.ip}`
     );
   }
 }
@@ -549,9 +550,8 @@ export function logAudit(
     targetId?: string | null;
     targetType?: string | null;
     details?: Record<string, unknown> | null;
-    ip?: string;
-    requestId?: string;
-  } = {}
+    context: AuditContext;
+  }
 ): void {
   const entry: MockAuditLog = {
     id: crypto.randomUUID(),
@@ -561,8 +561,8 @@ export function logAudit(
     targetId: capAuditField(opts.targetId),
     targetType: capAuditField(opts.targetType),
     details: opts.details ?? null,
-    ipAddress: capAuditField(opts.ip),
-    requestId: capAuditField(opts.requestId),
+    ipAddress: capAuditField(opts.context.ip),
+    requestId: capAuditField(opts.context.requestId),
     createdAt: new Date().toISOString()
   };
 

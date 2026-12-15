@@ -28,7 +28,7 @@ import { Authorize } from '../decorators/authorize.decorator';
 import { CurrentAbility } from '../decorators/current-ability.decorator';
 import { UpdateResourceDto } from '../dtos/update-resource.dto';
 import { AuditAction } from '@app/shared/enums/audit-action.enum';
-import { extractAuditContext } from '../../../common/utils/audit-context.util';
+import { extractAuditActor } from '../../../common/utils/audit-context.util';
 import { JwtAuthRequest } from '../types/auth.request';
 import type { AppAbility } from '../casl/app-ability';
 import { RegisterResource } from '../decorators/register-resource.decorator';
@@ -101,11 +101,9 @@ export class RbacController {
       actorId: req.user.userId,
       audit: {
         action: AuditAction.RESOURCE_RESTORE,
-        actorId: req.user.userId,
-        actorEmail: req.user.email,
+        ...extractAuditActor(req),
         targetId: id,
-        targetType: 'Resource',
-        context: extractAuditContext(req)
+        targetType: 'Resource'
       }
     });
   }
@@ -133,12 +131,10 @@ export class RbacController {
       actorId: req.user.userId,
       audit: (before) => ({
         action: AuditAction.RESOURCE_UPDATE,
-        actorId: req.user.userId,
-        actorEmail: req.user.email,
+        ...extractAuditActor(req),
         targetId: id,
         targetType: 'Resource',
-        details: { changedFields: changedFields(before, dto) },
-        context: extractAuditContext(req)
+        details: { changedFields: changedFields(before, dto) }
       })
     });
   }

@@ -1,4 +1,5 @@
 import type { Request, Response } from 'express';
+import { auditContext } from './audit-context.helpers';
 import { MAX_CONCURRENT_SESSIONS } from '@app/shared/constants';
 import { pruneOldestUserTokens } from './auth.helpers';
 import {
@@ -47,7 +48,7 @@ export function completeSignIn(
     targetId: user.id,
     targetType: 'User',
     ...(details && { details }),
-    ip: req.ip
+    context: auditContext(req)
   });
 
   const { refresh_token, ...publicTokens } = tokens;

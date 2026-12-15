@@ -73,7 +73,8 @@ const GROUP_OF: Record<AuditAction, AuditActionGroup> = {
   [AuditAction.BILLING_USAGE_RECORD]: 'billing',
   [AuditAction.BILLING_TERMS_ACCEPT]: 'billing',
   [AuditAction.BILLING_PAYMENT_METHOD_REMOVE]: 'billing',
-  [AuditAction.REGION_STATUS_UPDATE]: 'system'
+  [AuditAction.REGION_STATUS_UPDATE]: 'system',
+  [AuditAction.ERROR_ISSUE_STATUS_UPDATE]: 'system'
 };
 
 /** The options of the action filter: by group, then by name. */

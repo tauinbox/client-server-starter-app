@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
+import { auditContext } from '../helpers/audit-context.helpers';
 import { ErrorKeys, STEP_UP_OPERATION } from '@app/shared/constants';
 import type { ActiveSessionResponse } from '@app/shared/types';
 import { authGuard } from '../helpers/auth.helpers';
@@ -57,7 +58,7 @@ function logRevoke(req: Request, scope: 'one' | 'others', count: number) {
     targetId: user.id,
     targetType: 'User',
     details: { scope, count },
-    ip: req.ip
+    context: auditContext(req)
   });
 }
 

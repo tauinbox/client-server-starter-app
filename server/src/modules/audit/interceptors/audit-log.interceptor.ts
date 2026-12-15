@@ -12,7 +12,7 @@ import {
   LOG_AUDIT_KEY,
   LogAuditOptions
 } from '../decorators/log-audit.decorator';
-import { extractAuditContext } from '../../../common/utils/audit-context.util';
+import { extractAuditActor } from '../../../common/utils/audit-context.util';
 
 interface AuthenticatedRequest extends Request {
   user?: { userId?: string; email?: string };
@@ -55,12 +55,10 @@ export class AuditLogInterceptor implements NestInterceptor {
 
         this.auditService.logFireAndForget({
           action: opts.action,
-          actorId: req.user?.userId ?? null,
-          actorEmail: req.user?.email ?? null,
+          ...extractAuditActor(req),
           targetId,
           targetType: opts.targetType,
-          details: details ?? null,
-          context: extractAuditContext(req)
+          details: details ?? null
         });
       })
     );

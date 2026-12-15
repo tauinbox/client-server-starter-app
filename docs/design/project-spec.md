@@ -939,6 +939,29 @@ Database errors are automatically mapped to user-friendly responses:
 - **Response (200):** `CursorPaginatedResponse<AuditLogResponse>`: `id`, `action`, `actorId`, `actorEmail`, `targetId`, `targetType`, `details`, `ipAddress`, `requestId`, `createdAt`. The internal `settingsOutcome` column is not sent (`@Exclude`).
 - **Scope:** the entries of the region of the pool ([MR-05](./architecture.md#mr-05)).
 
+<a id="section-3-8-1"></a>
+
+### 3.8.1 Error Log API (`/api/v1/admin/error-logs`)
+
+- **Auth:** the resource `error-log` with the subject `ErrorLog`, and no conditional action. The three reads need `search:ErrorLog`, and the status change needs `update:ErrorLog`. No role has them by default. No session answers 401, and an account with no grant answers 403 `errors.general.insufficientPermissions`.
+- **Scope:** the issues of the region of the pool ([MR-05](./architecture.md#mr-05)). An issue id of another pool answers 404 `errors.errorLog.issueNotFound`.
+
+#### `GET /api/v1/admin/error-logs/issues`
+- **Query:** `cursor`, `limit`, `sortBy` (`createdAt`, `lastSeen` or `eventCount`), `sortOrder` (default `desc`), and the filters of `ERROR_ISSUE_LIST_QUERY`. `q` is a substring of `type`, `message` or `culprit`. `status`, `level` and `source` each take one value of their list, and another value is a 400.
+- **Response (200):** `CursorPaginatedResponse<ErrorIssueResponse>`: `id`, `fingerprint`, `source`, `level`, `type`, `message`, `culprit`, `status`, `eventCount` (a number), `createdAt` (the first event), `lastSeen`, `lastRelease`, `regressedAt`.
+
+#### `GET /api/v1/admin/error-logs/issues/:id`
+- **Response (200):** `ErrorIssueResponse`. An unknown id answers 404 `errors.errorLog.issueNotFound`, and an id that is not a UUID answers 400.
+
+#### `GET /api/v1/admin/error-logs/issues/:id/events`
+- **Query:** `cursor`, `limit`, `sortBy` (`createdAt`), `sortOrder` (default `desc`).
+- **Response (200):** `CursorPaginatedResponse<ErrorEventResponse>`: `id`, `issueId`, `createdAt`, `release`, `requestId`, `userId`, `payload` (the stack and the context of the source). An unknown issue answers 404 `errors.errorLog.issueNotFound`.
+
+#### `PATCH /api/v1/admin/error-logs/issues/:id`
+- **Request:** `{ status }`, one of `unresolved`, `resolved` and `ignored`. Another value answers 422.
+- **Response (200):** `ErrorIssueResponse` with the new status.
+- **Audit:** one `ERROR_ISSUE_STATUS_UPDATE` row with `details: { status, previousStatus }`, in the transaction of the change. A repeat of the current status writes no row.
+
 <a id="section-3-9"></a>
 
 ### 3.9 DTOs Reference
@@ -1250,8 +1273,9 @@ Every string column above is `varchar` with no length, so `AuditService.log` tru
 255 characters (`AUDIT_FIELD_MAX_LENGTH`) before the insert. Some of the values reach the row without
 a DTO: `POST /auth/login` takes no body DTO by design (`LocalStrategy` applies the address cap first, and this truncation is the second layer), and `req.ip` is resolved from a proxy header. The truncation is `capAuditField` in `shared/src/utils/audit-field.ts`, and the mock `logAudit` calls the same function.
 
-**Enum:** `audit_logs_action_enum`. `shared/src/enums/audit-action.enum.ts` is the source of truth. `npm run check:enums` fails the build when a migration does not cover a value in that file. Thus a new value always needs an `ALTER TYPE "audit_logs_action_enum" ADD VALUE IF NOT EXISTS` migration. There are 57 values now:
+**Enum:** `audit_logs_action_enum`. `shared/src/enums/audit-action.enum.ts` is the source of truth. `npm run check:enums` fails the build when a migration does not cover a value in that file. Thus a new value always needs an `ALTER TYPE "audit_logs_action_enum" ADD VALUE IF NOT EXISTS` migration. The values, which `npm run check:doc-inventory` compares with that file:
 
+<!-- doc-inventory: block source=audit-actions -->
 ```
 USER_LOGIN_SUCCESS, USER_LOGIN_FAILURE, USER_REGISTER, USER_REGISTER_CONFLICT
 USER_CREATE, USER_UPDATE, USER_DELETE, USER_RESTORE
@@ -1269,6 +1293,7 @@ MFA_CHALLENGE_FAILURE, MFA_RECOVERY_CODE_USED, MFA_RECOVERY_CODES_REGENERATED
 MFA_RESET_BY_ADMIN, STEP_UP_FAILURE, SESSION_REVOKE, EMAIL_VERIFICATION_RESEND
 OAUTH_LINK_FAILURE, EMAIL_VERIFIED, BILLING_TERMS_ACCEPT
 BILLING_PAYMENT_METHOD_REMOVE, REGION_STATUS_UPDATE, BILLING_CATALOG_CHANGE
+ERROR_ISSUE_STATUS_UPDATE
 ```
 
 `BILLING_CATALOG_CHANGE` has no actor, IP or request id: no request makes the change. The pool writes it

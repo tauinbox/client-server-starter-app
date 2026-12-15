@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
+import { auditContext } from '../helpers/audit-context.helpers';
 import {
   ErrorKeys,
   STEP_UP_OPERATION,
@@ -149,7 +150,7 @@ router.post('/', permissionGuard('create', 'User'), (req, res) => {
     actorEmail: actor.email,
     targetId: user.id,
     targetType: 'User',
-    ip: req.ip
+    context: auditContext(req)
   });
 
   pushUserCrudEvent('created', user.id);
@@ -442,7 +443,7 @@ router.patch(
       targetId: id,
       targetType: 'User',
       details: { changedFields: changed },
-      ip: req.ip
+      context: auditContext(req)
     });
 
     // The USER_UPDATE row carries field names only, so without this row the
@@ -458,7 +459,7 @@ router.patch(
           newEmail: user.email,
           source: 'admin'
         },
-        ip: req.ip
+        context: auditContext(req)
       });
       console.log(
         `[EMAIL CHANGE COMPLETE] To: ${previousEmail}\n  Source: administrator`
@@ -472,7 +473,7 @@ router.patch(
         targetId: id,
         targetType: 'User',
         details: { source: 'admin' },
-        ip: req.ip
+        context: auditContext(req)
       });
 
       console.log(
@@ -481,7 +482,11 @@ router.patch(
     }
 
     if (password !== undefined || previousEmail !== undefined) {
-      removeLinkedProviders(user, { actor, source: 'admin', ip: req.ip });
+      removeLinkedProviders(user, {
+        actor,
+        source: 'admin',
+        context: auditContext(req)
+      });
     }
 
     pushUserCrudEvent('updated', id, previous);
@@ -532,7 +537,7 @@ router.delete(
       targetId: id,
       targetType: 'User',
       details: { targetEmail: targetUser.email },
-      ip: req.ip
+      context: auditContext(req)
     });
 
     pushUserCrudEvent('deleted', id);
@@ -585,7 +590,7 @@ router.post(
       targetId: id,
       targetType: 'User',
       details: { targetEmail: targetUser.email },
-      ip: req.ip
+      context: auditContext(req)
     });
 
     pushUserCrudEvent('restored', id);
@@ -663,7 +668,7 @@ router.post(
       actorEmail: actor.email,
       targetId: id,
       targetType: 'User',
-      ip: req.ip
+      context: auditContext(req)
     });
 
     console.log(`[MFA RESET BY ADMIN] To: ${user.email} | IP: ${req.ip}`);
@@ -713,7 +718,7 @@ router.post(
       targetId: id,
       targetType: 'User',
       details: { scope: 'all', source: 'admin' },
-      ip: req.ip
+      context: auditContext(req)
     });
 
     res.json({ message: 'Every session of the user has ended' });

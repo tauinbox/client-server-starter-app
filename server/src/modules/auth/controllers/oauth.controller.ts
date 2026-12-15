@@ -39,7 +39,10 @@ import { OAuthProvider } from '../enums/oauth-provider.enum';
 import { AuditService } from '../../audit/audit.service';
 import { MailService } from '../../mail/mail.service';
 import { AuditAction } from '@app/shared/enums/audit-action.enum';
-import { extractAuditContext } from '../../../common/utils/audit-context.util';
+import {
+  extractAuditActor,
+  extractAuditContext
+} from '../../../common/utils/audit-context.util';
 import {
   ErrorKeys,
   OAUTH_ERROR,
@@ -471,12 +474,10 @@ export class OAuthController {
 
     this.auditService.logFireAndForget({
       action: AuditAction.OAUTH_UNLINK,
-      actorId: userId,
-      actorEmail: req.user.email,
+      ...extractAuditActor(req),
       targetId: userId,
       targetType: 'User',
-      details: { provider },
-      context: extractAuditContext(req)
+      details: { provider }
     });
 
     this.mailService
