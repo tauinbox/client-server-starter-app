@@ -76,7 +76,8 @@ not register its own serializer. A test that mounts a controller without `CoreMo
 `logger-options.ts` holds `buildLoggerOptions(ENVIRONMENT)`, the `nestjs-pino` configuration. The
 Nest `Logger` gives each argument after the message to pino as a printf value, and pino drops a
 value with no placeholder. Thus `logger.error('msg', err)` wrote no cause and no stack. A
-`hooks.logMethod` hook moves the first `Error` after the message into the `err` field.
+`hooks.logMethod` hook moves the first `Error` after the message into the `err` field. On a line at
+the `error` or `fatal` level, the hook also sends that `Error` to the error log sink.
 
 The `err` serializer writes an allowlist only: `type`, `message`, `stack` and `code`. It masks each
 email address in `message` and `stack` with `maskEmail`. The default serializer copies each
@@ -424,7 +425,15 @@ the errors of the pool in the regional tables `error_issues` and `error_events`.
 `error-capture.service.ts` holds `ErrorCaptureService`. `GlobalExceptionFilter` and
 `OAuthAuthenticationExceptionFilter` call `captureHttp` for each failed request. The service
 keeps each event in a buffer. It writes the buffer every 5 seconds, or at 100 events, with one
-write at a time. A capture never waits for the database and never throws.
+write at a time. A capture never waits for the database and never throws. When its module starts,
+the service sets the sink of `server/src/modules/core/logged-error-sink.ts`. Then `captureLogged`
+gets each Error of a log line at the `error` or `fatal` level, and makes a `server_background`
+event of it. A log line and a request capture of one Error make one event, and requests that
+share one Error make one event each.
+
+`fatal-error-handlers.ts` holds `installFatalErrorHandlers`, which `main.ts` calls. An unhandled
+rejection or an uncaught exception is logged at the `fatal` level. Then the HTTP server closes with
+its connections, the buffer is written, and the process exits with code 1.
 
 `http-error-capture.ts` builds the event of a request and skips the noise refusals.
 `error-fingerprint.ts` builds the fingerprint that groups the events into one issue.

@@ -348,7 +348,8 @@ export class BillingAdminService {
       });
     } catch (error) {
       this.logger.error(
-        `Failed to release refund reservation of ${refundAmount.toMinorString()} on invoice ${id}: ${(error as Error).message}`
+        `Failed to release refund reservation of ${refundAmount.toMinorString()} on invoice ${id}: ${(error as Error).message}`,
+        error
       );
     }
   }

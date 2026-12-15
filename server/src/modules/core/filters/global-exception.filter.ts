@@ -96,15 +96,8 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     const loggedPath = redactSensitiveQuery(path);
     const fault = statusCode >= 500;
 
-    if (fault) {
-      this.logger.error(
-        `${loggedPath} ${statusCode} — ${message}`,
-        exception instanceof Error ? exception.stack : undefined
-      );
-    } else {
-      this.logger.warn(`${loggedPath} ${statusCode} — ${message}`);
-    }
-
+    // Before the log line: the capture claims the error, so the error log
+    // hook of the logger does not record it a second time.
     this.errorCapture.captureHttp(request, {
       fault,
       status: statusCode,
@@ -112,6 +105,15 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       message,
       error: exception
     });
+
+    if (fault) {
+      this.logger.error(
+        `${loggedPath} ${statusCode} — ${message}`,
+        exception instanceof Error ? exception : undefined
+      );
+    } else {
+      this.logger.warn(`${loggedPath} ${statusCode} — ${message}`);
+    }
 
     const response = ctx.getResponse<unknown>();
 

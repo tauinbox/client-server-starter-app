@@ -463,9 +463,18 @@ describe('GlobalExceptionFilter', () => {
 
     expect(loggerErrorSpy).toHaveBeenCalledWith(
       expect.stringContaining('500'),
-      error.stack
+      error
     );
     expect(loggerWarnSpy).not.toHaveBeenCalled();
+  });
+
+  it('captures the error before it logs it, so the log hook skips it', () => {
+    filter.catch(new Error('something broke'), mockHost);
+
+    const [captureOrder] = captureHttp.mock.invocationCallOrder;
+    const [logOrder] = loggerErrorSpy.mock.invocationCallOrder;
+
+    expect(captureOrder).toBeLessThan(logOrder);
   });
 
   it('should log 4xx errors with logger.warn', () => {

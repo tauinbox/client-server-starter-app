@@ -1,9 +1,20 @@
-import { BeforeApplicationShutdown, Injectable, Logger } from '@nestjs/common';
+import { hostname } from 'node:os';
+import {
+  BeforeApplicationShutdown,
+  Injectable,
+  Logger,
+  OnModuleDestroy,
+  OnModuleInit
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Interval } from '@nestjs/schedule';
 import type { Request } from 'express';
 import { DataSource, type EntityManager } from 'typeorm';
 import { maskEmailsInText } from '../core/logger-options';
+import {
+  type LoggedError,
+  setLoggedErrorSink
+} from '../core/logged-error-sink';
 import { MetricsService } from '../core/metrics/metrics.service';
 import { ShutdownWaitService } from '../core/shutdown-wait.service';
 import { ErrorEvent } from './entities/error-event.entity';
@@ -66,6 +77,51 @@ function truncate(text: string, max: number): string {
   return storableText(text.length > max ? text.slice(0, max) : text);
 }
 
+// A capture then a log of one error, in either order, gives one event; requests
+// that share one rejection still give one event each.
+const capturedByRequest = new WeakSet<object>();
+const capturedByLog = new WeakSet<object>();
+
+function isObject(value: unknown): value is object {
+  return typeof value === 'object' && value !== null;
+}
+
+/** False for an error that a log line captured before the filter. */
+function claimForRequest(error: unknown): boolean {
+  if (!isObject(error)) return true;
+
+  if (capturedByLog.delete(error)) {
+    capturedByRequest.add(error);
+
+    return false;
+  }
+
+  capturedByRequest.add(error);
+
+  return true;
+}
+
+/** False for an error that a filter or an earlier log line captured. */
+function claimForLog(error: Error): boolean {
+  if (capturedByRequest.has(error) || capturedByLog.has(error)) return false;
+
+  capturedByLog.add(error);
+
+  return true;
+}
+
+const STACK_CLASS = /^([A-Za-z_$][\w$.]*)(?::|$)/m;
+
+/**
+ * A log line that passes a stack string (`@OnEvent` and the Nest exception
+ * handlers do) gives a new plain Error; the first stack line keeps the class.
+ */
+function classOf(error: Error): string {
+  if (error.name !== 'Error' || !error.stack) return error.name;
+
+  return STACK_CLASS.exec(error.stack)?.[1] ?? error.name;
+}
+
 function storableValue(value: unknown): unknown {
   if (typeof value === 'string') return storableText(value);
 
@@ -89,11 +145,14 @@ function storableValue(value: unknown): unknown {
  * database, and a failed capture or write never reaches the caller.
  */
 @Injectable()
-export class ErrorCaptureService implements BeforeApplicationShutdown {
+export class ErrorCaptureService
+  implements OnModuleInit, OnModuleDestroy, BeforeApplicationShutdown
+{
   readonly #logger = new Logger(ErrorCaptureService.name);
   readonly #release: string | null;
   #buffer: BufferedEvent[] = [];
   #writing: Promise<void> | null = null;
+  #releaseSink: (() => void) | null = null;
 
   constructor(
     private readonly dataSource: DataSource,
@@ -141,9 +200,46 @@ export class ErrorCaptureService implements BeforeApplicationShutdown {
     }
   }
 
+  onModuleInit(): void {
+    this.#releaseSink = setLoggedErrorSink((logged) =>
+      this.captureLogged(logged)
+    );
+  }
+
+  onModuleDestroy(): void {
+    this.#releaseSink?.();
+    this.#releaseSink = null;
+  }
+
+  /**
+   * Captures an Error of an error log line: a cron job, a listener, a queue
+   * worker or a fatal error of the process. The lines of this service are
+   * left out, so a failed flush cannot feed the next one.
+   */
+  captureLogged({ error, message, context }: LoggedError): void {
+    if (context === ErrorCaptureService.name || !claimForLog(error)) return;
+
+    this.capture({
+      source: 'server_background',
+      level: 'error',
+      type: classOf(error),
+      message: error.message,
+      stack: error.stack ?? null,
+      requestId: null,
+      userId: null,
+      context: {
+        logger: context,
+        logMessage: message === null ? null : maskEmailsInText(message),
+        node: hostname()
+      }
+    });
+  }
+
   /** Captures a failed request, unless it is a noise refusal. */
   captureHttp(request: Request, failure: HttpFailure): void {
     try {
+      if (!claimForRequest(failure.error)) return;
+
       const error = httpCapturedError(request, failure);
 
       if (error) this.capture(error);
@@ -187,10 +283,18 @@ export class ErrorCaptureService implements BeforeApplicationShutdown {
     return write;
   }
 
-  /** The last batch, before TypeORM destroys the data sources. */
-  async beforeApplicationShutdown(): Promise<void> {
+  /**
+   * Writes every event captured so far: a write that runs holds only its own
+   * batch, so the buffer is written after it.
+   */
+  async drain(): Promise<void> {
     await this.#writing;
     await this.flush();
+  }
+
+  /** The last batch, before TypeORM destroys the data sources. */
+  beforeApplicationShutdown(): Promise<void> {
+    return this.drain();
   }
 
   async #write(manager: EntityManager, batch: BufferedEvent[]): Promise<void> {

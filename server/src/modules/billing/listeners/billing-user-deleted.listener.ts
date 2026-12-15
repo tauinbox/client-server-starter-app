@@ -69,7 +69,7 @@ export class BillingUserDeletedListener {
       } catch (err) {
         this.logger.error(
           `Failed to cancel subscription ${subscription.id} at provider ${subscription.provider} for deleted user ${event.userId}`,
-          err instanceof Error ? err.stack : String(err)
+          err
         );
       }
     }
@@ -100,7 +100,7 @@ export class BillingUserDeletedListener {
     } catch (err) {
       this.logger.error(
         `Failed to locally cancel self-managed subscription ${subscription.id} for deleted user ${userId}`,
-        err instanceof Error ? err.stack : String(err)
+        err
       );
     }
   }

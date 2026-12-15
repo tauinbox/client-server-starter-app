@@ -149,6 +149,28 @@ describe('ErrorCaptureService', () => {
     expect(metrics.recordErrorsDropped).toHaveBeenCalledWith('buffer_full', 1);
   });
 
+  it('drains the events captured while a write runs', async () => {
+    let finishFirst: () => void = () => undefined;
+
+    transaction.mockImplementationOnce(
+      (work: (manager: unknown) => Promise<void>) =>
+        new Promise<void>((resolve) => {
+          finishFirst = () => void work({ query, insert }).then(resolve);
+        })
+    );
+    service.capture(captured('first'));
+    void service.flush();
+    service.capture(captured('fatal'));
+
+    const drained = service.drain();
+
+    finishFirst();
+    await drained;
+
+    expect(transaction).toHaveBeenCalledTimes(2);
+    expect(insert).toHaveBeenCalledTimes(2);
+  });
+
   it('drops and counts a batch whose write fails, and does not throw', async () => {
     transaction.mockRejectedValue(new Error('database down'));
     service.capture(captured());
@@ -164,5 +186,156 @@ describe('ErrorCaptureService', () => {
     });
 
     expect(() => service.capture(captured())).not.toThrow();
+  });
+
+  describe('captureLogged', () => {
+    const request = {
+      method: 'GET',
+      originalUrl: '/api/v1/foo',
+      headers: {}
+    };
+
+    async function storedEvents(): Promise<ErrorEvent[]> {
+      await service.flush();
+
+      return insert.mock.calls.flatMap(([, events]) => events as ErrorEvent[]);
+    }
+
+    it('captures the Error of a log line as a background error', async () => {
+      service.captureLogged({
+        error: new TypeError('listener failed'),
+        message: 'Handler failed',
+        context: 'SomeListener'
+      });
+
+      const [event] = await storedEvents();
+      const [[, params]] = query.mock.calls as [[string, unknown[]]];
+
+      expect(params.slice(1, 5)).toEqual([
+        'server_background',
+        'error',
+        'TypeError',
+        'listener failed'
+      ]);
+      expect(event.payload).toMatchObject({
+        logger: 'SomeListener',
+        logMessage: 'Handler failed'
+      });
+    });
+
+    it('masks an email in the message of the log line', async () => {
+      service.captureLogged({
+        error: new Error('rejected'),
+        message: 'Mail to ann@example.com failed',
+        context: 'MailProcessor'
+      });
+
+      const [event] = await storedEvents();
+
+      expect(JSON.stringify(event.payload)).not.toContain('ann@example.com');
+    });
+
+    it.each([
+      ['with a message', new TypeError('listener failed')],
+      ['with no message', new TypeError()]
+    ])(
+      'reads the class from the stack of an Error built from a stack string, %s',
+      async (_label, thrown) => {
+        const wrapper = new Error(thrown.message);
+
+        wrapper.stack = thrown.stack;
+        service.captureLogged({
+          error: wrapper,
+          message: thrown.message,
+          context: 'EventSubscribersLoader'
+        });
+        await storedEvents();
+
+        const [[, params]] = query.mock.calls as [[string, unknown[]]];
+
+        expect(params[3]).toBe('TypeError');
+      }
+    );
+
+    it('skips the log lines of the capture service itself', async () => {
+      service.captureLogged({
+        error: new Error('database down'),
+        message: 'Error log flush failed',
+        context: ErrorCaptureService.name
+      });
+
+      expect(await storedEvents()).toHaveLength(0);
+    });
+
+    it('captures one Error once, however often it is logged', async () => {
+      const error = new Error('retry failed');
+
+      service.captureLogged({ error, message: 'first', context: 'Job' });
+      service.captureLogged({ error, message: 'second', context: 'Job' });
+
+      expect(await storedEvents()).toHaveLength(1);
+    });
+
+    it('skips a logged Error that a filter captured first', async () => {
+      const error = new Error('route failed');
+
+      // @ts-expect-error partial mock: the capture reads these fields only
+      service.captureHttp(request, {
+        fault: true,
+        status: 500,
+        message: 'route failed',
+        error
+      });
+      service.captureLogged({ error, message: 'GET 500', context: 'Filter' });
+
+      expect(await storedEvents()).toHaveLength(1);
+    });
+
+    it('counts each request that fails with one shared Error', async () => {
+      const shared = new Error('database down');
+
+      for (const _ of [1, 2]) {
+        // @ts-expect-error partial mock: the capture reads these fields only
+        service.captureHttp(request, {
+          fault: true,
+          status: 500,
+          message: 'database down',
+          error: shared
+        });
+      }
+
+      expect(await storedEvents()).toHaveLength(2);
+    });
+
+    it('gives one event when code logs an Error, throws it, and the filter logs it', async () => {
+      const error = new Error('logged, thrown, logged');
+
+      service.captureLogged({ error, message: 'Failed', context: 'Service' });
+      // @ts-expect-error partial mock: the capture reads these fields only
+      service.captureHttp(request, {
+        fault: true,
+        status: 500,
+        message: 'logged, thrown, logged',
+        error
+      });
+      service.captureLogged({ error, message: 'GET 500', context: 'Filter' });
+
+      expect(await storedEvents()).toHaveLength(1);
+    });
+
+    it('skips a request failure whose Error a log line captured first', async () => {
+      const error = new Error('logged, then thrown');
+
+      service.captureLogged({ error, message: 'Failed', context: 'Service' });
+      // @ts-expect-error partial mock: the capture reads these fields only
+      service.captureHttp(request, {
+        fault: true,
+        status: 500,
+        message: 'logged, then thrown',
+        error
+      });
+
+      expect(await storedEvents()).toHaveLength(1);
+    });
   });
 });

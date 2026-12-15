@@ -13,6 +13,7 @@ import {
   maskEmailsInText,
   serializeLoggedError
 } from './logger-options';
+import { type LoggedError, setLoggedErrorSink } from './logged-error-sink';
 
 const ADDRESS = 'alice.private@example.com';
 const MASKED = 'a***e@example.com';
@@ -169,6 +170,73 @@ describe('buildLoggerOptions', () => {
 
     expect(lines[0].err?.['stack']).toContain(`<${MASKED}>`);
     expect(JSON.stringify(lines[0])).not.toContain(ADDRESS);
+  });
+
+  describe('the logged error sink', () => {
+    let logged: LoggedError[];
+    let release: () => void;
+
+    beforeEach(() => {
+      logged = [];
+      release = setLoggedErrorSink((entry) => logged.push(entry));
+    });
+
+    afterEach(() => {
+      release();
+    });
+
+    it('receives the Error of an error line with its message and context', () => {
+      const error = new Error('boom');
+
+      new Logger('Probe').error('Job failed', error);
+
+      expect(logged).toEqual([
+        { error, message: 'Job failed', context: 'Probe' }
+      ]);
+    });
+
+    it('receives the Error of a fatal line', () => {
+      new Logger('Probe').fatal('Process failed', new Error('boom'));
+
+      expect(logged).toHaveLength(1);
+    });
+
+    it('receives the Error that a stack string of an exception handler gives', () => {
+      new Logger('Probe').error('Unhandled', new Error('boom').stack);
+
+      expect(logged[0].error.stack).toContain('logger-options.spec.ts');
+    });
+
+    it('receives no warn line and no error line without an Error', () => {
+      new Logger('Probe').warn('Degraded', new Error('slow'));
+      new Logger('Probe').error('Plain failure');
+
+      expect(logged).toHaveLength(0);
+    });
+
+    it('still writes the line when the sink throws', () => {
+      release();
+      release = setLoggedErrorSink(() => {
+        throw new Error('sink down');
+      });
+
+      new Logger('Probe').error('Job failed', new Error('boom'));
+
+      expect(lines).toHaveLength(1);
+    });
+
+    it('stops after its release, and a release keeps a newer sink', () => {
+      const newer: LoggedError[] = [];
+
+      const releaseNewer = setLoggedErrorSink((entry) => newer.push(entry));
+
+      release();
+      new Logger('Probe').error('Job failed', new Error('boom'));
+      releaseNewer();
+
+      expect(logged).toHaveLength(0);
+      expect(newer).toHaveLength(1);
+    });
   });
 });
 

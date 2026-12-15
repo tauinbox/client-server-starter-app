@@ -30,19 +30,11 @@ export class OAuthAuthenticationExceptionFilter implements ExceptionFilter {
     const reason =
       exception.reason instanceof Error ? `: ${exception.reason.message}` : '';
     const message = `${exception.message}${reason}`;
-
-    // The level rule of the global exception filter, applied here because this
-    // filter answers with a redirect.
-    if (exception.fault) {
-      this.logger.error(message, exception.reason);
-    } else {
-      this.logger.warn(message);
-    }
-
     const http = host.switchToHttp();
     const request = http.getRequest<Request>();
     const response = http.getResponse<Response>();
 
+    // Before the log line, as in the global exception filter.
     this.errorCapture.captureHttp(request, {
       fault: exception.fault,
       status: null,
@@ -51,6 +43,14 @@ export class OAuthAuthenticationExceptionFilter implements ExceptionFilter {
       message,
       error: exception.reason instanceof Error ? exception.reason : exception
     });
+
+    // The level rule of the global exception filter, applied here because this
+    // filter answers with a redirect.
+    if (exception.fault) {
+      this.logger.error(message, exception.reason);
+    } else {
+      this.logger.warn(message);
+    }
 
     this.failureAudit.guardFailure(request, exception);
 

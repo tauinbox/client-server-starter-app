@@ -256,6 +256,15 @@ describe('OAuthAuthenticationExceptionFilter', () => {
       expect(warn).not.toHaveBeenCalled();
     });
 
+    it('captures the fault before it logs it, so the log hook skips it', () => {
+      failWith({ reason: new Error('token endpoint down'), fault: true });
+
+      const [captureOrder] = captureHttp.mock.invocationCallOrder;
+      const [logOrder] = error.mock.invocationCallOrder;
+
+      expect(captureOrder).toBeLessThan(logOrder);
+    });
+
     it.each([
       [
         'a refused error',

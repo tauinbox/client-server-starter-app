@@ -253,7 +253,8 @@ export class PlanChangeService {
         // A refund failure after a successful charge never reverts the switch -
         // reverting would double-tangle the money; the admin console can re-issue.
         this.logger.error(
-          `Proration refund failed for subscription ${subscription.id} (${refund.minor} minor): ${(error as Error).message}`
+          `Proration refund failed for subscription ${subscription.id} (${refund.minor} minor): ${(error as Error).message}`,
+          error
         );
       }
     }
@@ -476,7 +477,8 @@ export class PlanChangeService {
       );
     } catch (error) {
       this.logger.error(
-        `Plan change lease of subscription ${id} was not released: ${(error as Error).message}`
+        `Plan change lease of subscription ${id} was not released: ${(error as Error).message}`,
+        error
       );
     }
   }
@@ -833,7 +835,8 @@ export class PlanChangeService {
       });
     } catch (error) {
       this.logger.error(
-        `Failed to release proration refund reservation of ${minor} minor on invoice ${sourceId}: ${(error as Error).message}`
+        `Failed to release proration refund reservation of ${minor} minor on invoice ${sourceId}: ${(error as Error).message}`,
+        error
       );
     }
   }
@@ -948,7 +951,8 @@ export class PlanChangeService {
       );
     } catch (updateError) {
       this.logger.error(
-        `Failed to mark declined proration charge ${chargeKey} as failed: ${(updateError as Error).message}`
+        `Failed to mark declined proration charge ${chargeKey} as failed: ${(updateError as Error).message}`,
+        updateError
       );
     }
   }
