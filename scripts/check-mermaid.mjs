@@ -70,7 +70,56 @@ async function loadMermaid() {
   return mermaid;
 }
 
-/** The error of each block of `files` (a map of path to text) that does not parse. */
+// Measured on the docs site (Chromium, 2026-12-15): a stadium of 52 characters
+// fits, one of 70 or more lets the text out at the curved ends.
+export const MAX_ROUND_LABEL = 60;
+
+// A diamond of 107 characters fits: it grows with its text.
+const ROUND_SHAPES = new Set(['stadium']);
+
+const labelLength = (text) =>
+  text
+    .replaceAll(/<br\s*\/?>/gi, '')
+    // The parser keeps an entity such as #lt; as the marks of Mermaid.
+    .replaceAll(/ﬂ°+\w+¶ß|[#&]\w+;/gu, 'x')
+    .replaceAll(/<[^>]+>/g, '').length;
+
+// The docs site wraps a label at 260 px (`flowchart.wrappingWidth` of the site
+// config), and a longer word breaks inside the word. Measured: 34 characters fit.
+export const MAX_LABEL_WORD = 34;
+
+/** The text problem of each flowchart node: a long label in a stadium, a long word. */
+async function nodeProblems(mermaid, text) {
+  const diagram = await mermaid.mermaidAPI.getDiagramFromText(text);
+  const vertices = diagram.db.getVertices?.();
+
+  if (!vertices) return [];
+
+  return [...vertices.values()].flatMap(({ id, type, text: raw }) => {
+    const label = String(raw ?? '');
+    const problems = [];
+    const length = labelLength(label);
+    const words = label
+      .replaceAll(/<br\s*\/?>/gi, ' ')
+      .split(/\s+/)
+      .map(labelLength);
+    const word = Math.max(0, ...words);
+
+    if (ROUND_SHAPES.has(type) && length > MAX_ROUND_LABEL)
+      problems.push(
+        `the ${type} node "${id}" holds ${length} characters (max ${MAX_ROUND_LABEL}); the curved edge cuts a longer text. Use a rectangle node ["..."] or a shorter label.`
+      );
+
+    if (word > MAX_LABEL_WORD)
+      problems.push(
+        `the node "${id}" holds a word of ${word} characters (max ${MAX_LABEL_WORD}); the site breaks it inside the word. Split it or shorten it.`
+      );
+
+    return problems;
+  });
+}
+
+/** The error of each block of `files` (a map of path to text) that does not parse or has a node that the text overflows. */
 export async function checkDocs(files, mermaid) {
   const errors = [];
   let count = 0;
@@ -81,6 +130,9 @@ export async function checkDocs(files, mermaid) {
 
       try {
         await mermaid.parse(block.text);
+
+        for (const problem of await nodeProblems(mermaid, block.text))
+          errors.push(`${path}:${block.line}: ${problem}`);
       } catch (error) {
         const reason = String(error?.message ?? error)
           .split('\n')
@@ -161,6 +213,56 @@ async function selfTest() {
     [
       'a mermaid fence inside a longer fence is skipped',
       doc('````md\n```mermaid\nb[[[\n```\n````'),
+      0
+    ],
+    [
+      'a long label in a stadium fails',
+      doc(
+        `\`\`\`mermaid\nflowchart TB\n  a(["${'xxxxxxxxx '.repeat(7)}"])\n\`\`\``
+      ),
+      1
+    ],
+    [
+      'a long label in a diamond passes',
+      doc(
+        `\`\`\`mermaid\nflowchart TB\n  a{"${'xxxxxxxxx '.repeat(12)}"}\n\`\`\``
+      ),
+      0
+    ],
+    [
+      'an entity counts as one character',
+      doc(
+        `\`\`\`mermaid\nflowchart TB\n  a(["${'xxxxxxxxx '.repeat(5)}xxxxxxx#lt;#gt;"])\n\`\`\``
+      ),
+      0
+    ],
+    [
+      'a stadium label at the limit passes, line breaks not counted',
+      doc(
+        `\`\`\`mermaid\nflowchart TB\n  a(["${'x'.repeat(30)}<br>${'x'.repeat(30)}"])\n\`\`\``
+      ),
+      0
+    ],
+    [
+      'a numeric entity counts as one character',
+      doc(
+        `\`\`\`mermaid\nflowchart TB\n  a(["${'xxxxxxxxx '.repeat(5)}xxxxxxx#60;#62;"])\n\`\`\``
+      ),
+      0
+    ],
+    [
+      'a long label of short words in a rectangle passes',
+      doc(`\`\`\`mermaid\nflowchart TB\n  a["${'xxxx '.repeat(40)}"]\n\`\`\``),
+      0
+    ],
+    [
+      'a long word fails',
+      doc(`\`\`\`mermaid\nflowchart TB\n  a["a ${'x'.repeat(35)}"]\n\`\`\``),
+      1
+    ],
+    [
+      'a word at the limit after a line break passes',
+      doc(`\`\`\`mermaid\nflowchart TB\n  a["a<br>${'x'.repeat(34)}"]\n\`\`\``),
       0
     ],
     [

@@ -21,25 +21,25 @@ client/src/app/
 │                           # that users and admin do not depend on each other.
 ├── features/
 │   ├── auth/               # Login, register, profile, OAuth callback,
-│   │                       # verify-email, forgot-password, reset-password,
-│   │                       # forbidden, linked-providers and preferences-card
-│   │                       # (two more cards of the profile page: provider link
-│   │                       # and unlink, and the language and density
-│   │                       # settings), two-factor (the enrolment card on the
-│   │                       # profile page, which also replaces the recovery
-│   │                       # set; components/mfa-challenge holds the code step,
-│   │                       # and the login card and the OAuth callback page
-│   │                       # both render it, because a provider sign-in on an
-│   │                       # enrolled account asks for a code too;
-│   │                       # components/oauth-residence asks the country of
-│   │                       # residence on the OAuth callback page before a
-│   │                       # provider sign-up creates the account;
-│   │                       # components/residence asks it once of an account
-│   │                       # that has none (not staff), before any other
-│   │                       # signed-in page; components/residence-card shows it
-│   │                       # on the profile page and changes it with a step-up;
-│   │                       # components/residence-country-field is the country
-│   │                       # select that they and the register form share)
+│   │   │                   # verify-email, forgot-password, reset-password,
+│   │   │                   # forbidden, linked-providers and preferences-card
+│   │   │                   # (two more cards of the profile page: provider link
+│   │   │                   # and unlink, and the language and density
+│   │   │                   # settings), two-factor (the enrolment card on the
+│   │   │                   # profile page, which also replaces the recovery
+│   │   │                   # set; components/mfa-challenge holds the code step,
+│   │   │                   # and the login card and the OAuth callback page
+│   │   │                   # both render it, because a provider sign-in on an
+│   │   │                   # enrolled account asks for a code too;
+│   │   │                   # components/oauth-residence asks the country of
+│   │   │                   # residence on the OAuth callback page before a
+│   │   │                   # provider sign-up creates the account;
+│   │   │                   # components/residence asks it once of an account
+│   │   │                   # that has none (not staff), before any other
+│   │   │                   # signed-in page; components/residence-card shows it
+│   │   │                   # on the profile page and changes it with a step-up;
+│   │   │                   # components/residence-country-field is the country
+│   │   │                   # select that they and the register form share)
 │   │   ├── casl/           # app-ability.ts holds AppAbility, Actions and
 │   │   │                   # Subjects.
 │   │   │                   # Subjects contains the generated KnownSubjects and
@@ -138,136 +138,136 @@ client/src/app/
 │   │                       # guards. /users and /admin/users use the same
 │   │                       # array.
 │   ├── admin/              # Admin panel: roles, resources and users
-│       ├── admin.routes.ts # Child routes below /admin. The router loads them
-│       │                   # on demand.
-│       ├── components/
-│       │   ├── admin-panel/
-│       │   │     # AdminPanelComponent holds the outlet of the admin sections,
-│       │   │     # which the sidenav opens (ADMIN_SECTIONS of
-│       │   │     # features/auth/casl). If the session loses the admin
-│       │   │     # permissions, an effect() sends the user to /forbidden.
-│       │   │     # The effect calls the shared canAccessAdminPanel helper,
-│       │   │     # which adminPanelGuard and the admin entry in
-│       │   │     # SidenavStateService.navLinks also use. That helper is false
-│       │   │     # while mustEnrolMfa() is true, so the entry point is hidden
-│       │   │     # instead of failing.
-│       │   │     # The effect runs only when isAuthenticated() is true, thus a
-│       │   │     # logout does not flash the /forbidden page.
-│       │   ├── roles/
-│       │   │   ├── role-list/
-│       │   │   │     # RoleListComponent is a data table with create, edit and
-│       │   │   │     # delete actions.
-│       │   │   ├── role-form-dialog/
-│       │   │   │     # RoleFormDialogComponent creates and edits a role. It has
-│       │   │   │     # a name field and a description field.
-│       │   │   └── role-permissions-dialog/
-│       │   │         # RolePermissionsDialogComponent is the permission matrix.
-│       │   │         # It holds the CASL condition editors and an Allow and
-│       │   │         # Deny toggle (effect) for each permission.
-│       │   └── resources/
-│       │       ├── resource-list/
-│       │       │     # ResourceListComponent is the Resources table.
-│       │       └── resource-form-dialog/
-│       │             # ResourceFormDialogComponent edits the displayName, the
-│       │             # description and the offered actions of a resource.
-│       │             # It offers only resource.actionNames, labelled through
-│       │             # the rbacActions.<name> translations.
-│       │   └── feature-flags/
-│       │       ├── feature-flag-list/
-│       │       │     # FeatureFlagListComponent shows a mat-table on a desktop
-│       │       │     # and a card list on a handset, through
-│       │       │     # LayoutService.isHandset(). Each row has a toggle, an
-│       │       │     # edit action and a delete action. A handset also shows a
-│       │       │     # mat-fab.
-│       │       ├── feature-flag-form-dialog/
-│       │       │     # FeatureFlagFormDialogComponent has a top form and an
-│       │       │     # embedded rules editor. The top form holds key,
-│       │       │     # description, an environments chip grid (options only),
-│       │       │     # enabled and public. The dialog uses the Wide size on a
-│       │       │     # desktop and the .app-dialog-fullscreen-mobile panel
-│       │       │     # class on a handset. The flag and its rules save in one
-│       │       │     # POST or PATCH; the rules go in the body only when the
-│       │       │     # rule set changed. The dialog reads
-│       │       │     # RoleCatalogService.getAll() once and gives the roles to
-│       │       │     # each rule row and to the preview.
-│       │       └── feature-flag-rule-row/
-│       │             # FeatureFlagRuleRowComponent edits one rule. Each rule
-│       │             # type has its own payload editor. A user rule uses a chip
-│       │             # field with an autocomplete fed by
-│       │             # UserService.searchCursor with a 250 ms debounce.
-│       │             # A role rule uses a chip field fed by the roleOptions
-│       │             # input. A percentage rule uses a discrete slider with a
-│       │             # 5% step and a static value label. An attribute rule has
-│       │             # field, op, value and customKey. The customKey box is an
-│       │             # autocomplete over the keys that GET
-│       │             # /admin/feature-flags/attribute-keys reports.
-│       │             # It shows chips for op=in and a mat-datepicker for
-│       │             # op=before and op=after. The value box keeps the
-│       │             # primitive type of the stored value: true, false and an
-│       │             # exact number stay scalars, because the evaluator
-│       │             # compares with ===.
-│       │             # The dialog passes the reason the server would reject the
-│       │             # row, and the row shows it in .rule-error.
-│       │             # The [data-effect] attribute shows the include or exclude
-│       │             # effect with a colored left border. An exclude rule also
-│       │             # gets a tinted background. A handset adds the .vertical
-│       │             # class.
-│       │   ├── audit-log/
-│       │   │   └── audit-log-list.component.ts
-│       │   │         # AuditLogListComponent lists the audit log of the pool,
-│       │   │         # newest first: a search, an action select, a mat-table on
-│       │   │         # a desktop (a row opens its details, actor ID and request
-│       │   │         # ID) and a card list on a handset.
-│       │   └── billing/
-│       │       └── billing-admin-list.component.ts
-│       │             # BillingAdminListComponent shows read-only Subscriptions
-│       │             # and Invoices tables. It uses a mat-table on a desktop
-│       │             # and a card list on a handset. Each list has its own
-│       │             # store, its own cursor pagination and its own
-│       │             # infinite-scroll sentinel. Each row has a cancel action
-│       │             # (a menu with period-end and immediate, plus a
-│       │             # confirmation; period-end only for a paid row with no
-│       │             # scheduled cancel) and a refund action (a confirmation;
-│       │             # only for a paid invoice with an amount above zero). A
-│       │             # status is a mat-chip; its tone comes from
-│       │             # statusChipTone() of billing-format.
-│       ├── services/       # RoleService reads /api/v1/roles for role
-│       │                   # administration only. To read the catalog, use the
-│       │                   # core RoleCatalogService.
-│       │                   # RbacAdminService reads /api/v1/rbac/*.
-│       │                   # FeatureFlagsAdminService reads
-│       │                   # /api/v1/admin/feature-flags/* and sends an
-│       │                   # If-Match version on a PATCH.
-│       │                   # BillingAdminService reads /api/v1/admin/billing/*:
-│       │                   # subscriptions, invoices, cancel and refund.
-│       │                   # AuditLogAdminService reads
-│       │                   # /api/v1/admin/audit-logs.
-│       └── store/          # RolesStore (route level).
-│                           # ResourcesStore (route level: resources, actions,
-│                           # loading).
-│                           # FeatureFlagsAdminStore (route level: signalStore
-│                           # with withEntities<FeatureFlagResponse>).
-│                           # BillingSubscriptionsStore and BillingInvoicesStore
-│                           # (route level, one store for each list: withList,
-│                           # plus cancel and refund).
-│                           # AuditLogStore (route level of /admin/audit-log:
-│                           # withList, urlKey 'audit').
+│   │   ├── admin.routes.ts # Child routes below /admin. The router loads them
+│   │   │                   # on demand.
+│   │   ├── components/
+│   │   │   ├── admin-panel/
+│   │   │   │     # AdminPanelComponent holds the outlet of the admin sections,
+│   │   │   │     # which the sidenav opens (ADMIN_SECTIONS of
+│   │   │   │     # features/auth/casl). If the session loses the admin
+│   │   │   │     # permissions, an effect() sends the user to /forbidden.
+│   │   │   │     # The effect calls the shared canAccessAdminPanel helper,
+│   │   │   │     # which adminPanelGuard and the admin entry in
+│   │   │   │     # SidenavStateService.navLinks also use. That helper is false
+│   │   │   │     # while mustEnrolMfa() is true, so the entry point is hidden
+│   │   │   │     # instead of failing.
+│   │   │   │     # The effect runs only when isAuthenticated() is true, thus a
+│   │   │   │     # logout does not flash the /forbidden page.
+│   │   │   ├── roles/
+│   │   │   │   ├── role-list/
+│   │   │   │   │     # RoleListComponent is a data table with create, edit and
+│   │   │   │   │     # delete actions.
+│   │   │   │   ├── role-form-dialog/
+│   │   │   │   │     # RoleFormDialogComponent creates and edits a role. It has
+│   │   │   │   │     # a name field and a description field.
+│   │   │   │   └── role-permissions-dialog/
+│   │   │   │         # RolePermissionsDialogComponent is the permission matrix.
+│   │   │   │         # It holds the CASL condition editors and an Allow and
+│   │   │   │         # Deny toggle (effect) for each permission.
+│   │   │   ├── resources/
+│   │   │   │   ├── resource-list/
+│   │   │   │   │     # ResourceListComponent is the Resources table.
+│   │   │   │   └── resource-form-dialog/
+│   │   │   │         # ResourceFormDialogComponent edits the displayName, the
+│   │   │   │         # description and the offered actions of a resource.
+│   │   │   │         # It offers only resource.actionNames, labelled through
+│   │   │   │         # the rbacActions.<name> translations.
+│   │   │   ├── feature-flags/
+│   │   │   │   ├── feature-flag-list/
+│   │   │   │   │     # FeatureFlagListComponent shows a mat-table on a desktop
+│   │   │   │   │     # and a card list on a handset, through
+│   │   │   │   │     # LayoutService.isHandset(). Each row has a toggle, an
+│   │   │   │   │     # edit action and a delete action. A handset also shows a
+│   │   │   │   │     # mat-fab.
+│   │   │   │   ├── feature-flag-form-dialog/
+│   │   │   │   │     # FeatureFlagFormDialogComponent has a top form and an
+│   │   │   │   │     # embedded rules editor. The top form holds key,
+│   │   │   │   │     # description, an environments chip grid (options only),
+│   │   │   │   │     # enabled and public. The dialog uses the Wide size on a
+│   │   │   │   │     # desktop and the .app-dialog-fullscreen-mobile panel
+│   │   │   │   │     # class on a handset. The flag and its rules save in one
+│   │   │   │   │     # POST or PATCH; the rules go in the body only when the
+│   │   │   │   │     # rule set changed. The dialog reads
+│   │   │   │   │     # RoleCatalogService.getAll() once and gives the roles to
+│   │   │   │   │     # each rule row and to the preview.
+│   │   │   │   └── feature-flag-rule-row/
+│   │   │   │         # FeatureFlagRuleRowComponent edits one rule. Each rule
+│   │   │   │         # type has its own payload editor. A user rule uses a chip
+│   │   │   │         # field with an autocomplete fed by
+│   │   │   │         # UserService.searchCursor with a 250 ms debounce.
+│   │   │   │         # A role rule uses a chip field fed by the roleOptions
+│   │   │   │         # input. A percentage rule uses a discrete slider with a
+│   │   │   │         # 5% step and a static value label. An attribute rule has
+│   │   │   │         # field, op, value and customKey. The customKey box is an
+│   │   │   │         # autocomplete over the keys that GET
+│   │   │   │         # /admin/feature-flags/attribute-keys reports.
+│   │   │   │         # It shows chips for op=in and a mat-datepicker for
+│   │   │   │         # op=before and op=after. The value box keeps the
+│   │   │   │         # primitive type of the stored value: true, false and an
+│   │   │   │         # exact number stay scalars, because the evaluator
+│   │   │   │         # compares with ===.
+│   │   │   │         # The dialog passes the reason the server would reject the
+│   │   │   │         # row, and the row shows it in .rule-error.
+│   │   │   │         # The [data-effect] attribute shows the include or exclude
+│   │   │   │         # effect with a colored left border. An exclude rule also
+│   │   │   │         # gets a tinted background. A handset adds the .vertical
+│   │   │   │         # class.
+│   │   │   ├── audit-log/
+│   │   │   │   └── audit-log-list.component.ts
+│   │   │   │         # AuditLogListComponent lists the audit log of the pool,
+│   │   │   │         # newest first: a search, an action select, a mat-table on
+│   │   │   │         # a desktop (a row opens its details, actor ID and request
+│   │   │   │         # ID) and a card list on a handset.
+│   │   │   └── billing/
+│   │   │       └── billing-admin-list.component.ts
+│   │   │             # BillingAdminListComponent shows read-only Subscriptions
+│   │   │             # and Invoices tables. It uses a mat-table on a desktop
+│   │   │             # and a card list on a handset. Each list has its own
+│   │   │             # store, its own cursor pagination and its own
+│   │   │             # infinite-scroll sentinel. Each row has a cancel action
+│   │   │             # (a menu with period-end and immediate, plus a
+│   │   │             # confirmation; period-end only for a paid row with no
+│   │   │             # scheduled cancel) and a refund action (a confirmation;
+│   │   │             # only for a paid invoice with an amount above zero). A
+│   │   │             # status is a mat-chip; its tone comes from
+│   │   │             # statusChipTone() of billing-format.
+│   │   ├── services/       # RoleService reads /api/v1/roles for role
+│   │   │                   # administration only. To read the catalog, use the
+│   │   │                   # core RoleCatalogService.
+│   │   │                   # RbacAdminService reads /api/v1/rbac/*.
+│   │   │                   # FeatureFlagsAdminService reads
+│   │   │                   # /api/v1/admin/feature-flags/* and sends an
+│   │   │                   # If-Match version on a PATCH.
+│   │   │                   # BillingAdminService reads /api/v1/admin/billing/*:
+│   │   │                   # subscriptions, invoices, cancel and refund.
+│   │   │                   # AuditLogAdminService reads
+│   │   │                   # /api/v1/admin/audit-logs.
+│   │   └── store/          # RolesStore (route level).
+│   │                       # ResourcesStore (route level: resources, actions,
+│   │                       # loading).
+│   │                       # FeatureFlagsAdminStore (route level: signalStore
+│   │                       # with withEntities<FeatureFlagResponse>).
+│   │                       # BillingSubscriptionsStore and BillingInvoicesStore
+│   │                       # (route level, one store for each list: withList,
+│   │                       # plus cancel and refund).
+│   │                       # AuditLogStore (route level of /admin/audit-log:
+│   │                       # withList, urlKey 'audit').
 │   ├── legal/              # Legal documents for each jurisdiction (`ru` for
-│   │                       # YooKassa and 152-FZ, `intl` for Paddle and GDPR):
-│   │                       # terms, privacy, refund and contacts. The texts are
-│   │                       # JSON assets in
-│   │                       # assets/legal/<jurisdiction>/<kind>.<locale>.json,
-│   │                       # shaped { title, updatedAt, sections: [{ heading,
-│   │                       # paragraphs }] }.
-│   │                       # The page renders them with text bindings only, no
-│   │                       # innerHTML.
-│   │                       # LEGAL_DOCUMENTS (shared constants) holds the
-│   │                       # version and the status of each document. A draft
-│   │                       # is on show only outside a production build
-│   │                       # (LEGAL_DRAFTS_VISIBLE), so a production user sees
-│   │                       # no page and no link until a version is published.
-│   │                       # legal-documents.spec.ts keeps each file in step
-│   │                       # with its version.
+│   │   │                   # YooKassa and 152-FZ, `intl` for Paddle and GDPR):
+│   │   │                   # terms, privacy, refund and contacts. The texts are
+│   │   │                   # JSON assets in
+│   │   │                   # assets/legal/<jurisdiction>/<kind>.<locale>.json,
+│   │   │                   # shaped { title, updatedAt, sections: [{ heading,
+│   │   │                   # paragraphs }] }.
+│   │   │                   # The page renders them with text bindings only, no
+│   │   │                   # innerHTML.
+│   │   │                   # LEGAL_DOCUMENTS (shared constants) holds the
+│   │   │                   # version and the status of each document. A draft
+│   │   │                   # is on show only outside a production build
+│   │   │                   # (LEGAL_DRAFTS_VISIBLE), so a production user sees
+│   │   │                   # no page and no link until a version is published.
+│   │   │                   # legal-documents.spec.ts keeps each file in step
+│   │   │                   # with its version.
 │   │   ├── components/     # LegalDocumentComponent
 │   │   │                   # (/legal/:jurisdiction/:kind) and
 │   │   │                   # LegalLinksComponent (the links in the app footer,

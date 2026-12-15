@@ -270,32 +270,15 @@ permissions and repeats a request only for a 403 with
 
 ### 2.3 Observability Stack
 
-```
-┌───────────────────────────────────────────────────┐
-│                NestJS Server                      │
-│  GET /metrics ← HttpMetricsMiddleware             │
-│              ← MetricsService                     │
-│              ← prom-client (Node.js default stats)│
-└───────────────────┬───────────────────────────────┘
-                    │ scrape every 15s (internal Docker network)
-                    ▼
-            ┌───────────────┐
-            │  Prometheus   │  prom/prometheus:v3.12.0
-            │  port 9090    │  retention: 30d
-            │  (no ports:)  │  config: monitoring/prometheus.yml
-            └───────┬───────┘
-                    │ datasource
-                    ▼
-            ┌───────────────┐
-            │   Grafana     │  grafana/grafana:13.0.1
-            │ 127.0.0.1:3001│  provisioned datasource + dashboard + alerting
-            │  shared-net   │  monitoring/grafana/provisioning/
-            └───────┬───────┘
-                    │ POST on firing/resolved ($ALERT_WEBHOOK_URL)
-                    ▼
-            ┌───────────────┐
-            │ Webhook sink  │  n8n workflow (separate stack, public HTTPS URL)
-            └───────────────┘
+```mermaid
+flowchart TB
+  server["NestJS Server<br>GET /metrics ← HttpMetricsMiddleware<br>← MetricsService<br>← prom-client (Node.js default stats)"]
+  prometheus["Prometheus<br>prom/prometheus:v3.12.0<br>port 9090 (no ports:)<br>retention: 30d<br>config: monitoring/prometheus.yml"]
+  grafana["Grafana<br>grafana/grafana:13.0.1<br>127.0.0.1:3001, shared-net<br>provisioned datasource + dashboard + alerting<br>monitoring/grafana/provisioning/"]
+  sink["Webhook sink<br>n8n workflow<br>(separate stack, public HTTPS URL)"]
+  server -->|"scrape every 15s (internal Docker network)"| prometheus
+  prometheus -->|datasource| grafana
+  grafana -->|"POST on firing/resolved ($ALERT_WEBHOOK_URL)"| sink
 ```
 
 The UI port is loopback only (`GRAFANA_HOST_PORT`, default 3001). An operator opens it through an
@@ -594,14 +577,14 @@ OAuth login flow:
 flowchart TB
   start(["GET /api/v1/auth/oauth/:provider"])
   guard["OAuth Guard (Google/Facebook/VK)<br>Appends a state and a PKCE verifier<br>to the oauth_state_#lt;provider#gt; cookie (CSRF)<br>Sends the S256 code_challenge<br>Redirects to provider login"]
-  callback(["GET /api/v1/auth/oauth/:provider/callback"])
+  callback(["GET /api/v1/auth/oauth/<br>:provider/callback"])
   strategy["OAuth Strategy validate()<br>Verify state param (CookieStateStore)<br>Send the matched code_verifier<br>Extract profile<br>normalizeEmail<br>Return OAuthUserProfile"]
   guardFailure["OAuth Guard<br>handleRequest() raises<br>OAuthAuthenticationFailed"]
   filter["OAuthAuthenticationExceptionFilter<br>302 CLIENT_URL/login<br>or /profile (link flow)<br>?oauth_error=…"]
   service["OAuthService.loginWithOAuth()<br>findUserForOAuth:<br>1. Find OAuth link (by providerId, no email needed)<br>No link (sign-up):<br>2. No email → throw no_email, no write<br>3. email or pendingEmail held → email_already_registered<br>4. else the canonical signupProfile, NO account yet<br>Linked account:<br>5a. totpEnabledAt → mfa_pending token<br>5b. else the User<br>NO session on any"]
   handler["handleOAuthCallback<br>On a service error:<br>USER_LOGIN_FAILURE {method, provider, reason}<br>Sign-up: signs the profile into the 'oauth_signup' cookie<br>(600s TTL, 'jti') and {residenceRequired} into oauth_data<br>Else signs {userId, provider} or the challenge<br>as JWT (60s TTL, 'jti')<br>Sets HttpOnly 'oauth_data' cookie<br>Redirects to /oauth/callback"]
   exchange["exchangeOAuthData<br>Reads oauth_data cookie<br>Verifies JWT<br>Claims the 'jti' once (SET NX PX)<br>Challenge or residenceRequired: returns it, no session<br>Else loads the user (inactive/gone, or cookie iat<br>before tokenRevokedAt → 401), then<br>SignInCompletionService.complete: ends the presented<br>session, issues, USER_LOGIN_SUCCESS<br>{method: 'oauth', provider}, refresh cookie, {tokens, user}<br>Clears cookie"]
-  component["OAuthCallbackComponent<br>no proof that this tab started the trip:<br>no exchange, /login?oauth_error=auth_failed<br>on a challenge: renders nxs-mfa-challenge<br>and stops here until a code lands<br>on residenceRequired: renders nxs-oauth-residence<br>→ POST /auth/oauth/signup creates the account and signs it in<br>saveAuthResponse<br>awaits AuthService.completeAuthentication():<br>the same routine login() runs - flags, entitlements,<br>permissions, RBAC metadata, SSE<br>then navigates to the intent URL"]
+  component["OAuthCallbackComponent<br>no proof that this tab started the trip:<br>no exchange, /login?oauth_error=auth_failed<br>on a challenge: renders nxs-mfa-challenge<br>and stops here until a code lands<br>on residenceRequired: renders nxs-oauth-residence<br>→ POST /auth/oauth/signup creates the account and signs it in<br>saveAuthResponse<br>awaits AuthService.<br>completeAuthentication():<br>the same routine login() runs - flags, entitlements,<br>permissions, RBAC metadata, SSE<br>then navigates to the intent URL"]
   start --> guard -->|"User authenticates at provider"| callback --> strategy
   strategy -->|"on failure (denied consent,<br>bad/expired state, code exchange error)"| guardFailure --> filter
   strategy --> service --> handler
@@ -758,10 +741,10 @@ OAuth "Connect" (link) flow:
 
 ```mermaid
 flowchart TB
-  init(["POST /api/v1/auth/oauth/link-init<br>(JWT-protected, body { currentPassword?, code? })"])
+  init("POST /api/v1/auth/oauth/link-init<br>(JWT-protected, body { currentPassword?, code? })")
   controller["OAuthController<br>assertStepUpForUser (oauth_link)<br>Signs JWT with userId<br>Sets HttpOnly 'oauth_link' cookie"]
   store["CookieStateStore<br>Mints the state<br>Ties the unclaimed intent to it:<br>b:#lt;state#gt;:#lt;jwt#gt;"]
-  callback(["GET /api/v1/auth/oauth/:provider/callback"])
+  callback(["GET /api/v1/auth/oauth/<br>:provider/callback"])
   handler["handleOAuthCallback<br>Reads oauth_link<br>Links only if the intent is bound<br>to the presented state<br>Verifies JWT, extracts userId<br>Calls linkOAuthToUser() (links by userId)<br>Clears cookie"]
   redirect(["Redirect to client:<br>/profile?oauth_linked=#lt;provider#gt;"])
   init --> controller -->|"Client redirects to<br>GET /api/v1/auth/oauth/:provider"| store
@@ -1054,40 +1037,17 @@ Each of these mutations, and `DELETE /roles/:id`, clears the permission cache of
 
 **A creation endpoint also runs the check**, against the record that it makes and not against a loaded row. The three creation endpoints are `POST /users`, `POST /roles` and `POST /admin/feature-flags`. `UsersService.create`, `RoleService.create` and `FeatureFlagService.create` build the subject from the submitted DTO (the flag with the defaults that the create writes), then call `assertCan(ability, { action: 'create', subject: subject(<Subject>, dto) })` before any other check. `UsersService.create` removes `password` from the subject first, because no authorization condition can legitimately test that field. Thus the server enforces a `create` grant that carries a `fieldMatch` or `custom` condition. Without that call, the type-level guard check is the only gate, and the server ignores the conditions silently.
 
-```
- HTTP request
-     │
-     ▼
-┌─────────────────────────────────────────────────────────────┐
-│ PermissionsGuard                                            │
-│   ability = CaslAbilityFactory.resolveForUser(userId)       │
-│     (loads cached roles + user-permissions)                 │
-│   requiredPermissions.every(([a,s]) => ability.can(a,s))    │
-└──────┬───────────────────────────────┬──────────────────────┘
-       │ false                          │ true
-       ▼                                ▼
- audit(PERMISSION_CHECK_FAILURE)    req.ability = ability
- metric(rbac_permission_denied,             │
-        level=guard)                        ▼
- throw ForbiddenException      ┌────────────────────────┐
-                               │ Controller +           │
-                               │ @CurrentAbility()      │
-                               └────────────┬───────────┘
-                                            │
-                                            ▼
-                               ┌────────────────────────────────────┐
-                               │ Service                            │
-                               │  user, flag lists:                 │
-                               │    applyAbilityToQuery             │
-                               │              → Mongo→SQL filter    │
-                               │  catalog lists: unscoped           │
-                               │                                    │
-                               │  mutation: assertCan(ability, {    │
-                               │              action, subject })    │
-                               │              → 403 on deny +       │
-                               │                metric(level=       │
-                               │                instance)           │
-                               └────────────────────────────────────┘
+```mermaid
+flowchart TB
+  req(["HTTP request"])
+  guard["PermissionsGuard<br>ability = CaslAbilityFactory.<br>resolveForUser(userId)<br>(loads cached roles + user-permissions)<br>requiredPermissions.every(([a,s]) => ability.can(a,s))"]
+  denied["audit(PERMISSION_CHECK_FAILURE)<br>metric(rbac_permission_denied, level=guard)<br>throw ForbiddenException"]
+  attach["req.ability = ability"]
+  controller["Controller + @CurrentAbility()"]
+  service["Service<br>user, flag lists: applyAbilityToQuery → Mongo→SQL filter<br>catalog lists: unscoped<br>mutation: assertCan(ability, { action, subject })<br>→ 403 on deny + metric(level=instance)"]
+  req --> guard
+  guard -->|false| denied
+  guard -->|true| attach --> controller --> service
 ```
 
 **Condition branches.** `resolveConditions()` in `shared/src/utils/resolve-conditions.ts` translates them. It merges them in this order: ownership, then fieldMatch, then userAttr, then custom. A later branch wins on a shared key. The `ownership.userField` key is the exception, because it is protected. A collision on that key vetoes the permission.
@@ -1309,27 +1269,27 @@ AppComponent
     │                            mat-hint says why when the catalog holds a
     │                            super role)
     ├── /admin            → AdminPanelComponent
-    │                        [adminPanelGuard: mustEnrolMfa() → /profile,
-    │                        else canAccessAdminPanel — any of
-    │                        ADMIN_PANEL_CHECKS: search/User OR read/Role OR
-    │                        read/Permission OR search/FeatureFlag OR
-    │                        search/Billing OR search/AuditLog]
-    │                        No tabs: the sections are the pages of the
-    │                        sidenav tree. ADMIN_SECTIONS
-    │                        (features/auth/casl/admin-panel-checks.ts) lists
-    │                        each section with its segment, label key, check
-    │                        and flag; ADMIN_PANEL_CHECKS, the default
-    │                        redirect of /admin and the sidenav entries are
-    │                        built from it.
-    │                        AdminPanelComponent has an `effect()` calling the
-    │                        shared `canAccessAdminPanel(authStore)` helper
-    │                        (in `features/admin/utils/`); when it flips false
-    │                        WHILE the user is still authenticated (SSE-driven
-    │                        RBAC update) the user is auto-redirected to
-    │                        /forbidden. The isAuthenticated() gate prevents
-    │                        the same effect from firing during logout. The
-    │                        admin entry in SidenavStateService.navLinks uses
-    │                        the same helper for its visible Signal.
+    │   │                    [adminPanelGuard: mustEnrolMfa() → /profile,
+    │   │                    else canAccessAdminPanel — any of
+    │   │                    ADMIN_PANEL_CHECKS: search/User OR read/Role OR
+    │   │                    read/Permission OR search/FeatureFlag OR
+    │   │                    search/Billing OR search/AuditLog]
+    │   │                    No tabs: the sections are the pages of the
+    │   │                    sidenav tree. ADMIN_SECTIONS
+    │   │                    (features/auth/casl/admin-panel-checks.ts) lists
+    │   │                    each section with its segment, label key, check
+    │   │                    and flag; ADMIN_PANEL_CHECKS, the default
+    │   │                    redirect of /admin and the sidenav entries are
+    │   │                    built from it.
+    │   │                    AdminPanelComponent has an `effect()` calling the
+    │   │                    shared `canAccessAdminPanel(authStore)` helper
+    │   │                    (in `features/admin/utils/`); when it flips false
+    │   │                    WHILE the user is still authenticated (SSE-driven
+    │   │                    RBAC update) the user is auto-redirected to
+    │   │                    /forbidden. The isAuthenticated() gate prevents
+    │   │                    the same effect from firing during logout. The
+    │   │                    admin entry in SidenavStateService.navLinks uses
+    │   │                    the same helper for its visible Signal.
     │   ├── /admin/users  → UserListComponent
     │   │                    [permissionGuard('search', 'User')]
     │   ├── /admin/users/:id → UserDetailComponent
@@ -1392,210 +1352,95 @@ A deploy removes the lazy chunks of the previous build, and nginx answers a miss
 
 ### 3.2 Service & Store Layer
 
-```
-┌──────────────────────────────────────────────────┐
-│              NgRx Signal Stores                  │
-│                                                  │
-│  AuthStore (providedIn: 'root') — pure state     │
-│  ├── State: authResponse (AuthResponse | null),  │
-│  │   ability (AppAbility | null)                 │
-│  ├── Computed: user, isAuthenticated,            │
-│  │   roles (from user.roles[])                   │
-│  │   — RBAC checks via hasPermissions()          │
-│  ├── Methods: getAccessToken (returns in-memory),│
-│  │   isAccessTokenExpired, getTokenExpiryTime,   │
-│  │   saveAuthResponse, updateCurrentUser,        │
-│  │   clearSession, setRules(rules),              │
-│  │   setMfaMandatory(flag), mustEnrolMfa(),      │
-│  │   hasPermissions(check: PermissionCheck        │
-│  │     | PermissionCheck[]): boolean             │
-│  ├── Access token: signal (in-memory only)       │
-│  ├── localStorage persistence ('auth_user',      │
-│  │   'auth_region')                              │
-│  │   → user object for page-reload detection,    │
-│  │     region whose API holds the session        │
-│  ├── Refresh token: HttpOnly cookie (automatic)  │
-│  └── JWT parsing via jwt-decode                  │
-│                                                  │
-│  AuthService (providedIn: 'root') — HTTP/orchestr│
-│  ├── Methods: login, register, logout,           │
-│  │   getProfile, updateProfile, refreshTokens,   │
-│  │   forgotPassword, resetPassword, verifyEmail, │
-│  │   resendVerificationEmail,                    │
-│  │   fetchPermissions(): Promise<void>           │
-│  ├── completeAuthentication(): the post-login    │
-│  │   routine (refresh timer, flags, entitlements,│
-│  │   permissions, SSE) shared by every sign-in   │
-│  │   and the bootstrap restore;                  │
-│  │   awaits flags + permissions                  │
-│  ├── cancelRefresh (delegates to TokenService)   │
-│  ├── restoreSession (bootstrap initializer):     │
-│  │   refresh, then completeAuthentication()      │
-│  ├── Injects TokenService for token lifecycle    │
-│  └── One session teardown for every exit path:   │
-│      SSE disconnect + clearSession + RBAC,       │
-│      flags and entitlements cleared; run by      │
-│      logout(), by TokenService via               │
-│      sessionCleared$, and by the guards and the  │
-│      bootstrap initializer through the public    │
-│      clearSession() delegate                     │
-│                                                  │
-│  TokenService (providedIn: 'root') — token mgmt │
-│  ├── refreshTokens() — dedup via shareReplay,    │
-│  │   Web Locks cross-tab coordination,           │
-│  │   POST /refresh-token (cookie), reschedules   │
-│  ├── scheduleTokenRefresh() — timer before exp   │
-│  ├── cancelRefresh() — voids timer + in-flight   │
-│  └── forceLogout(returnUrl?) — client-side only  │
-│      (cancelRefresh + clearSession + navigate,   │
-│       no HTTP call; used after failed refresh);  │
-│       emits sessionCleared$ so AuthService can   │
-│       drop the caches it owns                    │
-│                                                  │
-│  IdleTimeoutService (providedIn: 'root')        │
-│  ├── start() / stop() — run by the session start │
-│  │   and the session teardown                    │
-│  ├── input outside the zone -> localStorage      │
-│  │   auth_last_activity, shared by all tabs      │
-│  ├── check each 60 s and on visibilitychange     │
-│  └── timedOut$ after SESSION_IDLE_TIMEOUT_MS ->  │
-│      AuthService.logout(url, 'idle')             │
-│                                                  │
-│  NotificationsService (providedIn: 'root') — SSE│
-│  ├── connect() — opens HttpClient SSE stream     │
-│  │   (observe: 'events', reportProgress: true)   │
-│  │   JWT interceptor attaches Bearer token.      │
-│  │   Parses HttpDownloadProgressEvent.partialText│
-│  │   with offset tracking. One reconnect loop on │
-│  │   complete/error: 3s→60s backoff x random     │
-│  │   0.5-1, reset by the first frame             │
-│  ├── reconnected$ — first frame of a reopened    │
-│  │   stream; AuthService waits 0-5s, then reloads│
-│  │   flags, permissions, loaded entitlements;    │
-│  │   UsersStore.markStale() (no reload)          │
-│  ├── recycle every 4-8h (jittered): reopens the  │
-│  │   stream so HttpClient's cumulative response  │
-│  │   buffers cannot grow unbounded               │
-│  ├── disconnect() — unsubscribes stream          │
-│  ├── sessionInvalidated$ — AuthService calls     │
-│  │   forceLogout(currentReturnUrl(...))          │
-│  ├── permissionsUpdated$ — AuthService waits     │
-│  │   0-5s, then calls fetchPermissions()         │
-│  ├── userCrudEvents$ — UsersStore.applyUserEvent │
-│  │   updates or removes a loaded row in place,   │
-│  │   or marks the list stale (no reload)         │
-│  └── userListStale$ — UsersStore.markStale(),    │
-│      after a role rename or delete               │
-│                                                  │
-│  NotifyService (providedIn: 'root') — snackbar  │
-│  ├── success/info/warn(messageKey, params?)      │
-│  ├── error(messageKey, params?)                  │
-│  ├── error(httpError, fallbackKey?) — delegates  │
-│  │   to shared parseHttpErrorMessage:            │
-│  │   errorKey → throttle text for a 429 →        │
-│  │   generic for message[] →                     │
-│  │   fallbackKey → message → status              │
-│  ├── reportLater(httpError, show) — the error    │
-│  │   interceptor: shows one macrotask later,     │
-│  │   unless a caller reported the same error     │
-│  ├── markReported(httpError) — a caller that     │
-│  │   shows the refusal in another way            │
-│  ├── Opens the snackbar after the active language│
-│  │   and the scope of the key (TRANSLATION_SCOPES│
-│  │   of transloco-loader.ts) load; a failed load │
-│  │   still opens it. When two messages wait, the │
-│  │   last one asked for stays on screen. No      │
-│  │   caller waits for a translation by hand      │
-│  └── Translates close action via common.close;   │
-│      relies on MAT_SNACK_BAR_DEFAULT_OPTIONS for │
-│      duration/position                           │
-│                                                  │
-│  RolesStore (route-level, /admin/roles)
-│  ├── withList({ spec: ROLE_LIST_QUERY, urlKey: 'roles' })
-│  ├── Methods: load, loadMore (both send filters()),
-│  │   createRole, updateRole, deleteRole
-│  └── RoleService (HTTP → /api/v1/roles) — administration only
-│        ├── getAllCursor, create, update, delete
-│        ├── getAllPermissions() → GET /permissions
-│        ├── getRolePermissions(id) → GET /:id/permissions
-│        └── setPermissions(id, items) → PUT /:id/permissions
-│        Reading the catalog for a picker or a filter is
-│        RoleCatalogService (core) — see Services below
-│
-│  ResourcesStore (route-level, one store per list)
-│  ├── withList({ spec: RESOURCE_LIST_QUERY, urlKey: 'resources' })
-│  │   — load() / loadMore() over /rbac/resources/cursor with filters()
-│  ├── ResourcesStore: updateResource, restoreResource
-│  ├── The resource edit dialog offers resource.actionNames: the actions come
-│  │   from the code, so the client reads no action catalog
-│  └── RbacAdminService (HTTP → /api/v1/rbac/*)
-│        ├── getResourcesCursor, updateResource → /rbac/resources[/cursor|/:id]
-│        ├── getResources() → GET /rbac/resources, the whole catalog; only
-│        │   UserPermissionsComponent reads it, for the display names, and
-│        │   only for a viewer with read:Permission
-│        └── restoreResource(id) → POST /rbac/resources/:id/restore
-│
-│  UsersStore (route-level, /users)                │
-│  ├── withList({ spec: USER_LIST_QUERY,           │
-│  │   urlKey: 'users' })                          │
-│  ├── State: detailLoading, detailError           │
-│  ├── Computed: displayedUsers, loadedUsers       │
-│  ├── Methods: load, loadMore (search endpoint    │
-│  │   when a filter is active),                   │
-│  │   loadOne, updateUser, deleteUser,            │
-│  │   restoreUser, resetMfa, applyUserEvent,      │
-│  │   markStale                                   │
-│                                                  │
-├──────────────────────────────────────────────────┤
-│                  Services                        │
-│                                                  │
-│  UserService                                     │
-│  ├── CRUD operations via /api/v1/users           │
-│  └── Search with flexible criteria               │
-│                                                  │
-│  UserRoleService (features/users)                │
-│  ├── assignRole(userId, roleId) → POST           │
-│  │   /roles/assign/:userId                       │
-│  └── removeRole(userId, roleId) → DELETE         │
-│      /roles/assign/:userId/:roleId               │
-│                                                  │
-│  RoleCatalogService (core)                       │
-│  ├── getAll() → GET /api/v1/roles                │
-│  └── Reference load: the whole catalog in one    │
-│      response, read by the user list filter,     │
-│      the user edit role picker and the feature-  │
-│      flag form dialog (once, for every rule row  │
-│      and the preview). Not cursor                │
-│      paginated, and outside features/admin so    │
-│      that neither feature depends on the other   │
-│                                                  │
-│  ThemeService                                    │
-│  ├── Light/dark toggle                           │
-│  ├── System preference detection                 │
-│  ├── localStorage persistence (value validated   │
-│  │   against light/dark before it is applied)    │
-│  └── Signal: theme                               │
-│                                                  │
-│  KeyboardShortcutsService                        │
-│  ├── Global document:keydown listener            │
-│  ├── Stack-based registry (last registered wins) │
-│  ├── OS auto-detection (isMac via navigator)     │
-│  ├── registerSave() — Cmd+S on Mac, Ctrl+S else  │
-│  └── Signal: shortcuts (active top-of-stack)     │
-│                                                  │
-│  LocalStorageService                             │
-│  └── localStorage wrapper (JSON get/set)         │
-│                                                  │
-│  SessionStorageService                           │
-│  └── sessionStorage wrapper (JSON get/set)       │
-│                                                  │
-│  web-storage.ts (shared helper)                  │
-│  ├── Parse/serialize rules for both wrappers     │
-│  ├── Strings persisted unquoted (read pre-boot)  │
-│  └── Optional type guard on read; a value that   │
-│      fails it is discarded, not cast             │
-└──────────────────────────────────────────────────┘
-```
+**NgRx Signal Stores**
+
+- **`AuthStore`** (`providedIn: 'root'`): pure state.
+  - State: `authResponse` (`AuthResponse | null`), `ability` (`AppAbility | null`).
+  - Computed: `user`, `isAuthenticated`, `roles` (from `user.roles[]`); the RBAC checks go through `hasPermissions()`.
+  - Methods: `getAccessToken` (returns the in-memory token), `isAccessTokenExpired`, `getTokenExpiryTime`, `saveAuthResponse`, `updateCurrentUser`, `clearSession`, `setRules(rules)`, `setMfaMandatory(flag)`, `mustEnrolMfa()`, `hasPermissions(check: PermissionCheck | PermissionCheck[]): boolean`.
+  - Access token: a signal, in memory only.
+  - `localStorage` persistence (`auth_user`, `auth_region`): the user object for page-reload detection, and the region whose API holds the session.
+  - Refresh token: an HttpOnly cookie (automatic).
+  - JWT parsing through `jwt-decode`.
+- **`AuthService`** (`providedIn: 'root'`): HTTP and orchestration.
+  - Methods: `login`, `register`, `logout`, `getProfile`, `updateProfile`, `refreshTokens`, `forgotPassword`, `resetPassword`, `verifyEmail`, `resendVerificationEmail`, `fetchPermissions(): Promise<void>`.
+  - `completeAuthentication()`: the post-login routine (refresh timer, flags, entitlements, permissions, SSE) that every sign-in and the bootstrap restore share; it awaits the flags and the permissions.
+  - `cancelRefresh` (delegates to `TokenService`).
+  - `restoreSession` (bootstrap initializer): refresh, then `completeAuthentication()`.
+  - Injects `TokenService` for the token lifecycle.
+  - One session teardown for every exit path: SSE disconnect, `clearSession`, and RBAC, flags and entitlements cleared. `logout()` runs it, `TokenService` runs it through `sessionCleared$`, and the guards and the bootstrap initializer run it through the public `clearSession()` delegate.
+- **`TokenService`** (`providedIn: 'root'`): token management.
+  - `refreshTokens()`: dedup through `shareReplay`, Web Locks cross-tab coordination, `POST /refresh-token` (cookie), then a new schedule.
+  - `scheduleTokenRefresh()`: a timer before the expiry.
+  - `cancelRefresh()`: voids the timer and the in-flight request.
+  - `forceLogout(returnUrl?)`: client side only (`cancelRefresh`, `clearSession` and navigate, no HTTP call; used after a failed refresh). It emits `sessionCleared$`, so that `AuthService` can drop the caches it owns.
+- **`IdleTimeoutService`** (`providedIn: 'root'`).
+  - `start()` / `stop()`: the session start and the session teardown run them.
+  - Input outside the zone goes to `localStorage` `auth_last_activity`, which all tabs share.
+  - A check each 60 s and on `visibilitychange`.
+  - `timedOut$` after `SESSION_IDLE_TIMEOUT_MS`: `AuthService.logout(url, 'idle')`.
+- **`NotificationsService`** (`providedIn: 'root'`): SSE.
+  - `connect()`: opens the `HttpClient` SSE stream (`observe: 'events'`, `reportProgress: true`). The JWT interceptor attaches the Bearer token. It parses `HttpDownloadProgressEvent.partialText` with offset tracking. One reconnect loop on complete or error: 3s→60s backoff x random 0.5-1, reset by the first frame.
+  - `reconnected$`: the first frame of a reopened stream. `AuthService` waits 0-5s, then reloads the flags, the permissions and the loaded entitlements; `UsersStore.markStale()` (no reload).
+  - A recycle every 4-8h (jittered): it reopens the stream, so that the cumulative response buffers of `HttpClient` cannot grow without limit.
+  - `disconnect()`: unsubscribes the stream.
+  - `sessionInvalidated$`: `AuthService` calls `forceLogout(currentReturnUrl(...))`.
+  - `permissionsUpdated$`: `AuthService` waits 0-5s, then calls `fetchPermissions()`.
+  - `userCrudEvents$`: `UsersStore.applyUserEvent` updates or removes a loaded row in place, or marks the list stale (no reload).
+  - `userListStale$`: `UsersStore.markStale()`, after a role rename or delete.
+- **`NotifyService`** (`providedIn: 'root'`): snackbar.
+  - `success/info/warn(messageKey, params?)`.
+  - `error(messageKey, params?)`.
+  - `error(httpError, fallbackKey?)`: delegates to the shared `parseHttpErrorMessage`: `errorKey` → throttle text for a 429 → generic for `message[]` → `fallbackKey` → `message` → status.
+  - `reportLater(httpError, show)`: the error interceptor; it shows the error one macrotask later, unless a caller reported the same error.
+  - `markReported(httpError)`: a caller that shows the refusal in another way.
+  - It opens the snackbar after the active language and the scope of the key (`TRANSLATION_SCOPES` of `transloco-loader.ts`) load; a failed load still opens it. When two messages wait, the last one asked for stays on screen. No caller waits for a translation by hand.
+  - It translates the close action through `common.close`, and uses `MAT_SNACK_BAR_DEFAULT_OPTIONS` for the duration and the position.
+- **`RolesStore`** (route level, `/admin/roles`).
+  - `withList({ spec: ROLE_LIST_QUERY, urlKey: 'roles' })`.
+  - Methods: `load`, `loadMore` (both send `filters()`), `createRole`, `updateRole`, `deleteRole`.
+  - `RoleService` (HTTP → `/api/v1/roles`), administration only:
+    - `getAllCursor`, `create`, `update`, `delete`;
+    - `getAllPermissions()` → `GET /permissions`;
+    - `getRolePermissions(id)` → `GET /:id/permissions`;
+    - `setPermissions(id, items)` → `PUT /:id/permissions`.
+    - A picker or a filter reads the catalog through `RoleCatalogService` (core); refer to the services below.
+- **`ResourcesStore`** (route level, one store per list).
+  - `withList({ spec: RESOURCE_LIST_QUERY, urlKey: 'resources' })`: `load()` / `loadMore()` over `/rbac/resources/cursor` with `filters()`.
+  - `ResourcesStore`: `updateResource`, `restoreResource`.
+  - The resource edit dialog offers `resource.actionNames`: the actions come from the code, so the client reads no action catalog.
+  - `RbacAdminService` (HTTP → `/api/v1/rbac/*`):
+    - `getResourcesCursor`, `updateResource` → `/rbac/resources[/cursor|/:id]`;
+    - `getResources()` → `GET /rbac/resources`, the whole catalog; only `UserPermissionsComponent` reads it, for the display names, and only for a viewer with `read:Permission`;
+    - `restoreResource(id)` → `POST /rbac/resources/:id/restore`.
+- **`UsersStore`** (route level, `/users`).
+  - `withList({ spec: USER_LIST_QUERY, urlKey: 'users' })`.
+  - State: `detailLoading`, `detailError`.
+  - Computed: `displayedUsers`, `loadedUsers`.
+  - Methods: `load`, `loadMore` (the search endpoint when a filter is active), `loadOne`, `updateUser`, `deleteUser`, `restoreUser`, `resetMfa`, `applyUserEvent`, `markStale`.
+
+**Services**
+
+- **`UserService`**: CRUD operations through `/api/v1/users`; search with flexible criteria.
+- **`UserRoleService`** (`client/src/app/features/users`):
+  - `assignRole(userId, roleId)` → `POST /roles/assign/:userId`;
+  - `removeRole(userId, roleId)` → `DELETE /roles/assign/:userId/:roleId`.
+- **`RoleCatalogService`** (core):
+  - `getAll()` → `GET /api/v1/roles`.
+  - A reference load: the whole catalog in one response. The user list filter, the user edit role picker and the feature-flag form dialog read it. The dialog reads it once, for every rule row and the preview. It is not cursor paginated, and it is outside `client/src/app/features/admin`, so that neither feature depends on the other.
+- **`ThemeService`**: the light/dark toggle; system preference detection; `localStorage` persistence (the value is validated against light/dark before it is applied); signal `theme`.
+- **`KeyboardShortcutsService`**:
+  - a global `document:keydown` listener;
+  - a stack-based registry (the last registered wins);
+  - OS auto-detection (`isMac` through `navigator`);
+  - `registerSave()`: Cmd+S on Mac, Ctrl+S on other systems;
+  - signal `shortcuts` (the active top of the stack).
+- **`LocalStorageService`**: a `localStorage` wrapper (JSON get/set).
+- **`SessionStorageService`**: a `sessionStorage` wrapper (JSON get/set).
+- **`web-storage.ts`** (shared helper):
+  - the parse and serialize rules for both wrappers;
+  - strings are persisted unquoted (read before boot);
+  - an optional type guard on read; a value that fails it is discarded, not cast.
 
 **A store that boots from Web Storage validates what it reads (decision).** `AuthStore` seeds its
 `user` from `auth_user` at construction time, before anything can vet the value. It passes a narrow
@@ -1776,8 +1621,8 @@ the URL" below.
 ThemeService
 │
 └── theme = signal<'light' | 'dark'>()
-         │
-         └── effect() → document.documentElement.setAttribute('data-theme', ...)
+    │
+    └── effect() → document.documentElement.setAttribute('data-theme', ...)
 
 FeatureFlagsStore (signalStore, providedIn: 'root')
 │
@@ -1928,8 +1773,8 @@ flowchart TB
   login["AuthService.login(email, password)"]
   post["POST /api/v1/auth/login<br>(server sets refresh_token HttpOnly cookie)"]
   save["AuthStore.saveAuthResponse()<br>localStorage.setItem('auth_user', user)<br>patchState({ authResponse: response })<br>(response.tokens.access_token in signal)"]
-  complete["AuthService.completeAuthentication()<br>scheduleTokenRefresh(): parse JWT → exp claim,<br>delay = (exp * 1000) - Date.now() - 60_000,<br>floored to half the remaining life when #lt;= 0,<br>timer(delay) → refreshTokens()<br>entitlementsStore.clear()<br>notificationsService.connect() (before the loads,<br>so a push during them is not lost)<br>await Promise.all:<br>featureFlagsStore.reload() and<br>fetchPermissions() → AuthStore.setRules()<br>(the OAuth exchange and the bootstrap restore run the same call)"]
-  navigate(["Navigate to returnUrl (only when safeReturnUrl<br>resolves it on our origin), else '/', re-resolved<br>via root redirectTo → SidenavStateService.defaultRoute()<br>→ first accessible nav link or /profile fallback"])
+  complete["AuthService.<br>completeAuthentication()<br>scheduleTokenRefresh(): parse JWT → exp claim,<br>delay = (exp * 1000) - Date.now() - 60_000,<br>floored to half the remaining life when #lt;= 0,<br>timer(delay) → refreshTokens()<br>entitlementsStore.clear()<br>notificationsService.connect() (before the loads,<br>so a push during them is not lost)<br>await Promise.all:<br>featureFlagsStore.reload() and<br>fetchPermissions() → AuthStore.setRules()<br>(the OAuth exchange and the bootstrap restore run the same call)"]
+  navigate("Navigate to returnUrl (only when safeReturnUrl<br>resolves it on our origin), else '/', re-resolved<br>via root redirectTo → SidenavStateService.defaultRoute()<br>→ first accessible nav link or /profile fallback")
   submit --> login --> post --> save --> complete --> navigate
 ```
 
@@ -2049,7 +1894,7 @@ flowchart TB
   success["On success:<br>Save new access_token to signal<br>Update user info in AuthStore<br>completeAuthentication(), the same routine a sign-in runs:<br>featureFlagsStore.reload(), and<br>fetchPermissions(): GET /permissions → setRules()<br>(on failure: snackbar, ability stays null → deny)"]
   failure["On failure:<br>Clear auth_user from localStorage<br>AuthStore.authResponse = null"]
   guest["If no user (not logged in):<br>Skip token refresh, non-blocking flags load"]
-  ready(["Router now allows route activation with full auth state<br>restored (user, access token, permissions)"])
+  ready("Router now allows route activation with full auth state<br>restored (user, access token, permissions)")
   init --> load --> found
   found -->|"Yes"| refresh
   found -->|"No"| guest
@@ -2149,30 +1994,24 @@ the emailed link is opened.
 
 ## 5. Theming Architecture
 
-```
-┌─────────────────────────────────────────────────────────┐
-│                   Theme System                           │
-│                                                          │
-│  ThemeService                                            │
-│  │                                                       │
-│  ├── Init: read localStorage('preferred-theme')          │
-│  │         OR detect system preference                   │
-│  │                                                       │
-│  ├── theme signal ──→ effect() ──→ <html data-theme="">  │
-│  │                                                       │
-│  └── toggleTheme() ──→ update signal + localStorage      │
-│                                                          │
-│  SCSS Themes                                             │
-│  │                                                       │
-│  └── themes/_theme.scss                                  │
-│      :root { --app-*: light-dark(...); mat.theme(...) }  │
-│      :root[data-theme='dark'] { color-scheme: dark }     │
-│                                                          │
-│  Components use M3 system tokens + app tokens:           │
-│  color: var(--mat-sys-on-surface)                        │
-│  background: var(--mat-sys-background)                   │
-│  status: var(--app-success / --app-info / --app-warning) │
-└─────────────────────────────────────────────────────────┘
+```mermaid
+flowchart TB
+  subgraph service["ThemeService"]
+    init["Init: read localStorage('preferred-theme')<br>OR detect system preference"]
+    signal["theme signal"]
+    toggle["toggleTheme()"]
+    storage["localStorage"]
+    init --> signal
+    toggle -->|update signal| signal
+    toggle --> storage
+  end
+  effect["effect()"]
+  html["&lt;html data-theme=&quot;&quot;&gt;"]
+  scss["SCSS Themes: themes/_theme.scss<br>:root { --app-*: light-dark(...); mat.theme(...) }<br>:root[data-theme='dark'] { color-scheme: dark }"]
+  components["Components use M3 system tokens + app tokens<br>color: var(--mat-sys-on-surface)<br>background: var(--mat-sys-background)<br>status: var(--app-success / --app-info / --app-warning)"]
+  signal --> effect --> html
+  html -->|data-theme selects| scss
+  scss --> components
 ```
 
 ---
@@ -2462,20 +2301,20 @@ Root-level Configuration
 
 Workspace-level Extends
 ├── client/eslint.config.mjs
-│     # Imports base + adds angular-eslint, unused-imports, import cycles.
-│     # The cycle rule (eslint-plugin-import-x) needs
-│     # settings['import-x/parsers'] to map .ts to
-│     # @typescript-eslint/parser — without it the plugin cannot parse an
-│     # imported .ts file under flat config, builds an empty graph and
-│     # passes on everything, with no error.
+│   │ # Imports base + adds angular-eslint, unused-imports, import cycles.
+│   │ # The cycle rule (eslint-plugin-import-x) needs
+│   │ # settings['import-x/parsers'] to map .ts to
+│   │ # @typescript-eslint/parser — without it the plugin cannot parse an
+│   │ # imported .ts file under flat config, builds an empty graph and
+│   │ # passes on everything, with no error.
 │   └── tsconfig.json
 │         # Includes "@app/shared/*": ["../shared/src/*"]
 ├── server/eslint.config.ts
-│     # Imports base + adds @typescript-eslint/recommendedTypeChecked
-│     # and import cycles, with the same import-x/parsers setting.
-│     # Ignores **/*.entity.ts for the rule — TypeORM bidirectional
-│     # relations need the class as a value inside a lazy arrow, so
-│     # import type is unavailable and the cycle is inherent.
+│   │ # Imports base + adds @typescript-eslint/recommendedTypeChecked
+│   │ # and import cycles, with the same import-x/parsers setting.
+│   │ # Ignores **/*.entity.ts for the rule — TypeORM bidirectional
+│   │ # relations need the class as a value inside a lazy arrow, so
+│   │ # import type is unavailable and the cycle is inherent.
 │   └── tsconfig.json
 │         # Includes "@app/shared/*": ["../shared/src/*"]
 │         # NestJS build compiles shared/ to dist/shared/
@@ -2862,50 +2701,50 @@ Manual dispatch OR push to master
        │   .github/deploy-pools.json -> home, others
        │   (each pool job reads serverNodes of its pool -> SERVER_NODES)
        │
-       └── Deploy each pool (deploy-home, then deploy-others: deploy-pool.yml)
-           0. Preseed the SSH client (.github/actions/preseed-ssh-client):
-              derive the host fingerprint from VPS_HOST_KEY, then restore
-              drone-ssh from the Actions cache, verify its pinned sha256 and
-              install it into the ssh-action checkout so the action skips its
-              own release download
-           1. git_authed_retry pull --ff-only (authenticated, 3 attempts),
-              then check docker-compose.yml and deploy/caddy out at the SHA
-              whose images this run built; when deploy/caddy changed, reload
-              the host Caddy (container `caddy`)
-           1a. Load the env files of the pool (scripts/cell.sh env) when the
-               host has cells/<region>, then refuse a host whose DATA_REGION
-               is not the region of the pool
-           2. Read .deployed-sha (previous successful SHA)
-           3. Sync managed secrets → the two env files of the pool
-              (scripts/sync-prod-env.sh)
-           4. docker compose pull + scripts/pool.sh up: timeout 300 up -d of
-              every service but server (bounded: compose waits without a limit
-              on a depends_on target that stays in `health: starting`, and that
-              wait can consume the whole SSH budget of a deploy),
-              then a roll of the server nodes: one new node, healthy, then one
-              stale node stops, until SERVER_NODES fresh nodes run (the stale
-              node stops first when the memory caps of the host have no room
-              for one more node and 2 or more nodes run)
-           4a. Restart grafana when monitoring/grafana/provisioning changed
-               since .deployed-sha: the directory is a bind mount and Grafana
-               reads it at startup only, so up -d applies no edit to it
-           4b. Restart prometheus when monitoring/prometheus.yml changed:
-               a bind mount of one file keeps the old inode after git writes
-               the file, so only a restart applies the new config.
-           4c. Restart loki when monitoring/loki changed, and log-collector
-               when monitoring/fluent-bit changed, for the same reason.
-               npm run check:deploy-mounts (Repo - Checks) refuses a bind
-               mount of a repository path with no such restart step
-           5. scripts/pool.sh health: SERVER_NODES healthy nodes and every
-              other container healthy, and the monitoring sees each node (a
-              Prometheus target with up=1, a line in loki since the start);
-              prometheus, grafana, loki and log-collector get one restart
-           6. On success: write new SHA to .deployed-sha, prune dangling images.
-              When only the monitoring stays unhealthy, the SHA is written and
-              the job ends red ("app deployed, monitoring unhealthy")
-           7. On failure: pull :sha-<prev-sha> from registry, retag as :latest,
-              check out its compose file, pool.sh up + health. A rebuild of
-              the SHA that the pool runs pulls :pre-rebuild instead
+       ├── Deploy each pool (deploy-home, then deploy-others: deploy-pool.yml)
+       │   0. Preseed the SSH client (.github/actions/preseed-ssh-client):
+       │      derive the host fingerprint from VPS_HOST_KEY, then restore
+       │      drone-ssh from the Actions cache, verify its pinned sha256 and
+       │      install it into the ssh-action checkout so the action skips its
+       │      own release download
+       │   1. git_authed_retry pull --ff-only (authenticated, 3 attempts),
+       │      then check docker-compose.yml and deploy/caddy out at the SHA
+       │      whose images this run built; when deploy/caddy changed, reload
+       │      the host Caddy (container `caddy`)
+       │   1a. Load the env files of the pool (scripts/cell.sh env) when the
+       │       host has cells/<region>, then refuse a host whose DATA_REGION
+       │       is not the region of the pool
+       │   2. Read .deployed-sha (previous successful SHA)
+       │   3. Sync managed secrets → the two env files of the pool
+       │      (scripts/sync-prod-env.sh)
+       │   4. docker compose pull + scripts/pool.sh up: timeout 300 up -d of
+       │      every service but server (bounded: compose waits without a limit
+       │      on a depends_on target that stays in `health: starting`, and that
+       │      wait can consume the whole SSH budget of a deploy),
+       │      then a roll of the server nodes: one new node, healthy, then one
+       │      stale node stops, until SERVER_NODES fresh nodes run (the stale
+       │      node stops first when the memory caps of the host have no room
+       │      for one more node and 2 or more nodes run)
+       │   4a. Restart grafana when monitoring/grafana/provisioning changed
+       │       since .deployed-sha: the directory is a bind mount and Grafana
+       │       reads it at startup only, so up -d applies no edit to it
+       │   4b. Restart prometheus when monitoring/prometheus.yml changed:
+       │       a bind mount of one file keeps the old inode after git writes
+       │       the file, so only a restart applies the new config.
+       │   4c. Restart loki when monitoring/loki changed, and log-collector
+       │       when monitoring/fluent-bit changed, for the same reason.
+       │       npm run check:deploy-mounts (Repo - Checks) refuses a bind
+       │       mount of a repository path with no such restart step
+       │   5. scripts/pool.sh health: SERVER_NODES healthy nodes and every
+       │      other container healthy, and the monitoring sees each node (a
+       │      Prometheus target with up=1, a line in loki since the start);
+       │      prometheus, grafana, loki and log-collector get one restart
+       │   6. On success: write new SHA to .deployed-sha, prune dangling images.
+       │      When only the monitoring stays unhealthy, the SHA is written and
+       │      the job ends red ("app deployed, monitoring unhealthy")
+       │   7. On failure: pull :sha-<prev-sha> from registry, retag as :latest,
+       │      check out its compose file, pool.sh up + health. A rebuild of
+       │      the SHA that the pool runs pulls :pre-rebuild instead
        │
        └── Orphan removed resources (orphan-resources job, every pool
            deployed; home pool)
