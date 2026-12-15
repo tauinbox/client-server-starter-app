@@ -28,7 +28,10 @@ import { AuditService } from '../../audit/audit.service';
 import { JwtAuthRequest } from '../types/auth.request';
 import { StepUpFactorsDto } from '../dtos/step-up-factors.dto';
 import { ActiveSessionResponseDto } from '../dtos/active-session-response.dto';
-import { extractAuditContext } from '../../../common/utils/audit-context.util';
+import {
+  extractAuditActor,
+  extractAuditContext
+} from '../../../common/utils/audit-context.util';
 import { AuthCookies } from '../utils/auth-cookies';
 import { StepUpRoute } from '../decorators/step-up-route.decorator';
 import { SYSTEM_ABILITY } from '../casl/app-ability';
@@ -189,12 +192,10 @@ export class SessionsController {
   ): void {
     this.auditService.logFireAndForget({
       action: AuditAction.SESSION_REVOKE,
-      actorId: req.user.userId,
-      actorEmail: req.user.email,
+      ...extractAuditActor(req),
       targetId: req.user.userId,
       targetType: 'User',
-      details: { scope, count },
-      context: extractAuditContext(req)
+      details: { scope, count }
     });
   }
 }

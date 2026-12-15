@@ -399,8 +399,9 @@ global `AuditModule`: a separate module keeps both edges one-way. `created_at` i
 `../../common/utils/audit-context.util.ts` holds `extractAuditContext(req)`. It reads `req.ip` and
 `req.requestId`, which is the value `RequestIdMiddleware` validated. It never reads the raw
 `x-request-id` header, so the audit row, the response header and the log line always agree.
-`extractAuditActor(req)` adds the user id and the email of the session to that context. An admin
-write passes this `AuditActor` to its service, which writes the audit row.
+`extractAuditActor(req)` adds the user id and the email of the session to that context. Each
+controller and `AuditLogInterceptor` spread this `AuditActor` into the audit row of a signed-in
+request, or pass it to the service that writes the row.
 
 `audit-cleanup.service.ts` holds `AuditCleanupService`. A nightly cron job deletes an entry that is
 older than `AUDIT_LOG_RETENTION_DAYS` days.

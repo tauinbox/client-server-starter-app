@@ -30,7 +30,7 @@ import {
 import { Authorize } from '../../auth/decorators/authorize.decorator';
 import { RegisterResource } from '../../auth/decorators/register-resource.decorator';
 import { LogAudit } from '../../audit/decorators/log-audit.decorator';
-import { extractAuditContext } from '../../../common/utils/audit-context.util';
+import { extractAuditActor } from '../../../common/utils/audit-context.util';
 import type { JwtAuthRequest } from '../../auth/types/auth.request';
 import { BillingAdminService } from '../services/billing-admin.service';
 import { MeteringService } from '../services/metering.service';
@@ -185,11 +185,9 @@ export class BillingAdminController {
       {
         audit: {
           action: AuditAction.BILLING_USAGE_RECORD,
-          actorId: req.user?.userId ?? null,
-          actorEmail: req.user?.email ?? null,
+          ...extractAuditActor(req),
           targetType: 'UsageRecord',
-          details: { customerId, meterKey, quantity },
-          context: extractAuditContext(req)
+          details: { customerId, meterKey, quantity }
         }
       }
     );
