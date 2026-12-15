@@ -134,6 +134,7 @@ fullstack-starter-app/
 │   │   │                   # Role/Permission/RolePermission entities,
 │   │   │                   # RolesController, PermissionsGuard (CASL)
 │   │   ├── audit/          # Audit log, access-refusal records, retention
+│   │   │                   # cleanup
 │   │   ├── error-log/      # Error capture, issues and events, retention
 │   │   │                   # cleanup
 │   │   ├── billing/        # Plans, subscriptions, invoices, credits, renewals,

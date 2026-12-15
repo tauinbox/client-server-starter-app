@@ -17,7 +17,10 @@ import { ApiValidationPipe } from '../src/common/pipes/api-validation.pipe';
 import { CoreModule } from '../src/modules/core/core.module';
 import { Public } from '../src/modules/auth/decorators/public.decorator';
 import { ErrorCaptureService } from '../src/modules/error-log/error-capture.service';
-import { ErrorLogCleanupService } from '../src/modules/error-log/error-log-cleanup.service';
+import {
+  ErrorLogCleanupService,
+  EVENTS_KEPT_PER_ISSUE
+} from '../src/modules/error-log/error-log-cleanup.service';
 import { withPrivateThrottlerStorage } from './private-throttler';
 
 // Letters only: the fingerprint replaces digits, so a digit token would not
@@ -114,11 +117,35 @@ runWithDb('Error log captures the failed requests (e2e)', () => {
     server = app.getHttpServer() as Server;
   }, 60000);
 
+  const seedIssue = async (
+    name: string,
+    { status, daysAgo }: { status: string; daysAgo: number }
+  ): Promise<string> => {
+    const [{ id }] = await dataSource.query<Array<{ id: string }>>(
+      `INSERT INTO "error_issues" ("fingerprint", "source", "level", "type",
+         "message", "status", "event_count", "first_seen", "last_seen")
+       VALUES ($1, 'server_http', 'error', 'Error', 'seeded', $2, 1,
+         now() - make_interval(days => $3), now() - make_interval(days => $3))
+       RETURNING "id"`,
+      [`${TOKEN}-${name}`, status, daysAgo]
+    );
+
+    return id;
+  };
+
+  const issueExists = async (id: string): Promise<boolean> =>
+    (
+      await dataSource.query<unknown[]>(
+        `SELECT 1 FROM "error_issues" WHERE "id" = $1`,
+        [id]
+      )
+    ).length > 0;
+
   afterAll(async () => {
     await dataSource?.query(
-      `DELETE FROM "error_issues" WHERE "id" IN (
-         SELECT "issue_id" FROM "error_events" WHERE "payload"->>'url' LIKE $1)`,
-      [`%${TOKEN}%`]
+      `DELETE FROM "error_issues" WHERE "fingerprint" LIKE $1 OR "id" IN (
+         SELECT "issue_id" FROM "error_events" WHERE "payload"->>'url' LIKE $2)`,
+      [`${TOKEN}-%`, `%${TOKEN}%`]
     );
     await app?.close();
   });
@@ -263,5 +290,62 @@ runWithDb('Error log captures the failed requests (e2e)', () => {
 
     expect(left.map(({ id }) => id)).not.toContain(old.id);
     expect(left.length).toBeGreaterThan(0);
+  });
+
+  it('keeps only the newest events of an issue', async () => {
+    const issueId = await seedIssue('surplus', {
+      status: 'unresolved',
+      daysAgo: 0
+    });
+    const extra = 3;
+
+    await dataSource.query(
+      `INSERT INTO "error_events" ("issue_id", "created_at", "payload")
+       SELECT $1, now() - make_interval(mins => n), '{}'::jsonb
+       FROM generate_series(1, $2::int) AS n`,
+      [issueId, EVENTS_KEPT_PER_ISSUE + extra]
+    );
+
+    await app.get(ErrorLogCleanupService).deleteExpired(dataSource.manager);
+
+    // One statement wrote every event with one now(), a minute apart.
+    const [{ count, span }] = await dataSource.query<
+      Array<{ count: string; span: string }>
+    >(
+      `SELECT count(*) AS "count",
+              extract(epoch FROM max("created_at") - min("created_at")) / 60 AS "span"
+       FROM "error_events" WHERE "issue_id" = $1`,
+      [issueId]
+    );
+
+    expect(Number(count)).toBe(EVENTS_KEPT_PER_ISSUE);
+    expect(Number(span)).toBe(EVENTS_KEPT_PER_ISSUE - 1);
+  });
+
+  it('deletes an old unresolved issue with no event, and keeps the others', async () => {
+    const stale = await seedIssue('stale', {
+      status: 'unresolved',
+      daysAgo: 400
+    });
+    const resolved = await seedIssue('resolved', {
+      status: 'resolved',
+      daysAgo: 400
+    });
+    const ignored = await seedIssue('ignored', {
+      status: 'ignored',
+      daysAgo: 400
+    });
+    // A flush updated it after its events expired: `last_seen` is new.
+    const touched = await seedIssue('touched', {
+      status: 'unresolved',
+      daysAgo: 0
+    });
+
+    await app.get(ErrorLogCleanupService).deleteExpired(dataSource.manager);
+
+    expect(await issueExists(stale)).toBe(false);
+    expect(await issueExists(resolved)).toBe(true);
+    expect(await issueExists(ignored)).toBe(true);
+    expect(await issueExists(touched)).toBe(true);
   });
 });

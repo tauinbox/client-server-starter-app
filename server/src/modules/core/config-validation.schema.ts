@@ -282,7 +282,7 @@ export const configValidationSchema = Joi.object({
     .min(1)
     .default(DEFAULT_ERROR_LOG_RETENTION_DAYS),
   // The commit of the server image; the error log stores it with each event.
-  APP_RELEASE: Joi.string().max(64).optional(),
+  APP_RELEASE: Joi.string().max(64).optional().empty(''),
   // Divided between the regional and the settings pool (splitPoolMax), each
   // with at least one connection.
   DB_POOL_MAX: Joi.number().min(MIN_DB_POOL_MAX).default(DEFAULT_DB_POOL_MAX),
