@@ -4,6 +4,16 @@ import type { Counter, Histogram } from 'prom-client';
 import { BILLING_PROVIDER_FLAGS } from '@app/shared/constants';
 import type { BillingProviderId } from '@app/shared/types';
 import { AuditAction } from '@app/shared/enums/audit-action.enum';
+import {
+  ERROR_DROP_REASONS,
+  ERROR_LEVELS,
+  ERROR_SOURCES
+} from '../../error-log/error-log.types';
+import type {
+  ErrorDropReason,
+  ErrorLevel,
+  ErrorSource
+} from '../../error-log/error-log.types';
 
 export const AUTH_EVENTS = [
   'login_success',
@@ -78,7 +88,11 @@ export class MetricsService {
     @InjectMetric('audit_write_failures_total')
     private readonly auditWriteFailureCounter: Counter<string>,
     @InjectMetric('http_server_errors_total')
-    private readonly httpServerErrorsCounter: Counter<string>
+    private readonly httpServerErrorsCounter: Counter<string>,
+    @InjectMetric('app_errors_captured_total')
+    private readonly errorsCapturedCounter: Counter<string>,
+    @InjectMetric('app_errors_dropped_total')
+    private readonly errorsDroppedCounter: Counter<string>
   ) {
     // A series that first appears at 1 has no earlier sample, so increase()
     // reads 0 and a panel or an alert misses the first event. Each counter
@@ -107,6 +121,16 @@ export class MetricsService {
 
     for (const outcome of BREACH_LOOKUP_OUTCOMES) {
       this.breachLookupCounter.inc({ outcome }, 0);
+    }
+
+    for (const source of ERROR_SOURCES) {
+      for (const level of ERROR_LEVELS) {
+        this.errorsCapturedCounter.inc({ source, level }, 0);
+      }
+    }
+
+    for (const reason of ERROR_DROP_REASONS) {
+      this.errorsDroppedCounter.inc({ reason }, 0);
     }
   }
 
@@ -180,5 +204,13 @@ export class MetricsService {
 
   recordAuditWriteFailure(action: AuditAction): void {
     this.auditWriteFailureCounter.inc({ action });
+  }
+
+  recordErrorCaptured(source: ErrorSource, level: ErrorLevel): void {
+    this.errorsCapturedCounter.inc({ source, level });
+  }
+
+  recordErrorsDropped(reason: ErrorDropReason, count: number): void {
+    this.errorsDroppedCounter.inc({ reason }, count);
   }
 }

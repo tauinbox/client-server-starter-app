@@ -9,6 +9,7 @@ import {
 } from '../constants/oauth.constants';
 import { AuthCookies } from '../utils/auth-cookies';
 import { OAuthFailureAudit } from '../utils/oauth-failure-audit';
+import { ErrorCaptureService } from '../../error-log/error-capture.service';
 
 @Injectable()
 @Catch(OAuthAuthenticationFailedException)
@@ -18,7 +19,8 @@ export class OAuthAuthenticationExceptionFilter implements ExceptionFilter {
   constructor(
     @Inject(CLIENT_URL) private readonly clientUrl: string,
     private readonly cookies: AuthCookies,
-    private readonly failureAudit: OAuthFailureAudit
+    private readonly failureAudit: OAuthFailureAudit,
+    private readonly errorCapture: ErrorCaptureService
   ) {}
 
   catch(
@@ -40,6 +42,15 @@ export class OAuthAuthenticationExceptionFilter implements ExceptionFilter {
     const http = host.switchToHttp();
     const request = http.getRequest<Request>();
     const response = http.getResponse<Response>();
+
+    this.errorCapture.captureHttp(request, {
+      fault: exception.fault,
+      status: null,
+      // eslint-disable-next-line no-restricted-syntax -- the error log record of a redirect, not an answer body
+      errorKey: exception.oauthError,
+      message,
+      error: exception.reason instanceof Error ? exception.reason : exception
+    });
 
     this.failureAudit.guardFailure(request, exception);
 

@@ -38,6 +38,7 @@ import { DEFAULT_DB_PORT } from '../../postgres-hosts';
 export const DEFAULT_APPLICATION_PORT = 3000;
 export const DEFAULT_JWT_ALGORITHM = 'HS256';
 export const DEFAULT_AUDIT_LOG_RETENTION_DAYS = 90;
+export const DEFAULT_ERROR_LOG_RETENTION_DAYS = 30;
 export const DEFAULT_PADDLE_ENVIRONMENT = 'sandbox';
 // 1 is "no VAT" in the receipt codes of 54-FZ.
 export const DEFAULT_YOOKASSA_VAT_CODE = 1;
@@ -277,6 +278,11 @@ export const configValidationSchema = Joi.object({
   AUDIT_LOG_RETENTION_DAYS: Joi.number()
     .min(1)
     .default(DEFAULT_AUDIT_LOG_RETENTION_DAYS),
+  ERROR_LOG_RETENTION_DAYS: Joi.number()
+    .min(1)
+    .default(DEFAULT_ERROR_LOG_RETENTION_DAYS),
+  // The commit of the server image; the error log stores it with each event.
+  APP_RELEASE: Joi.string().max(64).optional(),
   // Divided between the regional and the settings pool (splitPoolMax), each
   // with at least one connection.
   DB_POOL_MAX: Joi.number().min(MIN_DB_POOL_MAX).default(DEFAULT_DB_POOL_MAX),

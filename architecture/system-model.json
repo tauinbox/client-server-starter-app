@@ -132,6 +132,8 @@
       "CreditLedger",
       "Customer",
       "CustomerGrant",
+      "ErrorEvent",
+      "ErrorIssue",
       "FeatureFlagRuleUser",
       "Invoice",
       "OAuthAccount",
@@ -306,6 +308,41 @@
           "crossesSources": false
         }
       ]
+    },
+    {
+      "name": "ErrorEvent",
+      "table": "error_events",
+      "source": "regional",
+      "module": "error-log",
+      "file": "server/src/modules/error-log/entities/error-event.entity.ts",
+      "links": [
+        {
+          "property": "issue",
+          "via": "ManyToOne",
+          "target": "ErrorIssue",
+          "crossesSources": false
+        },
+        {
+          "property": "requestId",
+          "via": "id",
+          "target": "none",
+          "crossesSources": false
+        },
+        {
+          "property": "userId",
+          "via": "id",
+          "target": "User",
+          "crossesSources": false
+        }
+      ]
+    },
+    {
+      "name": "ErrorIssue",
+      "table": "error_issues",
+      "source": "regional",
+      "module": "error-log",
+      "file": "server/src/modules/error-log/entities/error-issue.entity.ts",
+      "links": []
     },
     {
       "name": "FeatureFlag",
@@ -691,6 +728,7 @@
     "billing",
     "core",
     "entitlements",
+    "error-log",
     "feature-flags",
     "mail",
     "notifications",

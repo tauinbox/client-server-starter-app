@@ -1,0 +1,246 @@
+import { randomBytes } from 'node:crypto';
+import {
+  Body,
+  Controller,
+  Get,
+  INestApplication,
+  Module,
+  Post
+} from '@nestjs/common';
+import { IsString } from 'class-validator';
+import { Test, TestingModule } from '@nestjs/testing';
+import request from 'supertest';
+import type { Server } from 'http';
+import { DataSource } from 'typeorm';
+import { configureRouting } from '../src/openapi';
+import { ApiValidationPipe } from '../src/common/pipes/api-validation.pipe';
+import { CoreModule } from '../src/modules/core/core.module';
+import { Public } from '../src/modules/auth/decorators/public.decorator';
+import { ErrorCaptureService } from '../src/modules/error-log/error-capture.service';
+import { ErrorLogCleanupService } from '../src/modules/error-log/error-log-cleanup.service';
+import { withPrivateThrottlerStorage } from './private-throttler';
+
+// Letters only: the fingerprint replaces digits, so a digit token would not
+// keep the issues of this run apart from the issues of another run.
+const TOKEN = [...randomBytes(8)]
+  .map((byte) => String.fromCodePoint(97 + (byte % 26)))
+  .join('');
+const PATH = `error-log-probe-${TOKEN}`;
+const PREFIX = `/api/v1/${PATH}`;
+
+class ProbeBody {
+  @IsString()
+  name: string;
+}
+
+@Controller({ path: PATH, version: '1' })
+class ErrorLogProbeController {
+  @Public()
+  @Get('boom')
+  boom(): never {
+    throw new Error(`probe failure ${TOKEN}`);
+  }
+
+  @Public()
+  @Post('check')
+  check(@Body() body: ProbeBody): ProbeBody {
+    return body;
+  }
+
+  @Get('guarded')
+  guarded(): { ok: true } {
+    return { ok: true };
+  }
+}
+
+@Module({ controllers: [ErrorLogProbeController] })
+class ErrorLogProbeModule {}
+
+interface IssueRow {
+  id: string;
+  level: string;
+  source: string;
+  status: string;
+  event_count: string;
+  regressed_at: Date | null;
+}
+
+const runWithDb = process.env['DB_HOST'] ? describe : describe.skip;
+
+runWithDb('Error log captures the failed requests (e2e)', () => {
+  let app: INestApplication;
+  let dataSource: DataSource;
+  let capture: ErrorCaptureService;
+  let server: Server;
+
+  // A flush that runs from the interval returns its own write; the second
+  // call writes what the probe added.
+  const drain = async (): Promise<void> => {
+    await capture.flush();
+    await capture.flush();
+  };
+
+  const issuesOf = (route: string): Promise<IssueRow[]> =>
+    dataSource.query<IssueRow[]>(
+      `SELECT DISTINCT i."id", i."level", i."source", i."status",
+              i."event_count", i."regressed_at"
+       FROM "error_issues" i
+       JOIN "error_events" e ON e."issue_id" = i."id"
+       WHERE e."payload"->>'route' = $1`,
+      [route]
+    );
+
+  beforeAll(async () => {
+    const moduleRef: TestingModule = await withPrivateThrottlerStorage(
+      Test.createTestingModule({
+        imports: [CoreModule.forRoot(), ErrorLogProbeModule]
+      })
+    ).compile();
+
+    app = moduleRef.createNestApplication();
+    app.useGlobalPipes(new ApiValidationPipe());
+    configureRouting(app);
+    await app.init();
+
+    dataSource = app.get(DataSource);
+    capture = app.get(ErrorCaptureService);
+    server = app.getHttpServer() as Server;
+  }, 60000);
+
+  afterAll(async () => {
+    await dataSource?.query(
+      `DELETE FROM "error_issues" WHERE "id" IN (
+         SELECT "issue_id" FROM "error_events" WHERE "payload"->>'url' LIKE $1)`,
+      [`%${TOKEN}%`]
+    );
+    await app?.close();
+  });
+
+  it('stores a fault as an error issue with its stack and route template', async () => {
+    const response = await request(server).get(`${PREFIX}/boom`).expect(500);
+
+    await drain();
+
+    const [issue, ...rest] = await issuesOf(`${PREFIX}/boom`);
+
+    expect(rest).toEqual([]);
+    expect(issue).toMatchObject({
+      level: 'error',
+      source: 'server_http',
+      status: 'unresolved'
+    });
+
+    const [event] = await dataSource.query<
+      Array<{ request_id: string; payload: Record<string, unknown> }>
+    >(
+      `SELECT "request_id", "payload" FROM "error_events" WHERE "issue_id" = $1`,
+      [issue.id]
+    );
+
+    expect(event.request_id).toBe(response.headers['x-request-id']);
+    expect(event.payload['stack']).toEqual(
+      expect.stringContaining('ErrorLogProbeController.boom')
+    );
+    expect(event.payload['message']).toBe(`probe failure ${TOKEN}`);
+  });
+
+  it('stores a refusal as a warning issue with no stack', async () => {
+    await request(server).post(`${PREFIX}/check`).send({}).expect(422);
+
+    await drain();
+
+    const [issue] = await issuesOf(`${PREFIX}/check`);
+
+    expect(issue).toMatchObject({ level: 'warning', source: 'server_http' });
+
+    const [event] = await dataSource.query<
+      Array<{ payload: Record<string, unknown> }>
+    >(`SELECT "payload" FROM "error_events" WHERE "issue_id" = $1`, [issue.id]);
+
+    expect(event.payload['stack']).toBeNull();
+    expect(event.payload['status']).toBe(422);
+  });
+
+  it('stores no issue for an unknown path or a request with no token', async () => {
+    await request(server).get(`/api/v1/no-route-${TOKEN}`).expect(404);
+    await request(server).get(`${PREFIX}/guarded`).expect(401);
+
+    await drain();
+
+    const rows = await dataSource.query<unknown[]>(
+      `SELECT 1 FROM "error_events"
+       WHERE "payload"->>'url' IN ($1, $2)`,
+      [`/api/v1/no-route-${TOKEN}`, `${PREFIX}/guarded`]
+    );
+
+    expect(rows).toEqual([]);
+  });
+
+  it('adds the events of two flushes into one issue', async () => {
+    const [before] = await issuesOf(`${PREFIX}/boom`);
+
+    await request(server).get(`${PREFIX}/boom`).expect(500);
+    await drain();
+    await request(server).get(`${PREFIX}/boom`).expect(500);
+    await drain();
+
+    const [after, ...rest] = await issuesOf(`${PREFIX}/boom`);
+
+    expect(rest).toEqual([]);
+    expect(after.id).toBe(before.id);
+    expect(Number(after.event_count)).toBe(Number(before.event_count) + 2);
+  });
+
+  it('reopens a resolved issue on a new event and records the regression', async () => {
+    const [issue] = await issuesOf(`${PREFIX}/boom`);
+
+    await dataSource.query(
+      `UPDATE "error_issues" SET "status" = 'resolved' WHERE "id" = $1`,
+      [issue.id]
+    );
+
+    await request(server).get(`${PREFIX}/boom`).expect(500);
+    await drain();
+
+    const [reopened] = await issuesOf(`${PREFIX}/boom`);
+
+    expect(reopened.status).toBe('unresolved');
+    expect(reopened.regressed_at).not.toBeNull();
+  });
+
+  it('keeps an ignored issue ignored on a new event', async () => {
+    const [issue] = await issuesOf(`${PREFIX}/boom`);
+
+    await dataSource.query(
+      `UPDATE "error_issues" SET "status" = 'ignored', "regressed_at" = NULL WHERE "id" = $1`,
+      [issue.id]
+    );
+
+    await request(server).get(`${PREFIX}/boom`).expect(500);
+    await drain();
+
+    const [after] = await issuesOf(`${PREFIX}/boom`);
+
+    expect(after.status).toBe('ignored');
+    expect(after.regressed_at).toBeNull();
+  });
+
+  it('deletes an event older than the retention window', async () => {
+    const [issue] = await issuesOf(`${PREFIX}/boom`);
+    const [old] = await dataSource.query<Array<{ id: string }>>(
+      `INSERT INTO "error_events" ("issue_id", "created_at", "payload")
+       VALUES ($1, now() - interval '400 days', $2) RETURNING "id"`,
+      [issue.id, { route: `${PREFIX}/boom`, url: `${PREFIX}/boom` }]
+    );
+
+    await app.get(ErrorLogCleanupService).deleteExpired(dataSource.manager);
+
+    const left = await dataSource.query<Array<{ id: string }>>(
+      `SELECT "id" FROM "error_events" WHERE "issue_id" = $1`,
+      [issue.id]
+    );
+
+    expect(left.map(({ id }) => id)).not.toContain(old.id);
+    expect(left.length).toBeGreaterThan(0);
+  });
+});

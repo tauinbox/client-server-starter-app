@@ -25,6 +25,7 @@ import { CLIENT_URL } from '../providers/client-url.provider';
 import { CookieStateStore } from '../utils/cookie-state-store';
 import { AuthCookies } from '../utils/auth-cookies';
 import { OAuthFailureAudit } from '../utils/oauth-failure-audit';
+import { ErrorCaptureService } from '../../error-log/error-capture.service';
 import { OAuthProvider } from '../enums/oauth-provider.enum';
 
 const CLIENT = 'http://localhost:4200';
@@ -169,6 +170,7 @@ describe('OAuth PKCE (real passport-oauth2 against an enforcing provider)', () =
       providers: [
         OAuthAuthenticationExceptionFilter,
         { provide: OAuthFailureAudit, useValue: { guardFailure: jest.fn() } },
+        { provide: ErrorCaptureService, useValue: { captureHttp: jest.fn() } },
         AuthCookies,
         { provide: CLIENT_URL, useValue: CLIENT },
         { provide: ConfigService, useValue: { get: () => 'production' } }

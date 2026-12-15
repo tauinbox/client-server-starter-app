@@ -103,6 +103,7 @@ jobs:
           push: false
           load: true
           tags: ${{ steps.meta-server.outputs.tags }}
+          build-args: COMMIT_HASH=${{ env.COMMIT_HASH }}
           cache-from: type=gha,scope=server
           cache-to: type=gha,scope=server,mode=max,ignore-error=true
 

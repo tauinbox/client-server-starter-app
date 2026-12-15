@@ -132,6 +132,14 @@ model {
         }
       }
       entitlements = module 'entitlements'
+      error_log = module 'error-log' {
+        ErrorEvent = entity 'ErrorEvent' {
+          description 'table error_events, regional data source'
+        }
+        ErrorIssue = entity 'ErrorIssue' {
+          description 'table error_issues, regional data source'
+        }
+      }
       feature_flags = module 'feature-flags' {
         FeatureFlag = entity 'FeatureFlag' {
           description 'table feature_flags, settings data source'
@@ -189,6 +197,8 @@ model {
   app.server.billing.Customer -[reference]-> app.server.users.User 'userId'
   app.server.billing.CustomerGrant -[reference]-> app.server.billing.Customer 'customerId'
   app.server.billing.CustomerGrant -[reference]-> app.server.billing.Invoice 'sourceInvoiceId'
+  app.server.error_log.ErrorEvent -[relation]-> app.server.error_log.ErrorIssue 'issue'
+  app.server.error_log.ErrorEvent -[reference]-> app.server.users.User 'userId (no FK)'
   app.server.feature_flags.FeatureFlag -[reference]-> app.server.users.User 'updatedByUserId (cross-set)'
   app.server.feature_flags.FeatureFlagRule -[relation]-> app.server.feature_flags.FeatureFlag 'flag'
   app.server.feature_flags.FeatureFlagRuleUser -[reference]-> app.server.feature_flags.FeatureFlagRule 'ruleId (cross-set)'
@@ -311,6 +321,10 @@ views {
   }
   view module_entitlements of app.server.entitlements {
     title 'Module entitlements'
+    include *
+  }
+  view module_error_log of app.server.error_log {
+    title 'Module error-log'
     include *
   }
   view module_feature_flags of app.server.feature_flags {

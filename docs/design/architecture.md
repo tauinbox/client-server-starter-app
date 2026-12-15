@@ -49,7 +49,7 @@ CoreModule.forRoot() (global dynamic module, core/core.module.ts)
 │     ├── TypeOrmModule.forRootAsync → the regional data source
 │     ├── TypeOrmModule.forRootAsync → SETTINGS_DATA_SOURCE
 │     ├── MetricsModule, MailModule.forRoot()
-│     ├── AuditModule, AuditApiModule
+│     ├── AuditModule, AuditApiModule, ErrorLogModule
 │     ├── AuthModule, UsersModule, UsersApiModule
 │     ├── HealthModule, RegionModule, RegionRegistryApiModule
 │     ├── NotificationsModule, FeatureFlagsModule
@@ -89,6 +89,11 @@ AuditApiModule (audit/)
 ├── imports: TypeOrmModule.forFeature([AuditLog]), AuthModule
 ├── providers: AuditLogListService
 └── controllers: AuditLogsAdminController
+
+ErrorLogModule (@Global, error-log/)
+├── imports: TypeOrmModule.forFeature([ErrorIssue, ErrorEvent])
+├── providers: ErrorCaptureService, ErrorLogCleanupService
+└── exports: ErrorCaptureService
 
 AuthModule (auth/)
 ├── imports: UsersModule, CaslModule, CryptoModule, CaptchaModule,
@@ -294,6 +299,10 @@ read-only, gives the whole Docker API, with the env of every container of the ho
 (2026-12-05, CI pool, four nodes over two rolls): `loki` 113 MiB of its 160m cap (`GOMEMLIMIT`
 128MiB), `log-collector` 17 MiB of 32m.
 
+**Error log:** `ErrorCaptureService` (`server/src/modules/error-log/`) keeps the errors of a pool in its regional database. `GlobalExceptionFilter` and the OAuth failure filter report each failed request. A fault (status 500 or above) becomes an `error` event with its class, message and stack. A refusal below 500 becomes a `warning` event with no stack. The filters do not report a request with no token, a path that no route matches, or a throttled request. An event holds the request id, the method, the route template, the redacted URL, an allowlist of headers, the node and the release (`APP_RELEASE`). It holds no body, no cookie and no credential, and the text has its email addresses masked. The user id comes only from a verified session.
+
+Events with the same fingerprint make one issue (`error_issues`). The fingerprint is the SHA-256 of the source, the class, the normalised message and the top five application frames. A refusal groups by its status, method and route instead. A new event of a `resolved` issue sets it to `unresolved` and records `regressed_at`. An `ignored` issue stays ignored. A capture never waits for the database. It goes into a buffer of 1000 events, which each node writes every 5 seconds, or at 100 events. One write runs at a time, and each write stores at most 10 events of one fingerprint, but it counts all of them. A full buffer or a failed write drops the events and counts them in `app_errors_dropped_total`. Each night `ErrorLogCleanupService` deletes the events older than `ERROR_LOG_RETENTION_DAYS` (default 30). It keeps the newest 200 events of each issue, and it deletes each `unresolved` issue that has no event left.
+
 **Metrics collected:**
 
 | Metric | Type | Labels | Source |
@@ -317,6 +326,8 @@ read-only, gives the whole Docker API, with the env of every container of the ho
 | `billing_off_session_charges_unmatched_total` | Counter | provider | BillingEventReducer. A confirmed off-session charge that settled onto no pending invoice (plant-before-charge flows only) |
 | `password_breach_lookups_total` | Counter | outcome=clean\|breached\|unavailable | BreachedPasswordService, on every path that sets a password. `unavailable` means the blocklist could not answer and the password was accepted unchecked |
 | `audit_write_failures_total` | Counter | action | AuditService.logFireAndForget, when an audit row is lost. Every `AuditAction` value starts at 0, so `increase()` sees the first loss |
+| `app_errors_captured_total` | Counter | source=client\|server_http\|server_background, level=error\|warning | ErrorCaptureService, each error that a source reports to the error log; each pair starts at 0 |
+| `app_errors_dropped_total` | Counter | reason=buffer_full\|flush_failed | ErrorCaptureService, each captured error that the error log did not store: the buffer held its limit, or the write of its batch failed |
 | `nodejs_heap_size_limit_bytes` | Gauge | - | collect callback that reads `v8.getHeapStatistics().heap_size_limit` (`runtime.gauges.ts`) |
 | `cgroup_memory_bytes` | Gauge | kind=working_set\|limit | async collect callback that reads `memory.current`, `memory.stat` and `memory.max` of `/sys/fs/cgroup`, or the cgroup v1 files under `memory/` (`runtime.gauges.ts`); working_set is the usage without the inactive file cache; absent outside a container || `nodejs_heap_size_*` | Gauge | - | prom-client default |
 | `nodejs_eventloop_lag_*_seconds` | Gauge | - | prom-client default, `monitorEventLoopDelay` with `EVENT_LOOP_RESOLUTION_MS` = 10; each statistic includes the 10 ms timer interval |

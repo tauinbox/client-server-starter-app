@@ -20,6 +20,7 @@ import { OAuthAuthenticationExceptionFilter } from '../filters/oauth-authenticat
 import { CLIENT_URL } from '../providers/client-url.provider';
 import { AuthCookies } from '../utils/auth-cookies';
 import { OAuthFailureAudit } from '../utils/oauth-failure-audit';
+import { ErrorCaptureService } from '../../error-log/error-capture.service';
 import { OAuthProvider } from '../enums/oauth-provider.enum';
 import { AuditService } from '../../audit/audit.service';
 import { MetricsService } from '../../core/metrics/metrics.service';
@@ -125,6 +126,7 @@ describe('createOAuthProviderGuard (real Passport pipeline)', () => {
         { provide: AuditService, useValue: auditService },
         { provide: MetricsService, useValue: { recordAuthEvent: jest.fn() } },
         { provide: PurposeTokenService, useValue: { verify: () => null } },
+        { provide: ErrorCaptureService, useValue: { captureHttp: jest.fn() } },
         AuthCookies,
         { provide: CLIENT_URL, useValue: CLIENT },
         { provide: ConfigService, useValue: { get: () => 'production' } }

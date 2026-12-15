@@ -71,6 +71,7 @@ flowchart TB
   module_billing["billing<br/>12 entities"]
   module_core["core<br/>1 entity"]
   module_entitlements["entitlements"]
+  module_error_log["error-log<br/>2 entities"]
   module_feature_flags["feature-flags<br/>3 entities"]
   module_mail["mail"]
   module_notifications["notifications<br/>1 entity"]
@@ -78,10 +79,11 @@ flowchart TB
   queue_billing_renewal["queue billing-renewal"]
   queue_billing_webhook["queue billing-webhook"]
   queue_mail["queue mail"]
-  module_audit ~~~ module_feature_flags
-  module_auth ~~~ module_mail
-  module_billing ~~~ module_notifications
-  module_core ~~~ module_users
+  module_audit ~~~ module_error_log
+  module_auth ~~~ module_feature_flags
+  module_billing ~~~ module_mail
+  module_core ~~~ module_notifications
+  module_entitlements ~~~ module_users
   module_billing --> queue_billing_renewal
   module_billing --> queue_billing_webhook
   module_mail --> queue_mail
@@ -214,6 +216,17 @@ erDiagram
 ```mermaid
 erDiagram
   RegionRegistryEntry["RegionRegistryEntry"] {}
+```
+
+### error-log
+
+```mermaid
+erDiagram
+  ErrorEvent["ErrorEvent"] {}
+  ErrorIssue["ErrorIssue"] {}
+  User["User (users)"] {}
+  ErrorEvent }o--|| ErrorIssue : "issue"
+  ErrorEvent }o..|| User : "userId (no FK)"
 ```
 
 ### feature-flags

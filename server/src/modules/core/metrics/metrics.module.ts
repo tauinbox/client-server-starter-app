@@ -137,6 +137,17 @@ export const MAIL_QUEUE_REF = Symbol('MAIL_QUEUE_REF');
       help: 'Audit rows that a fire-and-forget write lost',
       labelNames: ['action']
     }),
+    // `source` and `level` are the closed lists of the error log.
+    makeCounterProvider({
+      name: 'app_errors_captured_total',
+      help: 'Errors that the error log captured',
+      labelNames: ['source', 'level']
+    }),
+    makeCounterProvider({
+      name: 'app_errors_dropped_total',
+      help: 'Captured errors that the error log did not store',
+      labelNames: ['reason']
+    }),
     {
       provide: SSE_CONNECTIONS_REF,
       useFactory: (): SseConnectionsRef => ({ getCount: () => 0 })

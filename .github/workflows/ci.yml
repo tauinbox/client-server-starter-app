@@ -748,6 +748,7 @@ jobs:
           context: .
           file: server/Dockerfile
           push: false
+          build-args: COMMIT_HASH=${{ github.sha }}
           cache-from: type=gha,scope=server
 
       - name: Build client image

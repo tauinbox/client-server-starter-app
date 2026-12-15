@@ -9,6 +9,7 @@ export const POOL_LOCK_KEYS = {
   bootSteps: 'nexus:boot-steps',
   resourceSync: 'nexus:resource-sync',
   auditLogCleanup: 'nexus:audit-log-cleanup',
+  errorLogCleanup: 'nexus:error-log-cleanup',
   refreshTokenCleanup: 'nexus:refresh-token-cleanup',
   settingsChangeApply: 'nexus:settings-change-apply',
   settingsChangeLogCleanup: 'nexus:settings-change-log-cleanup',
