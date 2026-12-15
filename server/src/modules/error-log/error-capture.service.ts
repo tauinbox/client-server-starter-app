@@ -196,7 +196,11 @@ export class ErrorCaptureService
       stack: error.stack ?? null,
       requestId: null,
       userId: null,
-      context: { logger: context, logMessage: message, node: hostname() }
+      context: {
+        logger: context,
+        logMessage: message === null ? null : maskEmailsInText(message),
+        node: hostname()
+      }
     });
   }
 

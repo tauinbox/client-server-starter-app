@@ -201,6 +201,18 @@ describe('ErrorCaptureService', () => {
       });
     });
 
+    it('masks an email in the message of the log line', async () => {
+      service.captureLogged({
+        error: new Error('rejected'),
+        message: 'Mail to ann@example.com failed',
+        context: 'MailProcessor'
+      });
+
+      const [event] = await storedEvents();
+
+      expect(JSON.stringify(event.payload)).not.toContain('ann@example.com');
+    });
+
     it('skips the log lines of the capture service itself', async () => {
       service.captureLogged({
         error: new Error('database down'),

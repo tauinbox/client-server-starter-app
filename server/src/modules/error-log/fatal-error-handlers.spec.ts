@@ -7,12 +7,16 @@ import {
 describe('fatalErrorHandler', () => {
   let fatal: jest.SpyInstance;
   let exit: jest.SpyInstance;
+  let order: string[];
 
   beforeEach(() => {
-    fatal = jest.spyOn(Logger.prototype, 'fatal').mockImplementation();
+    order = [];
+    fatal = jest
+      .spyOn(Logger.prototype, 'fatal')
+      .mockImplementation(() => order.push('log'));
     exit = jest
       .spyOn(process, 'exit')
-      .mockImplementation((() => undefined) as never);
+      .mockImplementation((() => order.push('exit')) as never);
   });
 
   afterEach(() => {
@@ -20,33 +24,50 @@ describe('fatalErrorHandler', () => {
     jest.restoreAllMocks();
   });
 
-  it('logs the Error at the fatal level, flushes, then exits with code 1', async () => {
-    const order: string[] = [];
+  const stopServing = (): void => {
+    order.push('stop');
+  };
+
+  it('logs the Error, stops serving, flushes, then exits with code 1', async () => {
     const flush = jest.fn(() => {
       order.push('flush');
 
       return Promise.resolve();
     });
-
-    exit.mockImplementation((() => order.push('exit')) as never);
-
     const reason = new Error('boom');
 
-    fatalErrorHandler('uncaughtException', { flush })(reason);
+    fatalErrorHandler('uncaughtException', { capture: { flush }, stopServing })(
+      reason
+    );
+    await new Promise(setImmediate);
 
     expect(fatal).toHaveBeenCalledWith(
       'uncaughtException, the process exits',
       reason
     );
+    expect(order).toEqual(['log', 'stop', 'flush', 'exit']);
+    expect(exit).toHaveBeenCalledWith(1);
+  });
+
+  it('flushes and exits when the stop of the server throws', async () => {
+    const flush = jest.fn(() => Promise.resolve());
+
+    fatalErrorHandler('uncaughtException', {
+      capture: { flush },
+      stopServing: () => {
+        throw new Error('server not running');
+      }
+    })(new Error('boom'));
     await new Promise(setImmediate);
 
-    expect(order).toEqual(['flush', 'exit']);
+    expect(flush).toHaveBeenCalled();
     expect(exit).toHaveBeenCalledWith(1);
   });
 
   it('wraps a rejection reason that is not an Error', () => {
     fatalErrorHandler('unhandledRejection', {
-      flush: () => Promise.resolve()
+      capture: { flush: () => Promise.resolve() },
+      stopServing
     })('plain text');
 
     const [[, error]] = fatal.mock.calls as [[string, Error]];
@@ -59,7 +80,8 @@ describe('fatalErrorHandler', () => {
     jest.useFakeTimers();
 
     fatalErrorHandler('uncaughtException', {
-      flush: () => new Promise(() => undefined)
+      capture: { flush: () => new Promise(() => undefined) },
+      stopServing
     })(new Error('boom'));
 
     await jest.advanceTimersByTimeAsync(FATAL_FLUSH_TIMEOUT_MS - 1);

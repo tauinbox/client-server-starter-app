@@ -431,8 +431,8 @@ gets each Error of a log line at the `error` or `fatal` level, and makes a `serv
 event of it. The first capture of an Error marks it, so one Error makes one event.
 
 `fatal-error-handlers.ts` holds `installFatalErrorHandlers`, which `main.ts` calls. An unhandled
-rejection or an uncaught exception is logged at the `fatal` level, the buffer is written, and the
-process exits with code 1.
+rejection or an uncaught exception is logged at the `fatal` level. Then the HTTP server closes with
+its connections, the buffer is written, and the process exits with code 1.
 
 `http-error-capture.ts` builds the event of a request and skips the noise refusals.
 `error-fingerprint.ts` builds the fingerprint that groups the events into one issue.

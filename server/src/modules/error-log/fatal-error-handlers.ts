@@ -6,16 +6,26 @@ export const FATAL_FLUSH_TIMEOUT_MS = 5000;
 
 type FatalKind = 'unhandledRejection' | 'uncaughtException';
 
+export interface FatalErrorOptions {
+  capture: Pick<ErrorCaptureService, 'flush'>;
+  /**
+   * Closes the HTTP server and its connections. After a fatal error the state
+   * of the process is not known, so no request is served while the buffer is
+   * written.
+   */
+  stopServing: () => void;
+}
+
 const logger = new Logger('Process');
 
 /**
  * Logs a fatal error of the process at the fatal level, which the error log
- * hook captures, writes the buffer and exits with code 1, as Node does with
- * no handler.
+ * hook captures, stops serving, writes the buffer and exits with code 1, as
+ * Node does with no handler.
  */
 export function fatalErrorHandler(
   kind: FatalKind,
-  capture: Pick<ErrorCaptureService, 'flush'>
+  { capture, stopServing }: FatalErrorOptions
 ): (reason: unknown) => void {
   return (reason) => {
     const error =
@@ -24,6 +34,12 @@ export function fatalErrorHandler(
         : new Error(`${kind}: ${String(reason)}`);
 
     logger.fatal(`${kind}, the process exits`, error);
+
+    try {
+      stopServing();
+    } catch {
+      // The exit below still runs.
+    }
 
     let timer: NodeJS.Timeout | undefined;
     const timeout = new Promise<void>((resolve) => {
@@ -37,15 +53,13 @@ export function fatalErrorHandler(
   };
 }
 
-export function installFatalErrorHandlers(
-  capture: Pick<ErrorCaptureService, 'flush'>
-): void {
+export function installFatalErrorHandlers(options: FatalErrorOptions): void {
   process.on(
     'unhandledRejection',
-    fatalErrorHandler('unhandledRejection', capture)
+    fatalErrorHandler('unhandledRejection', options)
   );
   process.on(
     'uncaughtException',
-    fatalErrorHandler('uncaughtException', capture)
+    fatalErrorHandler('uncaughtException', options)
   );
 }
