@@ -1,15 +1,16 @@
 /**
  * Refuses a text diagram of a public doc that the docs site shows broken.
  *
- * - A frame (a box corner, a tee of a frame or an arrow head such as `┌`,
- *   `┬` or `▼`) in a code block that is not `mermaid`. The right edge of a
- *   frame moves with each edit of a line. Draw the diagram as a Mermaid block,
- *   or write the content as a list.
- * - A tree line that is not connected. In a code block that holds `├──` or
- *   `└──`, the character above each `├`, `└` and `│` must be `│`, `├` or the
- *   first character of a parent label, and the character below each `├` and
- *   `│` must be `│`, `├` or `└`. Thus a branch has no gap, no open end and no
- *   line below its last `└`.
+ * - A frame (a box corner, a tee of a frame or an arrow head, such as U+250C,
+ *   U+252C or U+25BC; the set is `FRAME`) in a code block that is not
+ *   `mermaid`. The right edge of a frame moves with each edit of a line. Draw
+ *   the diagram as a Mermaid block, or write the content as a list.
+ * - A tree line that is not connected. In a code block that holds a branch
+ *   (`TREE_BRANCH`: a tee U+251C or an end U+2514, then two U+2500), the
+ *   character above each tee, end and bar (U+2502) must be a bar, a tee or the
+ *   first character of a parent label, and the character below each tee and
+ *   bar must be a bar, a tee or an end. Thus a branch has no gap, no open end
+ *   and no line below its last end.
  *
  * The public docs are those of `docsOfTree` of `check-doc-preservation.mjs`,
  * and the code blocks are those of its `fenceStates`. A column is a code
