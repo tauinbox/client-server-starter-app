@@ -12,6 +12,7 @@ const { withMermaid } = await import(
 // of the class mermaid at page load and shows a syntax error there until the plugin draws.
 const mermaidDefect = /\blanguage-mermaid\b|class="(?:[^"]*\s)?mermaid(?:\s[^"]*)?"/;
 const repository = 'https://github.com/tauinbox/client-server-starter-app';
+const treeBranch = /[├└]──/u;
 
 // The LikeC4 site is a separate build that the Pages workflow copies into
 // architecture/, so its links leave the VitePress router (target _self).
@@ -27,7 +28,8 @@ export default withMermaid({
   lastUpdated: true,
   ignoreDeadLinks: [/^https?:\/\/localhost[:/]/],
   // SVG text labels: the page style of p makes an HTML label taller than its box.
-  mermaid: { htmlLabels: false },
+  // A word wider than wrappingWidth (default 200 px) breaks inside the word.
+  mermaid: { htmlLabels: false, flowchart: { wrappingWidth: 260 } },
   mermaidPlugin: { class: 'vp-mermaid' },
   transformHtml(html, id, { siteConfig }) {
     if (mermaidDefect.test(html))
@@ -42,8 +44,15 @@ export default withMermaid({
     config: (md) => {
       const codeInline = md.renderer.rules.code_inline;
       md.renderer.rules.code_inline = (...args) => codeInline(...args).replace('<code', '<code v-pre');
+      // The page line height leaves a gap between the vertical bars of a text tree.
+      const fence = md.renderer.rules.fence;
+      md.renderer.rules.fence = (tokens, idx, ...rest) => {
+        const html = fence(tokens, idx, ...rest);
+        return treeBranch.test(tokens[idx].content) ? html.replace('<div class="language-', '<div class="tree-block language-') : html;
+      };
     }
   },
+  head: [['style', {}, '.vp-doc div.tree-block code { line-height: normal; }']],
   themeConfig: {
     nav: [
       { text: 'Docs', link: '/', activeMatch: '^/(?!architecture/)' },

@@ -147,6 +147,10 @@ jobs:
       # tracked files only.
       - run: node ../scripts/check-code-width.mjs --self-test
       - run: npm run check:code-width
+      # No framed text diagram and no broken tree line in a code block of a
+      # public doc. It reads tracked files only.
+      - run: node ../scripts/check-doc-diagrams.mjs --self-test
+      - run: npm run check:doc-diagrams
       # Each class name of a public doc is in a source file, or in the allow
       # list with its reason. It reads tracked files only.
       - run: node ../scripts/check-doc-identifiers.mjs --self-test
