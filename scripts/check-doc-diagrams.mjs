@@ -25,7 +25,7 @@ import { fileURLToPath } from 'node:url';
 import { docsOfTree, fenceStates } from './check-doc-preservation.mjs';
 
 const SKIPPED = new Set(['mermaid']);
-const FRAME = /[┌┐┘┬┴┼╔╗╚╝═║▼▲►◄]/u;
+const FRAME = /[┌┐┘┬┴┼╭╮╯╰╔╗╚╝═║▼▲►◄]/u;
 
 /** A code block that holds a branch is a text tree; the docs site config reads it too. */
 export const TREE_BRANCH = /[├└]──/u;
@@ -128,6 +128,7 @@ function selfTest() {
       0
     ],
     ['a frame corner fails', block('┌──┐', '│ a│', '└──┘'), 3],
+    ['a rounded frame corner fails', block('╭──╮', '│ a│', '╰──╯'), 2],
     ['an arrow head fails', block('a', '│', '▼', 'b'), 1],
     ['a frame in a mermaid block passes', doc('```mermaid\n┌─┐\n```'), 0],
     ['a frame outside a code block passes', doc('A ┌ in prose.'), 0],

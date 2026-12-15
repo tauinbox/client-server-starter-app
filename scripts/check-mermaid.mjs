@@ -81,7 +81,7 @@ const labelLength = (text) =>
   text
     .replaceAll(/<br\s*\/?>/gi, '')
     // The parser keeps an entity such as #lt; as the marks of Mermaid.
-    .replaceAll(/ﬂ°\w+¶ß|[#&]\w+;/gu, 'x')
+    .replaceAll(/ﬂ°+\w+¶ß|[#&]\w+;/gu, 'x')
     .replaceAll(/<[^>]+>/g, '').length;
 
 // The docs site wraps a label at 260 px (`flowchart.wrappingWidth` of the site
@@ -240,6 +240,13 @@ async function selfTest() {
       'a stadium label at the limit passes, line breaks not counted',
       doc(
         `\`\`\`mermaid\nflowchart TB\n  a(["${'x'.repeat(30)}<br>${'x'.repeat(30)}"])\n\`\`\``
+      ),
+      0
+    ],
+    [
+      'a numeric entity counts as one character',
+      doc(
+        `\`\`\`mermaid\nflowchart TB\n  a(["${'xxxxxxxxx '.repeat(5)}xxxxxxx#60;#62;"])\n\`\`\``
       ),
       0
     ],
