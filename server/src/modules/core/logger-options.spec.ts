@@ -228,9 +228,11 @@ describe('buildLoggerOptions', () => {
     it('stops after its release, and a release keeps a newer sink', () => {
       const newer: LoggedError[] = [];
 
-      setLoggedErrorSink((entry) => newer.push(entry));
+      const releaseNewer = setLoggedErrorSink((entry) => newer.push(entry));
+
       release();
       new Logger('Probe').error('Job failed', new Error('boom'));
+      releaseNewer();
 
       expect(logged).toHaveLength(0);
       expect(newer).toHaveLength(1);

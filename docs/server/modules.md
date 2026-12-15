@@ -428,7 +428,8 @@ keeps each event in a buffer. It writes the buffer every 5 seconds, or at 100 ev
 write at a time. A capture never waits for the database and never throws. When its module starts,
 the service sets the sink of `server/src/modules/core/logged-error-sink.ts`. Then `captureLogged`
 gets each Error of a log line at the `error` or `fatal` level, and makes a `server_background`
-event of it. The first capture of an Error marks it, so one Error makes one event.
+event of it. A log line and a request capture of one Error make one event, and requests that
+share one Error make one event each.
 
 `fatal-error-handlers.ts` holds `installFatalErrorHandlers`, which `main.ts` calls. An unhandled
 rejection or an uncaught exception is logged at the `fatal` level. Then the HTTP server closes with

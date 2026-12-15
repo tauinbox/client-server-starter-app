@@ -346,7 +346,8 @@ export class RenewalService {
           : await provider.findOffSessionCharge(idempotencyKey, anchor);
       } catch (error) {
         this.logger.error(
-          `Pending-charge poll failed for subscription ${subscription.id}: ${(error as Error).message}`
+          `Pending-charge poll failed for subscription ${subscription.id}: ${(error as Error).message}`,
+          error
         );
 
         return null;
@@ -403,7 +404,8 @@ export class RenewalService {
         // Prior outcome unknown — skip the cycle (dunning state untouched,
         // the next scan retries) rather than risk a duplicate charge.
         this.logger.error(
-          `Renewal reconcile failed for subscription ${subscription.id}: ${(error as Error).message}`
+          `Renewal reconcile failed for subscription ${subscription.id}: ${(error as Error).message}`,
+          error
         );
 
         return null;

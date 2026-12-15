@@ -77,16 +77,35 @@ function truncate(text: string, max: number): string {
   return storableText(text.length > max ? text.slice(0, max) : text);
 }
 
-// An error that a filter captured and then logged, or that code logged and
-// then threw to a filter, gives one event: the first capture claims it.
-const claimedErrors = new WeakSet<object>();
+// A capture then a log of one error, in either order, gives one event; requests
+// that share one rejection still give one event each.
+const capturedByRequest = new WeakSet<object>();
+const capturedByLog = new WeakSet<object>();
 
-function claim(error: unknown): boolean {
-  if (typeof error !== 'object' || error === null) return true;
+function isObject(value: unknown): value is object {
+  return typeof value === 'object' && value !== null;
+}
 
-  if (claimedErrors.has(error)) return false;
+/** False for an error that a log line captured before the filter. */
+function claimForRequest(error: unknown): boolean {
+  if (!isObject(error)) return true;
 
-  claimedErrors.add(error);
+  if (capturedByLog.delete(error)) {
+    capturedByRequest.add(error);
+
+    return false;
+  }
+
+  capturedByRequest.add(error);
+
+  return true;
+}
+
+/** False for an error that a filter or an earlier log line captured. */
+function claimForLog(error: Error): boolean {
+  if (capturedByRequest.has(error) || capturedByLog.has(error)) return false;
+
+  capturedByLog.add(error);
 
   return true;
 }
@@ -186,7 +205,7 @@ export class ErrorCaptureService
    * left out, so a failed flush cannot feed the next one.
    */
   captureLogged({ error, message, context }: LoggedError): void {
-    if (context === ErrorCaptureService.name || !claim(error)) return;
+    if (context === ErrorCaptureService.name || !claimForLog(error)) return;
 
     this.capture({
       source: 'server_background',
@@ -207,7 +226,7 @@ export class ErrorCaptureService
   /** Captures a failed request, unless it is a noise refusal. */
   captureHttp(request: Request, failure: HttpFailure): void {
     try {
-      if (!claim(failure.error)) return;
+      if (!claimForRequest(failure.error)) return;
 
       const error = httpCapturedError(request, failure);
 

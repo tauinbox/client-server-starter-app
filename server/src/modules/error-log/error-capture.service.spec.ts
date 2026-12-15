@@ -269,6 +269,38 @@ describe('ErrorCaptureService', () => {
       expect(await storedEvents()).toHaveLength(1);
     });
 
+    it('counts each request that fails with one shared Error', async () => {
+      const shared = new Error('database down');
+
+      for (const _ of [1, 2]) {
+        // @ts-expect-error partial mock: the capture reads these fields only
+        service.captureHttp(request, {
+          fault: true,
+          status: 500,
+          message: 'database down',
+          error: shared
+        });
+      }
+
+      expect(await storedEvents()).toHaveLength(2);
+    });
+
+    it('gives one event when code logs an Error, throws it, and the filter logs it', async () => {
+      const error = new Error('logged, thrown, logged');
+
+      service.captureLogged({ error, message: 'Failed', context: 'Service' });
+      // @ts-expect-error partial mock: the capture reads these fields only
+      service.captureHttp(request, {
+        fault: true,
+        status: 500,
+        message: 'logged, thrown, logged',
+        error
+      });
+      service.captureLogged({ error, message: 'GET 500', context: 'Filter' });
+
+      expect(await storedEvents()).toHaveLength(1);
+    });
+
     it('skips a request failure whose Error a log line captured first', async () => {
       const error = new Error('logged, then thrown');
 
