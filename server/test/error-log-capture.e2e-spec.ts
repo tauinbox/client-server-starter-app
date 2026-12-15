@@ -51,6 +51,13 @@ class ErrorLogProbeController {
   guarded(): { ok: true } {
     return { ok: true };
   }
+
+  // Postgres refuses a NUL in text and jsonb, and a lone surrogate in jsonb.
+  @Public()
+  @Get('dirty')
+  dirty(): never {
+    throw new Error(`dirty \u0000 \uD800 ${TOKEN}`);
+  }
 }
 
 @Module({ controllers: [ErrorLogProbeController] })
@@ -174,6 +181,20 @@ runWithDb('Error log captures the failed requests (e2e)', () => {
     );
 
     expect(rows).toEqual([]);
+  });
+
+  it('stores an error whose text Postgres refuses, and the others of its flush', async () => {
+    const [before] = await issuesOf(`${PREFIX}/boom`);
+
+    await request(server).get(`${PREFIX}/dirty`).expect(500);
+    await request(server).get(`${PREFIX}/boom`).expect(500);
+    await drain();
+
+    const [dirty] = await issuesOf(`${PREFIX}/dirty`);
+    const [after] = await issuesOf(`${PREFIX}/boom`);
+
+    expect(dirty).toBeDefined();
+    expect(Number(after.event_count)).toBe(Number(before.event_count) + 1);
   });
 
   it('adds the events of two flushes into one issue', async () => {

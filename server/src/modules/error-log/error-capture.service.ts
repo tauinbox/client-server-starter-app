@@ -57,6 +57,32 @@ function truncate(text: string, max: number): string {
 }
 
 /**
+ * Postgres refuses a NUL in text and jsonb, and a lone surrogate in jsonb. An
+ * error text can quote the input of a caller, so one such event would fail
+ * the write of its whole batch.
+ */
+function storableText(text: string): string {
+  return text.replaceAll('\u0000', '').toWellFormed();
+}
+
+function storableValue(value: unknown): unknown {
+  if (typeof value === 'string') return storableText(value);
+
+  if (Array.isArray(value)) return value.map(storableValue);
+
+  if (typeof value === 'object' && value !== null) {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [
+        storableText(key),
+        storableValue(item)
+      ])
+    );
+  }
+
+  return value;
+}
+
+/**
  * Keeps each captured error in a bounded buffer, and writes the buffer as
  * issues and events of the regional database. A caller never waits for the
  * database, and a failed capture or write never reaches the caller.
@@ -89,13 +115,17 @@ export class ErrorCaptureService implements BeforeApplicationShutdown {
       }
 
       const stack = error.stack
-        ? truncate(maskEmailsInText(error.stack), MAX_STACK)
+        ? truncate(storableText(maskEmailsInText(error.stack)), MAX_STACK)
         : null;
       const prepared: CapturedError = {
         ...error,
-        type: truncate(error.type, MAX_TYPE),
-        message: truncate(maskEmailsInText(error.message), MAX_MESSAGE),
-        stack
+        type: truncate(storableText(error.type), MAX_TYPE),
+        message: truncate(
+          storableText(maskEmailsInText(error.message)),
+          MAX_MESSAGE
+        ),
+        stack,
+        context: storableValue(error.context) as Record<string, unknown>
       };
       const culprit = culpritOf(stack);
 

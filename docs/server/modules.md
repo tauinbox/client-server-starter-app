@@ -416,6 +416,24 @@ writes its row with `AuditService.log(params, manager)` in the transaction of th
 `entities/` holds the `AuditLog` entity, with `action`, `actorId`, `actorEmail`, `targetId`, `ip`,
 `requestId` and `createdAt`.
 
+## error-log
+
+`error-log.module.ts` holds `ErrorLogModule`, a global module that `CoreModule` imports. It keeps
+the errors of the pool in the regional tables `error_issues` and `error_events`.
+
+`error-capture.service.ts` holds `ErrorCaptureService`. `GlobalExceptionFilter` and
+`OAuthAuthenticationExceptionFilter` call `captureHttp` for each failed request. The service
+keeps each event in a buffer, and it writes the buffer every 5 seconds, or at 100 events, with
+one write at a time. A capture never waits for the database and never throws.
+
+`http-error-capture.ts` builds the event of a request and skips the noise refusals.
+`error-fingerprint.ts` builds the fingerprint that groups the events into one issue.
+
+`error-log-cleanup.service.ts` holds `ErrorLogCleanupService`. A nightly cron job deletes the
+events that are older than `ERROR_LOG_RETENTION_DAYS` days. It keeps the newest 200 events of an
+issue, and it deletes an `unresolved` issue with no event left. The design is in
+[the observability section of the architecture](../design/architecture.md).
+
 ## mail
 
 `mail.service.ts` sends the email messages for the verification and the password reset.
