@@ -1,5 +1,10 @@
 [
   {
+    "sentence": "There are 57 values now:",
+    "kept": "The values, which `npm run check:doc-inventory` compares with that file:",
+    "file": "docs/design/project-spec.md"
+  },
+  {
     "sentence": "The mock writes the same rows with `logRefusal` (`mock-server/src/helpers/auth.helpers.ts`); it keeps no request id.",
     "kept": "The mock writes the same rows with `logRefusal` (`mock-server/src/helpers/auth.helpers.ts`), with the IP and the request id of `auditContext(req)` (`mock-server/src/helpers/audit-context.helpers.ts`).",
     "file": "docs/design/architecture.md"

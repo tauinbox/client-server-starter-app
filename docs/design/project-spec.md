@@ -1273,8 +1273,9 @@ Every string column above is `varchar` with no length, so `AuditService.log` tru
 255 characters (`AUDIT_FIELD_MAX_LENGTH`) before the insert. Some of the values reach the row without
 a DTO: `POST /auth/login` takes no body DTO by design (`LocalStrategy` applies the address cap first, and this truncation is the second layer), and `req.ip` is resolved from a proxy header. The truncation is `capAuditField` in `shared/src/utils/audit-field.ts`, and the mock `logAudit` calls the same function.
 
-**Enum:** `audit_logs_action_enum`. `shared/src/enums/audit-action.enum.ts` is the source of truth. `npm run check:enums` fails the build when a migration does not cover a value in that file. Thus a new value always needs an `ALTER TYPE "audit_logs_action_enum" ADD VALUE IF NOT EXISTS` migration. There are 57 values now:
+**Enum:** `audit_logs_action_enum`. `shared/src/enums/audit-action.enum.ts` is the source of truth. `npm run check:enums` fails the build when a migration does not cover a value in that file. Thus a new value always needs an `ALTER TYPE "audit_logs_action_enum" ADD VALUE IF NOT EXISTS` migration. The values, which `npm run check:doc-inventory` compares with that file:
 
+<!-- doc-inventory: block source=audit-actions -->
 ```
 USER_LOGIN_SUCCESS, USER_LOGIN_FAILURE, USER_REGISTER, USER_REGISTER_CONFLICT
 USER_CREATE, USER_UPDATE, USER_DELETE, USER_RESTORE
@@ -1292,6 +1293,7 @@ MFA_CHALLENGE_FAILURE, MFA_RECOVERY_CODE_USED, MFA_RECOVERY_CODES_REGENERATED
 MFA_RESET_BY_ADMIN, STEP_UP_FAILURE, SESSION_REVOKE, EMAIL_VERIFICATION_RESEND
 OAUTH_LINK_FAILURE, EMAIL_VERIFIED, BILLING_TERMS_ACCEPT
 BILLING_PAYMENT_METHOD_REMOVE, REGION_STATUS_UPDATE, BILLING_CATALOG_CHANGE
+ERROR_ISSUE_STATUS_UPDATE
 ```
 
 `BILLING_CATALOG_CHANGE` has no actor, IP or request id: no request makes the change. The pool writes it

@@ -401,8 +401,10 @@ global `AuditModule`: a separate module keeps both edges one-way. `created_at` i
 `x-request-id` header, so the audit row, the response header and the log line always agree.
 `extractAuditActor(req)` adds the user id and the email of the session to that context. A
 controller and `AuditLogInterceptor` spread this `AuditActor` into each audit row of the signed-in
-caller, or pass it to the service that writes the row. The billing terms acceptance
-records only the email and the context, so it builds its own fields.
+caller, or pass it to the service that writes the row. Three routes build their own fields with
+`extractAuditContext(req)`. The billing terms acceptance and the payment method removal record
+only the email and the context, because the user id is the subject. The second-factor reset by
+an administrator passes `actor: { id, email }`, the shape of `MfaService.resetByAdmin`.
 
 `audit-cleanup.service.ts` holds `AuditCleanupService`. A nightly cron job deletes an entry that is
 older than `AUDIT_LOG_RETENTION_DAYS` days.
