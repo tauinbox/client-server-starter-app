@@ -72,7 +72,7 @@ const PROBE_EVENT = `error-log-probe.${TOKEN}`;
 class ErrorLogProbeListener {
   @OnEvent(PROBE_EVENT)
   fail(): never {
-    throw new Error(`listener failure ${TOKEN}`);
+    throw new TypeError(`listener failure ${TOKEN}`);
   }
 }
 
@@ -209,8 +209,8 @@ runWithDb('Error log captures the failed requests (e2e)', () => {
 
     await drain();
 
-    const issues = await dataSource.query<IssueRow[]>(
-      `SELECT "id", "level", "source", "status", "event_count", "regressed_at"
+    const issues = await dataSource.query<Array<IssueRow & { type: string }>>(
+      `SELECT "id", "level", "source", "status", "event_count", "regressed_at", "type"
        FROM "error_issues" WHERE "message" = $1`,
       [`listener failure ${TOKEN}`]
     );
@@ -219,7 +219,9 @@ runWithDb('Error log captures the failed requests (e2e)', () => {
     expect(issues[0]).toMatchObject({
       level: 'error',
       source: 'server_background',
-      event_count: '1'
+      event_count: '1',
+      // @OnEvent logs a stack string; the class still reaches the issue.
+      type: 'TypeError'
     });
 
     const [event] = await dataSource.query<

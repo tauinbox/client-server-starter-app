@@ -110,6 +110,18 @@ function claimForLog(error: Error): boolean {
   return true;
 }
 
+const STACK_CLASS = /^([A-Za-z_$][\w$.]*)(?::|$)/;
+
+/**
+ * A log line that passes a stack string (`@OnEvent` and the Nest exception
+ * handlers do) gives a new plain Error; the first stack line keeps the class.
+ */
+function classOf(error: Error): string {
+  if (error.name !== 'Error' || !error.stack) return error.name;
+
+  return STACK_CLASS.exec(error.stack)?.[1] ?? error.name;
+}
+
 function storableValue(value: unknown): unknown {
   if (typeof value === 'string') return storableText(value);
 
@@ -210,7 +222,7 @@ export class ErrorCaptureService
     this.capture({
       source: 'server_background',
       level: 'error',
-      type: error.name,
+      type: classOf(error),
       message: error.message,
       stack: error.stack ?? null,
       requestId: null,
