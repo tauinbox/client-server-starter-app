@@ -423,8 +423,8 @@ the errors of the pool in the regional tables `error_issues` and `error_events`.
 
 `error-capture.service.ts` holds `ErrorCaptureService`. `GlobalExceptionFilter` and
 `OAuthAuthenticationExceptionFilter` call `captureHttp` for each failed request. The service
-keeps each event in a buffer, and it writes the buffer every 5 seconds, or at 100 events, with
-one write at a time. A capture never waits for the database and never throws.
+keeps each event in a buffer. It writes the buffer every 5 seconds, or at 100 events, with one
+write at a time. A capture never waits for the database and never throws.
 
 `http-error-capture.ts` builds the event of a request and skips the noise refusals.
 `error-fingerprint.ts` builds the fingerprint that groups the events into one issue.
