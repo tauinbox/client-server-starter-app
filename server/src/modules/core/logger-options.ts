@@ -3,6 +3,10 @@ import type { Params } from 'nestjs-pino';
 import { stdSerializers } from 'pino';
 import type { LogFn } from 'pino';
 import { maskEmail } from '../../common/utils/mask-email';
+import { reportLoggedError } from './logged-error-sink';
+
+/** The pino level number of `error`; `fatal` is above it. */
+const ERROR_LOG_LEVEL = 50;
 
 // Bounded quantifiers (RFC 5321 length limits) keep the scan linear, and the
 // alphabetic TLD keeps `pkg@1.2.3` and `node_modules/@scope` in a stack intact.
@@ -151,8 +155,12 @@ export function buildLoggerOptions(environment: string | undefined): Params {
       autoLogging: false,
       level: production ? 'info' : 'debug',
       hooks: {
-        logMethod(args, method) {
-          method.apply(this, moveErrorArgToErrKey(args) as Parameters<LogFn>);
+        logMethod(args, method, level) {
+          const moved = moveErrorArgToErrKey(args);
+
+          if (level >= ERROR_LOG_LEVEL) reportLoggedError(moved);
+
+          method.apply(this, moved as Parameters<LogFn>);
         }
       },
       serializers: { err: serializeLoggedError, req: serializeLoggedRequest },

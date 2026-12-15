@@ -1,9 +1,20 @@
-import { BeforeApplicationShutdown, Injectable, Logger } from '@nestjs/common';
+import { hostname } from 'node:os';
+import {
+  BeforeApplicationShutdown,
+  Injectable,
+  Logger,
+  OnModuleDestroy,
+  OnModuleInit
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { Interval } from '@nestjs/schedule';
 import type { Request } from 'express';
 import { DataSource, type EntityManager } from 'typeorm';
 import { maskEmailsInText } from '../core/logger-options';
+import {
+  type LoggedError,
+  setLoggedErrorSink
+} from '../core/logged-error-sink';
 import { MetricsService } from '../core/metrics/metrics.service';
 import { ShutdownWaitService } from '../core/shutdown-wait.service';
 import { ErrorEvent } from './entities/error-event.entity';
@@ -66,6 +77,20 @@ function truncate(text: string, max: number): string {
   return storableText(text.length > max ? text.slice(0, max) : text);
 }
 
+// An error that a filter captured and then logged, or that code logged and
+// then threw to a filter, gives one event: the first capture claims it.
+const claimedErrors = new WeakSet<object>();
+
+function claim(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return true;
+
+  if (claimedErrors.has(error)) return false;
+
+  claimedErrors.add(error);
+
+  return true;
+}
+
 function storableValue(value: unknown): unknown {
   if (typeof value === 'string') return storableText(value);
 
@@ -89,11 +114,14 @@ function storableValue(value: unknown): unknown {
  * database, and a failed capture or write never reaches the caller.
  */
 @Injectable()
-export class ErrorCaptureService implements BeforeApplicationShutdown {
+export class ErrorCaptureService
+  implements OnModuleInit, OnModuleDestroy, BeforeApplicationShutdown
+{
   readonly #logger = new Logger(ErrorCaptureService.name);
   readonly #release: string | null;
   #buffer: BufferedEvent[] = [];
   #writing: Promise<void> | null = null;
+  #releaseSink: (() => void) | null = null;
 
   constructor(
     private readonly dataSource: DataSource,
@@ -141,9 +169,42 @@ export class ErrorCaptureService implements BeforeApplicationShutdown {
     }
   }
 
+  onModuleInit(): void {
+    this.#releaseSink = setLoggedErrorSink((logged) =>
+      this.captureLogged(logged)
+    );
+  }
+
+  onModuleDestroy(): void {
+    this.#releaseSink?.();
+    this.#releaseSink = null;
+  }
+
+  /**
+   * Captures an Error of an error log line: a cron job, a listener, a queue
+   * worker or a fatal error of the process. The lines of this service are
+   * left out, so a failed flush cannot feed the next one.
+   */
+  captureLogged({ error, message, context }: LoggedError): void {
+    if (context === ErrorCaptureService.name || !claim(error)) return;
+
+    this.capture({
+      source: 'server_background',
+      level: 'error',
+      type: error.name,
+      message: error.message,
+      stack: error.stack ?? null,
+      requestId: null,
+      userId: null,
+      context: { logger: context, logMessage: message, node: hostname() }
+    });
+  }
+
   /** Captures a failed request, unless it is a noise refusal. */
   captureHttp(request: Request, failure: HttpFailure): void {
     try {
+      if (!claim(failure.error)) return;
+
       const error = httpCapturedError(request, failure);
 
       if (error) this.capture(error);

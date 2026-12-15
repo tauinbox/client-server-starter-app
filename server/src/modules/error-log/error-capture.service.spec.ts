@@ -165,4 +165,89 @@ describe('ErrorCaptureService', () => {
 
     expect(() => service.capture(captured())).not.toThrow();
   });
+
+  describe('captureLogged', () => {
+    const request = {
+      method: 'GET',
+      originalUrl: '/api/v1/foo',
+      headers: {}
+    };
+
+    async function storedEvents(): Promise<ErrorEvent[]> {
+      await service.flush();
+
+      return insert.mock.calls.flatMap(([, events]) => events as ErrorEvent[]);
+    }
+
+    it('captures the Error of a log line as a background error', async () => {
+      service.captureLogged({
+        error: new TypeError('listener failed'),
+        message: 'Handler failed',
+        context: 'SomeListener'
+      });
+
+      const [event] = await storedEvents();
+      const [[, params]] = query.mock.calls as [[string, unknown[]]];
+
+      expect(params.slice(1, 5)).toEqual([
+        'server_background',
+        'error',
+        'TypeError',
+        'listener failed'
+      ]);
+      expect(event.payload).toMatchObject({
+        logger: 'SomeListener',
+        logMessage: 'Handler failed'
+      });
+    });
+
+    it('skips the log lines of the capture service itself', async () => {
+      service.captureLogged({
+        error: new Error('database down'),
+        message: 'Error log flush failed',
+        context: ErrorCaptureService.name
+      });
+
+      expect(await storedEvents()).toHaveLength(0);
+    });
+
+    it('captures one Error once, however often it is logged', async () => {
+      const error = new Error('retry failed');
+
+      service.captureLogged({ error, message: 'first', context: 'Job' });
+      service.captureLogged({ error, message: 'second', context: 'Job' });
+
+      expect(await storedEvents()).toHaveLength(1);
+    });
+
+    it('skips a logged Error that a filter captured first', async () => {
+      const error = new Error('route failed');
+
+      // @ts-expect-error partial mock: the capture reads these fields only
+      service.captureHttp(request, {
+        fault: true,
+        status: 500,
+        message: 'route failed',
+        error
+      });
+      service.captureLogged({ error, message: 'GET 500', context: 'Filter' });
+
+      expect(await storedEvents()).toHaveLength(1);
+    });
+
+    it('skips a request failure whose Error a log line captured first', async () => {
+      const error = new Error('logged, then thrown');
+
+      service.captureLogged({ error, message: 'Failed', context: 'Service' });
+      // @ts-expect-error partial mock: the capture reads these fields only
+      service.captureHttp(request, {
+        fault: true,
+        status: 500,
+        message: 'logged, then thrown',
+        error
+      });
+
+      expect(await storedEvents()).toHaveLength(1);
+    });
+  });
 });

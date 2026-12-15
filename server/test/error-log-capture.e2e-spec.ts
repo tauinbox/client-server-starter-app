@@ -4,9 +4,12 @@ import {
   Controller,
   Get,
   INestApplication,
+  Injectable,
   Module,
   Post
 } from '@nestjs/common';
+import { EventEmitter2, OnEvent } from '@nestjs/event-emitter';
+import { Logger as PinoNestLogger } from 'nestjs-pino';
 import { IsString } from 'class-validator';
 import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
@@ -63,7 +66,20 @@ class ErrorLogProbeController {
   }
 }
 
-@Module({ controllers: [ErrorLogProbeController] })
+const PROBE_EVENT = `error-log-probe.${TOKEN}`;
+
+@Injectable()
+class ErrorLogProbeListener {
+  @OnEvent(PROBE_EVENT)
+  fail(): never {
+    throw new Error(`listener failure ${TOKEN}`);
+  }
+}
+
+@Module({
+  controllers: [ErrorLogProbeController],
+  providers: [ErrorLogProbeListener]
+})
 class ErrorLogProbeModule {}
 
 interface IssueRow {
@@ -108,6 +124,8 @@ runWithDb('Error log captures the failed requests (e2e)', () => {
     ).compile();
 
     app = moduleRef.createNestApplication();
+    // As main.ts: the error log hook is in the pino logger.
+    app.useLogger(app.get(PinoNestLogger));
     app.useGlobalPipes(new ApiValidationPipe());
     configureRouting(app);
     await app.init();
@@ -143,7 +161,7 @@ runWithDb('Error log captures the failed requests (e2e)', () => {
 
   afterAll(async () => {
     await dataSource?.query(
-      `DELETE FROM "error_issues" WHERE "fingerprint" LIKE $1 OR "id" IN (
+      `DELETE FROM "error_issues" WHERE "fingerprint" LIKE $1 OR "message" LIKE $2 OR "id" IN (
          SELECT "issue_id" FROM "error_events" WHERE "payload"->>'url' LIKE $2)`,
       [`${TOKEN}-%`, `%${TOKEN}%`]
     );
@@ -176,6 +194,43 @@ runWithDb('Error log captures the failed requests (e2e)', () => {
       expect.stringContaining('ErrorLogProbeController.boom')
     );
     expect(event.payload['message']).toBe(`probe failure ${TOKEN}`);
+
+    // The filter logs the fault too; the log hook must not record it again.
+    const sameError = await dataSource.query<unknown[]>(
+      `SELECT 1 FROM "error_events" WHERE "payload"->>'message' = $1`,
+      [`probe failure ${TOKEN}`]
+    );
+
+    expect(sameError).toHaveLength(1);
+  });
+
+  it('stores the error of a failed event listener as a background issue', async () => {
+    app.get(EventEmitter2).emit(PROBE_EVENT);
+
+    await drain();
+
+    const issues = await dataSource.query<IssueRow[]>(
+      `SELECT "id", "level", "source", "status", "event_count", "regressed_at"
+       FROM "error_issues" WHERE "message" = $1`,
+      [`listener failure ${TOKEN}`]
+    );
+
+    expect(issues).toHaveLength(1);
+    expect(issues[0]).toMatchObject({
+      level: 'error',
+      source: 'server_background',
+      event_count: '1'
+    });
+
+    const [event] = await dataSource.query<
+      Array<{ payload: Record<string, unknown> }>
+    >(`SELECT "payload" FROM "error_events" WHERE "issue_id" = $1`, [
+      issues[0].id
+    ]);
+
+    expect(event.payload['stack']).toEqual(
+      expect.stringContaining('ErrorLogProbeListener.fail')
+    );
   });
 
   it('stores a refusal as a warning issue with no stack', async () => {

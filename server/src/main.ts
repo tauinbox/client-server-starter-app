@@ -14,6 +14,8 @@ import { corsOptions } from './cors-options';
 import { applyTrustProxy } from './modules/core/trust-proxy.util';
 import { RegionService } from './modules/core/region/region.service';
 import { assertProductionRedis } from './modules/core/assert-production-redis';
+import { ErrorCaptureService } from './modules/error-log/error-capture.service';
+import { installFatalErrorHandlers } from './modules/error-log/fatal-error-handlers';
 import {
   applyBodyParsers,
   HTTP_BODY_APP_OPTIONS
@@ -30,6 +32,7 @@ async function bootstrap() {
   );
 
   app.useLogger(app.get(Logger));
+  installFatalErrorHandlers(app.get(ErrorCaptureService));
 
   const trustProxy = applyTrustProxy(app, process.env['TRUSTED_PROXIES']);
 
