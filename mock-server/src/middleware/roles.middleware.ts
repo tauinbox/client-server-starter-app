@@ -1,4 +1,5 @@
 import { Router, type Request, type Response } from 'express';
+import { auditContext } from '../helpers/audit-context.helpers';
 import { randomUUID } from 'crypto';
 import {
   ErrorKeys,
@@ -581,7 +582,7 @@ router.post('/', permissionGuard('create', 'Role'), (req, res) => {
     targetId: role.id,
     targetType: 'Role',
     details: { name },
-    ip: req.ip
+    context: auditContext(req)
   });
 
   res.status(201).json(role);
@@ -710,7 +711,7 @@ router.patch(
       targetId: id,
       targetType: 'Role',
       details: { changedFields: changed },
-      ip: req.ip
+      context: auditContext(req)
     });
 
     res.json(role);
@@ -799,7 +800,7 @@ router.delete(
       targetId: id,
       targetType: 'Role',
       details: { name: role.name },
-      ip: req.ip
+      context: auditContext(req)
     });
 
     res.send();
@@ -943,7 +944,7 @@ router.put(
       targetId: id,
       targetType: 'Role',
       details: { permissionIds: items.map((i) => i.permissionId) },
-      ip: req.ip
+      context: auditContext(req)
     });
 
     res.send();
@@ -1077,7 +1078,7 @@ router.post(
       targetId: id,
       targetType: 'Role',
       details: { permissionIds },
-      ip: req.ip
+      context: auditContext(req)
     });
 
     res.status(201).send();
@@ -1163,7 +1164,7 @@ router.delete(
       targetId: id,
       targetType: 'Role',
       details: { permissionId },
-      ip: req.ip
+      context: auditContext(req)
     });
 
     res.send();
@@ -1258,7 +1259,7 @@ router.post(
       targetId: userId,
       targetType: 'User',
       details: { roleId },
-      ip: req.ip
+      context: auditContext(req)
     });
 
     pushUserCrudEvent('updated', userId);
@@ -1348,7 +1349,7 @@ router.delete(
       targetId: userId,
       targetType: 'User',
       details: { roleId },
-      ip: req.ip
+      context: auditContext(req)
     });
 
     pushUserCrudEvent('updated', userId);

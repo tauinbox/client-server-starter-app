@@ -5,10 +5,7 @@ import {
   isDataRegion
 } from '@app/shared/constants';
 import type { RegionStatusResponse } from '@app/shared/types';
-import {
-  optionalAuthentication,
-  permissionGuard
-} from '../helpers/auth.helpers';
+import { auditActor, permissionGuard } from '../helpers/auth.helpers';
 import { sendError } from '../helpers/error-envelope.helpers';
 import { refuseSettingsWrite } from '../helpers/region.helpers';
 import { sendValidationError } from '../helpers/validation-error.helpers';
@@ -57,11 +54,8 @@ router.put('/:region', permissionGuard('update', 'Region'), (req, res) => {
   // A repeat of the current status changes nothing and writes no audit row.
   if ((registry[region] ?? false) !== isPublic) {
     registry[region] = isPublic;
-    const auth = optionalAuthentication(req);
-
     logAudit('REGION_STATUS_UPDATE', {
-      actorId: auth?.user.id ?? null,
-      actorEmail: auth?.user.email ?? null,
+      ...auditActor(req),
       targetId: region,
       targetType: 'Region',
       details: { public: isPublic }

@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import type { Request, Response } from 'express';
+import { auditContext } from '../helpers/audit-context.helpers';
 import { randomUUID } from 'crypto';
 import type {
   AuditActionName,
@@ -658,7 +659,7 @@ billingRouter.delete(
         targetId: customer.id,
         targetType: 'BillingCustomer',
         details: { removedMethods: removed.length, cancelScheduled },
-        ip: req.ip
+        context: auditContext(req)
       });
     }
 
@@ -1529,7 +1530,7 @@ function auditAdminAction(
     targetId,
     targetType,
     details,
-    ip: req.ip
+    context: auditContext(req)
   });
 }
 

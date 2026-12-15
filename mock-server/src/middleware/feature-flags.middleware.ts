@@ -49,6 +49,7 @@ import {
 } from '@app/shared/utils/if-match';
 import {
   assertInstancePermission,
+  auditActor,
   optionalAuthentication,
   permissionGuard
 } from '../helpers/auth.helpers';
@@ -774,7 +775,7 @@ adminRouter.post('/', permissionGuard('create', 'FeatureFlag'), (req, res) => {
   if (rules) writeRules(flag.id, rules.rules, now);
 
   logAudit('FEATURE_FLAG_CREATE', {
-    actorId: actorIdFromReq(req),
+    ...auditActor(req),
     targetId: flag.id,
     targetType: 'FeatureFlag',
     details: {
@@ -903,7 +904,7 @@ adminRouter.patch(
     if (rules) writeRules(flag.id, rules.rules, flag.updatedAt);
 
     logAudit('FEATURE_FLAG_UPDATE', {
-      actorId: actorIdFromReq(req),
+      ...auditActor(req),
       targetId: flag.id,
       targetType: 'FeatureFlag',
       details: {
@@ -954,7 +955,7 @@ adminRouter.delete(
       (r) => r.flagId !== id
     );
     logAudit('FEATURE_FLAG_DELETE', {
-      actorId: actorIdFromReq(req),
+      ...auditActor(req),
       targetId: flag.id,
       targetType: 'FeatureFlag',
       details: { key: flag.key }

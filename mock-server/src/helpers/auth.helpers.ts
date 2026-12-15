@@ -1,5 +1,6 @@
 import { subject as caslSubject } from '@casl/ability';
 import type { Request, Response, NextFunction } from 'express';
+import { auditContext, type AuditContext } from './audit-context.helpers';
 import { validateToken, type DecodedToken } from '../jwt.utils';
 import { ErrorKeys, TOKEN_PURPOSE, type ErrorKey } from '@app/shared/constants';
 import { issuedBeforeRevocation } from '@app/shared/utils/token-revocation';
@@ -100,9 +101,24 @@ export function requireAuth(req: Request): AuthResult | GuardError {
   return result;
 }
 
+/** Mirrors `extractAuditActor` of the server: the signed-in caller and the context. */
+export function auditActor(req: Request): {
+  actorId: string | null;
+  actorEmail: string | null;
+  context: AuditContext;
+} {
+  const auth = optionalAuthentication(req);
+
+  return {
+    actorId: auth?.user.id ?? null,
+    actorEmail: auth?.user.email ?? null,
+    context: auditContext(req)
+  };
+}
+
 /**
  * Mirrors `refuseAccess` on the server: every authorization refusal writes its
- * row with the caller ip. The mock keeps no request id, so that stays null.
+ * row with the caller ip and the request id.
  */
 export function logRefusal(
   req: Request,
@@ -119,7 +135,7 @@ export function logRefusal(
     targetId: row.targetId ?? null,
     targetType: row.targetType ?? null,
     details: row.details,
-    ip: req.ip
+    context: auditContext(req)
   });
 }
 

@@ -97,8 +97,7 @@ describe('logAudit field caps', () => {
       actorEmail: long,
       targetId: long,
       targetType: long,
-      ip: long,
-      requestId: long
+      context: { ip: long, requestId: long }
     });
 
     const row = getState().auditLogs.at(-1);

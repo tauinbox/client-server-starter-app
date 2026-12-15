@@ -11,10 +11,7 @@ import type {
   ErrorIssueResponse,
   ListQuerySpec
 } from '@app/shared/types';
-import {
-  optionalAuthentication,
-  permissionGuard
-} from '../helpers/auth.helpers';
+import { auditActor, permissionGuard } from '../helpers/auth.helpers';
 import { sendError } from '../helpers/error-envelope.helpers';
 import {
   listPage,
@@ -138,12 +135,10 @@ router.patch(
     // A repeat of the current status changes nothing and writes no audit row.
     if (issue.status !== status) {
       const previousStatus = issue.status;
-      const auth = optionalAuthentication(req);
 
       issue.status = status;
       logAudit('ERROR_ISSUE_STATUS_UPDATE', {
-        actorId: auth?.user.id ?? null,
-        actorEmail: auth?.user.email ?? null,
+        ...auditActor(req),
         targetId: issue.id,
         targetType: 'ErrorIssue',
         details: { status, previousStatus }

@@ -1,5 +1,6 @@
 import { randomUUID } from 'crypto';
 import { Router, type Response } from 'express';
+import { auditContext } from '../helpers/audit-context.helpers';
 import { signedTokenAccount } from '@app/shared/utils/token-revocation';
 import { completeSignIn } from '../helpers/sign-in.helpers';
 import {
@@ -139,7 +140,7 @@ router.delete(
       targetId: user.id,
       targetType: 'User',
       details: { provider },
-      ip: req.ip
+      context: auditContext(req)
     });
 
     console.log(
@@ -240,7 +241,7 @@ router.post('/exchange', (req, res) => {
         provider: pending.provider,
         reason: verdict.refusal
       },
-      ip: req.ip
+      context: auditContext(req)
     });
     sendInvalidOAuthData(res);
 
@@ -328,7 +329,7 @@ router.post('/signup', (req, res) => {
         provider: profile.provider,
         reason: OAUTH_ERROR.EMAIL_ALREADY_REGISTERED
       },
-      ip: req.ip
+      context: auditContext(req)
     });
     sendError(
       res,
@@ -383,7 +384,7 @@ router.post('/signup', (req, res) => {
     targetId: user.id,
     targetType: 'User',
     details: { provider: profile.provider },
-    ip: req.ip
+    context: auditContext(req)
   });
   pushUserCrudEvent('created', user.id);
 
@@ -396,7 +397,7 @@ router.post('/signup', (req, res) => {
         provider: profile.provider,
         reason: OAUTH_ERROR.EMAIL_NOT_VERIFIED
       },
-      ip: req.ip
+      context: auditContext(req)
     });
     sendError(
       res,

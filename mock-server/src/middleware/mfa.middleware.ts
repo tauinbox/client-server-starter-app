@@ -44,6 +44,10 @@ import {
 } from '../constants';
 import type { AuthenticatedRequest, MockUser } from '../types';
 import type { Request, Response } from 'express';
+import {
+  auditContext,
+  type AuditContext
+} from '../helpers/audit-context.helpers';
 
 const router = Router();
 
@@ -110,7 +114,7 @@ interface PendingSignIn {
  */
 function signInFromPendingToken(
   mfaToken: unknown,
-  { ip }: { ip: string | undefined }
+  { context }: { context: AuditContext }
 ): PendingSignIn | null {
   if (typeof mfaToken !== 'string') return null;
 
@@ -144,7 +148,7 @@ function signInFromPendingToken(
         reason,
         ...(provider && { method: 'oauth', provider })
       },
-      ip
+      context
     });
 
     return null;
@@ -272,7 +276,7 @@ router.post('/enable', authGuard, (req, res) => {
       targetId: user.id,
       targetType: 'User',
       details: { stage: 'enrolment' },
-      ip: req.ip
+      context: auditContext(req)
     });
     sendError(
       res,
@@ -291,7 +295,7 @@ router.post('/enable', authGuard, (req, res) => {
     actorEmail: user.email,
     targetId: user.id,
     targetType: 'User',
-    ip: req.ip
+    context: auditContext(req)
   });
 
   console.log(`[MFA ENABLED] To: ${user.email}`);
@@ -338,7 +342,7 @@ router.post('/disable', authGuard, requireStepUpBody(), (req, res) => {
     actorEmail: user.email,
     targetId: user.id,
     targetType: 'User',
-    ip: req.ip
+    context: auditContext(req)
   });
 
   console.log(`[MFA DISABLED] To: ${user.email}`);
@@ -382,7 +386,7 @@ router.post('/recovery-codes', authGuard, requireStepUpBody(), (req, res) => {
     actorEmail: user.email,
     targetId: user.id,
     targetType: 'User',
-    ip: req.ip
+    context: auditContext(req)
   });
 
   console.log(`[MFA RECOVERY CODES REPLACED] To: ${user.email}`);
@@ -406,7 +410,9 @@ router.post('/verify', (req, res) => {
     return;
   }
 
-  const pending = signInFromPendingToken(mfaToken, { ip: req.ip });
+  const pending = signInFromPendingToken(mfaToken, {
+    context: auditContext(req)
+  });
 
   if (!pending) {
     sendInvalidPendingToken(res);
@@ -428,7 +434,7 @@ router.post('/verify', (req, res) => {
       targetId: user.id,
       targetType: 'User',
       details: { stage: 'challenge', attempt: count },
-      ip: req.ip
+      context: auditContext(req)
     });
 
     if (count >= MAX_FAILED_ATTEMPTS) {
@@ -470,7 +476,9 @@ router.post('/recovery', (req, res) => {
     return;
   }
 
-  const pending = signInFromPendingToken(mfaToken, { ip: req.ip });
+  const pending = signInFromPendingToken(mfaToken, {
+    context: auditContext(req)
+  });
 
   if (!pending) {
     sendInvalidPendingToken(res);
@@ -491,7 +499,7 @@ router.post('/recovery', (req, res) => {
       targetId: user.id,
       targetType: 'User',
       details: { stage: 'recovery_code' },
-      ip: req.ip
+      context: auditContext(req)
     });
     sendError(
       res,
@@ -510,7 +518,7 @@ router.post('/recovery', (req, res) => {
     targetId: user.id,
     targetType: 'User',
     details: { remaining: remaining.length },
-    ip: req.ip
+    context: auditContext(req)
   });
 
   clearChallengeFailures(user.id);

@@ -310,7 +310,9 @@ describe('PATCH /issues/:id', () => {
       expect.objectContaining({
         actorEmail: 'admin@example.com',
         targetType: 'ErrorIssue',
-        details: { status: 'ignored', previousStatus: 'resolved' }
+        details: { status: 'ignored', previousStatus: 'resolved' },
+        requestId: res.headers.get('x-request-id'),
+        ipAddress: expect.any(String)
       })
     ]);
     expect(getState().errorIssues.get(id)?.status).toBe('ignored');

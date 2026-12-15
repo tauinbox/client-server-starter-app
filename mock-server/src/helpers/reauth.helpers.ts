@@ -16,6 +16,7 @@ import {
   REAUTH_PROOF_COOKIE
 } from '../constants';
 import type { Request, Response } from 'express';
+import { auditContext } from './audit-context.helpers';
 import type { StepUpOperation } from '@app/shared/constants';
 import { normalizeOtpCode } from '@app/shared/utils/otp-code';
 import { stampedBeforeRevocation } from '@app/shared/utils/token-revocation';
@@ -157,7 +158,7 @@ export function logStepUpFailure(
     targetId: user.id,
     targetType: 'User',
     details: { operation, factor, codeOffered },
-    ip: req.ip
+    context: auditContext(req)
   });
 }
 
@@ -274,7 +275,7 @@ function stepUpCodeError(
       targetId: user.id,
       targetType: 'User',
       details: { stage: 'step_up', attempt: count },
-      ip: req.ip
+      context: auditContext(req)
     });
 
     if (count >= MAX_FAILED_ATTEMPTS) {
