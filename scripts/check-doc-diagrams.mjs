@@ -26,7 +26,9 @@ import { docsOfTree, fenceStates } from './check-doc-preservation.mjs';
 
 const SKIPPED = new Set(['mermaid']);
 const FRAME = /[┌┐┘┬┴┼╔╗╚╝═║▼▲►◄]/u;
-const TREE_BRANCH = /[├└]──/u;
+
+/** A code block that holds a branch is a text tree; the docs site config reads it too. */
+export const TREE_BRANCH = /[├└]──/u;
 const VERTICAL = new Set(['│', '├', '└']);
 const OPEN_DOWN = new Set(['│', '├']);
 const BELOW_OPEN = new Set(['│', '├', '└']);

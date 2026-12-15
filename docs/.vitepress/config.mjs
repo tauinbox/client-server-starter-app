@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { baseDefects } from '../../scripts/check-site-base.mjs';
+import { TREE_BRANCH } from '../../scripts/check-doc-diagrams.mjs';
 
 // VitePress is installed in server/, and nothing resolves a package from docs/:
 // the config imports each package by its path in server/node_modules.
@@ -12,7 +13,6 @@ const { withMermaid } = await import(
 // of the class mermaid at page load and shows a syntax error there until the plugin draws.
 const mermaidDefect = /\blanguage-mermaid\b|class="(?:[^"]*\s)?mermaid(?:\s[^"]*)?"/;
 const repository = 'https://github.com/tauinbox/client-server-starter-app';
-const treeBranch = /[├└]──/u;
 
 // The LikeC4 site is a separate build that the Pages workflow copies into
 // architecture/, so its links leave the VitePress router (target _self).
@@ -48,7 +48,7 @@ export default withMermaid({
       const fence = md.renderer.rules.fence;
       md.renderer.rules.fence = (tokens, idx, ...rest) => {
         const html = fence(tokens, idx, ...rest);
-        return treeBranch.test(tokens[idx].content) ? html.replace('<div class="language-', '<div class="tree-block language-') : html;
+        return TREE_BRANCH.test(tokens[idx].content) ? html.replace('<div class="language-', '<div class="tree-block language-') : html;
       };
     }
   },
