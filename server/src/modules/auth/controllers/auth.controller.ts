@@ -340,15 +340,15 @@ export class AuthController {
       await this.authService.revokeAllUserSessions(req.user.userId);
       this.cookies.clearRefresh(res);
       this.cookies.clearIntents(res);
-      const actor = { actorId: req.user.userId, actorEmail: req.user.email };
+      const { context, ...actor } = extractAuditActor(req);
 
       this.auditService.logFireAndForget({
         action: AuditAction.PASSWORD_CHANGE,
         ...actor,
+        context,
         targetId: req.user.userId,
         targetType: 'User',
-        details: { source: 'self' },
-        context: extractAuditContext(req)
+        details: { source: 'self' }
       });
 
       // An owner who suspects that someone else knew the password can remove
@@ -358,7 +358,7 @@ export class AuthController {
         await this.authService.removeLinkedProviders(updatedUser, {
           source: 'self',
           actor,
-          auditContext: extractAuditContext(req)
+          auditContext: context
         });
       }
 
