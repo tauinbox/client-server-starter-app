@@ -1,5 +1,10 @@
 [
   {
+    "sentence": "every 4xx, 429 included, is a warning in `global-exception.filter.ts` (`if (statusCode >= 500) {`), in `catch`; the provider callback answers with a redirect, and `logCallbackFailure` (`oauth.controller.ts` (`function logCallbackFailure(`)) applies the same rule to a refusal of the sign-in, link and step-up halves; a failure at the Passport guard also answers with a redirect, and `oauth-authentication-exception.filter.ts` (`catch(`) logs a refusal at warn and a provider fault (`exception.fault`, which `oauth-provider.guard.ts` sets from `providerFault` of `oauth-provider-fault.ts`) at error with its reason; a replayed or expired code at each provider and an error redirect with no issued state are refusals",
+    "kept": "every 4xx, 429 included, is a warning in `global-exception.filter.ts` (`const fault = statusCode >= 500;`), in `catch`; the provider callback answers with a redirect, and `logCallbackFailure` (`oauth.controller.ts` (`function logCallbackFailure(`)) applies the same rule to a refusal of the sign-in, link and step-up halves; a failure at the Passport guard also answers with a redirect, and `oauth-authentication-exception.filter.ts` (`catch(`) logs a refusal at warn and a provider fault (`exception.fault`, which `oauth-provider.guard.ts` sets from `providerFault` of `oauth-provider-fault.ts`) at error with its reason; a replayed or expired code at each provider and an error redirect with no issued state are refusals",
+    "file": "docs/design/asvs-auth-coverage.md"
+  },
+  {
     "sentence": "`services/` holds `RoleService`, `PermissionService` and `PolicyEvaluatorService`.",
     "kept": "`services/` holds `RoleService` and `PermissionService`.",
     "file": "docs/server/modules.md"

@@ -6,6 +6,7 @@ import {
   Logger
 } from '@nestjs/common';
 import { HttpAdapterHost } from '@nestjs/core';
+import type { Request } from 'express';
 import { QueryFailedError, EntityNotFoundError } from 'typeorm';
 import {
   ERROR_STATUS,
@@ -14,6 +15,7 @@ import {
   type ErrorKey
 } from '@app/shared/constants';
 import { redactSensitiveQuery } from '@app/shared/utils/redact-url';
+import { ErrorCaptureService } from '../../error-log/error-capture.service';
 import { ErrorResponse } from './error-response.interface';
 
 const PG_ERROR_MAP: Record<string, { key: ErrorKey; message: string }> = {
@@ -65,7 +67,10 @@ interface ResolvedException {
 export class GlobalExceptionFilter implements ExceptionFilter {
   private readonly logger = new Logger(GlobalExceptionFilter.name);
 
-  constructor(private readonly httpAdapterHost: HttpAdapterHost) {}
+  constructor(
+    private readonly httpAdapterHost: HttpAdapterHost,
+    private readonly errorCapture: ErrorCaptureService
+  ) {}
 
   catch(exception: unknown, host: ArgumentsHost): void {
     const { httpAdapter } = this.httpAdapterHost;
@@ -89,8 +94,9 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     };
 
     const loggedPath = redactSensitiveQuery(path);
+    const fault = statusCode >= 500;
 
-    if (statusCode >= 500) {
+    if (fault) {
       this.logger.error(
         `${loggedPath} ${statusCode} — ${message}`,
         exception instanceof Error ? exception.stack : undefined
@@ -98,6 +104,14 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     } else {
       this.logger.warn(`${loggedPath} ${statusCode} — ${message}`);
     }
+
+    this.errorCapture.captureHttp(request, {
+      fault,
+      status: statusCode,
+      errorKey,
+      message,
+      error: exception
+    });
 
     const response = ctx.getResponse<unknown>();
 

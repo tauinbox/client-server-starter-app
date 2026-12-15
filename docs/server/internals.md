@@ -19,7 +19,8 @@ Request -> Global Middleware (Compression, CookieParser, CORS)
 On an exception, `GlobalExceptionFilter` catches each error. It returns a standard error response
 with a timestamp, the path and a message for the user. It maps a TypeORM error by its PG error code.
 A body-parser 4xx with `expose` set, such as the 413 for a body over 100 kB, keeps its status and
-message. An unknown error becomes a generic 500.
+message. An unknown error becomes a generic 500. The filter also reports the error to the error log
+(`ErrorCaptureService`, [the error-log module](modules.md#error-log)).
 
 
 ## Shared Module

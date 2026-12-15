@@ -210,6 +210,8 @@ flowchart LR
 | `server/Dockerfile` | runner | RUN | `chown -R node:node /app/server` |
 | `server/Dockerfile` | runner | USER | `node` |
 | `server/Dockerfile` | runner | WORKDIR | `/app/server` |
+| `server/Dockerfile` | runner | ARG | `COMMIT_HASH=unknown` |
+| `server/Dockerfile` | runner | ENV | `APP_RELEASE=$COMMIT_HASH` |
 | `server/Dockerfile` | runner | ENTRYPOINT | `["./docker-entrypoint.sh"]` |
 | `client/Dockerfile` | builder | WORKDIR | `/app` |
 | `client/Dockerfile` | builder | COPY | `client/package*.json ./client/` |

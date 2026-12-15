@@ -11,6 +11,11 @@ import {
   MAIL_JOB_OUTCOMES,
   MetricsService
 } from './metrics.service';
+import {
+  ERROR_DROP_REASONS,
+  ERROR_LEVELS,
+  ERROR_SOURCES
+} from '../../error-log/error-log.types';
 
 const mockCounter: jest.Mocked<Pick<Counter<string>, 'inc'>> = {
   inc: jest.fn()
@@ -70,6 +75,14 @@ describe('MetricsService', () => {
         {
           provide: getToken('http_server_errors_total'),
           useValue: mockServerErrors
+        },
+        {
+          provide: getToken('app_errors_captured_total'),
+          useValue: mockCounter
+        },
+        {
+          provide: getToken('app_errors_dropped_total'),
+          useValue: mockCounter
         }
       ]
     }).compile();
@@ -276,6 +289,38 @@ describe('MetricsService', () => {
       expect(mockCounter.inc).toHaveBeenCalledWith({
         action: AuditAction.MFA_DISABLE
       });
+    });
+  });
+
+  describe('error log counters', () => {
+    it('starts every source, level and drop reason at zero', () => {
+      for (const source of ERROR_SOURCES) {
+        for (const level of ERROR_LEVELS) {
+          expect(mockCounter.inc).toHaveBeenCalledWith({ source, level }, 0);
+        }
+      }
+
+      for (const reason of ERROR_DROP_REASONS) {
+        expect(mockCounter.inc).toHaveBeenCalledWith({ reason }, 0);
+      }
+    });
+
+    it('counts a capture by source and level', () => {
+      service.recordErrorCaptured('client', 'warning');
+
+      expect(mockCounter.inc).toHaveBeenCalledWith({
+        source: 'client',
+        level: 'warning'
+      });
+    });
+
+    it('counts the dropped events of a batch', () => {
+      service.recordErrorsDropped('flush_failed', 7);
+
+      expect(mockCounter.inc).toHaveBeenCalledWith(
+        { reason: 'flush_failed' },
+        7
+      );
     });
   });
 });

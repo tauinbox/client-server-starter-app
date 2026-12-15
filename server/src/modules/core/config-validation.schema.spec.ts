@@ -56,6 +56,17 @@ describe('configValidationSchema', () => {
     expect(value['REQUEST_LOG_LEVEL']).toBe('all');
   });
 
+  // `.env.example` holds the key with no value, and only the image sets it.
+  it('reads an empty APP_RELEASE as no release', () => {
+    const { error, value } = configValidationSchema.validate(
+      { ...validEnv, APP_RELEASE: '' },
+      options
+    ) as { error?: Error; value: Record<string, unknown> };
+
+    expect(error).toBeUndefined();
+    expect(value['APP_RELEASE']).toBeUndefined();
+  });
+
   it('rejects an SMTP_PORT that is not a port', () => {
     expect(messageOf({ ...validEnv, SMTP_PORT: '70000' })).toContain(
       'SMTP_PORT'

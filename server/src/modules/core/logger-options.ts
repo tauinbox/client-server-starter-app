@@ -6,7 +6,7 @@ import { maskEmail } from '../../common/utils/mask-email';
 
 // Bounded quantifiers (RFC 5321 length limits) keep the scan linear, and the
 // alphabetic TLD keeps `pkg@1.2.3` and `node_modules/@scope` in a stack intact.
-const EMAIL_IN_TEXT =
+export const EMAIL_IN_TEXT =
   /[A-Za-z0-9._%+-]{1,64}@(?:[A-Za-z0-9-]{1,63}\.){1,8}[A-Za-z]{2,63}/g;
 
 export function maskEmailsInText(text: string): string {

@@ -49,4 +49,8 @@ RUN chmod +x server/docker-entrypoint.sh
 RUN chown -R node:node /app/server
 USER node
 WORKDIR /app/server
+# The commit of the image; the error log stores it with each event. Last, so
+# a new commit does not rebuild the layers above.
+ARG COMMIT_HASH=unknown
+ENV APP_RELEASE=$COMMIT_HASH
 ENTRYPOINT ["./docker-entrypoint.sh"]

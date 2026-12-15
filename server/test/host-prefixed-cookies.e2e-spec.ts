@@ -55,6 +55,7 @@ import {
 } from '@app/shared/constants';
 import { AuthCookies } from '../src/modules/auth/utils/auth-cookies';
 import { OAuthFailureAudit } from '../src/modules/auth/utils/oauth-failure-audit';
+import { ErrorCaptureService } from '../src/modules/error-log/error-capture.service';
 import { SignInCompletionService } from '../src/modules/auth/services/sign-in-completion.service';
 import { AccessRefusalService } from '../src/modules/audit/access-refusal.service';
 
@@ -155,6 +156,7 @@ describe('`__Host-` auth cookies outside local (e2e)', () => {
         RESPONSE_SERIALIZER,
         AuthCookies,
         OAuthFailureAudit,
+        { provide: ErrorCaptureService, useValue: { captureHttp: jest.fn() } },
         SignInCompletionService,
         { provide: CACHE_MANAGER, useValue: createMockCache() },
         {

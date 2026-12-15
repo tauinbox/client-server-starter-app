@@ -1,0 +1,240 @@
+import { BeforeApplicationShutdown, Injectable, Logger } from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { Interval } from '@nestjs/schedule';
+import type { Request } from 'express';
+import { DataSource, type EntityManager } from 'typeorm';
+import { maskEmailsInText } from '../core/logger-options';
+import { MetricsService } from '../core/metrics/metrics.service';
+import { ShutdownWaitService } from '../core/shutdown-wait.service';
+import { ErrorEvent } from './entities/error-event.entity';
+import { culpritOf, fingerprintOf } from './error-fingerprint';
+import type { CapturedError } from './error-log.types';
+import { httpCapturedError, type HttpFailure } from './http-error-capture';
+
+export const ERROR_LOG_FLUSH_INTERVAL_MS = 5_000;
+/** The name of the flush in the `SchedulerRegistry`. */
+export const ERROR_LOG_FLUSH_INTERVAL_NAME = 'error-log-flush';
+/** The events that wait for a flush; past it a new event is dropped. */
+export const ERROR_BUFFER_LIMIT = 1000;
+/** A buffer of this size flushes before the interval. */
+export const ERROR_FLUSH_THRESHOLD = 100;
+/** The events of one fingerprint that one flush stores; it counts them all. */
+export const EVENTS_PER_FINGERPRINT = 10;
+
+const MAX_TYPE = 200;
+const MAX_MESSAGE = 2000;
+const MAX_STACK = 16_000;
+const MAX_CULPRIT = 500;
+
+interface BufferedEvent {
+  fingerprint: string;
+  culprit: string | null;
+  error: CapturedError;
+  at: Date;
+}
+
+// A new event of a resolved issue reopens it and records the regression; an
+// ignored issue stays ignored.
+const UPSERT_ISSUE = `
+  INSERT INTO "error_issues" AS t
+    ("fingerprint", "source", "level", "type", "message", "culprit",
+     "event_count", "first_seen", "last_seen", "last_release")
+  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+  ON CONFLICT ("fingerprint") DO UPDATE SET
+    "event_count" = t."event_count" + EXCLUDED."event_count",
+    "last_seen" = GREATEST(t."last_seen", EXCLUDED."last_seen"),
+    "message" = EXCLUDED."message",
+    "culprit" = COALESCE(EXCLUDED."culprit", t."culprit"),
+    "last_release" = COALESCE(EXCLUDED."last_release", t."last_release"),
+    "regressed_at" = CASE WHEN t."status" = 'resolved'
+      THEN EXCLUDED."last_seen" ELSE t."regressed_at" END,
+    "status" = CASE WHEN t."status" = 'resolved'
+      THEN 'unresolved' ELSE t."status" END
+  RETURNING "id"`;
+
+/**
+ * Postgres refuses a NUL in text and jsonb, and a lone surrogate in jsonb. An
+ * error text can quote the input of a caller, so one such event would fail
+ * the write of its whole batch.
+ */
+function storableText(text: string): string {
+  return text.replaceAll('\u0000', '').toWellFormed();
+}
+
+// A cut can split a surrogate pair, so the text is made storable after it.
+function truncate(text: string, max: number): string {
+  return storableText(text.length > max ? text.slice(0, max) : text);
+}
+
+function storableValue(value: unknown): unknown {
+  if (typeof value === 'string') return storableText(value);
+
+  if (Array.isArray(value)) return value.map(storableValue);
+
+  if (typeof value === 'object' && value !== null) {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [
+        storableText(key),
+        storableValue(item)
+      ])
+    );
+  }
+
+  return value;
+}
+
+/**
+ * Keeps each captured error in a bounded buffer, and writes the buffer as
+ * issues and events of the regional database. A caller never waits for the
+ * database, and a failed capture or write never reaches the caller.
+ */
+@Injectable()
+export class ErrorCaptureService implements BeforeApplicationShutdown {
+  readonly #logger = new Logger(ErrorCaptureService.name);
+  readonly #release: string | null;
+  #buffer: BufferedEvent[] = [];
+  #writing: Promise<void> | null = null;
+
+  constructor(
+    private readonly dataSource: DataSource,
+    config: ConfigService,
+    private readonly metrics: MetricsService,
+    private readonly shutdownWait: ShutdownWaitService
+  ) {
+    // eslint-disable-next-line no-restricted-syntax -- no value means a build with no release id
+    this.#release = config.get<string>('APP_RELEASE') ?? null;
+  }
+
+  capture(error: CapturedError): void {
+    try {
+      this.metrics.recordErrorCaptured(error.source, error.level);
+
+      if (this.#buffer.length >= ERROR_BUFFER_LIMIT) {
+        this.metrics.recordErrorsDropped('buffer_full', 1);
+
+        return;
+      }
+
+      const stack = error.stack
+        ? truncate(maskEmailsInText(error.stack), MAX_STACK)
+        : null;
+      const prepared: CapturedError = {
+        ...error,
+        type: truncate(error.type, MAX_TYPE),
+        message: truncate(maskEmailsInText(error.message), MAX_MESSAGE),
+        stack,
+        context: storableValue(error.context) as Record<string, unknown>
+      };
+      const culprit = culpritOf(stack);
+
+      // From the raw text: a masked address keeps a letter of the user.
+      this.#buffer.push({
+        fingerprint: fingerprintOf(error),
+        culprit: culprit === null ? null : truncate(culprit, MAX_CULPRIT),
+        error: prepared,
+        at: new Date()
+      });
+
+      if (this.#buffer.length >= ERROR_FLUSH_THRESHOLD) void this.flush();
+    } catch (failure) {
+      this.#logger.warn(`Error capture failed: ${String(failure)}`);
+    }
+  }
+
+  /** Captures a failed request, unless it is a noise refusal. */
+  captureHttp(request: Request, failure: HttpFailure): void {
+    try {
+      const error = httpCapturedError(request, failure);
+
+      if (error) this.capture(error);
+    } catch (failed) {
+      this.#logger.warn(`Error capture failed: ${String(failed)}`);
+    }
+  }
+
+  @Interval(ERROR_LOG_FLUSH_INTERVAL_NAME, ERROR_LOG_FLUSH_INTERVAL_MS)
+  flushOnInterval(): Promise<void> {
+    return this.flush();
+  }
+
+  /**
+   * Writes the buffer. One write at a time, so a slow database holds one
+   * connection and the buffer limit bounds the rest. A failed write drops its
+   * batch and counts it.
+   */
+  flush(): Promise<void> {
+    if (this.#writing) return this.#writing;
+
+    if (this.#buffer.length === 0) return Promise.resolve();
+
+    const batch = this.#buffer;
+
+    this.#buffer = [];
+
+    const write = this.dataSource
+      .transaction((manager) => this.#write(manager, batch))
+      .catch((failure: unknown) => {
+        this.metrics.recordErrorsDropped('flush_failed', batch.length);
+        this.#logger.error('Error log flush failed', failure);
+      })
+      .finally(() => {
+        this.#writing = null;
+      });
+
+    this.#writing = write;
+    this.shutdownWait.track(write);
+
+    return write;
+  }
+
+  /** The last batch, before TypeORM destroys the data sources. */
+  async beforeApplicationShutdown(): Promise<void> {
+    await this.#writing;
+    await this.flush();
+  }
+
+  async #write(manager: EntityManager, batch: BufferedEvent[]): Promise<void> {
+    // One order of the row locks on each node, so two flushes cannot deadlock.
+    const groups = [
+      ...Map.groupBy(batch, ({ fingerprint }) => fingerprint)
+    ].toSorted(([a], [b]) => a.localeCompare(b));
+    const events: Partial<ErrorEvent>[] = [];
+
+    for (const [fingerprint, group] of groups) {
+      const latest = group.at(-1)!;
+      const { error } = latest;
+      const [{ id }] = await manager.query<Array<{ id: string }>>(
+        UPSERT_ISSUE,
+        [
+          fingerprint,
+          error.source,
+          error.level,
+          error.type,
+          error.message,
+          latest.culprit,
+          group.length,
+          group[0].at,
+          latest.at,
+          this.#release
+        ]
+      );
+
+      for (const { error: event, at } of group.slice(-EVENTS_PER_FINGERPRINT)) {
+        events.push({
+          issueId: id,
+          createdAt: at,
+          release: this.#release,
+          requestId: event.requestId,
+          userId: event.userId,
+          payload: {
+            message: event.message,
+            stack: event.stack,
+            ...event.context
+          }
+        });
+      }
+    }
+
+    await manager.insert(ErrorEvent, events);
+  }
+}

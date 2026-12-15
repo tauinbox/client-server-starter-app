@@ -26,6 +26,7 @@ describe('GlobalExceptionFilter', () => {
   let mockHost: ArgumentsHost;
   let loggerErrorSpy: jest.SpyInstance;
   let loggerWarnSpy: jest.SpyInstance;
+  let captureHttp: jest.Mock;
 
   beforeEach(() => {
     mockHttpAdapter = {
@@ -39,7 +40,9 @@ describe('GlobalExceptionFilter', () => {
       httpAdapter: mockHttpAdapter
     };
 
-    filter = new GlobalExceptionFilter(httpAdapterHost);
+    captureHttp = jest.fn();
+    // @ts-expect-error partial mock: the filter calls only captureHttp
+    filter = new GlobalExceptionFilter(httpAdapterHost, { captureHttp });
 
     const mockRequest = {};
     const mockResponse = {};
@@ -86,6 +89,36 @@ describe('GlobalExceptionFilter', () => {
     expect(typeof body.error).toBe('string');
     expect(typeof body.timestamp).toBe('string');
     expect(typeof body.path).toBe('string');
+  });
+
+  // --- Error log ---
+
+  it('captures a fault with the thrown error', () => {
+    const error = new Error('boom');
+
+    filter.catch(error, mockHost);
+
+    expect(captureHttp).toHaveBeenCalledWith(expect.anything(), {
+      fault: true,
+      status: 500,
+      errorKey: ErrorKeys.GENERAL.INTERNAL_SERVER_ERROR,
+      message: 'Internal server error',
+      error
+    });
+  });
+
+  it('captures a refusal with its status and error key', () => {
+    const error = new ApiError(ErrorKeys.GENERAL.RESOURCE_NOT_FOUND, 'Gone');
+
+    filter.catch(error, mockHost);
+
+    expect(captureHttp).toHaveBeenCalledWith(expect.anything(), {
+      fault: false,
+      status: ERROR_STATUS[ErrorKeys.GENERAL.RESOURCE_NOT_FOUND],
+      errorKey: ErrorKeys.GENERAL.RESOURCE_NOT_FOUND,
+      message: 'Gone',
+      error
+    });
   });
 
   // --- HttpException subtypes ---

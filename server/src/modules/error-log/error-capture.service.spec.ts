@@ -1,0 +1,168 @@
+import { isolatedConfig } from '../../common/testing/isolated-config';
+import { ShutdownWaitService } from '../core/shutdown-wait.service';
+import {
+  ERROR_BUFFER_LIMIT,
+  ERROR_FLUSH_THRESHOLD,
+  EVENTS_PER_FINGERPRINT,
+  ErrorCaptureService
+} from './error-capture.service';
+import type { CapturedError } from './error-log.types';
+import type { ErrorEvent } from './entities/error-event.entity';
+
+function captured(message = 'boom'): CapturedError {
+  return {
+    source: 'server_http',
+    level: 'error',
+    type: 'Error',
+    message,
+    stack: `Error: ${message}\n    at Foo.bar (/app/server/dist/modules/foo.js:1:1)`,
+    requestId: 'req-1',
+    userId: null,
+    context: { route: '/api/v1/foo' }
+  };
+}
+
+describe('ErrorCaptureService', () => {
+  let query: jest.Mock;
+  let insert: jest.Mock<Promise<void>, [unknown, unknown[]]>;
+  let transaction: jest.Mock;
+  let metrics: {
+    recordErrorCaptured: jest.Mock;
+    recordErrorsDropped: jest.Mock;
+  };
+  let service: ErrorCaptureService;
+
+  beforeEach(() => {
+    query = jest.fn().mockResolvedValue([{ id: 'issue-1' }]);
+    insert = jest
+      .fn<Promise<void>, [unknown, unknown[]]>()
+      .mockResolvedValue(undefined);
+    transaction = jest.fn(
+      (work: (manager: unknown) => Promise<void>): Promise<void> =>
+        work({ query, insert })
+    );
+    metrics = {
+      recordErrorCaptured: jest.fn(),
+      recordErrorsDropped: jest.fn()
+    };
+    service = new ErrorCaptureService(
+      // @ts-expect-error partial mock: the service calls only transaction
+      { transaction },
+      isolatedConfig({ APP_RELEASE: 'abc123' }),
+      metrics,
+      new ShutdownWaitService()
+    );
+  });
+
+  it('writes nothing for an empty buffer', async () => {
+    await service.flush();
+
+    expect(transaction).not.toHaveBeenCalled();
+  });
+
+  it('upserts one issue per fingerprint and counts every event', async () => {
+    service.capture(captured('Row 1 missing'));
+    service.capture(captured('Row 2 missing'));
+    service.capture(captured('another'));
+    await service.flush();
+
+    expect(query).toHaveBeenCalledTimes(2);
+
+    const [[, first]] = query.mock.calls as [[string, unknown[]]];
+
+    expect(first[6]).toBe(2);
+    expect(first[9]).toBe('abc123');
+    expect(insert.mock.calls[0][1]).toHaveLength(3);
+    expect(metrics.recordErrorCaptured).toHaveBeenCalledTimes(3);
+  });
+
+  it('upserts the issues in the order of their fingerprints', async () => {
+    for (const message of ['first', 'second', 'third', 'fourth']) {
+      service.capture(captured(message));
+    }
+
+    await service.flush();
+
+    const fingerprints = (query.mock.calls as [[string, unknown[]]]).map(
+      ([, [fingerprint]]) => String(fingerprint)
+    );
+
+    expect(fingerprints).toHaveLength(4);
+    expect(fingerprints).toEqual(fingerprints.toSorted());
+  });
+
+  it('stores at most the cap of events of one fingerprint in a flush', async () => {
+    for (let i = 0; i < EVENTS_PER_FINGERPRINT + 5; i++) {
+      service.capture(captured());
+    }
+
+    await service.flush();
+
+    const [[, params]] = query.mock.calls as [[string, unknown[]]];
+
+    expect(params[6]).toBe(EVENTS_PER_FINGERPRINT + 5);
+    expect(insert.mock.calls[0][1]).toHaveLength(EVENTS_PER_FINGERPRINT);
+  });
+
+  it('groups the errors of two users whose emails differ', async () => {
+    service.capture(captured('no user ann@example.com'));
+    service.capture(captured('no user bob@example.org'));
+    await service.flush();
+
+    expect(query).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a stored text well formed when the cut splits a surrogate pair', async () => {
+    service.capture(captured(`${'a'.repeat(1999)}\u{1F600}`));
+    await service.flush();
+
+    const [[, [event]]] = insert.mock.calls as [[unknown, [ErrorEvent]]];
+    const { message } = event.payload as { message: string };
+
+    expect(message).toHaveLength(2000);
+    expect(message.isWellFormed()).toBe(true);
+  });
+
+  it('masks an email in the message and the stack', async () => {
+    service.capture(captured('no user ann@example.com'));
+    await service.flush();
+
+    const [[, events]] = insert.mock.calls as [[unknown, unknown[]]];
+
+    expect(JSON.stringify(events)).not.toContain('ann@example.com');
+  });
+
+  it('holds one write at a time and drops past the buffer limit', () => {
+    transaction.mockReturnValue(new Promise(() => undefined));
+
+    // The first threshold takes its batch into a write that never ends.
+    for (let i = 0; i < ERROR_FLUSH_THRESHOLD + ERROR_BUFFER_LIMIT; i++) {
+      service.capture(captured());
+    }
+
+    expect(transaction).toHaveBeenCalledTimes(1);
+    expect(metrics.recordErrorsDropped).not.toHaveBeenCalled();
+
+    service.capture(captured());
+
+    expect(transaction).toHaveBeenCalledTimes(1);
+    expect(metrics.recordErrorsDropped).toHaveBeenCalledWith('buffer_full', 1);
+  });
+
+  it('drops and counts a batch whose write fails, and does not throw', async () => {
+    transaction.mockRejectedValue(new Error('database down'));
+    service.capture(captured());
+    service.capture(captured());
+
+    await expect(service.flush()).resolves.toBeUndefined();
+    expect(metrics.recordErrorsDropped).toHaveBeenCalledWith('flush_failed', 2);
+  });
+
+  it('never throws to the caller', () => {
+    metrics.recordErrorCaptured.mockImplementation(() => {
+      throw new Error('metrics down');
+    });
+
+    expect(() => service.capture(captured())).not.toThrow();
+  });
+});

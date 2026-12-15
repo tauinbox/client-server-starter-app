@@ -25,6 +25,7 @@ describe('OAuthAuthenticationExceptionFilter', () => {
   let logFireAndForget: jest.Mock;
   let recordAuthEvent: jest.Mock;
   let verify: jest.Mock;
+  let captureHttp: jest.Mock;
 
   beforeEach(() => {
     warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
@@ -45,10 +46,13 @@ describe('OAuthAuthenticationExceptionFilter', () => {
       cookies
     );
 
+    captureHttp = jest.fn();
     filter = new OAuthAuthenticationExceptionFilter(
       clientUrl,
       cookies,
-      failureAudit
+      failureAudit,
+      // @ts-expect-error partial mock: the filter calls only captureHttp
+      { captureHttp }
     );
     redirect = jest.fn();
     clearCookie = jest.fn();
@@ -91,6 +95,40 @@ describe('OAuthAuthenticationExceptionFilter', () => {
       `${clientUrl}/login?oauth_error=auth_failed`
     );
     expect(clearCookie).not.toHaveBeenCalled();
+  });
+
+  it('captures a provider fault with its reason', () => {
+    const reason = new Error('token endpoint down');
+
+    filter.catch(
+      new OAuthAuthenticationFailedException(OAUTH_ERROR.AUTH_FAILED, {
+        reason,
+        fault: true
+      }),
+      host
+    );
+
+    expect(captureHttp).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        fault: true,
+        status: null,
+        errorKey: OAUTH_ERROR.AUTH_FAILED,
+        error: reason
+      })
+    );
+  });
+
+  it('captures a refusal with its OAuth error and no fault', () => {
+    filter.catch(failure(OAUTH_ERROR.CANCELLED), host);
+
+    expect(captureHttp).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        fault: false,
+        errorKey: OAUTH_ERROR.CANCELLED
+      })
+    );
   });
 
   it('sends a failed link flow back to the profile page and drops the link cookie', () => {
