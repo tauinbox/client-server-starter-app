@@ -149,6 +149,28 @@ describe('ErrorCaptureService', () => {
     expect(metrics.recordErrorsDropped).toHaveBeenCalledWith('buffer_full', 1);
   });
 
+  it('drains the events captured while a write runs', async () => {
+    let finishFirst: () => void = () => undefined;
+
+    transaction.mockImplementationOnce(
+      (work: (manager: unknown) => Promise<void>) =>
+        new Promise<void>((resolve) => {
+          finishFirst = () => void work({ query, insert }).then(resolve);
+        })
+    );
+    service.capture(captured('first'));
+    void service.flush();
+    service.capture(captured('fatal'));
+
+    const drained = service.drain();
+
+    finishFirst();
+    await drained;
+
+    expect(transaction).toHaveBeenCalledTimes(2);
+    expect(insert).toHaveBeenCalledTimes(2);
+  });
+
   it('drops and counts a batch whose write fails, and does not throw', async () => {
     transaction.mockRejectedValue(new Error('database down'));
     service.capture(captured());

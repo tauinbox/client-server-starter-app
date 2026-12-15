@@ -252,10 +252,18 @@ export class ErrorCaptureService
     return write;
   }
 
-  /** The last batch, before TypeORM destroys the data sources. */
-  async beforeApplicationShutdown(): Promise<void> {
+  /**
+   * Writes every event captured so far: a write that runs holds only its own
+   * batch, so the buffer is written after it.
+   */
+  async drain(): Promise<void> {
     await this.#writing;
     await this.flush();
+  }
+
+  /** The last batch, before TypeORM destroys the data sources. */
+  beforeApplicationShutdown(): Promise<void> {
+    return this.drain();
   }
 
   async #write(manager: EntityManager, batch: BufferedEvent[]): Promise<void> {

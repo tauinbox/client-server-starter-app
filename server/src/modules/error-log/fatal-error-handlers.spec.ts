@@ -28,15 +28,15 @@ describe('fatalErrorHandler', () => {
     order.push('stop');
   };
 
-  it('logs the Error, stops serving, flushes, then exits with code 1', async () => {
-    const flush = jest.fn(() => {
-      order.push('flush');
+  it('logs the Error, stops serving, drains the buffer, then exits with code 1', async () => {
+    const drain = jest.fn(() => {
+      order.push('drain');
 
       return Promise.resolve();
     });
     const reason = new Error('boom');
 
-    fatalErrorHandler('uncaughtException', { capture: { flush }, stopServing })(
+    fatalErrorHandler('uncaughtException', { capture: { drain }, stopServing })(
       reason
     );
     await new Promise(setImmediate);
@@ -45,28 +45,28 @@ describe('fatalErrorHandler', () => {
       'uncaughtException, the process exits',
       reason
     );
-    expect(order).toEqual(['log', 'stop', 'flush', 'exit']);
+    expect(order).toEqual(['log', 'stop', 'drain', 'exit']);
     expect(exit).toHaveBeenCalledWith(1);
   });
 
-  it('flushes and exits when the stop of the server throws', async () => {
-    const flush = jest.fn(() => Promise.resolve());
+  it('drains and exits when the stop of the server throws', async () => {
+    const drain = jest.fn(() => Promise.resolve());
 
     fatalErrorHandler('uncaughtException', {
-      capture: { flush },
+      capture: { drain },
       stopServing: () => {
         throw new Error('server not running');
       }
     })(new Error('boom'));
     await new Promise(setImmediate);
 
-    expect(flush).toHaveBeenCalled();
+    expect(drain).toHaveBeenCalled();
     expect(exit).toHaveBeenCalledWith(1);
   });
 
   it('wraps a rejection reason that is not an Error', () => {
     fatalErrorHandler('unhandledRejection', {
-      capture: { flush: () => Promise.resolve() },
+      capture: { drain: () => Promise.resolve() },
       stopServing
     })('plain text');
 
@@ -76,11 +76,11 @@ describe('fatalErrorHandler', () => {
     expect(error.message).toBe('unhandledRejection: plain text');
   });
 
-  it('exits after the timeout when the flush does not end', async () => {
+  it('exits after the timeout when the drain does not end', async () => {
     jest.useFakeTimers();
 
     fatalErrorHandler('uncaughtException', {
-      capture: { flush: () => new Promise(() => undefined) },
+      capture: { drain: () => new Promise(() => undefined) },
       stopServing
     })(new Error('boom'));
 

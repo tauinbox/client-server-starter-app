@@ -23,7 +23,7 @@ export class FirstPaymentUnclaimedListener {
     } catch (err) {
       this.logger.error(
         `Failed to refund unclaimed first-payment invoice ${event.invoiceId} of user ${event.userId}`,
-        err instanceof Error ? err.stack : String(err)
+        err
       );
     }
   }

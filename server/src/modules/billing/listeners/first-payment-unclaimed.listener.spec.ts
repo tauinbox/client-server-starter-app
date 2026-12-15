@@ -33,14 +33,16 @@ describe('FirstPaymentUnclaimedListener', () => {
   });
 
   it('logs a failed refund and does not throw', async () => {
-    refundInvoice.mockRejectedValue(new Error('provider down'));
+    const failure = new Error('provider down');
+
+    refundInvoice.mockRejectedValue(failure);
 
     await expect(
       listener.handle(new FirstPaymentUnclaimedEvent('user-1', 'inv-2'))
     ).resolves.toBeUndefined();
     expect(Logger.prototype.error).toHaveBeenCalledWith(
       expect.stringContaining('inv-2'),
-      expect.any(String)
+      failure
     );
   });
 });

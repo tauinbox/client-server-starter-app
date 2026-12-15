@@ -9,7 +9,7 @@ export const FATAL_FLUSH_TIMEOUT_MS = 5000;
 type FatalKind = 'unhandledRejection' | 'uncaughtException';
 
 export interface FatalErrorOptions {
-  capture: Pick<ErrorCaptureService, 'flush'>;
+  capture: Pick<ErrorCaptureService, 'drain'>;
   /**
    * Closes the HTTP server and its connections. After a fatal error the state
    * of the process is not known, so no request is served while the buffer is
@@ -54,7 +54,7 @@ export function fatalErrorHandler(
       timer = setTimeout(resolve, FATAL_FLUSH_TIMEOUT_MS);
     });
 
-    void Promise.race([capture.flush(), timeout]).finally(() => {
+    void Promise.race([capture.drain(), timeout]).finally(() => {
       clearTimeout(timer);
       process.exit(1);
     });
