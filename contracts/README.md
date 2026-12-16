@@ -126,6 +126,9 @@ expected status, `errorKey` and audit actions:
   a row `{ "action": ..., "reason": ..., "target": "actor" | "none" }`, which
   also compares `details.reason` (or `null`) and whether the target of the row
   is the actor. All entries of one scenario have the same form.
+- Each runner also checks the origin of each audit row of the scenario
+  (`auditRowOriginProblems`). The `requestId` of the row must be the
+  `X-Request-Id` of one answer, and the row must have an `ipAddress`.
 - The sign-in state matrix: each route of `SIGN_IN_ROUTES` (password, refresh,
   provider exchange, code and recovery code) has a scenario for each account
   state of `ACCOUNT_STATES` (deactivated, soft-deleted, revoked, locked, not
