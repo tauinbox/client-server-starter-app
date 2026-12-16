@@ -26,10 +26,14 @@ const QUERY_OR_HASH = /[?#].*$/;
 // eight base64url characters) changes in each build.
 const BUILD_HASH = /-[\w-]{8}(?=\.m?js$)/;
 
+/** A path or URL with no query and no fragment: either can carry a token. */
+export function withoutQuery(text: string): string {
+  return text.replace(QUERY_OR_HASH, '');
+}
+
 /** The file of a client frame that is the same in each build and on each host. */
 export function stableFrameFile(file: string | null): string {
-  return (file ?? '')
-    .replace(QUERY_OR_HASH, '')
+  return withoutQuery(file ?? '')
     .replace(ORIGIN, '')
     .replace(BUILD_HASH, '');
 }
@@ -57,7 +61,7 @@ export function clientErrorGroupBy({
 // The browser drops the query too; a report that a caller built by hand may
 // still carry a token there.
 function storedText(text: string): string {
-  return maskEmailsInText(text.replace(QUERY_OR_HASH, ''));
+  return maskEmailsInText(withoutQuery(text));
 }
 
 /** The fields of a client report as the error log stores them. */

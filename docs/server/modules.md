@@ -461,7 +461,8 @@ issue, and it deletes an `unresolved` issue with no event left. The design is in
 its own because the controller needs `AuthModule`, and the global `ErrorLogModule` captures the
 errors of every module. Its second controller, `ErrorLogsController`, takes the browser reports
 at `POST /api/v1/error-logs/client` (`@OptionalAuth`, a throttle of 10 a minute for each IP).
-`ClientErrorBodyGuard` refuses a body over 32 KB with 413. `ErrorLogAdminService` lists the issues and the events with `applyList`.
+`ClientErrorBodyGuard` refuses a body over 32 KB with 413. `ErrorLogAdminService` lists the
+issues and the events with `applyList`.
 It also sets the status of an issue and writes the audit row in the same transaction.
 `server/src/modules/error-log/controllers/error-logs-admin.controller.ts` holds the four routes of
 `/admin/error-logs`.

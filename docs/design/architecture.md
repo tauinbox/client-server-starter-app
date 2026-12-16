@@ -98,7 +98,7 @@ ErrorLogModule (@Global, error-log/)
 ErrorLogApiModule (error-log/)
 ├── imports: TypeOrmModule.forFeature([ErrorIssue, ErrorEvent]), AuthModule
 ├── providers: ErrorLogAdminService
-└── controllers: ErrorLogsAdminController
+└── controllers: ErrorLogsAdminController, ErrorLogsController
 
 AuthModule (auth/)
 ├── imports: UsersModule, CaslModule, CryptoModule, CaptchaModule,

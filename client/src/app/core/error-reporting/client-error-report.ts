@@ -5,12 +5,11 @@ import type {
   ErrorBreadcrumb,
   ErrorStackFrame
 } from '@app/shared/types';
-
-const QUERY_OR_HASH = /[?#].*$/;
+import { withoutQuery } from '@app/shared/utils/error-grouping';
 
 /** The text with no query and no fragment, cut to `max` characters. */
 export function pathOnly(text: string, max: number): string {
-  return text.replace(QUERY_OR_HASH, '').slice(0, max);
+  return withoutQuery(text).slice(0, max);
 }
 
 function cut(text: string | null | undefined, max: number): string | null {
