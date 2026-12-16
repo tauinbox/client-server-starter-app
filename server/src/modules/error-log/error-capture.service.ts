@@ -12,13 +12,19 @@ import type { Request } from 'express';
 import { DataSource, type EntityManager } from 'typeorm';
 import { maskEmailsInText } from '../core/logger-options';
 import {
+  EXCEPTION_FILTER_LOG_CONTEXT,
+  HTTP_LOG_CONTEXT,
   type LoggedError,
   setLoggedErrorSink
 } from '../core/logged-error-sink';
 import { MetricsService } from '../core/metrics/metrics.service';
 import { ShutdownWaitService } from '../core/shutdown-wait.service';
 import { ErrorEvent } from './entities/error-event.entity';
-import { culpritOf, fingerprintOf } from './error-fingerprint';
+import {
+  culpritOf,
+  fingerprintOf,
+  normalizeStateMessage
+} from './error-fingerprint';
 import type { CapturedError } from './error-log.types';
 import { httpCapturedError, type HttpFailure } from './http-error-capture';
 
@@ -109,6 +115,11 @@ function claimForLog(error: Error): boolean {
 
   return true;
 }
+
+const REQUEST_CAPTURED_CONTEXTS: ReadonlySet<string> = new Set([
+  HTTP_LOG_CONTEXT,
+  EXCEPTION_FILTER_LOG_CONTEXT
+]);
 
 const STACK_CLASS = /^([A-Za-z_$][\w$.]*)(?::|$)/m;
 
@@ -212,12 +223,22 @@ export class ErrorCaptureService
   }
 
   /**
-   * Captures an Error of an error log line: a cron job, a listener, a queue
-   * worker or a fatal error of the process. The lines of this service are
+   * Captures an error log line, with or without an Error: a cron job, a
+   * listener, a queue worker or a fatal error of the process. The lines of this service are
    * left out, so a failed flush cannot feed the next one.
    */
-  captureLogged({ error, message, context }: LoggedError): void {
-    if (context === ErrorCaptureService.name || !claimForLog(error)) return;
+  captureLogged(logged: LoggedError): void {
+    if (logged.context === ErrorCaptureService.name) return;
+
+    if (logged.error === null) {
+      this.#captureLoggedState(logged.message, logged.context);
+
+      return;
+    }
+
+    const { error, message, context } = logged;
+
+    if (!claimForLog(error)) return;
 
     this.capture({
       source: 'server_background',
@@ -232,6 +253,27 @@ export class ErrorCaptureService
         logMessage: message === null ? null : maskEmailsInText(message),
         node: hostname()
       }
+    });
+  }
+
+  /**
+   * Captures an error line with no Error: a state that the code found wrong.
+   * The request line and the filter line of a failed request are left out,
+   * because the filter captured that request.
+   */
+  #captureLoggedState(message: string, context: string | null): void {
+    if (context !== null && REQUEST_CAPTURED_CONTEXTS.has(context)) return;
+
+    this.capture({
+      source: 'server_background',
+      level: 'error',
+      type: context ?? 'log',
+      message,
+      stack: null,
+      groupBy: [context ?? '', normalizeStateMessage(message)],
+      requestId: null,
+      userId: null,
+      context: { logger: context, node: hostname() }
     });
   }
 

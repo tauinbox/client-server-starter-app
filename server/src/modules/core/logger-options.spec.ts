@@ -204,12 +204,28 @@ describe('buildLoggerOptions', () => {
     it('receives the Error that a stack string of an exception handler gives', () => {
       new Logger('Probe').error('Unhandled', new Error('boom').stack);
 
-      expect(logged[0].error.stack).toContain('logger-options.spec.ts');
+      expect(logged[0].error?.stack).toContain('logger-options.spec.ts');
     });
 
-    it('receives no warn line and no error line without an Error', () => {
-      new Logger('Probe').warn('Degraded', new Error('slow'));
+    it('keeps the context of a line whose Error argument is undefined', () => {
+      new Logger('Filter').error('GET /x 500', undefined);
+
+      expect(logged).toEqual([
+        { error: null, message: 'GET /x 500', context: 'Filter' }
+      ]);
+    });
+
+    it('receives an error line with no Error, with its message and context', () => {
       new Logger('Probe').error('Plain failure');
+
+      expect(logged).toEqual([
+        { error: null, message: 'Plain failure', context: 'Probe' }
+      ]);
+    });
+
+    it('receives no warn line', () => {
+      new Logger('Probe').warn('Degraded', new Error('slow'));
+      new Logger('Probe').warn('Degraded');
 
       expect(logged).toHaveLength(0);
     });

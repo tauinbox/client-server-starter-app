@@ -5,6 +5,7 @@ import {
   Get,
   INestApplication,
   Injectable,
+  Logger,
   Module,
   Post
 } from '@nestjs/common';
@@ -18,6 +19,10 @@ import { DataSource } from 'typeorm';
 import { configureRouting } from '../src/openapi';
 import { ApiValidationPipe } from '../src/common/pipes/api-validation.pipe';
 import { CoreModule } from '../src/modules/core/core.module';
+import {
+  EXCEPTION_FILTER_LOG_CONTEXT,
+  HTTP_LOG_CONTEXT
+} from '../src/modules/core/logged-error-sink';
 import { Public } from '../src/modules/auth/decorators/public.decorator';
 import { ErrorCaptureService } from '../src/modules/error-log/error-capture.service';
 import {
@@ -58,6 +63,13 @@ class ErrorLogProbeController {
     return { ok: true };
   }
 
+  @Public()
+  @Get('thrown-value')
+  thrownValue(): never {
+    // eslint-disable-next-line @typescript-eslint/only-throw-error -- the filter must handle a thrown value that is not an Error
+    throw `thrown value ${TOKEN}`;
+  }
+
   // Postgres refuses a NUL in text and jsonb, and a lone surrogate in jsonb.
   @Public()
   @Get('dirty')
@@ -67,12 +79,20 @@ class ErrorLogProbeController {
 }
 
 const PROBE_EVENT = `error-log-probe.${TOKEN}`;
+const ANOMALY_EVENT = `error-log-anomaly.${TOKEN}`;
 
 @Injectable()
 class ErrorLogProbeListener {
+  readonly #logger = new Logger(ErrorLogProbeListener.name);
+
   @OnEvent(PROBE_EVENT)
   fail(): never {
     throw new TypeError(`listener failure ${TOKEN}`);
+  }
+
+  @OnEvent(ANOMALY_EVENT)
+  reportAnomaly(invoiceId: number): void {
+    this.#logger.error(`invoice ${invoiceId} has no pending row ${TOKEN}`);
   }
 }
 
@@ -202,6 +222,60 @@ runWithDb('Error log captures the failed requests (e2e)', () => {
     );
 
     expect(sameError).toHaveLength(1);
+
+    // The request log line of the 500 has no Error; the filter captured it.
+    const requestLines = await dataSource.query<unknown[]>(
+      `SELECT 1 FROM "error_issues" WHERE "type" = $1 AND "message" LIKE $2`,
+      [HTTP_LOG_CONTEXT, `%${TOKEN}%`]
+    );
+
+    expect(requestLines).toEqual([]);
+  });
+
+  it('stores a thrown value that is not an Error as one issue', async () => {
+    await request(server).get(`${PREFIX}/thrown-value`).expect(500);
+
+    await drain();
+
+    expect(await issuesOf(`${PREFIX}/thrown-value`)).toHaveLength(1);
+
+    const filterLines = await dataSource.query<unknown[]>(
+      `SELECT 1 FROM "error_issues" WHERE "type" = $1 AND "message" LIKE $2`,
+      [EXCEPTION_FILTER_LOG_CONTEXT, `%${TOKEN}%`]
+    );
+
+    expect(filterLines).toEqual([]);
+  });
+
+  it('stores error lines with no Error as one background issue with no stack', async () => {
+    app.get(EventEmitter2).emit(ANOMALY_EVENT, 41);
+    app.get(EventEmitter2).emit(ANOMALY_EVENT, 42);
+
+    await drain();
+
+    const issues = await dataSource.query<
+      Array<IssueRow & { type: string; message: string }>
+    >(
+      `SELECT "id", "level", "source", "event_count", "type", "message"
+       FROM "error_issues" WHERE "message" LIKE $1`,
+      [`invoice % has no pending row ${TOKEN}`]
+    );
+
+    expect(issues).toHaveLength(1);
+    expect(issues[0]).toMatchObject({
+      level: 'error',
+      source: 'server_background',
+      event_count: '2',
+      type: ErrorLogProbeListener.name
+    });
+
+    const events = await dataSource.query<
+      Array<{ payload: Record<string, unknown> }>
+    >(`SELECT "payload" FROM "error_events" WHERE "issue_id" = $1`, [
+      issues[0].id
+    ]);
+
+    expect(events.map(({ payload }) => payload['stack'])).toEqual([null, null]);
   });
 
   it('stores the error of a failed event listener as a background issue', async () => {

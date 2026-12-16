@@ -29,6 +29,23 @@ export function normalizeMessage(message: string): string {
     .replaceAll(DIGITS, '<n>');
 }
 
+// A provider id such as `sub_01h9...`: six or more word characters with a
+// letter and a digit.
+const MIXED_ID = /\b(?=\w*\d)(?=\w*[A-Za-z_])\w{6,}\b/g;
+
+/**
+ * As `normalizeMessage`, and also replaces each id that mixes letters and
+ * digits: the text of a line with no Error is the only key of its issue.
+ */
+export function normalizeStateMessage(message: string): string {
+  return normalizeMessage(
+    message
+      .replaceAll(EMAIL_IN_TEXT, '<email>')
+      .replaceAll(UUID, '<uuid>')
+      .replaceAll(MIXED_ID, '<id>')
+  );
+}
+
 function isApplicationFile(file: string): boolean {
   return (
     file.includes('/') &&

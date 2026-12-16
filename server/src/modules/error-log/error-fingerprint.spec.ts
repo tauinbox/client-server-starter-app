@@ -2,7 +2,8 @@ import {
   applicationFrames,
   culpritOf,
   fingerprintOf,
-  normalizeMessage
+  normalizeMessage,
+  normalizeStateMessage
 } from './error-fingerprint';
 import type { CapturedError } from './error-log.types';
 
@@ -35,6 +36,28 @@ describe('normalizeMessage', () => {
         'User 3f2b1c4d-1a2b-4c3d-8e9f-001122334455 (ann@example.com) has 12 rows'
       )
     ).toBe('User <uuid> (<email>) has <n> rows');
+  });
+});
+
+describe('normalizeStateMessage', () => {
+  it('gives one text for two provider ids of one site', () => {
+    const texts = [
+      'Subscription sub_01h9bx4kv2vbqa: no plan has the paddle price [pri_01gsz7x]',
+      'Subscription sub_01j3kq8mv5xy7r: no plan has the paddle price [pri_01gsz7x]'
+    ].map(normalizeStateMessage);
+
+    expect(texts[0]).toBe(
+      'Subscription <id>: no plan has the paddle price [<id>]'
+    );
+    expect(texts[1]).toBe(texts[0]);
+  });
+
+  it('keeps the words, and replaces a UUID, an email and a number as normalizeMessage does', () => {
+    expect(
+      normalizeStateMessage(
+        'Invoice 42 of ann@example.com for 3f2b1c4d-1a2b-4c3d-8e9f-001122334455 settled'
+      )
+    ).toBe('Invoice <n> of <email> for <uuid> settled');
   });
 });
 

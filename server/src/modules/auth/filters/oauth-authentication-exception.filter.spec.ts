@@ -256,6 +256,17 @@ describe('OAuthAuthenticationExceptionFilter', () => {
       expect(warn).not.toHaveBeenCalled();
     });
 
+    it('logs a fault whose reason is not an Error with the captured exception', () => {
+      failWith({ reason: { name: 'InternalOAuthError' }, fault: true });
+
+      const [[, { error: captured }]] = captureHttp.mock.calls as [
+        [unknown, { error: unknown }]
+      ];
+
+      expect(captured).toBeInstanceOf(OAuthAuthenticationFailedException);
+      expect(error).toHaveBeenCalledWith(expect.any(String), captured);
+    });
+
     it('captures the fault before it logs it, so the log hook skips it', () => {
       failWith({ reason: new Error('token endpoint down'), fault: true });
 
