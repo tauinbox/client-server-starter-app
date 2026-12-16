@@ -167,8 +167,8 @@ GitHub Actions runs on each push to `master` and on each pull request into `mast
 The `Docker Images` job exists because the Dockerfiles copy only some directories. A build input
 outside them is present in the other jobs and absent in the image, so only an image build finds it.
 
-`Repo - Checks` and `Pool - two nodes` pull their Docker Hub images with `scripts/pull-images.sh`
-before the steps that start them. The script makes 3 attempts for each image. Thus one connection
+Each job that starts a Docker Hub image pulls it with `scripts/pull-images.sh` before the step that
+starts it. The script makes 3 attempts for each image. Thus one connection
 reset of the registry does not fail the job.
 
 In the `Repo - Checks` job, `check:i18n` validates that each `ErrorKeys` value exists in each client

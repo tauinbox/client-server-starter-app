@@ -1370,6 +1370,28 @@ function stepScripts(step) {
   return listOf(action.runs?.steps).map((s) => String(s.run ?? ''));
 }
 
+/**
+ * The variables of the lines of a script that hold only `name=value`
+ * assignments, so that a `docker run "${name}"` shows its image.
+ */
+export function shellAssignments(script) {
+  const vars = {};
+
+  for (const line of script.split('\n')) {
+    const words = line.trim().split(/\s+/);
+
+    if (!words.every((w) => /^\w+=[^\s"'$`]+$/.test(w))) continue;
+
+    for (const w of words) {
+      const at = w.indexOf('=');
+
+      vars[w.slice(0, at)] = w.slice(at + 1);
+    }
+  }
+
+  return vars;
+}
+
 function ciContainers() {
   const doc = parseYaml(read(CI_WORKFLOW));
   const jobs = [];
@@ -1379,9 +1401,13 @@ function ciContainers() {
     const builds = [];
 
     for (const step of listOf(job.steps)) {
-      const run = stepScripts(step)
+      const script = stepScripts(step)
         .join('\n')
         .replaceAll(/\\\n\s*/g, ' ');
+      const run = interpolate(script, shellAssignments(script)).replaceAll(
+        /"([^"\s]*)"/g,
+        '$1'
+      );
 
       for (const [command] of run.matchAll(/docker run [^\n]+/g)) {
         const name = /--name\s+(\S+)/.exec(command)?.[1];
@@ -1570,6 +1596,27 @@ export function dockerGraphSelfTest() {
 
     if (actual !== expected) {
       failures.push({ input: `gitignore ${pattern}`, expected, actual });
+    }
+  }
+
+  const assignmentCases = [
+    [
+      '  pg=postgres:18-alpine redis=redis:7\necho x',
+      'pg=postgres:18-alpine redis=redis:7'
+    ],
+    ['pg=a:1 echo "$pg"', ''],
+    ['pg="a:1"', ''],
+    ['pg=$OTHER', ''],
+    ['', '']
+  ];
+
+  for (const [script, expected] of assignmentCases) {
+    const actual = Object.entries(shellAssignments(script))
+      .map(([k, v]) => `${k}=${v}`)
+      .join(' ');
+
+    if (actual !== expected) {
+      failures.push({ input: `assignments ${script}`, expected, actual });
     }
   }
 
