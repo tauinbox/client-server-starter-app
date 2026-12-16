@@ -122,7 +122,7 @@ export const adminRoutes: Routes = [
             // The page opens on the open errors; a 4xx refusal is a warning.
             canActivate: [
               listUrlDefaultsGuard({
-                key: 'errorIssues',
+                key: 'errors',
                 spec: ERROR_ISSUE_LIST_QUERY,
                 filters: { level: 'error', status: 'unresolved' }
               })

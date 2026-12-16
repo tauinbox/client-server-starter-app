@@ -268,10 +268,10 @@ client/src/app/
 │   │                       # AuditLogStore (route level of /admin/audit-log:
 │   │                       # withList, urlKey 'audit').
 │   │                       # ErrorIssuesStore (the issue list: withList,
-│   │                       # urlKey 'errorIssues'). ErrorIssueStore (one issue,
+│   │                       # urlKey 'errors'). ErrorIssueStore (one issue,
 │   │                       # its shown event and its status) and
 │   │                       # ErrorEventsStore (its events: withList, urlKey
-│   │                       # 'errorEvents') at the route level of
+│   │                       # 'events') at the route level of
 │   │                       # /admin/error-logs/:id.
 │   ├── legal/              # Legal documents for each jurisdiction (`ru` for
 │   │   │                   # YooKassa and 152-FZ, `intl` for Paddle and GDPR):

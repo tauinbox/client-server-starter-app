@@ -7,7 +7,7 @@ import { ErrorLogAdminService } from '../services/error-log-admin.service';
 export const ErrorIssuesStore = signalStore(
   withList({
     spec: ERROR_ISSUE_LIST_QUERY,
-    urlKey: 'errorIssues',
+    urlKey: 'errors',
     fallbackKey: 'admin.errorLogs.errorLoadFailed',
     fetcher: () => {
       const service = inject(ErrorLogAdminService);

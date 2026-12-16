@@ -231,7 +231,7 @@ const cases: Record<ListUrlKey, ListCase> = {
     rows: (page) => page.locator('tbody tr:not(.audit-detail-row)')
   },
   // The page opens on the open errors, so each row is one.
-  errorIssues: {
+  errors: {
     url: '/admin/error-logs',
     api: '/api/v1/admin/error-logs/issues',
     async seed(mock) {
@@ -243,7 +243,7 @@ const cases: Record<ListUrlKey, ListCase> = {
     },
     rows: tableRows()
   },
-  errorEvents: {
+  events: {
     url: `/admin/error-logs/${ERROR_ISSUE_ID}/events`,
     api: `/api/v1/admin/error-logs/issues/${ERROR_ISSUE_ID}/events`,
     async seed(mock) {

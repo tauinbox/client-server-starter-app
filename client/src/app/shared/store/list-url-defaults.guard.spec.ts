@@ -11,7 +11,7 @@ import { listUrlDefaultsGuard } from './list-url-defaults.guard';
 
 describe('listUrlDefaultsGuard', () => {
   const guard = listUrlDefaultsGuard({
-    key: 'errorIssues',
+    key: 'errors',
     spec: ERROR_ISSUE_LIST_QUERY,
     filters: { level: 'error', status: 'unresolved' }
   });
@@ -32,11 +32,11 @@ describe('listUrlDefaultsGuard', () => {
 
     expect(result).toBeInstanceOf(UrlTree);
     expect(String(result)).toBe(
-      '/admin/error-logs?tab=1&errorIssues.status=unresolved&errorIssues.level=error'
+      '/admin/error-logs?tab=1&errors.status=unresolved&errors.level=error'
     );
   });
 
   it('keeps a URL that holds a param of the list', () => {
-    expect(run('/admin/error-logs?errorIssues.q=boom')).toBe(true);
+    expect(run('/admin/error-logs?errors.q=boom')).toBe(true);
   });
 });

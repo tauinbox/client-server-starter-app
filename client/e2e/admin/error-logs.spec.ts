@@ -81,7 +81,7 @@ test.describe('Error logs', () => {
     ]);
 
     await page.goto('/admin/error-logs');
-    await expect(page).toHaveURL(/errorIssues\.status=unresolved/);
+    await expect(page).toHaveURL(/errors\.status=unresolved/);
     await page.getByRole('link', { name: /Cannot read properties/ }).click();
 
     await expect(page).toHaveURL(
@@ -139,7 +139,7 @@ test.describe('Error logs', () => {
 
     await page.getByRole('checkbox', { name: 'Regressions only' }).check();
 
-    await expect(page).toHaveURL(/errorIssues\.regressed=true/);
+    await expect(page).toHaveURL(/errors\.regressed=true/);
     await expect(page.getByRole('row')).toHaveCount(2);
     await expect(
       page.getByRole('link', { name: /came back after the fix/ })
