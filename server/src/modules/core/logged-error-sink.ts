@@ -1,11 +1,23 @@
-/** An Error that a log line at the error level or above carries. */
-export interface LoggedError {
-  error: Error;
-  /** The message of the log line. */
-  message: string | null;
-  /** The context name of the logger. */
-  context: string | null;
-}
+/** The logger context of the line of each request. */
+export const HTTP_LOG_CONTEXT = 'HTTP';
+/** The logger context of the global exception filter. */
+export const EXCEPTION_FILTER_LOG_CONTEXT = 'GlobalExceptionFilter';
+
+/** A log line at the error level or above, with the Error that it carries. */
+export type LoggedError =
+  | {
+      error: Error;
+      /** The message of the log line. */
+      message: string | null;
+      /** The context name of the logger. */
+      context: string | null;
+    }
+  | {
+      /** A line with no Error reports a state, not a thrown failure. */
+      error: null;
+      message: string;
+      context: string | null;
+    };
 
 export type LoggedErrorSink = (logged: LoggedError) => void;
 
@@ -14,7 +26,7 @@ export type LoggedErrorSink = (logged: LoggedError) => void;
 let sink: LoggedErrorSink | null = null;
 
 /**
- * Sends each Error of an error log line to `next`. The returned function
+ * Sends each error log line to `next`. The returned function
  * removes `next`, unless another sink replaced it.
  */
 export function setLoggedErrorSink(next: LoggedErrorSink): () => void {
@@ -34,15 +46,15 @@ export function reportLoggedError(args: readonly unknown[]): void {
   }
 
   const { err, context } = bindings as { err?: unknown; context?: unknown };
-
-  if (!(err instanceof Error)) return;
+  const text = typeof message === 'string' ? message : null;
+  const name = typeof context === 'string' ? context : null;
 
   try {
-    sink({
-      error: err,
-      message: typeof message === 'string' ? message : null,
-      context: typeof context === 'string' ? context : null
-    });
+    if (err instanceof Error) {
+      sink({ error: err, message: text, context: name });
+    } else if (text !== null) {
+      sink({ error: null, message: text, context: name });
+    }
   } catch {
     // A failed capture never fails the log line.
   }

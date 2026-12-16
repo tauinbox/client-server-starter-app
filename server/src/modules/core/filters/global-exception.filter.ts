@@ -16,6 +16,7 @@ import {
 } from '@app/shared/constants';
 import { redactSensitiveQuery } from '@app/shared/utils/redact-url';
 import { ErrorCaptureService } from '../../error-log/error-capture.service';
+import { EXCEPTION_FILTER_LOG_CONTEXT } from '../logged-error-sink';
 import { ErrorResponse } from './error-response.interface';
 
 const PG_ERROR_MAP: Record<string, { key: ErrorKey; message: string }> = {
@@ -65,7 +66,7 @@ interface ResolvedException {
 
 @Catch()
 export class GlobalExceptionFilter implements ExceptionFilter {
-  private readonly logger = new Logger(GlobalExceptionFilter.name);
+  private readonly logger = new Logger(EXCEPTION_FILTER_LOG_CONTEXT);
 
   constructor(
     private readonly httpAdapterHost: HttpAdapterHost,

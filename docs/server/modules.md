@@ -77,7 +77,8 @@ not register its own serializer. A test that mounts a controller without `CoreMo
 Nest `Logger` gives each argument after the message to pino as a printf value, and pino drops a
 value with no placeholder. Thus `logger.error('msg', err)` wrote no cause and no stack. A
 `hooks.logMethod` hook moves the first `Error` after the message into the `err` field. On a line at
-the `error` or `fatal` level, the hook also sends that `Error` to the error log sink.
+the `error` or `fatal` level, the hook also sends that `Error` to the error log sink. A line at those
+levels with no `Error` goes to the sink with its message and `error: null`.
 
 The `err` serializer writes an allowlist only: `type`, `message`, `stack` and `code`. It masks each
 email address in `message` and `stack` with `maskEmail`. The default serializer copies each
@@ -435,7 +436,10 @@ write at a time. A capture never waits for the database and never throws. When i
 the service sets the sink of `server/src/modules/core/logged-error-sink.ts`. Then `captureLogged`
 gets each Error of a log line at the `error` or `fatal` level, and makes a `server_background`
 event of it. A log line and a request capture of one Error make one event, and requests that
-share one Error make one event each.
+share one Error make one event each. A line with no Error makes a `server_background` event with no
+stack, grouped by the logger context and the normalized message. The lines with no Error of the
+`HTTP` request log and of `GlobalExceptionFilter` are skipped, because `captureHttp` already has
+that request.
 
 `fatal-error-handlers.ts` holds `installFatalErrorHandlers`, which `main.ts` calls. An unhandled
 rejection or an uncaught exception is logged at the `fatal` level. Then the HTTP server closes with

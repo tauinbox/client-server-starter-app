@@ -3,11 +3,12 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Request, Response, NextFunction } from 'express';
 import { redactSensitiveQuery } from '@app/shared/utils/redact-url';
+import { HTTP_LOG_CONTEXT } from '../logged-error-sink';
 import { isObservabilityPoll } from './observability-poll';
 
 @Injectable()
 export class RequestLoggingMiddleware implements NestMiddleware {
-  private readonly logger = new Logger('HTTP');
+  private readonly logger = new Logger(HTTP_LOG_CONTEXT);
   private readonly logLevel: string;
 
   constructor(config: ConfigService) {

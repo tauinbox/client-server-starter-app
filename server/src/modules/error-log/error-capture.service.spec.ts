@@ -1,4 +1,8 @@
 import { isolatedConfig } from '../../common/testing/isolated-config';
+import {
+  EXCEPTION_FILTER_LOG_CONTEXT,
+  HTTP_LOG_CONTEXT
+} from '../core/logged-error-sink';
 import { ShutdownWaitService } from '../core/shutdown-wait.service';
 import {
   ERROR_BUFFER_LIMIT,
@@ -263,6 +267,52 @@ describe('ErrorCaptureService', () => {
         message: 'Error log flush failed',
         context: ErrorCaptureService.name
       });
+
+      expect(await storedEvents()).toHaveLength(0);
+    });
+
+    it('captures an error line with no Error as one issue with no stack', async () => {
+      for (const id of [41, 42]) {
+        service.captureLogged({
+          error: null,
+          message: `Invoice ${id} settled onto no pending invoice`,
+          context: 'BillingEventReducer'
+        });
+      }
+
+      const events = await storedEvents();
+      const [[, params]] = query.mock.calls as [[string, unknown[]]];
+
+      expect(query).toHaveBeenCalledTimes(1);
+      expect(params.slice(1, 5)).toEqual([
+        'server_background',
+        'error',
+        'BillingEventReducer',
+        'Invoice 42 settled onto no pending invoice'
+      ]);
+      expect(events).toHaveLength(2);
+      expect(events[0].payload).toMatchObject({
+        stack: null,
+        logger: 'BillingEventReducer'
+      });
+    });
+
+    it('keeps two lines with no Error of two loggers apart', async () => {
+      for (const context of ['RenewalService', 'WebhookReconciliation']) {
+        service.captureLogged({ error: null, message: 'Failed', context });
+      }
+
+      await storedEvents();
+
+      expect(query).toHaveBeenCalledTimes(2);
+    });
+
+    it.each([
+      ['the request log', HTTP_LOG_CONTEXT],
+      ['the exception filter', EXCEPTION_FILTER_LOG_CONTEXT],
+      ['the capture service', ErrorCaptureService.name]
+    ])('skips a line with no Error of %s', async (_label, context) => {
+      service.captureLogged({ error: null, message: 'GET /x 500', context });
 
       expect(await storedEvents()).toHaveLength(0);
     });
