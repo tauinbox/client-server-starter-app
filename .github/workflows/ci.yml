@@ -107,6 +107,10 @@ jobs:
       # resolves no package, so no other install is needed.
       - run: npm run check:regions -- --self-test
       - run: npm run check:regions
+      # The images of check:alert-rules and check-grafana-boot.sh, with retries:
+      # a first use pulls once, and one registry reset fails the job.
+      - run: bash ../scripts/pull-images.sh --self-test
+      - run: bash ../scripts/pull-images.sh $(grep -oE '(prom/prometheus|grafana/grafana):[^ ]+' ../docker-compose.yml)
       # Runs promtool in the prom/prometheus image of docker-compose.yml; the
       # runner has Docker.
       - run: npm run check:alert-rules -- --self-test
@@ -429,6 +433,10 @@ jobs:
       - run: npm ci --no-audit --fund=false
         working-directory: server
 
+      # The build and the pool then use these images with no registry call.
+      - name: Pull the base images
+        run: bash scripts/pull-images.sh $(sed -nE 's/^FROM ([^ ]+).*/\1/p' server/Dockerfile | sort -u)
+
       - name: Build the server image
         run: docker build -q -f server/Dockerfile -t nexus-server:ci .
 
@@ -445,6 +453,8 @@ jobs:
           docker volume rm nexus-pool-ci_postgres_data_18 2>/dev/null || true
           docker network create nexus-pool-ci-proxy
           docker volume create nexus-pool-ci_postgres_data_18
+          images=$(docker compose config --images | sort -u)
+          bash scripts/pull-images.sh $images
           bash scripts/pool.sh up
           bash scripts/pool.sh health
 
