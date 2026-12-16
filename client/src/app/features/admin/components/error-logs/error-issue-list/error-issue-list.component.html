@@ -1,0 +1,193 @@
+<mat-card *transloco="let t; scope: 'admin'">
+  <mat-card-header>
+    <mat-card-title>{{ t('admin.errorLogs.title') }}</mat-card-title>
+    <mat-card-subtitle>{{ t('admin.errorLogs.subtitle') }}</mat-card-subtitle>
+  </mat-card-header>
+
+  <mat-card-content>
+    <nxs-list-filters
+      [value]="filters()"
+      [controls]="filterControls"
+      searchLabel="admin.errorLogs.searchLabel"
+      (valueChange)="applyFilters($event)"
+    />
+
+    @if (loading() && rows().length === 0) {
+      <nxs-list-skeleton [cells]="skeletonCells" />
+    } @else if (rows().length === 0) {
+      <nxs-list-empty
+        icon="bug_report"
+        [message]="t('admin.errorLogs.empty')"
+        [filtered]="hasActiveFilters()"
+      />
+    } @else if (layout.isHandset() || layout.isTablet()) {
+      <div class="issue-card-list">
+        @for (row of rows(); track row.id) {
+          @let tags = tagsOf(row);
+          <a class="issue-card" [routerLink]="row.id">
+            <mat-card appearance="outlined">
+              <mat-card-content>
+                <div class="issue-card-head">
+                  <span
+                    class="level-tag"
+                    [class.error]="row.level === 'error'"
+                    >{{ row.level }}</span
+                  >
+                  @if (tags.regressed) {
+                    <span class="issue-tag regressed">{{
+                      t('admin.errorLogs.tagRegressed')
+                    }}</span>
+                  }
+                  @if (tags.isNew) {
+                    <span class="issue-tag new">{{
+                      t('admin.errorLogs.tagNew')
+                    }}</span>
+                  }
+                  <span class="spacer"></span>
+                  <span class="issue-time">{{
+                    row.lastSeen | relativeTime
+                  }}</span>
+                </div>
+                <div>
+                  <span class="issue-type">{{ row.type }}</span>
+                  {{ row.message }}
+                </div>
+                @if (row.culprit) {
+                  <div class="issue-culprit">{{ row.culprit }}</div>
+                }
+                <div class="issue-meta">
+                  {{ t(`admin.errorLogs.source.${row.source}`) }} ·
+                  {{
+                    t('admin.errorLogs.eventsCount', { count: row.eventCount })
+                  }}
+                </div>
+              </mat-card-content>
+            </mat-card>
+          </a>
+        }
+      </div>
+    } @else {
+      <div class="table-wrapper">
+        <table
+          mat-table
+          [dataSource]="rows()"
+          class="issue-table"
+          matSort
+          [matSortActive]="sortView().active"
+          [matSortDirection]="sortView().direction"
+          (matSortChange)="sortData($event)"
+        >
+          <ng-container matColumnDef="level">
+            <th mat-header-cell *matHeaderCellDef>
+              {{ t('admin.errorLogs.columnLevel') }}
+            </th>
+            <td mat-cell *matCellDef="let row">
+              <span class="level-tag" [class.error]="row.level === 'error'">{{
+                row.level
+              }}</span>
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="issue">
+            <th mat-header-cell *matHeaderCellDef>
+              {{ t('admin.errorLogs.columnIssue') }}
+            </th>
+            <td mat-cell *matCellDef="let row">
+              @let tags = tagsOf(row);
+              <a class="issue-link" [routerLink]="row.id">
+                <span class="issue-type">{{ row.type }}</span>
+                {{ row.message }}
+              </a>
+              @if (tags.regressed) {
+                <span class="issue-tag regressed">{{
+                  t('admin.errorLogs.tagRegressed')
+                }}</span>
+              }
+              @if (tags.isNew) {
+                <span class="issue-tag new">{{
+                  t('admin.errorLogs.tagNew')
+                }}</span>
+              }
+              @if (row.culprit) {
+                <div class="issue-culprit">{{ row.culprit }}</div>
+              }
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="source">
+            <th mat-header-cell *matHeaderCellDef>
+              {{ t('admin.errorLogs.columnSource') }}
+            </th>
+            <td mat-cell *matCellDef="let row">
+              {{ t(`admin.errorLogs.source.${row.source}`) }}
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="eventCount">
+            <th mat-header-cell *matHeaderCellDef mat-sort-header>
+              {{ t('admin.errorLogs.columnEvents') }}
+            </th>
+            <td mat-cell *matCellDef="let row" class="count">
+              {{ row.eventCount }}
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="lastSeen">
+            <th mat-header-cell *matHeaderCellDef mat-sort-header>
+              {{ t('admin.errorLogs.columnLastSeen') }}
+            </th>
+            <td
+              mat-cell
+              *matCellDef="let row"
+              [matTooltip]="row.lastSeen | localizedDate: 'medium'"
+            >
+              {{ row.lastSeen | relativeTime }}
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="createdAt">
+            <th mat-header-cell *matHeaderCellDef mat-sort-header>
+              {{ t('admin.errorLogs.columnFirstSeen') }}
+            </th>
+            <td
+              mat-cell
+              *matCellDef="let row"
+              [matTooltip]="row.createdAt | localizedDate: 'medium'"
+            >
+              {{ row.createdAt | localizedDate: 'mediumDate' }}
+            </td>
+          </ng-container>
+
+          <ng-container matColumnDef="status">
+            <th mat-header-cell *matHeaderCellDef>
+              {{ t('admin.errorLogs.columnStatus') }}
+            </th>
+            <td mat-cell *matCellDef="let row">
+              {{ t(`admin.errorLogs.status.${row.status}`) }}
+            </td>
+          </ng-container>
+
+          <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+          <tr mat-row *matRowDef="let _; columns: displayedColumns"></tr>
+        </table>
+      </div>
+    }
+
+    <div
+      class="scroll-sentinel"
+      nxsInfiniteScroll
+      [hasMore]="hasMore()"
+      [busy]="busy()"
+      (loadMore)="loadMore()"
+    ></div>
+
+    @if (isLoadingMore()) {
+      <div class="load-more-container">
+        <mat-spinner
+          [attr.aria-label]="t('common.loading')"
+          [diameter]="36"
+        ></mat-spinner>
+      </div>
+    }
+  </mat-card-content>
+</mat-card>

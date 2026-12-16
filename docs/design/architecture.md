@@ -310,7 +310,7 @@ The background errors of the server come from the logger. The `logMethod` hook o
 
 Events with the same fingerprint make one issue (`error_issues`). The fingerprint is the SHA-256 of the source, the class, the normalised message and the top five application frames. A refusal groups by its status, method and route instead. A new event of a `resolved` issue sets it to `unresolved` and records `regressed_at`. An `ignored` issue stays ignored. A capture never waits for the database. It goes into a buffer of 1000 events, which each node writes every 5 seconds, or at 100 events. One write runs at a time, and each write stores at most 10 events of one fingerprint, but it counts all of them. A full buffer or a failed write drops the events and counts them in `app_errors_dropped_total`. Each night `ErrorLogCleanupService` deletes the events older than `ERROR_LOG_RETENTION_DAYS` (default 30). It keeps the newest 200 events of each issue, and it deletes each `unresolved` issue that has no event left.
 
-The admin API (`/api/v1/admin/error-logs`, resource `error-log`) lists the issues and the events of each issue of the pool. It uses the subject `ErrorLog` with the actions `search` and `update`, and no role has them by default. An administrator sets the status of an issue to `resolved`, `ignored` or `unresolved`. The change and its `ERROR_ISSUE_STATUS_UPDATE` audit row go in one transaction, and a repeat of the current status writes nothing. The issue list sorts on `createdAt` (the first event), `lastSeen` and `eventCount`.
+The admin API (`/api/v1/admin/error-logs`, resource `error-log`) lists the issues and the events of each issue of the pool. It uses the subject `ErrorLog` with the actions `search` and `update`, and no role has them by default. An administrator sets the status of an issue to `resolved`, `ignored` or `unresolved`. The change and its `ERROR_ISSUE_STATUS_UPDATE` audit row go in one transaction, and a repeat of the current status writes nothing. The issue list sorts on `createdAt` (the first event), `lastSeen` and `eventCount`. It filters on the status, the level, the source and `regressed` (a new event reopened the issue). The event list selects events by `ids`. The Error logs page of the admin panel (`/admin/error-logs`) reads this API and opens on the unresolved errors. The page of an issue shows the event that `?event=` selects. Its tabs are the stack, the actions before the error, the context and all events.
 
 **Metrics collected:**
 
@@ -1293,7 +1293,8 @@ AppComponent
     │   │                    else canAccessAdminPanel — any of
     │   │                    ADMIN_PANEL_CHECKS: search/User OR read/Role OR
     │   │                    read/Permission OR search/FeatureFlag OR
-    │   │                    search/Billing OR search/AuditLog]
+    │   │                    search/Billing OR search/AuditLog OR
+    │   │                    search/ErrorLog]
     │   │                    No tabs: the sections are the pages of the
     │   │                    sidenav tree. ADMIN_SECTIONS
     │   │                    (features/auth/casl/admin-panel-checks.ts) lists

@@ -1,0 +1,55 @@
+<ng-container *transloco="let t; scope: 'admin'">
+  @if (loading() && breadcrumbs().length === 0) {
+    <div class="loading-container">
+      <mat-spinner [attr.aria-label]="t('common.loading')" [diameter]="36" />
+    </div>
+  } @else if (breadcrumbs().length === 0) {
+    <nxs-list-empty
+      icon="timeline"
+      [message]="t('admin.errorLogs.issue.noActions')"
+    />
+  } @else {
+    <ol class="timeline">
+      @for (crumb of breadcrumbs(); track $index) {
+        <li class="step">
+          <mat-icon class="step-icon" aria-hidden="true">{{
+            kindIcons[crumb.kind]
+          }}</mat-icon>
+          <div class="step-body">
+            <div class="step-head">
+              <span class="step-kind">{{
+                t(`admin.errorLogs.issue.actionKind.${crumb.kind}`)
+              }}</span>
+              <time class="step-time" [attr.datetime]="crumb.at">{{
+                crumb.at | localizedDate: 'mediumTime'
+              }}</time>
+            </div>
+            <div class="step-message">
+              {{ crumb.message }}
+              @if (crumb.status !== undefined) {
+                <span
+                  class="step-status"
+                  [class.failed]="crumb.status === 0 || crumb.status >= 400"
+                  >{{ crumb.status }}</span
+                >
+              }
+            </div>
+            @if (crumb.requestId) {
+              @let link = auditLogLink(crumb.requestId);
+              <a
+                class="step-request"
+                [routerLink]="link.commands"
+                [queryParams]="link.queryParams"
+                >{{
+                  t('admin.errorLogs.issue.requestInAudit', {
+                    id: crumb.requestId
+                  })
+                }}</a
+              >
+            }
+          </div>
+        </li>
+      }
+    </ol>
+  }
+</ng-container>

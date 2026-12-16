@@ -1,0 +1,150 @@
+@use 'abstracts/variables' as vars;
+@use 'abstracts/functions' as func;
+
+:host {
+  display: block;
+}
+
+.loading-container {
+  display: flex;
+  justify-content: center;
+  padding: vars.$spacing-md 0;
+}
+
+.muted {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.stack-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: vars.$spacing-sm;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: vars.$spacing-sm;
+}
+
+// The lines are code, but not inline code: no chip of the global `code` style.
+.error-line,
+.frame-text {
+  padding: 0;
+  background: none;
+}
+
+.error-line {
+  flex: 1 1 func.rem(240);
+  font-size: vars.$font-size-sm;
+  color: var(--mat-sys-error);
+  overflow-wrap: anywhere;
+}
+
+.frames {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+  border: func.rem(1) solid var(--mat-sys-outline-variant);
+  border-radius: vars.$border-radius-sm;
+}
+
+.frame,
+.hidden-frames {
+  border-bottom: func.rem(1) solid var(--mat-sys-outline-variant);
+
+  &:last-child {
+    border-bottom: none;
+  }
+}
+
+.frame.library {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.frame-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: vars.$spacing-xs;
+  align-items: center;
+  padding: vars.$spacing-xxs vars.$spacing-xs;
+}
+
+.frame-toggle {
+  display: inline-flex;
+  padding: 0;
+  color: inherit;
+  cursor: pointer;
+  background: none;
+  border: none;
+}
+
+.frame-toggle-space {
+  flex-shrink: 0;
+  width: func.rem(24);
+}
+
+.frame-text {
+  // On a phone the tag goes to the next line, not the path into a column.
+  flex: 1 1 func.rem(200);
+  min-width: 0;
+  font-size: vars.$font-size-sm;
+  overflow-wrap: anywhere;
+}
+
+.frame-function {
+  font-weight: vars.$font-weight-medium;
+}
+
+.frame-location {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.app-tag {
+  flex-shrink: 0;
+  padding: 0 vars.$spacing-xs;
+  font-size: vars.$font-size-xxs;
+  color: var(--mat-sys-on-primary-container);
+  background: var(--mat-sys-primary-container);
+  border-radius: vars.$border-radius-sm;
+}
+
+.hidden-frames {
+  display: flex;
+  gap: vars.$spacing-xs;
+  align-items: center;
+  padding: vars.$spacing-xs;
+  font-size: vars.$font-size-xs;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.frame-source,
+.raw-stack {
+  padding: vars.$spacing-xs 0;
+  margin: 0;
+  overflow-x: auto;
+  font-size: vars.$font-size-sm;
+  background: var(--mat-sys-surface-container-low);
+}
+
+.raw-stack {
+  padding: vars.$spacing-sm;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  border-radius: vars.$border-radius-sm;
+}
+
+.source-line {
+  display: block;
+  padding-inline-end: vars.$spacing-sm;
+
+  &.current {
+    background: var(--mat-sys-error-container);
+  }
+}
+
+.line-number {
+  display: inline-block;
+  min-width: func.rem(48);
+  padding-inline-end: vars.$spacing-sm;
+  color: var(--mat-sys-on-surface-variant);
+  text-align: end;
+  user-select: none;
+}

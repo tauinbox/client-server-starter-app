@@ -112,7 +112,9 @@ export const ERROR_ISSUE_LIST_QUERY = {
   filters: {
     status: { kind: 'oneOf', values: ERROR_ISSUE_STATUSES },
     level: { kind: 'oneOf', values: ERROR_LEVELS },
-    source: { kind: 'oneOf', values: ERROR_SOURCES }
+    source: { kind: 'oneOf', values: ERROR_SOURCES },
+    /** A new event reopened the resolved issue. */
+    regressed: { kind: 'isSet', field: 'regressedAt' }
   },
   sort: ALLOWED_ERROR_ISSUE_SORT_COLUMNS
 } as const satisfies ListQuerySpec;
@@ -120,7 +122,10 @@ export const ERROR_ISSUE_LIST_QUERY = {
 /** The events of one issue; the route names the issue. */
 export const ERROR_EVENT_LIST_QUERY = {
   search: [],
-  filters: {},
+  filters: {
+    /** The issue page opens one event by its id (`?event=`). */
+    ids: { kind: 'uuidList', field: 'id' }
+  },
   sort: ALLOWED_ERROR_EVENT_SORT_COLUMNS
 } as const satisfies ListQuerySpec;
 
@@ -131,3 +136,4 @@ export type RoleListQuery = ListQuery<typeof ROLE_LIST_QUERY>;
 export type ResourceListQuery = ListQuery<typeof RESOURCE_LIST_QUERY>;
 export type AuditLogListQuery = ListQuery<typeof AUDIT_LOG_LIST_QUERY>;
 export type ErrorIssueListQuery = ListQuery<typeof ERROR_ISSUE_LIST_QUERY>;
+export type ErrorEventListQuery = ListQuery<typeof ERROR_EVENT_LIST_QUERY>;

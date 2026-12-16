@@ -5,15 +5,17 @@
  *    use made-up keys on purpose) resolves to a text in both the en.json and
  *    the ru.json of its scope. A key starts with the name of a feature scope
  *    (src/app/features/<scope>/i18n) or with a top-level key of the root files
- *    (src/assets/i18n). A literal that ends with "." or "_" is the prefix of a
- *    dynamic key: it must resolve to a group, or to the start of a key name.
+ *    (src/assets/i18n). A dynamic key is a template literal whose head ends
+ *    with "." or "_" (`admin.x.${value}`): the head must resolve to a group,
+ *    or to the start of a key name. A quoted prefix that is concatenated
+ *    ('admin.x.' + value) is refused, so the code has one form.
  * 2. The en.json and the ru.json of each scope hold the same keys.
  * 3. Message keys follow one naming form: a failure is error<X>Failed, a
  *    success is success<Result>, and a feature file has no "errors" group at
  *    any depth. The root "errors" group holds the server error keys and is
  *    exempt from the names; the root "forms.errors" group is shared.
- * 4. Every key of en.json is read by the code: a literal names it, or a
- *    literal dynamic prefix covers it. The root "errors" group is exempt (the
+ * 4. Every key of en.json is read by the code: a literal names it, or the
+ *    head of a dynamic key covers it. The root "errors" group is exempt (the
  *    server sends those keys), and so is each group in DYNAMIC_GROUPS.
  *
  * Exit code 1 if violations found.
@@ -28,6 +30,11 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const srcDir = resolve(__dirname, '..', 'src');
 
 const LITERAL = /'([a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9_-]+)*\.?)'/g;
+// A dynamic key is a template literal whose head is the prefix:
+// `admin.errorLogs.status.${status}`.
+const TEMPLATE_PREFIX = /`([a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9_-]+)*[._])\$\{/g;
+// The other form of a dynamic key, which the check refuses: 'a.b.' + x.
+const CONCAT_PREFIX = /'([a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9_-]*)*[._])'\s*\+/g;
 // A component input that translates its value takes the key as a static
 // attribute: `label="auth.login.email"`.
 const ATTRIBUTE = /="([a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9_-]+)+)"/g;
@@ -196,9 +203,19 @@ for (const file of files) {
   if (!/\.(ts|html)$/.test(file) || file.endsWith('.spec.ts')) continue;
   const lines = readFileSync(resolve(srcDir, file), 'utf-8').split('\n');
   lines.forEach((line, index) => {
-    const literals = [...line.matchAll(LITERAL)].map((m) => m[1]);
+    const literals = [
+      ...line.matchAll(LITERAL),
+      ...line.matchAll(TEMPLATE_PREFIX)
+    ].map((m) => m[1]);
     if (file.endsWith('.html')) {
       literals.push(...[...line.matchAll(ATTRIBUTE)].map((m) => m[1]));
+    }
+    for (const [, prefix] of line.matchAll(CONCAT_PREFIX)) {
+      if (scopeOf(prefix) && !isComment(line)) {
+        violations.push(
+          `  ${file}:${index + 1}  '${prefix}' + ...: write the key as \`${prefix}\${...}\``
+        );
+      }
     }
     for (const literal of literals) {
       if (!literal.includes('.')) continue;

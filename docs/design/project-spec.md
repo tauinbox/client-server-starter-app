@@ -947,14 +947,14 @@ Database errors are automatically mapped to user-friendly responses:
 - **Scope:** the issues of the region of the pool ([MR-05](./architecture.md#mr-05)). An issue id of another pool answers 404 `errors.errorLog.issueNotFound`.
 
 #### `GET /api/v1/admin/error-logs/issues`
-- **Query:** `cursor`, `limit`, `sortBy` (`createdAt`, `lastSeen` or `eventCount`), `sortOrder` (default `desc`), and the filters of `ERROR_ISSUE_LIST_QUERY`. `q` is a substring of `type`, `message` or `culprit`. `status`, `level` and `source` each take one value of their list, and another value is a 400.
+- **Query:** `cursor`, `limit`, `sortBy` (`createdAt`, `lastSeen` or `eventCount`), `sortOrder` (default `desc`), and the filters of `ERROR_ISSUE_LIST_QUERY`. `q` is a substring of `type`, `message` or `culprit`. `status`, `level` and `source` each take one value of their list, and another value is a 400. `regressed=true` keeps the issues that a new event reopened (`regressedAt` is set), `regressed=false` the others; another value is a 400.
 - **Response (200):** `CursorPaginatedResponse<ErrorIssueResponse>`: `id`, `fingerprint`, `source`, `level`, `type`, `message`, `culprit`, `status`, `eventCount` (a number), `createdAt` (the first event), `lastSeen`, `lastRelease`, `regressedAt`.
 
 #### `GET /api/v1/admin/error-logs/issues/:id`
 - **Response (200):** `ErrorIssueResponse`. An unknown id answers 404 `errors.errorLog.issueNotFound`, and an id that is not a UUID answers 400.
 
 #### `GET /api/v1/admin/error-logs/issues/:id/events`
-- **Query:** `cursor`, `limit`, `sortBy` (`createdAt`), `sortOrder` (default `desc`).
+- **Query:** `cursor`, `limit`, `sortBy` (`createdAt`), `sortOrder` (default `desc`) and `ids`. `ids` is a comma-separated list of at most 100 event UUIDs, and another value is a 400. The issue page opens one event by its id.
 - **Response (200):** `CursorPaginatedResponse<ErrorEventResponse>`: `id`, `issueId`, `createdAt`, `release`, `requestId`, `userId`, `payload` (the stack and the context of the source). An unknown issue answers 404 `errors.errorLog.issueNotFound`.
 
 #### `PATCH /api/v1/admin/error-logs/issues/:id`

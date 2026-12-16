@@ -1,0 +1,55 @@
+@use 'abstracts/variables' as vars;
+@use 'abstracts/functions' as func;
+
+:host {
+  display: block;
+}
+
+.table-wrapper {
+  overflow-x: auto;
+}
+
+.event-table {
+  width: 100%;
+
+  tr.shown td {
+    background: var(--mat-sys-secondary-container);
+  }
+}
+
+.mono {
+  font-family: monospace;
+  font-size: vars.$font-size-sm;
+  overflow-wrap: anywhere;
+}
+
+.load-more-container {
+  display: flex;
+  justify-content: center;
+  padding: vars.$spacing-md 0;
+}
+
+.event-card-list {
+  display: flex;
+  flex-direction: column;
+  gap: vars.$spacing-xs;
+}
+
+.event-card {
+  display: flex;
+  flex-direction: column;
+  gap: vars.$spacing-xxs;
+  padding: vars.$spacing-sm;
+  color: inherit;
+  text-decoration: none;
+  border: func.rem(1) solid var(--mat-sys-outline-variant);
+  border-radius: vars.$border-radius-md;
+
+  &.shown {
+    background: var(--mat-sys-secondary-container);
+  }
+}
+
+.event-time {
+  font-weight: vars.$font-weight-medium;
+}

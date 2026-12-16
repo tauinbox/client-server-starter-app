@@ -16,7 +16,7 @@
       >
         @for (effect of effects; track effect) {
           <mat-option [value]="effect">
-            {{ t('admin.featureFlagRule.effect_' + effect) }}
+            {{ t(`admin.featureFlagRule.effect_${effect}`) }}
           </mat-option>
         }
       </mat-select>
@@ -30,7 +30,7 @@
       >
         @for (type of types; track type) {
           <mat-option [value]="type">
-            {{ t('admin.featureFlagRule.type_' + type) }}
+            {{ t(`admin.featureFlagRule.type_${type}`) }}
           </mat-option>
         }
       </mat-select>
@@ -75,7 +75,7 @@
               >
                 @for (bucketBy of bucketByOptions; track bucketBy) {
                   <mat-option [value]="bucketBy">
-                    {{ t('admin.featureFlagRule.bucketBy_' + bucketBy) }}
+                    {{ t(`admin.featureFlagRule.bucketBy_${bucketBy}`) }}
                   </mat-option>
                 }
               </mat-select>
@@ -115,7 +115,7 @@
               >
                 @for (field of attributeFields; track field) {
                   <mat-option [value]="field">
-                    {{ t('admin.featureFlagRule.field_' + field) }}
+                    {{ t(`admin.featureFlagRule.field_${field}`) }}
                   </mat-option>
                 }
               </mat-select>
@@ -130,7 +130,7 @@
               >
                 @for (op of attributeOps; track op) {
                   <mat-option [value]="op">
-                    {{ t('admin.featureFlagRule.op_' + op) }}
+                    {{ t(`admin.featureFlagRule.op_${op}`) }}
                   </mat-option>
                 }
               </mat-select>

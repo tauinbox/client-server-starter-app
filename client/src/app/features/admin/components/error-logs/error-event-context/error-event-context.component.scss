@@ -1,0 +1,47 @@
+@use 'abstracts/variables' as vars;
+
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: vars.$spacing-md;
+}
+
+.loading-container {
+  display: flex;
+  justify-content: center;
+  padding: vars.$spacing-md 0;
+}
+
+.muted {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.context-group {
+  h3 {
+    margin: 0 0 vars.$spacing-xs;
+    font-size: vars.$font-size-sm;
+    font-weight: vars.$font-weight-bold;
+  }
+
+  dl {
+    display: grid;
+    grid-template-columns: minmax(max-content, 25%) 1fr;
+    gap: vars.$spacing-xxs vars.$spacing-md;
+    margin: 0;
+  }
+
+  dt {
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  dd {
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.mono {
+  font-family: monospace;
+  font-size: vars.$font-size-sm;
+}

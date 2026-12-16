@@ -1,13 +1,15 @@
 import { inject, Pipe, type PipeTransform } from '@angular/core';
 import { LanguageService } from '@core/services/language.service';
 
-export type LocalizedDateFormat = 'short' | 'medium' | 'mediumDate';
+export type LocalizedDateFormat =
+  'short' | 'medium' | 'mediumDate' | 'mediumTime';
 
 const FORMAT_OPTIONS: Record<LocalizedDateFormat, Intl.DateTimeFormatOptions> =
   {
     short: { dateStyle: 'short', timeStyle: 'short' },
     medium: { dateStyle: 'medium', timeStyle: 'medium' },
-    mediumDate: { dateStyle: 'medium' }
+    mediumDate: { dateStyle: 'medium' },
+    mediumTime: { timeStyle: 'medium' }
   };
 
 const formatters = new Map<string, Intl.DateTimeFormat>();

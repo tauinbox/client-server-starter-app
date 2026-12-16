@@ -1,8 +1,47 @@
 import type {
+  ErrorBreadcrumbKind,
   ErrorIssueStatus,
   ErrorLevel,
   ErrorSource
 } from '../constants/error-log.constants';
+
+/** One parsed frame of a stack, the first call first. */
+export interface ErrorStackFrame {
+  function: string | null;
+  file: string | null;
+  line: number | null;
+  column: number | null;
+  /** False for a frame of a library, the runtime or the browser. */
+  inApp: boolean;
+  /** The source lines around the frame, when the build has a source map. */
+  source?: { firstLine: number; lines: string[] };
+}
+
+/** One step of the user before a client error. */
+export interface ErrorBreadcrumb {
+  kind: ErrorBreadcrumbKind;
+  /** ISO time. */
+  at: string;
+  /** The path of a navigation, `GET /api/v1/x` of a call, the role of a click. */
+  message: string;
+  /** The status of an HTTP call; 0 when no answer arrived. */
+  status?: number;
+  /** The `X-Request-Id` of the answer to an HTTP call. */
+  requestId?: string;
+}
+
+/**
+ * The known fields of `ErrorEventResponse.payload`. The payload is stored
+ * JSON, so a reader checks each field before it uses it.
+ */
+export interface ErrorEventPayload {
+  message?: string;
+  /** The raw stack text of a server error. */
+  stack?: string | null;
+  /** The parsed frames of a client error. */
+  frames?: ErrorStackFrame[];
+  breadcrumbs?: ErrorBreadcrumb[];
+}
 
 /** The events of one fingerprint, as the admin list shows them. */
 export interface ErrorIssueResponse {

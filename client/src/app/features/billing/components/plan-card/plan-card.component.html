@@ -34,7 +34,7 @@
         @for (entitlement of plan().entitlements; track entitlement) {
           <li>
             <mat-icon aria-hidden="true">check</mat-icon>
-            {{ t('billing.entitlements.' + entitlement) }}
+            {{ t(`billing.entitlements.${entitlement}`) }}
           </li>
         }
       }

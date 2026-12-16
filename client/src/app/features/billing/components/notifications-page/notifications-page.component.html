@@ -23,7 +23,7 @@
             }}</mat-icon>
             <div class="notice-body">
               <p class="notice-text">
-                {{ t('billing.notifications.kind.' + row.textKey, row.params) }}
+                {{ t(`billing.notifications.kind.${row.textKey}`, row.params) }}
               </p>
               <time class="notice-time" [attr.datetime]="row.notice.createdAt">
                 {{ row.notice.createdAt | localizedDate: 'short' }}

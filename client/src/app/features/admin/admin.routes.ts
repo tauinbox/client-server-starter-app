@@ -10,6 +10,11 @@ import { FeatureFlagsAdminStore } from './store/feature-flags-admin.store';
 import { BillingInvoicesStore } from './store/billing-invoices.store';
 import { BillingSubscriptionsStore } from './store/billing-subscriptions.store';
 import { AuditLogStore } from './store/audit-log.store';
+import { ErrorIssuesStore } from './store/error-issues.store';
+import { ErrorIssueStore } from './store/error-issue.store';
+import { ErrorEventsStore } from './store/error-events.store';
+import { ERROR_ISSUE_LIST_QUERY } from '@app/shared/constants';
+import { listUrlDefaultsGuard } from '@shared/store/list-url-defaults.guard';
 import { AuthStore } from '@features/auth/store/auth.store';
 import { FeatureFlagsStore } from '@features/feature-flags/store/feature-flags.store';
 import { AppRouteSegmentEnum } from '../../app.route-segment.enum';
@@ -102,6 +107,68 @@ export const adminRoutes: Routes = [
           ),
         providers: [AuditLogStore],
         canActivate: [permissionGuard('search', 'AuditLog')]
+      },
+      {
+        path: AppRouteSegmentEnum.ErrorLogs,
+        canActivate: [permissionGuard('search', 'ErrorLog')],
+        children: [
+          {
+            path: '',
+            loadComponent: () =>
+              import('./components/error-logs/error-issue-list/error-issue-list.component').then(
+                (c) => c.ErrorIssueListComponent
+              ),
+            providers: [ErrorIssuesStore],
+            // The page opens on the open errors; a 4xx refusal is a warning.
+            canActivate: [
+              listUrlDefaultsGuard({
+                key: 'errorIssues',
+                spec: ERROR_ISSUE_LIST_QUERY,
+                filters: { level: 'error', status: 'unresolved' }
+              })
+            ]
+          },
+          {
+            path: ':id',
+            data: navExempt('detail'),
+            loadComponent: () =>
+              import('./components/error-logs/error-issue-page/error-issue-page.component').then(
+                (c) => c.ErrorIssuePageComponent
+              ),
+            providers: [ErrorIssueStore, ErrorEventsStore],
+            children: [
+              { path: '', pathMatch: 'full', redirectTo: 'stack' },
+              {
+                path: 'stack',
+                loadComponent: () =>
+                  import('./components/error-logs/error-event-stack/error-event-stack.component').then(
+                    (c) => c.ErrorEventStackComponent
+                  )
+              },
+              {
+                path: 'actions',
+                loadComponent: () =>
+                  import('./components/error-logs/error-event-actions/error-event-actions.component').then(
+                    (c) => c.ErrorEventActionsComponent
+                  )
+              },
+              {
+                path: 'context',
+                loadComponent: () =>
+                  import('./components/error-logs/error-event-context/error-event-context.component').then(
+                    (c) => c.ErrorEventContextComponent
+                  )
+              },
+              {
+                path: 'events',
+                loadComponent: () =>
+                  import('./components/error-logs/error-event-list/error-event-list.component').then(
+                    (c) => c.ErrorEventListComponent
+                  )
+              }
+            ]
+          }
+        ]
       }
     ]
   }

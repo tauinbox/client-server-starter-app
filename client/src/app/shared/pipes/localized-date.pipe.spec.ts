@@ -67,6 +67,12 @@ describe('LocalizedDatePipe', () => {
     expect(text()).toBe('Nov 2, 2026, 4:57:13 AM');
   });
 
+  it('formats a medium time with no date', () => {
+    expect(render((host) => host.format.set('mediumTime'))()).toBe(
+      '4:57:13 AM'
+    );
+  });
+
   it('formats a short date and time in English and Russian', () => {
     expect(render((host) => host.format.set('short'))()).toBe(
       '11/2/26, 4:57 AM'

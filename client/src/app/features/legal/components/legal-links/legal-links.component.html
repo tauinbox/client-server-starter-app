@@ -5,7 +5,7 @@
     }
     @for (kind of links(); track kind) {
       <a [routerLink]="['/', legalSegment, activeJurisdiction(), kind]">{{
-        t('legal.kinds.' + kind)
+        t(`legal.kinds.${kind}`)
       }}</a>
     }
   </div>

@@ -22,7 +22,9 @@ export const LIST_URL_KEYS = [
   'subs',
   'invoices',
   'notices',
-  'audit'
+  'audit',
+  'errorIssues',
+  'errorEvents'
 ] as const;
 
 export type ListUrlKey = (typeof LIST_URL_KEYS)[number];

@@ -34,7 +34,8 @@
       "resources": "Ресурсы",
       "featureFlags": "Фича-флаги",
       "billing": "Подписки",
-      "auditLog": "Журнал аудита"
+      "auditLog": "Журнал аудита",
+      "errorLogs": "Журнал ошибок"
     },
     "billing": "Оплата",
     "billingPlans": "Тарифы",

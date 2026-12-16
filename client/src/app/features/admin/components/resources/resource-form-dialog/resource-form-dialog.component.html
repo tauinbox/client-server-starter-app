@@ -56,7 +56,7 @@
               [checked]="isActionSelected(name)"
               (change)="toggleAction(name)"
             >
-              {{ t('rbacActions.' + name) }}
+              {{ t(`rbacActions.${name}`) }}
             </mat-checkbox>
           }
         </div>
