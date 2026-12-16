@@ -9,6 +9,7 @@ import {
   ACTOR_FIXTURES,
   ActorFixture,
   expectedAnswers,
+  auditRowOriginProblems,
   expectedAuditRows,
   loadScenarioFiles,
   RequestScenario,
@@ -794,6 +795,7 @@ async function run(scenario: RequestScenario) {
   const body = resolvePlaceholders(scenario.body ?? {}, ctx.values);
   const headers = resolvePlaceholders(scenario.headers ?? {}, ctx.values);
   const answers: Answer[] = [];
+  const requestIds: string[] = [];
 
   for (let i = 0; i < (scenario.repeat ?? 1); i++) {
     const res = await call(scenarioMethod(scenario), path, {
@@ -807,6 +809,7 @@ async function run(scenario: RequestScenario) {
     };
 
     answers.push({ status: res.status, errorKey: parsed.errorKey ?? null });
+    requestIds.push(res.headers.get('X-Request-Id') ?? '');
   }
 
   // A registration creates its account in the request.
@@ -815,12 +818,12 @@ async function run(scenario: RequestScenario) {
     .filter((u) => emails.includes(u.email))
     .map((u) => u.id);
 
+  const rows = auditRows(ids, emails, from);
+
   return {
     answers,
-    audit: writtenAuditRows(scenario, {
-      rows: auditRows(ids, emails, from),
-      actorId: ctx.actor?.id
-    })
+    audit: writtenAuditRows(scenario, { rows, actorId: ctx.actor?.id }),
+    origin: auditRowOriginProblems(rows, requestIds)
   };
 }
 
@@ -836,7 +839,8 @@ for (const { file, scenarios } of loadScenarioFiles()) {
         // The server writes some rows fire-and-forget, so both lists are sorted.
         expect(await run(scenario)).toEqual({
           answers: expectedAnswers(scenario),
-          audit: expectedAuditRows(scenario)
+          audit: expectedAuditRows(scenario),
+          origin: []
         });
       }
     );

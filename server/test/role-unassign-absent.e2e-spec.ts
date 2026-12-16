@@ -140,7 +140,7 @@ runWithInfra('Removing an absent role or permission (e2e)', () => {
 
   async function refreshErrorKey(raw: string): Promise<string> {
     try {
-      await authService.refreshTokens(raw, null);
+      await authService.refreshTokens(raw, {});
 
       return 'RESOLVED';
     } catch (error) {

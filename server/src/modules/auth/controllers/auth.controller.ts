@@ -70,7 +70,6 @@ import { Request as ExpressRequest } from 'express';
 import { MetricsService } from '../../core/metrics/metrics.service';
 import { CaptchaRequiredGuard } from '../captcha/captcha-required.guard';
 import { AuthCookies } from '../utils/auth-cookies';
-import { normalizeIpAddress } from '../utils/session-client';
 import { SignInCompletionService } from '../services/sign-in-completion.service';
 import { CHALLENGE_THROTTLE } from '../constants/throttle.constants';
 import { ApiError } from '../../../common/errors/api-error';
@@ -202,7 +201,7 @@ export class AuthController {
 
     const result = await this.authService.refreshTokens(
       cookieToken,
-      normalizeIpAddress(req.ip)
+      extractAuditContext(req)
     );
     const { refresh_token, ...publicTokens } = result.tokens;
 

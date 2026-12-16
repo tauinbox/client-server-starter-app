@@ -173,7 +173,7 @@ runWithInfra('POST /users/:id/sessions/revoke (e2e)', () => {
 
   async function refreshErrorKey(raw: string): Promise<string> {
     try {
-      await authService.refreshTokens(raw, null);
+      await authService.refreshTokens(raw, {});
 
       return 'RESOLVED';
     } catch (error) {

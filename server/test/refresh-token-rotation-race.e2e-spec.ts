@@ -113,8 +113,8 @@ runWithInfra('Refresh token rotation race (e2e)', () => {
     await warmPool();
 
     const outcomes = await Promise.allSettled([
-      authService.refreshTokens(raw, null),
-      authService.refreshTokens(raw, null)
+      authService.refreshTokens(raw, {}),
+      authService.refreshTokens(raw, {})
     ]);
 
     expect(outcomes.filter((o) => o.status === 'fulfilled')).toHaveLength(1);
@@ -153,7 +153,7 @@ runWithInfra('Refresh token rotation race (e2e)', () => {
   it('still rotates normally when the same token is presented only once', async () => {
     const raw = await seedSession();
 
-    const { tokens } = await authService.refreshTokens(raw, null);
+    const { tokens } = await authService.refreshTokens(raw, {});
 
     expect(tokens.refresh_token).toBeTruthy();
 

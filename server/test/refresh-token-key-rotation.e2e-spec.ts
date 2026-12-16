@@ -123,12 +123,12 @@ runWithInfra('Refresh token refused for key rotation (e2e)', () => {
     const postRotation = await seedSession();
 
     expect(
-      await errorKeyOf(authService.refreshTokens(preRotation.raw, null))
+      await errorKeyOf(authService.refreshTokens(preRotation.raw, {}))
     ).toEqual(
       expect.objectContaining({ errorKey: ErrorKeys.AUTH.SESSION_INVALIDATED })
     );
     expect(
-      await errorKeyOf(authService.refreshTokens(preRotation.raw, null))
+      await errorKeyOf(authService.refreshTokens(preRotation.raw, {}))
     ).toEqual(
       expect.objectContaining({
         errorKey: ErrorKeys.AUTH.INVALID_REFRESH_TOKEN
@@ -146,7 +146,7 @@ runWithInfra('Refresh token refused for key rotation (e2e)', () => {
       AuditAction.TOKEN_REUSE_DETECTED
     );
 
-    const { tokens } = await authService.refreshTokens(postRotation.raw, null);
+    const { tokens } = await authService.refreshTokens(postRotation.raw, {});
 
     expect(tokens.refresh_token).toBeTruthy();
   }, 30000);

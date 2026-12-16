@@ -29,6 +29,7 @@ import {
   ACTOR_FIXTURES,
   ActorFixture,
   expectedAnswers,
+  auditRowOriginProblems,
   expectedAuditRows,
   loadScenarioFiles,
   RequestScenario,
@@ -1031,6 +1032,7 @@ runWithInfra('Request scenarios (e2e)', () => {
     const body = resolvePlaceholders(scenario.body ?? {}, ctx.values);
     const headers = resolvePlaceholders(scenario.headers ?? {}, ctx.values);
     const answers: Answer[] = [];
+    const requestIds: string[] = [];
 
     for (let i = 0; i < (scenario.repeat ?? 1); i++) {
       let req = request(http())[method](path).set(headers);
@@ -1047,6 +1049,7 @@ runWithInfra('Request scenarios (e2e)', () => {
         status: res.status,
         errorKey: (res.body as { errorKey?: string }).errorKey ?? null
       });
+      requestIds.push(res.get('X-Request-Id') ?? '');
     }
 
     const rows = await newAuditRows(emails, seen);
@@ -1056,7 +1059,8 @@ runWithInfra('Request scenarios (e2e)', () => {
       audit: writtenAuditRows(scenario, {
         rows,
         actorId: ctx.actor?.user.id
-      })
+      }),
+      origin: auditRowOriginProblems(rows, requestIds)
     };
   }
 
@@ -1068,7 +1072,8 @@ runWithInfra('Request scenarios (e2e)', () => {
           // Fire-and-forget writes land in any order, so both lists are sorted.
           expect(await run(scenario)).toEqual({
             answers: expectedAnswers(scenario),
-            audit: expectedAuditRows(scenario)
+            audit: expectedAuditRows(scenario),
+            origin: []
           });
         },
         30000

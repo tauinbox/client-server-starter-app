@@ -410,7 +410,7 @@ describe('AuthService', () => {
       mockUsersService.findByEmail.mockResolvedValue(mockUser);
       jest.spyOn(bcrypt, 'compare').mockResolvedValue(true as never);
 
-      await service.validateUser('test@example.com', 'Password1');
+      await service.validateUser('test@example.com', 'Password1', {});
 
       expect(
         mockBreachedPasswordService.assertNotBreached
@@ -439,7 +439,7 @@ describe('AuthService', () => {
         .spyOn(bcrypt, 'compare')
         .mockResolvedValue(true as never);
 
-      await service.validateUser('test@example.com', 'Password1');
+      await service.validateUser('test@example.com', 'Password1', {});
 
       expect(compare).toHaveBeenCalledWith(
         prehashPassword('Password1'),
@@ -455,7 +455,7 @@ describe('AuthService', () => {
       jest.spyOn(bcrypt, 'compare').mockResolvedValue(true as never);
 
       await expect(
-        service.validateUser('test@example.com', 'Password1')
+        service.validateUser('test@example.com', 'Password1', {})
       ).rejects.toMatchObject({
         response: { errorKey: ErrorKeys.AUTH.INVALID_CREDENTIALS }
       });
@@ -466,7 +466,11 @@ describe('AuthService', () => {
       mockUsersService.findByEmail.mockResolvedValue(mockUser);
       jest.spyOn(bcrypt, 'compare').mockResolvedValue(true as never);
 
-      const result = await service.validateUser('test@example.com', 'password');
+      const result = await service.validateUser(
+        'test@example.com',
+        'password',
+        {}
+      );
 
       // validateUser now returns the User entity itself; ClassSerializerInterceptor
       // strips @Exclude() / @Expose({ groups }) fields downstream.
@@ -481,8 +485,25 @@ describe('AuthService', () => {
       jest.spyOn(bcrypt, 'compare').mockResolvedValue(false as never);
 
       await expect(
-        service.validateUser('test@example.com', 'wrong-password')
+        service.validateUser('test@example.com', 'wrong-password', {})
       ).rejects.toThrow(HttpException);
+    });
+
+    it('writes the request context into the refusal row', async () => {
+      const context = { ip: '203.0.113.7', requestId: 'req-1' };
+
+      mockUsersService.findByEmail.mockResolvedValue(null);
+
+      await expect(
+        service.validateUser('nonexistent@example.com', 'password', context)
+      ).rejects.toThrow(HttpException);
+
+      expect(mockAuditService.logFireAndForget).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: AuditAction.USER_LOGIN_FAILURE,
+          context
+        })
+      );
     });
 
     it('should throw HttpException when user does not exist', async () => {
@@ -490,7 +511,7 @@ describe('AuthService', () => {
       jest.spyOn(bcrypt, 'compare').mockResolvedValue(false as never);
 
       await expect(
-        service.validateUser('nonexistent@example.com', 'password')
+        service.validateUser('nonexistent@example.com', 'password', {})
       ).rejects.toThrow(HttpException);
     });
 
@@ -501,7 +522,7 @@ describe('AuthService', () => {
       jest.spyOn(bcrypt, 'compare').mockResolvedValue(true as never);
 
       await expect(
-        service.validateUser('test@example.com', 'password')
+        service.validateUser('test@example.com', 'password', {})
       ).rejects.toThrow(HttpException);
     });
 
@@ -512,7 +533,7 @@ describe('AuthService', () => {
       jest.spyOn(bcrypt, 'compare').mockResolvedValue(false as never);
 
       await expect(
-        service.validateUser('test@example.com', 'password')
+        service.validateUser('test@example.com', 'password', {})
       ).rejects.toThrow(HttpException);
     });
 
@@ -523,7 +544,7 @@ describe('AuthService', () => {
         .mockResolvedValue(false as never);
 
       await expect(
-        service.validateUser('nonexistent@example.com', 'password')
+        service.validateUser('nonexistent@example.com', 'password', {})
       ).rejects.toThrow(HttpException);
 
       // bcrypt.compare should still be called (with dummy hash) for constant-time behavior
@@ -548,7 +569,7 @@ describe('AuthService', () => {
       jest.spyOn(bcrypt, 'compare').mockResolvedValue(true as never);
 
       try {
-        await service.validateUser('test@example.com', 'password');
+        await service.validateUser('test@example.com', 'password', {});
         fail('Expected HttpException');
       } catch (error) {
         expect(error).toBeInstanceOf(HttpException);
@@ -569,7 +590,7 @@ describe('AuthService', () => {
       jest.spyOn(bcrypt, 'compare').mockResolvedValue(true as never);
 
       await expect(
-        service.validateUser('test@example.com', 'password')
+        service.validateUser('test@example.com', 'password', {})
       ).rejects.toThrow(HttpException);
 
       expect(mockUsersService.resetLoginAttempts).not.toHaveBeenCalled();
@@ -589,7 +610,7 @@ describe('AuthService', () => {
         .mockResolvedValue(false as never);
 
       try {
-        await service.validateUser('test@example.com', 'wrong-password');
+        await service.validateUser('test@example.com', 'wrong-password', {});
         fail('Expected HttpException');
       } catch (error) {
         expect((error as HttpException).getStatus()).toBe(HttpStatus.LOCKED);
@@ -612,7 +633,7 @@ describe('AuthService', () => {
         .mockResolvedValue(true as never);
 
       try {
-        await service.validateUser('test@example.com', 'password');
+        await service.validateUser('test@example.com', 'password', {});
         fail('Expected HttpException');
       } catch (error) {
         expect((error as HttpException).getStatus()).toBe(HttpStatus.LOCKED);
@@ -640,7 +661,7 @@ describe('AuthService', () => {
         .mockClear()
         .mockResolvedValue(true as never);
 
-      await service.validateUser('test@example.com', 'password');
+      await service.validateUser('test@example.com', 'password', {});
 
       const [reservedAt] =
         mockUsersService.incrementFailedAttemptsAndLockIfNeeded.mock
@@ -660,7 +681,7 @@ describe('AuthService', () => {
       jest.spyOn(bcrypt, 'compare').mockResolvedValue(false as never);
 
       await expect(
-        service.validateUser('test@example.com', 'wrong-password')
+        service.validateUser('test@example.com', 'wrong-password', {})
       ).rejects.toThrow(HttpException);
 
       expect(
@@ -686,7 +707,7 @@ describe('AuthService', () => {
       jest.spyOn(bcrypt, 'compare').mockResolvedValue(false as never);
 
       try {
-        await service.validateUser('test@example.com', 'wrong-password');
+        await service.validateUser('test@example.com', 'wrong-password', {});
         fail('Expected HttpException');
       } catch (error) {
         expect(error).toBeInstanceOf(HttpException);
@@ -709,7 +730,7 @@ describe('AuthService', () => {
       jest.spyOn(bcrypt, 'compare').mockResolvedValue(true as never);
 
       await expect(
-        service.validateUser('test@example.com', 'password')
+        service.validateUser('test@example.com', 'password', {})
       ).resolves.toMatchObject({ id: 'user-1' });
 
       // Once by the expiry branch, once to release the slot the attempt took
@@ -731,7 +752,7 @@ describe('AuthService', () => {
       jest.spyOn(bcrypt, 'compare').mockResolvedValue(false as never);
 
       try {
-        await service.validateUser('test@example.com', 'wrong-password');
+        await service.validateUser('test@example.com', 'wrong-password', {});
         fail('Expected HttpException');
       } catch (error) {
         expect(error).toBeInstanceOf(HttpException);
@@ -754,7 +775,7 @@ describe('AuthService', () => {
       jest.spyOn(bcrypt, 'compare').mockResolvedValue(true as never);
 
       try {
-        await service.validateUser('test@example.com', 'password');
+        await service.validateUser('test@example.com', 'password', {});
         fail('Expected HttpException');
       } catch (error) {
         expect(error).toBeInstanceOf(HttpException);
@@ -772,7 +793,8 @@ describe('AuthService', () => {
         actorEmail: 'test@example.com',
         targetId: unverifiedUser.id,
         targetType: 'User',
-        details: { reason: 'email_not_verified' }
+        details: { reason: 'email_not_verified' },
+        context: {}
       });
       expect(mockMetricsService.recordAuthEvent).toHaveBeenCalledTimes(1);
       expect(mockMetricsService.recordAuthEvent).toHaveBeenCalledWith(
@@ -786,7 +808,7 @@ describe('AuthService', () => {
       mockUsersService.findByEmail.mockResolvedValue(userWithAttempts);
       jest.spyOn(bcrypt, 'compare').mockResolvedValue(true as never);
 
-      await service.validateUser('test@example.com', 'password');
+      await service.validateUser('test@example.com', 'password', {});
 
       expect(mockUsersService.resetLoginAttempts).toHaveBeenCalledWith(
         'user-1'
@@ -803,7 +825,7 @@ describe('AuthService', () => {
       jest.spyOn(bcrypt, 'compare').mockResolvedValue(false as never);
 
       await expect(
-        service.validateUser('test@example.com', 'wrong-password')
+        service.validateUser('test@example.com', 'wrong-password', {})
       ).rejects.toThrow(HttpException);
 
       expect(mockAuditService.logFireAndForget).toHaveBeenCalledWith(
@@ -826,7 +848,7 @@ describe('AuthService', () => {
       jest.spyOn(bcrypt, 'compare').mockResolvedValue(false as never);
 
       await expect(
-        service.validateUser('test@example.com', 'wrong-password')
+        service.validateUser('test@example.com', 'wrong-password', {})
       ).rejects.toThrow(HttpException);
 
       expect(mockAuditService.logFireAndForget).toHaveBeenCalledWith(
@@ -846,7 +868,7 @@ describe('AuthService', () => {
       jest.spyOn(bcrypt, 'compare').mockResolvedValue(false as never);
 
       await expect(
-        service.validateUser('nobody@example.com', 'password')
+        service.validateUser('nobody@example.com', 'password', {})
       ).rejects.toThrow(HttpException);
 
       expect(mockAuditService.logFireAndForget).toHaveBeenCalledWith(
@@ -867,7 +889,7 @@ describe('AuthService', () => {
       jest.spyOn(bcrypt, 'compare').mockResolvedValue(true as never);
 
       await expect(
-        service.validateUser('test@example.com', 'password')
+        service.validateUser('test@example.com', 'password', {})
       ).rejects.toThrow(HttpException);
 
       expect(mockUsersService.resetLoginAttempts).toHaveBeenCalledWith(
@@ -2110,7 +2132,7 @@ describe('AuthService', () => {
       mockRefreshTokenService.findByToken.mockResolvedValue(mockTokenDoc);
       mockUsersService.findById.mockResolvedValue(mockUser);
 
-      const result = await service.refreshTokens('valid-refresh-token', null);
+      const result = await service.refreshTokens('valid-refresh-token', {});
 
       expect(mockRefreshTokenService.findByToken).toHaveBeenCalledWith(
         'valid-refresh-token'
@@ -2165,7 +2187,7 @@ describe('AuthService', () => {
       mockRefreshTokenService.findByToken.mockResolvedValue(mockTokenDoc);
       mockUsersService.findById.mockResolvedValue(entity);
 
-      const result = await service.refreshTokens('valid-refresh-token', null);
+      const result = await service.refreshTokens('valid-refresh-token', {});
 
       expect(result.user).toBe(entity);
       expect(instanceToPlain(result.user)).not.toHaveProperty(
@@ -2176,9 +2198,26 @@ describe('AuthService', () => {
     it('should throw HttpException when token not found', async () => {
       mockRefreshTokenService.findByToken.mockResolvedValue(null);
 
+      await expect(service.refreshTokens('invalid-token', {})).rejects.toThrow(
+        HttpException
+      );
+    });
+
+    it('writes the request context into the refusal row', async () => {
+      const context = { ip: '203.0.113.7', requestId: 'req-1' };
+
+      mockRefreshTokenService.findByToken.mockResolvedValue(null);
+
       await expect(
-        service.refreshTokens('invalid-token', null)
+        service.refreshTokens('invalid-token', context)
       ).rejects.toThrow(HttpException);
+
+      expect(mockAuditService.logFireAndForget).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: AuditAction.TOKEN_REFRESH_FAILURE,
+          context
+        })
+      );
     });
 
     it('should throw HttpException when token is revoked', async () => {
@@ -2186,9 +2225,9 @@ describe('AuthService', () => {
 
       mockRefreshTokenService.findByToken.mockResolvedValue(revokedToken);
 
-      await expect(
-        service.refreshTokens('revoked-token', null)
-      ).rejects.toThrow(HttpException);
+      await expect(service.refreshTokens('revoked-token', {})).rejects.toThrow(
+        HttpException
+      );
     });
 
     describe('reuse detection', () => {
@@ -2203,9 +2242,9 @@ describe('AuthService', () => {
 
         mockRefreshTokenService.findByToken.mockResolvedValue(revokedToken);
 
-        await expect(
-          service.refreshTokens('reused-token', null)
-        ).rejects.toThrow(HttpException);
+        await expect(service.refreshTokens('reused-token', {})).rejects.toThrow(
+          HttpException
+        );
 
         expect(mockRefreshTokenService.deleteByUserId).toHaveBeenCalledWith(
           'user-1'
@@ -2242,7 +2281,7 @@ describe('AuthService', () => {
         });
 
         await expect(
-          service.refreshTokens('replayed-token', '203.0.113.7')
+          service.refreshTokens('replayed-token', { ip: '203.0.113.7' })
         ).rejects.toMatchObject({
           status: HttpStatus.UNAUTHORIZED,
           response: { errorKey: ErrorKeys.AUTH.INVALID_REFRESH_TOKEN }
@@ -2264,7 +2303,8 @@ describe('AuthService', () => {
             sessionId: 'session-1',
             replayAgeMs: 3_600_000,
             sameIp: true
-          }
+          },
+          context: { ip: '203.0.113.7' }
         });
         expect(mockAuditService.logFireAndForget).not.toHaveBeenCalledWith(
           expect.objectContaining({ action: AuditAction.TOKEN_REUSE_DETECTED })
@@ -2299,7 +2339,9 @@ describe('AuthService', () => {
           });
 
           await expect(
-            service.refreshTokens('replayed-token', presentedIp)
+            service.refreshTokens('replayed-token', {
+              ip: presentedIp ?? undefined
+            })
           ).rejects.toThrow(HttpException);
 
           expect(mockAuditService.logFireAndForget).toHaveBeenCalledWith(
@@ -2321,9 +2363,9 @@ describe('AuthService', () => {
 
         mockRefreshTokenService.findByToken.mockResolvedValue(revokedExpired);
 
-        await expect(
-          service.refreshTokens('stale-token', null)
-        ).rejects.toThrow(HttpException);
+        await expect(service.refreshTokens('stale-token', {})).rejects.toThrow(
+          HttpException
+        );
 
         expect(mockRefreshTokenService.deleteByUserId).not.toHaveBeenCalled();
         expect(mockUserRepository.update).not.toHaveBeenCalled();
@@ -2340,7 +2382,7 @@ describe('AuthService', () => {
         mockRefreshTokenService.findByToken.mockResolvedValueOnce(mockTokenDoc);
         mockUsersService.findById.mockResolvedValue(mockUser);
 
-        const first = await service.refreshTokens('original-token', null);
+        const first = await service.refreshTokens('original-token', {});
 
         expect(first.tokens.access_token).toBe('mock-access-token');
 
@@ -2355,7 +2397,7 @@ describe('AuthService', () => {
         mockRefreshTokenService.findByToken.mockResolvedValueOnce(revokedNow);
 
         await expect(
-          service.refreshTokens('original-token', null)
+          service.refreshTokens('original-token', {})
         ).rejects.toThrow(HttpException);
 
         expect(mockRefreshTokenService.deleteByUserId).toHaveBeenCalledWith(
@@ -2374,9 +2416,9 @@ describe('AuthService', () => {
 
       mockRefreshTokenService.findByToken.mockResolvedValue(expiredToken);
 
-      await expect(
-        service.refreshTokens('expired-token', null)
-      ).rejects.toThrow(HttpException);
+      await expect(service.refreshTokens('expired-token', {})).rejects.toThrow(
+        HttpException
+      );
     });
 
     // A token path answers 401, never the 404 of the users API: the account
@@ -2386,7 +2428,7 @@ describe('AuthService', () => {
       mockUsersService.findById.mockResolvedValue(null);
 
       const error = await service
-        .refreshTokens('valid-refresh-token', null)
+        .refreshTokens('valid-refresh-token', {})
         .catch((e: unknown) => e);
 
       expect(error).toBeInstanceOf(HttpException);
@@ -2398,7 +2440,8 @@ describe('AuthService', () => {
       expect(mockAuditService.logFireAndForget).toHaveBeenCalledWith({
         action: AuditAction.TOKEN_REFRESH_FAILURE,
         actorId: 'user-1',
-        details: { reason: 'account_not_found' }
+        details: { reason: 'account_not_found' },
+        context: {}
       });
       expect(mockMetricsService.recordAuthEvent).toHaveBeenCalledTimes(1);
       expect(mockMetricsService.recordAuthEvent).toHaveBeenCalledWith(
@@ -2413,7 +2456,7 @@ describe('AuthService', () => {
       mockUsersService.findById.mockResolvedValue(inactiveUser);
 
       await expect(
-        service.refreshTokens('valid-refresh-token', null)
+        service.refreshTokens('valid-refresh-token', {})
       ).rejects.toMatchObject({
         status: HttpStatus.UNAUTHORIZED,
         response: {
@@ -2429,7 +2472,8 @@ describe('AuthService', () => {
         action: AuditAction.TOKEN_REFRESH_FAILURE,
         actorId: inactiveUser.id,
         actorEmail: inactiveUser.email,
-        details: { reason: 'account_deactivated' }
+        details: { reason: 'account_deactivated' },
+        context: {}
       });
       expect(mockMetricsService.recordAuthEvent).toHaveBeenCalledTimes(1);
       expect(mockMetricsService.recordAuthEvent).toHaveBeenCalledWith(
@@ -2454,7 +2498,7 @@ describe('AuthService', () => {
       mockUsersService.findById.mockResolvedValue(revokedUser);
 
       await expect(
-        service.refreshTokens('valid-refresh-token', null)
+        service.refreshTokens('valid-refresh-token', {})
       ).rejects.toMatchObject({
         status: HttpStatus.UNAUTHORIZED,
         response: { errorKey: ErrorKeys.AUTH.INVALID_REFRESH_TOKEN }
@@ -2467,7 +2511,8 @@ describe('AuthService', () => {
         action: AuditAction.TOKEN_REFRESH_FAILURE,
         actorId: revokedUser.id,
         actorEmail: revokedUser.email,
-        details: { reason: 'session_revoked' }
+        details: { reason: 'session_revoked' },
+        context: {}
       });
       expect(mockDataSource.transaction).not.toHaveBeenCalled();
     });
@@ -2480,7 +2525,7 @@ describe('AuthService', () => {
       });
 
       await expect(
-        service.refreshTokens('valid-refresh-token', null)
+        service.refreshTokens('valid-refresh-token', {})
       ).resolves.toMatchObject({ tokens: expect.any(Object) });
       expect(mockRefreshTokenService.deleteBySessionId).not.toHaveBeenCalled();
     });
@@ -2504,7 +2549,7 @@ describe('AuthService', () => {
       });
 
       await expect(
-        service.refreshTokens('old-session-token', null)
+        service.refreshTokens('old-session-token', {})
       ).rejects.toThrow(HttpException);
 
       expect(mockRefreshTokenService.deleteBySessionId).toHaveBeenCalledWith(
@@ -2524,7 +2569,7 @@ describe('AuthService', () => {
       mockUsersService.findById.mockResolvedValue(mockUser);
 
       await expect(
-        service.refreshTokens('aged-session-token', null)
+        service.refreshTokens('aged-session-token', {})
       ).rejects.toMatchObject({
         status: HttpStatus.UNAUTHORIZED,
         response: { errorKey: ErrorKeys.AUTH.SESSION_EXPIRED }
@@ -2548,7 +2593,7 @@ describe('AuthService', () => {
       });
       mockUsersService.findById.mockResolvedValue(mockUser);
 
-      await service.refreshTokens('valid-refresh-token', '203.0.113.9');
+      await service.refreshTokens('valid-refresh-token', { ip: '203.0.113.9' });
 
       expect(mockRefreshTokenService.rotatedDevice).toHaveBeenCalledWith(
         expect.objectContaining({ sessionId: 'session-1' }),
@@ -2587,7 +2632,7 @@ describe('AuthService', () => {
       });
       mockUsersService.findById.mockResolvedValue(mockUser);
 
-      const result = await service.refreshTokens('valid-refresh-token', null);
+      const result = await service.refreshTokens('valid-refresh-token', {});
 
       expect(result.tokens.access_token).toBe('mock-access-token');
       expect(mockRefreshTokenService.deleteBySessionId).not.toHaveBeenCalled();
@@ -2612,7 +2657,7 @@ describe('AuthService', () => {
         return config[key];
       });
 
-      const result = await service.refreshTokens('valid-refresh-token', null);
+      const result = await service.refreshTokens('valid-refresh-token', {});
 
       expect(result.tokens.access_token).toBe('mock-access-token');
     });

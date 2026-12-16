@@ -288,6 +288,25 @@ export interface WrittenAuditRow {
   action: string;
   targetId: string | null;
   details: Record<string, unknown> | null;
+  ipAddress: string | null;
+  requestId: string | null;
+}
+
+/**
+ * One line for each row that does not name the request that wrote it: its
+ * `requestId` is not the `X-Request-Id` of an answer of the scenario, or it
+ * has no `ipAddress`.
+ */
+export function auditRowOriginProblems(
+  rows: WrittenAuditRow[],
+  requestIds: string[]
+): string[] {
+  return rows.flatMap((row) => [
+    ...(row.requestId !== null && requestIds.includes(row.requestId)
+      ? []
+      : [`${row.action}: requestId ${row.requestId} is not of an answer`]),
+    ...(row.ipAddress === null ? [`${row.action}: no ipAddress`] : [])
+  ]);
 }
 
 function auditRowKey(row: {

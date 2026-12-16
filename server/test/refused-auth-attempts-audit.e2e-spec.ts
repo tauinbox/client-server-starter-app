@@ -221,7 +221,7 @@ runWithInfra('Refused authentication attempts are audited (e2e)', () => {
     });
 
     expect(
-      await errorKeyOf(authService.validateUser(user.email, PASSWORD))
+      await errorKeyOf(authService.validateUser(user.email, PASSWORD, {}))
     ).toBe(ErrorKeys.AUTH.EMAIL_NOT_VERIFIED);
     const rows = await waitForRows(user.id, AuditAction.USER_LOGIN_FAILURE);
 

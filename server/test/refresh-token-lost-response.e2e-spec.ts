@@ -117,10 +117,12 @@ runWithInfra('Refresh token lost-response replay (e2e)', () => {
     const deviceA = await seedSession();
     const deviceB = await seedSession();
 
-    await authService.refreshTokens(deviceA.raw, '203.0.113.7');
+    await authService.refreshTokens(deviceA.raw, { ip: '203.0.113.7' });
 
     expect(
-      await errorKeyOf(authService.refreshTokens(deviceA.raw, '203.0.113.7'))
+      await errorKeyOf(
+        authService.refreshTokens(deviceA.raw, { ip: '203.0.113.7' })
+      )
     ).toEqual(
       expect.objectContaining({
         errorKey: ErrorKeys.AUTH.INVALID_REFRESH_TOKEN
@@ -143,7 +145,7 @@ runWithInfra('Refresh token lost-response replay (e2e)', () => {
     );
     expect(auditActions()).not.toContain(AuditAction.TOKEN_REUSE_DETECTED);
 
-    const { tokens } = await authService.refreshTokens(deviceB.raw, null);
+    const { tokens } = await authService.refreshTokens(deviceB.raw, {});
 
     expect(tokens.refresh_token).toBeTruthy();
   }, 30000);
@@ -154,14 +156,16 @@ runWithInfra('Refresh token lost-response replay (e2e)', () => {
     const deviceA = await seedSession();
     const deviceB = await seedSession();
 
-    await authService.refreshTokens(deviceA.raw, '203.0.113.7');
+    await authService.refreshTokens(deviceA.raw, { ip: '203.0.113.7' });
     // Both rows of the chain move back together, so their order is kept.
     await dataSource.query(
       `UPDATE refresh_tokens SET created_at = created_at - INTERVAL '1 day' WHERE session_id = $1`,
       [deviceA.sessionId]
     );
 
-    await errorKeyOf(authService.refreshTokens(deviceA.raw, '198.51.100.9'));
+    await errorKeyOf(
+      authService.refreshTokens(deviceA.raw, { ip: '198.51.100.9' })
+    );
 
     expect(await rowsOf(deviceA.sessionId)).toBe(0);
     expect(await rowsOf(deviceB.sessionId)).toBe(1);
@@ -188,7 +192,7 @@ runWithInfra('Refresh token lost-response replay (e2e)', () => {
   it('ends only the evicted session when its lost response is replayed after a prune', async () => {
     const deviceA = await seedSession();
 
-    await authService.refreshTokens(deviceA.raw, null);
+    await authService.refreshTokens(deviceA.raw, {});
     const deviceB = await seedSession();
     const deviceC = await seedSession();
 
@@ -196,7 +200,7 @@ runWithInfra('Refresh token lost-response replay (e2e)', () => {
 
     expect(await rowsOf(deviceA.sessionId)).toBe(0);
     expect(
-      await errorKeyOf(authService.refreshTokens(deviceA.raw, null))
+      await errorKeyOf(authService.refreshTokens(deviceA.raw, {}))
     ).toEqual(
       expect.objectContaining({
         errorKey: ErrorKeys.AUTH.INVALID_REFRESH_TOKEN
@@ -213,11 +217,11 @@ runWithInfra('Refresh token lost-response replay (e2e)', () => {
     const deviceA = await seedSession();
     const deviceB = await seedSession();
 
-    const first = await authService.refreshTokens(deviceA.raw, null);
+    const first = await authService.refreshTokens(deviceA.raw, {});
 
-    await authService.refreshTokens(first.tokens.refresh_token, null);
+    await authService.refreshTokens(first.tokens.refresh_token, {});
 
-    await errorKeyOf(authService.refreshTokens(deviceA.raw, null));
+    await errorKeyOf(authService.refreshTokens(deviceA.raw, {}));
 
     expect(await rowsOf(deviceA.sessionId)).toBe(0);
     expect(await rowsOf(deviceB.sessionId)).toBe(0);
@@ -234,7 +238,7 @@ runWithInfra('Refresh token lost-response replay (e2e)', () => {
       .getRepository(RefreshToken)
       .update({ sessionId: deviceA.sessionId }, { revoked: true });
 
-    await errorKeyOf(authService.refreshTokens(deviceA.raw, null));
+    await errorKeyOf(authService.refreshTokens(deviceA.raw, {}));
 
     expect(await rowsOf(deviceB.sessionId)).toBe(0);
     expect(await tokenRevokedAt()).toBeInstanceOf(Date);

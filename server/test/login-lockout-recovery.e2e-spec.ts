@@ -57,7 +57,7 @@ runWithInfra('Lockout recovery (e2e)', () => {
     );
 
     for (let attempt = 0; attempt < MAX_FAILED_ATTEMPTS; attempt++) {
-      await statusOf(authService.validateUser(email, 'wrong-password'));
+      await statusOf(authService.validateUser(email, 'wrong-password', {}));
     }
 
     const locked = await repository.findOneByOrFail({ id: user.id });
@@ -112,7 +112,7 @@ runWithInfra('Lockout recovery (e2e)', () => {
     expect(afterReset.lockedUntil).toBeNull();
 
     await expect(
-      authService.validateUser(user.email, newPassword)
+      authService.validateUser(user.email, newPassword, {})
     ).resolves.toMatchObject({ id: user.id });
   }, 60000);
 
@@ -127,7 +127,7 @@ runWithInfra('Lockout recovery (e2e)', () => {
 
     // A wrong password after the window must cost one strike, not re-lock
     expect(
-      await statusOf(authService.validateUser(user.email, 'wrong-password'))
+      await statusOf(authService.validateUser(user.email, 'wrong-password', {}))
     ).toBe(HttpStatus.UNAUTHORIZED);
 
     const afterExpiry = await repository.findOneByOrFail({ id: user.id });
@@ -139,9 +139,9 @@ runWithInfra('Lockout recovery (e2e)', () => {
   it('keeps rejecting with 423 while the lock window is open', async () => {
     const user = await createLockedUser('window');
 
-    expect(await statusOf(authService.validateUser(user.email, password))).toBe(
-      HttpStatus.LOCKED
-    );
+    expect(
+      await statusOf(authService.validateUser(user.email, password, {}))
+    ).toBe(HttpStatus.LOCKED);
 
     const stillLocked = await dataSource
       .getRepository(User)
