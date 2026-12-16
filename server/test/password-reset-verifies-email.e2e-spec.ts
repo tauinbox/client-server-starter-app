@@ -123,7 +123,7 @@ runWithInfra('Password reset verifies the email (e2e)', () => {
 
     // Pre-fix this was 403 EMAIL_NOT_VERIFIED.
     expect(
-      await statusOf(authService.validateUser(user.email, newPassword))
+      await statusOf(authService.validateUser(user.email, newPassword, {}))
     ).toBe(HttpStatus.OK);
   }, 60000);
 

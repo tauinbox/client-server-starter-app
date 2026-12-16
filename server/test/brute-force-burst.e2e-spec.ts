@@ -111,7 +111,7 @@ runWithInfra('Brute-force brakes under a concurrent burst (e2e)', () => {
     const user = await createAccount('login');
     const audit = jest.spyOn(auditService, 'logFireAndForget');
 
-    await burst(() => authService.validateUser(user.email, WRONG_PASSWORD));
+    await burst(() => authService.validateUser(user.email, WRONG_PASSWORD, {}));
 
     const checked = audit.mock.calls.filter(
       ([entry]) =>

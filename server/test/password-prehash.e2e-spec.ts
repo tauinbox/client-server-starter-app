@@ -109,10 +109,12 @@ runWithInfra('Password pre-hash (e2e)', () => {
     expect(row.passwordHashVersion).toBe(PasswordHashVersion.PREHASHED);
 
     await expect(
-      authService.validateUser(user.email, CYRILLIC_64)
+      authService.validateUser(user.email, CYRILLIC_64, {})
     ).resolves.toMatchObject({ id: user.id });
     expect(
-      await statusOf(authService.validateUser(user.email, CYRILLIC_64 + 'я'))
+      await statusOf(
+        authService.validateUser(user.email, CYRILLIC_64 + 'я', {})
+      )
     ).toBe(HttpStatus.UNAUTHORIZED);
   }, 60000);
 
@@ -120,10 +122,10 @@ runWithInfra('Password pre-hash (e2e)', () => {
     const user = await createVerifiedUser('prefix', PREFIX_72 + 'b');
 
     expect(
-      await statusOf(authService.validateUser(user.email, PREFIX_72 + 'c'))
+      await statusOf(authService.validateUser(user.email, PREFIX_72 + 'c', {}))
     ).toBe(HttpStatus.UNAUTHORIZED);
     await expect(
-      authService.validateUser(user.email, PREFIX_72 + 'b')
+      authService.validateUser(user.email, PREFIX_72 + 'b', {})
     ).resolves.toMatchObject({ id: user.id });
   }, 60000);
 
@@ -162,12 +164,12 @@ runWithInfra('Password pre-hash (e2e)', () => {
       password: null,
       passwordHashVersion: PasswordHashVersion.PREHASHED
     });
-    expect(await statusOf(authService.validateUser(email, password))).toBe(
+    expect(await statusOf(authService.validateUser(email, password, {}))).toBe(
       HttpStatus.UNAUTHORIZED
     );
     expect((await rowOf(current.id)).password).toBe(kept.password);
     await expect(
-      authService.validateUser(current.email, CYRILLIC_64)
+      authService.validateUser(current.email, CYRILLIC_64, {})
     ).resolves.toMatchObject({ id: current.id });
   }, 60000);
 

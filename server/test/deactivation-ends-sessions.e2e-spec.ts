@@ -148,7 +148,7 @@ runWithInfra('A deactivation ends the sessions (e2e)', () => {
     await patch({ isActive: true });
 
     // Pre-fix the kept row minted a new access token here.
-    expect(await errorKeyOf(authService.refreshTokens(raw, null))).toBe(
+    expect(await errorKeyOf(authService.refreshTokens(raw, {}))).toBe(
       ErrorKeys.AUTH.INVALID_REFRESH_TOKEN
     );
   }, 30000);
@@ -160,10 +160,10 @@ runWithInfra('A deactivation ends the sessions (e2e)', () => {
 
     await dataSource.getRepository(User).update(userId, { isActive: false });
 
-    expect(await errorKeyOf(authService.refreshTokens(raw, null))).toBe(
+    expect(await errorKeyOf(authService.refreshTokens(raw, {}))).toBe(
       ErrorKeys.AUTH.USER_DEACTIVATED
     );
-    expect(await errorKeyOf(authService.refreshTokens(raw, null))).toBe(
+    expect(await errorKeyOf(authService.refreshTokens(raw, {}))).toBe(
       ErrorKeys.AUTH.INVALID_REFRESH_TOKEN
     );
 
@@ -175,7 +175,7 @@ runWithInfra('A deactivation ends the sessions (e2e)', () => {
     expect(reuseRows).toHaveLength(0);
 
     await dataSource.getRepository(User).update(userId, { isActive: true });
-    expect(await errorKeyOf(authService.refreshTokens(other, null))).toBe(
+    expect(await errorKeyOf(authService.refreshTokens(other, {}))).toBe(
       'RESOLVED'
     );
   }, 30000);
@@ -187,10 +187,10 @@ runWithInfra('A deactivation ends the sessions (e2e)', () => {
     await dataSource.getRepository(User).softDelete(userId);
 
     try {
-      expect(await errorKeyOf(authService.refreshTokens(raw, null))).toBe(
+      expect(await errorKeyOf(authService.refreshTokens(raw, {}))).toBe(
         ErrorKeys.AUTH.USER_NOT_FOUND
       );
-      expect(await errorKeyOf(authService.refreshTokens(raw, null))).toBe(
+      expect(await errorKeyOf(authService.refreshTokens(raw, {}))).toBe(
         ErrorKeys.AUTH.INVALID_REFRESH_TOKEN
       );
       expect(
@@ -216,7 +216,7 @@ runWithInfra('A deactivation ends the sessions (e2e)', () => {
     await patch({ name: 'Renamed' });
     await patch({ isActive: true });
 
-    expect(await errorKeyOf(authService.refreshTokens(raw, null))).toBe(
+    expect(await errorKeyOf(authService.refreshTokens(raw, {}))).toBe(
       'RESOLVED'
     );
   }, 30000);

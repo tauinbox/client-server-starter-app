@@ -361,7 +361,7 @@ describe('Refresh token reuse detection (e2e)', () => {
 
     nextMillisecond();
     // First refresh — original token rotates out, a fresh pair is issued.
-    const firstRefresh = await auth.refreshTokens(originalToken, null);
+    const firstRefresh = await auth.refreshTokens(originalToken, {});
 
     expect(firstRefresh.tokens.access_token).toBeDefined();
     expect(firstRefresh.tokens.refresh_token).not.toBe(originalToken);
@@ -378,15 +378,13 @@ describe('Refresh token reuse detection (e2e)', () => {
     nextMillisecond();
     const secondRefresh = await auth.refreshTokens(
       firstRefresh.tokens.refresh_token,
-      null
+      {}
     );
 
     // Refresh with the SAME original token — reuse detection trips.
-    await expect(auth.refreshTokens(originalToken, null)).rejects.toMatchObject(
-      {
-        response: { errorKey: ErrorKeys.AUTH.INVALID_REFRESH_TOKEN }
-      }
-    );
+    await expect(auth.refreshTokens(originalToken, {})).rejects.toMatchObject({
+      response: { errorKey: ErrorKeys.AUTH.INVALID_REFRESH_TOKEN }
+    });
 
     // All refresh tokens for the user are gone (deleteByUserId), and the user
     // has tokenRevokedAt set so their access token is invalidated too.
@@ -407,7 +405,7 @@ describe('Refresh token reuse detection (e2e)', () => {
     // A subsequent attempt with the new (post-rotation) token now fails too
     // because all sessions were purged.
     await expect(
-      auth.refreshTokens(secondRefresh.tokens.refresh_token, null)
+      auth.refreshTokens(secondRefresh.tokens.refresh_token, {})
     ).rejects.toThrow(HttpException);
   });
 
@@ -423,10 +421,10 @@ describe('Refresh token reuse detection (e2e)', () => {
 
     nextMillisecond();
     // Device A rotates, but the response never reaches its browser.
-    await auth.refreshTokens(deviceA.tokens.refresh_token, null);
+    await auth.refreshTokens(deviceA.tokens.refresh_token, {});
 
     await expect(
-      auth.refreshTokens(deviceA.tokens.refresh_token, null)
+      auth.refreshTokens(deviceA.tokens.refresh_token, {})
     ).rejects.toMatchObject({
       response: { errorKey: ErrorKeys.AUTH.INVALID_REFRESH_TOKEN }
     });
@@ -451,7 +449,7 @@ describe('Refresh token reuse detection (e2e)', () => {
 
     const refreshedB = await auth.refreshTokens(
       deviceB.tokens.refresh_token,
-      null
+      {}
     );
 
     expect(refreshedB.tokens.access_token).toBeDefined();
@@ -477,7 +475,7 @@ describe('Refresh token reuse detection (e2e)', () => {
     let caught: unknown;
 
     try {
-      await auth.refreshTokens(raw, null);
+      await auth.refreshTokens(raw, {});
     } catch (err) {
       caught = err;
     }
@@ -516,7 +514,7 @@ describe('Refresh token reuse detection (e2e)', () => {
 
       const refreshed = await auth.refreshTokens(
         loginResult.tokens.refresh_token,
-        null
+        {}
       );
 
       expect(refreshed.tokens.access_token).toBeDefined();
@@ -537,7 +535,7 @@ describe('Refresh token reuse detection (e2e)', () => {
 
       const firstRefresh = await auth.refreshTokens(
         loginResult.tokens.refresh_token,
-        null
+        {}
       );
 
       expect(store.tokens.size).toBe(2);
@@ -545,7 +543,7 @@ describe('Refresh token reuse detection (e2e)', () => {
       ageSession(absoluteMaxMs);
 
       await expect(
-        auth.refreshTokens(firstRefresh.tokens.refresh_token, null)
+        auth.refreshTokens(firstRefresh.tokens.refresh_token, {})
       ).rejects.toMatchObject({
         status: HttpStatus.UNAUTHORIZED,
         response: { errorKey: ErrorKeys.AUTH.SESSION_EXPIRED }
@@ -583,7 +581,7 @@ describe('Refresh token reuse detection (e2e)', () => {
 
       const refreshed = await auth.refreshTokens(
         loginResult.tokens.refresh_token,
-        null
+        {}
       );
 
       expect(refreshed.tokens.access_token).toBeDefined();

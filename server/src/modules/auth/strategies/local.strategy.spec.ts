@@ -1,5 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { UnauthorizedException } from '@nestjs/common';
+import type { Request } from 'express';
 import { LocalStrategy } from './local.strategy';
 import { MAX_PASSWORD_LENGTH } from '@app/shared/constants';
 import { AuthService } from '../services/auth.service';
@@ -14,6 +15,10 @@ describe('LocalStrategy', () => {
     email: 'test@example.com',
     name: 'Test User'
   };
+
+  const CONTEXT = { ip: '203.0.113.7', requestId: 'req-1' };
+  // @ts-expect-error testing mock
+  const req: Request = { ...CONTEXT };
 
   beforeEach(async () => {
     authServiceMock = {
@@ -36,11 +41,16 @@ describe('LocalStrategy', () => {
 
   describe('validate', () => {
     it('should return user when credentials are valid', async () => {
-      const result = await strategy.validate('test@example.com', 'Password1');
+      const result = await strategy.validate(
+        req,
+        'test@example.com',
+        'Password1'
+      );
 
       expect(authServiceMock.validateUser).toHaveBeenCalledWith(
         'test@example.com',
-        'Password1'
+        'Password1',
+        CONTEXT
       );
       expect(result).toBe(mockUser);
     });
@@ -48,29 +58,32 @@ describe('LocalStrategy', () => {
     // Login has no DTO (guards run before pipes), so the strategy is the only
     // place the raw body can be canonicalized.
     it('lowercases and trims the address before the lookup', async () => {
-      await strategy.validate('  Test@Example.COM ', 'Password1');
+      await strategy.validate(req, '  Test@Example.COM ', 'Password1');
 
       expect(authServiceMock.validateUser).toHaveBeenCalledWith(
         'test@example.com',
-        'Password1'
+        'Password1',
+        CONTEXT
       );
     });
 
     it('collapses a non-string email to an ordinary failed credential', async () => {
-      await strategy.validate({ $ne: null }, 'Password1');
+      await strategy.validate(req, { $ne: null }, 'Password1');
 
       expect(authServiceMock.validateUser).toHaveBeenCalledWith(
         '',
-        'Password1'
+        'Password1',
+        CONTEXT
       );
     });
 
     it('collapses a non-string password to an ordinary failed credential', async () => {
-      await strategy.validate('test@example.com', { $ne: null });
+      await strategy.validate(req, 'test@example.com', { $ne: null });
 
       expect(authServiceMock.validateUser).toHaveBeenCalledWith(
         'test@example.com',
-        ''
+        '',
+        CONTEXT
       );
     });
 
@@ -79,34 +92,38 @@ describe('LocalStrategy', () => {
 
       expect(address).toHaveLength(256);
 
-      await strategy.validate(address, 'Password1');
+      await strategy.validate(req, address, 'Password1');
 
       expect(authServiceMock.validateUser).toHaveBeenCalledWith(
         '',
-        'Password1'
+        'Password1',
+        CONTEXT
       );
     });
 
     it('keeps an address of exactly 255 characters', async () => {
       const address = `${'a'.repeat(249)}@x.com`;
 
-      await strategy.validate(address, 'Password1');
+      await strategy.validate(req, address, 'Password1');
 
       expect(authServiceMock.validateUser).toHaveBeenCalledWith(
         address,
-        'Password1'
+        'Password1',
+        CONTEXT
       );
     });
 
     it(`collapses a password over ${MAX_PASSWORD_LENGTH} characters to an ordinary failed credential`, async () => {
       await strategy.validate(
+        req,
         'test@example.com',
         'a'.repeat(MAX_PASSWORD_LENGTH + 1)
       );
 
       expect(authServiceMock.validateUser).toHaveBeenCalledWith(
         'test@example.com',
-        ''
+        '',
+        CONTEXT
       );
     });
 
@@ -117,11 +134,12 @@ describe('LocalStrategy', () => {
 
       expect(password.length).toBeGreaterThan(MAX_PASSWORD_LENGTH);
 
-      await strategy.validate('test@example.com', password);
+      await strategy.validate(req, 'test@example.com', password);
 
       expect(authServiceMock.validateUser).toHaveBeenCalledWith(
         'test@example.com',
-        password
+        password,
+        CONTEXT
       );
     });
 
@@ -131,7 +149,7 @@ describe('LocalStrategy', () => {
       );
 
       await expect(
-        strategy.validate('bad@example.com', 'wrong')
+        strategy.validate(req, 'bad@example.com', 'wrong')
       ).rejects.toThrow(UnauthorizedException);
     });
 
@@ -139,7 +157,7 @@ describe('LocalStrategy', () => {
       authServiceMock.validateUser.mockRejectedValue(new Error('DB error'));
 
       await expect(
-        strategy.validate('test@example.com', 'pass')
+        strategy.validate(req, 'test@example.com', 'pass')
       ).rejects.toThrow('DB error');
     });
   });

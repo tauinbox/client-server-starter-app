@@ -76,7 +76,10 @@ import {
   readJwtMinIat
 } from '../jwt-module-options.factory';
 import { PurposeTokenService } from './purpose-token.service';
-import type { SessionClient } from '../utils/session-client';
+import {
+  normalizeIpAddress,
+  type SessionClient
+} from '../utils/session-client';
 import { SYSTEM_ABILITY } from '../casl/app-ability';
 
 type ConfirmEmailChangeOutcome =
@@ -231,7 +234,11 @@ export class AuthService {
     BCRYPT_SALT_ROUNDS
   );
 
-  async validateUser(email: string, password: string): Promise<User> {
+  async validateUser(
+    email: string,
+    password: string,
+    context: AuditContext
+  ): Promise<User> {
     const user = await this.usersService.findByEmail(email);
 
     // The dummy comparison keeps an unusable address as slow as a wrong password.
@@ -241,7 +248,10 @@ export class AuthService {
         AuthService.DUMMY_HASH,
         PasswordHashVersion.PREHASHED
       );
-      throw this.invalidCredentials(email, null);
+      throw this.invalidCredentials(email, {
+        failedLoginAttempts: null,
+        context
+      });
     }
 
     if (user.lockedUntil) {
@@ -249,7 +259,7 @@ export class AuthService {
         // Answer before the password is checked: two answers for a right and a
         // wrong guess would let a locked account keep taking guesses.
         throw this.lockedLogin(
-          { email, userId: user.id, lockedUntil: user.lockedUntil },
+          { email, userId: user.id, lockedUntil: user.lockedUntil, context },
           {
             reason: 'account_locked'
           }
@@ -272,7 +282,7 @@ export class AuthService {
 
     if (failedLoginAttempts > MAX_FAILED_ATTEMPTS && lockedUntil) {
       throw this.lockedLogin(
-        { email, userId: user.id, lockedUntil },
+        { email, userId: user.id, lockedUntil, context },
         {
           reason: 'account_locked'
         }
@@ -288,7 +298,7 @@ export class AuthService {
     if (!valid) {
       if (failedLoginAttempts >= MAX_FAILED_ATTEMPTS && lockedUntil) {
         throw this.lockedLogin(
-          { email, userId: user.id, lockedUntil },
+          { email, userId: user.id, lockedUntil, context },
           {
             reason: 'account_locked_after_max_attempts',
             failedLoginAttempts
@@ -296,7 +306,7 @@ export class AuthService {
         );
       }
 
-      throw this.invalidCredentials(email, failedLoginAttempts);
+      throw this.invalidCredentials(email, { failedLoginAttempts, context });
     }
 
     // Before the verification check: five correct passwords must not lock an
@@ -312,7 +322,8 @@ export class AuthService {
         targetType: 'User',
         details: {
           reason: 'email_not_verified' satisfies SignInRefusalReason
-        }
+        },
+        context
       });
       this.metricsService.recordAuthEvent('login_failure');
       throw new ApiError(
@@ -916,7 +927,8 @@ export class AuthService {
     }
   }
 
-  async refreshTokens(refreshToken: string, ipAddress: string | null) {
+  async refreshTokens(refreshToken: string, context: AuditContext) {
+    const ipAddress = normalizeIpAddress(context.ip);
     const tokenDoc = await this.refreshTokenService.findByToken(refreshToken);
 
     // OAuth 2.0 Security BCP — refresh-token reuse detection.
@@ -941,7 +953,7 @@ export class AuthService {
 
         throw this.refreshRefusal(
           'lost_response_replay',
-          { actorId: tokenDoc.userId },
+          { actorId: tokenDoc.userId, context },
           {
             extraDetails: {
               sessionId: tokenDoc.sessionId,
@@ -958,7 +970,8 @@ export class AuthService {
         actorId: tokenDoc.userId,
         targetId: tokenDoc.userId,
         targetType: 'User',
-        details: { tokenId: tokenDoc.id, sessionId: tokenDoc.sessionId }
+        details: { tokenId: tokenDoc.id, sessionId: tokenDoc.sessionId },
+        context
       });
       this.metricsService.recordAuthEvent('token_reuse_detected');
       throw new ApiError(
@@ -968,7 +981,7 @@ export class AuthService {
     }
 
     if (!tokenDoc || tokenDoc.revoked || tokenDoc.isExpired()) {
-      throw this.refreshRefusal('invalid_or_expired_token', {});
+      throw this.refreshRefusal('invalid_or_expired_token', { context });
     }
 
     // Absolute session timeout (OWASP ASVS 5.0 V7). Rotation restarts the
@@ -986,7 +999,7 @@ export class AuthService {
       await this.refreshTokenService.deleteBySessionId(tokenDoc.sessionId);
       throw this.refreshRefusal(
         'session_absolute_lifetime_exceeded',
-        { actorId: tokenDoc.userId },
+        { actorId: tokenDoc.userId, context },
         {
           refusal: {
             key: ErrorKeys.AUTH.SESSION_EXPIRED,
@@ -1008,7 +1021,7 @@ export class AuthService {
       await this.refreshTokenService.deleteBySessionId(tokenDoc.sessionId);
       throw this.refreshRefusal(
         'session_invalidated_by_rotation',
-        { actorId: tokenDoc.userId },
+        { actorId: tokenDoc.userId, context },
         {
           refusal: {
             key: ErrorKeys.AUTH.SESSION_INVALIDATED,
@@ -1029,8 +1042,8 @@ export class AuthService {
       throw this.refreshRefusal(
         owner.refusal,
         found
-          ? { actorId: found.id, actorEmail: found.email }
-          : { actorId: tokenDoc.userId },
+          ? { actorId: found.id, actorEmail: found.email, context }
+          : { actorId: tokenDoc.userId, context },
         { refusal: REFRESH_ACCOUNT_REFUSALS[owner.refusal] }
       );
     }
@@ -1043,7 +1056,8 @@ export class AuthService {
       await this.refreshTokenService.deleteBySessionId(tokenDoc.sessionId);
       throw this.refreshRefusal('session_revoked', {
         actorId: user.id,
-        actorEmail: user.email
+        actorEmail: user.email,
+        context
       });
     }
 
@@ -1077,7 +1091,8 @@ export class AuthService {
       if (revoked.affected === 0) {
         throw this.refreshRefusal('concurrent_rotation', {
           actorId: user.id,
-          actorEmail: user.email
+          actorEmail: user.email,
+          context
         });
       }
 
@@ -1693,7 +1708,9 @@ export class AuthService {
    */
   private refreshRefusal(
     reason: SignInRefusalReason,
-    actor: Pick<AuditLogParams, 'actorId' | 'actorEmail'>,
+    actor: Pick<AuditLogParams, 'actorId' | 'actorEmail'> & {
+      context: AuditContext;
+    },
     {
       refusal = INVALID_REFRESH_TOKEN,
       extraDetails = {}
@@ -1711,7 +1728,10 @@ export class AuthService {
 
   private invalidCredentials(
     email: string,
-    failedLoginAttempts: number | null
+    {
+      failedLoginAttempts,
+      context
+    }: { failedLoginAttempts: number | null; context: AuditContext }
   ): ApiError {
     this.auditService.logFireAndForget({
       action: AuditAction.USER_LOGIN_FAILURE,
@@ -1719,7 +1739,8 @@ export class AuthService {
       details: {
         reason: 'invalid_credentials' satisfies SignInRefusalReason,
         ...(failedLoginAttempts !== null ? { failedLoginAttempts } : {})
-      }
+      },
+      context
     });
     this.metricsService.recordAuthEvent('login_failure');
 
@@ -1733,8 +1754,14 @@ export class AuthService {
     {
       email,
       userId,
-      lockedUntil
-    }: { email: string; userId: string; lockedUntil: Date },
+      lockedUntil,
+      context
+    }: {
+      email: string;
+      userId: string;
+      lockedUntil: Date;
+      context: AuditContext;
+    },
     details: { reason: SignInRefusalReason; failedLoginAttempts?: number }
   ): ApiError {
     this.auditService.logFireAndForget({
@@ -1742,7 +1769,8 @@ export class AuthService {
       actorEmail: email,
       targetId: userId,
       targetType: 'User',
-      details
+      details,
+      context
     });
     this.metricsService.recordAuthEvent('login_failure');
 

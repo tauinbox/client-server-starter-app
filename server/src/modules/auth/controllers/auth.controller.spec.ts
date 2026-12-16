@@ -513,7 +513,7 @@ describe('AuthController', () => {
 
       expect(authServiceMock.refreshTokens).toHaveBeenCalledWith(
         'old-refresh',
-        '127.0.0.1'
+        { ip: '127.0.0.1' }
       );
       expect(result.tokens).not.toHaveProperty('refresh_token');
       expect(res.cookie).toHaveBeenCalledWith(
@@ -551,7 +551,7 @@ describe('AuthController', () => {
 
       expect(authServiceMock.refreshTokens).toHaveBeenCalledWith(
         'current-refresh',
-        '127.0.0.1'
+        { ip: '127.0.0.1' }
       );
     });
 
