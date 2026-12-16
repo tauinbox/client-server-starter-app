@@ -89,7 +89,7 @@ flowchart TB
   module_mail --> queue_mail
 ```
 
-### API route files (112 routes)
+### API route files (113 routes)
 
 The routes are counted by contract file of `contracts/routes/`, not by module.
 
@@ -105,7 +105,7 @@ flowchart TB
   routes_billing_admin["billing-admin<br/>6 routes"]
   routes_billing["billing<br/>21 routes"]
   routes_config["config<br/>1 route"]
-  routes_error_log["error-log<br/>4 routes"]
+  routes_error_log["error-log<br/>5 routes"]
   routes_feature_flags["feature-flags<br/>8 routes"]
   routes_health["health<br/>2 routes"]
   routes_notifications["notifications<br/>4 routes"]

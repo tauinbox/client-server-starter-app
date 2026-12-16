@@ -18,7 +18,7 @@ import type { UserNotificationContent } from '@app/shared/types';
 import { mailedLink, type MailedLinkPath } from '@app/shared/utils/mailed-link';
 import { RegionService } from '../core/region/region.service';
 import { billingNoticeMessage } from './billing-notice-content';
-import { maskEmail } from '../../common/utils/mask-email';
+import { maskEmail } from '@app/shared/utils/email';
 import { pemFromBase64 } from '../../common/utils/pem-setting';
 import { EMAIL_TEMPLATE_SOURCE } from './email.template';
 import {

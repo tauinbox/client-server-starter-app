@@ -12,6 +12,7 @@ import notificationsRouter from './notifications.middleware';
 import regionsAdminRouter from './regions.middleware';
 import auditAdminRouter from './audit.middleware';
 import errorLogAdminRouter from './error-log.middleware';
+import clientErrorLogRouter from './client-error-log.middleware';
 import {
   featureFlagsAdminRouter,
   featureFlagsRouter
@@ -35,6 +36,7 @@ export function registerRoutes(app: Express): void {
   app.use('/api/v1/admin/regions', regionsAdminRouter);
   app.use('/api/v1/admin/audit-logs', auditAdminRouter);
   app.use('/api/v1/admin/error-logs', errorLogAdminRouter);
+  app.use('/api/v1/error-logs', clientErrorLogRouter);
   app.use('/api/v1/admin/feature-flags', featureFlagsAdminRouter);
   app.use('/api/v1/feature-flags', featureFlagsRouter);
   app.use('/api/v1/admin/billing', billingAdminRouter);

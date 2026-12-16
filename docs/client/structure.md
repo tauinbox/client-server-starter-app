@@ -19,6 +19,9 @@ client/src/app/
 │                           # is the unpaginated role catalog for each picker
 │                           # and filter. It stays out of features/admin, so
 │                           # that users and admin do not depend on each other.
+│                           # error-reporting/ sends the browser errors, with
+│                           # the breadcrumbs of the user, to
+│                           # POST /api/v1/error-logs/client.
 ├── features/
 │   ├── auth/               # Login, register, profile, OAuth callback,
 │   │   │                   # verify-email, forgot-password, reset-password,

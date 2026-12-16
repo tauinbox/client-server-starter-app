@@ -22,6 +22,7 @@ describe('corsOptions', () => {
 
       expect(result['origin']).toEqual([SPA_ORIGIN]);
       expect(result['credentials']).toBe(true);
+      expect(result['exposedHeaders']).toEqual(['X-Request-Id']);
     });
 
     it.each(['https://admin.example.com', SPA_ORIGIN, '*'])(
@@ -79,6 +80,17 @@ describe('corsOptions', () => {
       ]);
       expect(result['credentials']).toBe(true);
     });
+  });
+
+  it.each([
+    ['the list of CORS_ORIGINS', { CORS_ORIGINS: 'https://app.example.com' }],
+    ['the wildcard', { CORS_ORIGINS: '*', ENVIRONMENT: 'local' }],
+    ['the local origins', { ENVIRONMENT: 'local' }]
+  ])('exposes X-Request-Id to %s', (_, env: Record<string, string>) => {
+    Object.assign(process.env, env);
+    const result = corsOptions(null) as Record<string, unknown>;
+
+    expect(result['exposedHeaders']).toEqual(['X-Request-Id']);
   });
 
   describe('no env vars set', () => {

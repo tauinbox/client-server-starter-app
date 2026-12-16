@@ -17,6 +17,35 @@ export const ERROR_BREADCRUMB_KINDS = ['navigation', 'http', 'click'] as const;
 
 export type ErrorBreadcrumbKind = (typeof ERROR_BREADCRUMB_KINDS)[number];
 
+/** The route that takes the error reports of the browser. */
+export const CLIENT_ERROR_REPORT_PATH = '/api/v1/error-logs/client';
+
+/** The caps of `POST /api/v1/error-logs/client`, checked on both sides. */
+export const CLIENT_ERROR_LIMITS = {
+  /** The reports of one request. */
+  reports: 20,
+  frames: 50,
+  breadcrumbs: 30,
+  type: 200,
+  message: 2000,
+  /** A file, a function, a page path, a breadcrumb message. */
+  text: 500,
+  release: 100,
+  requestId: 100,
+  /** The line or the column of a frame. */
+  position: 10_000_000,
+  /** The status of an HTTP breadcrumb. */
+  status: 599,
+  /** The JSON body of one request, in bytes. */
+  bodyBytes: 32 * 1024
+} as const;
+
+/** The reports that one page load sends; later errors stay in the console. */
+export const CLIENT_ERROR_REPORTS_PER_PAGE = 20;
+
+/** A repeat of one error inside this time is not reported again. */
+export const CLIENT_ERROR_REPEAT_MS = 60_000;
+
 export const ERROR_ISSUE_STATUSES = [
   'unresolved',
   'resolved',

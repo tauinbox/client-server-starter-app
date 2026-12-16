@@ -169,7 +169,15 @@ the life of a request, thus the recycle stops unbounded growth on a tab that sta
 
 <!-- /openapi -->
 
-## Error log (`/api/v1/admin/error-logs`)
+## Error log (`/api/v1/admin/error-logs`, `/api/v1/error-logs`)
+
+<!-- openapi:tag=Error Log API -->
+
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| POST | `/error-logs/client` | Optional | Takes at most 20 reports of uncaught errors, unhandled rejections and failed network calls, and stores each as an event of a `client` issue. A caller with no session may report. The user of an event is the user of a valid access token, never a field of the body. The body is at most 32768 bytes. When the capture buffer is half full, one report in ten is kept. The answer has no body |
+
+<!-- /openapi -->
 
 <!-- openapi:tag=Error Log Admin API -->
 

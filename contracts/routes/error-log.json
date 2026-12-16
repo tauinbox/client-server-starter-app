@@ -51,6 +51,21 @@
         "skipMfaEnrolmentGate": false,
         "throttle": null
       }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/error-logs/client",
+      "expectedStatus": 422,
+      "policy": {
+        "access": "optional",
+        "writes": null,
+        "stepUp": false,
+        "countFailuresOnlyWhenBody": false,
+        "skipMfaEnrolmentGate": false,
+        "throttle": [
+          "default"
+        ]
+      }
     }
   ]
 }

@@ -12,7 +12,7 @@ import {
   type MailQueueRef
 } from '../core/metrics/metrics.module';
 import { MetricsService } from '../core/metrics/metrics.service';
-import { maskEmail } from '../../common/utils/mask-email';
+import { maskEmail } from '@app/shared/utils/email';
 import { LoggedWorkerHost } from '../../common/utils/logged-worker-host';
 
 /**

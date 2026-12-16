@@ -1,8 +1,8 @@
+import { normalizeMessage } from '@app/shared/utils/error-grouping';
 import {
   applicationFrames,
   culpritOf,
   fingerprintOf,
-  normalizeMessage,
   normalizeStateMessage
 } from './error-fingerprint';
 import type { CapturedError } from './error-log.types';

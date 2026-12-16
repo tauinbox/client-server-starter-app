@@ -1,11 +1,12 @@
 import type { Router, UrlTree } from '@angular/router';
+import { withoutQuery } from '@app/shared/utils/error-grouping';
 import { AppRouteSegmentEnum } from '../../../app.route-segment.enum';
 import { safeReturnUrl } from './safe-return-url';
 
 const RESIDENCE_PATH = `/${AppRouteSegmentEnum.Residence}`;
 
 const isResidenceUrl = (url: string): boolean =>
-  url.split(/[?#]/, 1)[0] === RESIDENCE_PATH;
+  withoutQuery(url) === RESIDENCE_PATH;
 
 type AuthStoreLike = {
   mustDeclareResidence: () => boolean;

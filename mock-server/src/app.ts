@@ -2,7 +2,11 @@ import { randomUUID } from 'crypto';
 import express from 'express';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
-import { DEFAULT_REQUEST_LOG_LEVEL } from '@app/shared/constants';
+import {
+  CLIENT_ERROR_LIMITS,
+  CLIENT_ERROR_REPORT_PATH,
+  DEFAULT_REQUEST_LOG_LEVEL
+} from '@app/shared/constants';
 import { redactSensitiveQuery } from '@app/shared/utils/redact-url';
 import { defaultInstance, runInInstance, type MockInstance } from './instance';
 import { registerRoutes } from './middleware';
@@ -32,7 +36,14 @@ export function createApp({
   app.use(errorEnvelope);
   // A host of its own answers the SPA origin only, as the pool of a region
   // with its `CORS_ORIGINS`.
-  app.use(cors({ origin: requiredOrigin ?? true, credentials: true }));
+  // Mirrors `exposedHeaders` of the server CORS options.
+  app.use(
+    cors({
+      origin: requiredOrigin ?? true,
+      credentials: true,
+      exposedHeaders: ['X-Request-Id']
+    })
+  );
 
   if (requiredOrigin !== null) app.use(originGuard(requiredOrigin));
 
@@ -42,6 +53,12 @@ export function createApp({
     res.setHeader('Cache-Control', 'no-store');
     next();
   });
+  // Mirrors `ClientErrorBodyGuard`: the report route takes a smaller body. The
+  // parser below skips a body that this one parsed.
+  app.use(
+    CLIENT_ERROR_REPORT_PATH,
+    express.json({ limit: CLIENT_ERROR_LIMITS.bodyBytes })
+  );
   // JSON only, as the server: a cross-site form can post a urlencoded body with
   // no preflight, and a login sent that way plants the sender's session.
   app.use(express.json({ limit: '100kb' }));
