@@ -437,7 +437,8 @@ the service sets the sink of `server/src/modules/core/logged-error-sink.ts`. The
 gets each Error of a log line at the `error` or `fatal` level, and makes a `server_background`
 event of it. A log line and a request capture of one Error make one event, and requests that
 share one Error make one event each. A line with no Error makes a `server_background` event with no
-stack, grouped by the logger context and the normalized message. The lines with no Error of the
+stack, grouped by the logger context and the message from `normalizeStateMessage`. That function
+also replaces each id that mixes letters and digits, such as the provider id `sub_01h9...`. The lines with no Error of the
 `HTTP` request log and of `GlobalExceptionFilter` are skipped, because `captureHttp` already has
 that request.
 

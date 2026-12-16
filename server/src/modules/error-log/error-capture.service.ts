@@ -23,7 +23,7 @@ import { ErrorEvent } from './entities/error-event.entity';
 import {
   culpritOf,
   fingerprintOf,
-  normalizeMessage
+  normalizeStateMessage
 } from './error-fingerprint';
 import type { CapturedError } from './error-log.types';
 import { httpCapturedError, type HttpFailure } from './http-error-capture';
@@ -270,7 +270,7 @@ export class ErrorCaptureService
       type: context ?? 'log',
       message,
       stack: null,
-      groupBy: [context ?? '', normalizeMessage(message)],
+      groupBy: [context ?? '', normalizeStateMessage(message)],
       requestId: null,
       userId: null,
       context: { logger: context, node: hostname() }

@@ -297,6 +297,20 @@ describe('ErrorCaptureService', () => {
       });
     });
 
+    it('groups the lines with no Error that differ only by a provider id', async () => {
+      for (const id of ['evt_01h9bx4kv2vbqa', 'evt_01j3kq8mv5xy7r']) {
+        service.captureLogged({
+          error: null,
+          message: `Cannot replay webhook (paddle ${id}): no stored payload`,
+          context: 'WebhookReconciliation'
+        });
+      }
+
+      await storedEvents();
+
+      expect(query).toHaveBeenCalledTimes(1);
+    });
+
     it('keeps two lines with no Error of two loggers apart', async () => {
       for (const context of ['RenewalService', 'WebhookReconciliation']) {
         service.captureLogged({ error: null, message: 'Failed', context });
