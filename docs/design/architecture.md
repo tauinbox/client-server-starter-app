@@ -1775,11 +1775,12 @@ four.
 ```mermaid
 flowchart TB
   request(["HTTP Request"])
-  error["errorInterceptor (1st), @core/interceptors/<br>Catches errors<br>Shows MatSnackBar<br>Skips 401 (handled by jwt interceptor)<br>On first 403 with INSUFFICIENT_PERMISSIONS (session):<br>1. GET /auth/permissions<br>2. AuthStore.setRules() → ability signal → effect()<br>3. Retry request once → directive updates UI<br>4. Show snackbar if retry also 403<br>RBAC_RETRY_CONTEXT token (@core/context-tokens/)<br>prevents retry loops<br>Respects silent mode<br>(DISABLE_ERROR_NOTIFS, @core/context-tokens/)"]
-  jwt["jwtInterceptor (2nd), @features/auth/interceptors/<br>Adds Authorization header (Bearer token)<br>from AuthStore signal<br>Refresh token sent via HttpOnly cookie (auto)<br>On 401: refresh token, retry request,<br>logout on failure<br>Excluded URLs: /login, /register, /refresh-token<br>URL matching: strip query params + endsWith<br>shareReplay(1) prevents concurrent refreshes"]
-  region["regionInterceptor (3rd), @features/auth/interceptors/<br>A /api/ call of a session whose region has<br>an apiSubdomain goes to #lt;subdomain#gt;.#lt;SPA host#gt;<br>with withCredentials<br>Last, so the other two see the relative URL<br>(MR-D11 of 12.8.2)"]
+  reporting["errorReportingInterceptor (1st), @core/error-reporting/<br>Records each answer as a breadcrumb<br>with its status and X-Request-Id<br>Reports a call with no answer (status 0)<br>First, so it sees the answer after the retries"]
+  error["errorInterceptor (2nd), @core/interceptors/<br>Catches errors<br>Shows MatSnackBar<br>Skips 401 (handled by jwt interceptor)<br>On first 403 with INSUFFICIENT_PERMISSIONS (session):<br>1. GET /auth/permissions<br>2. AuthStore.setRules() → ability signal → effect()<br>3. Retry request once → directive updates UI<br>4. Show snackbar if retry also 403<br>RBAC_RETRY_CONTEXT token (@core/context-tokens/)<br>prevents retry loops<br>Respects silent mode<br>(DISABLE_ERROR_NOTIFS, @core/context-tokens/)"]
+  jwt["jwtInterceptor (3rd), @features/auth/interceptors/<br>Adds Authorization header (Bearer token)<br>from AuthStore signal<br>Refresh token sent via HttpOnly cookie (auto)<br>On 401: refresh token, retry request,<br>logout on failure<br>Excluded URLs: /login, /register, /refresh-token<br>URL matching: strip query params + endsWith<br>shareReplay(1) prevents concurrent refreshes"]
+  region["regionInterceptor (4th), @features/auth/interceptors/<br>A /api/ call of a session whose region has<br>an apiSubdomain goes to #lt;subdomain#gt;.#lt;SPA host#gt;<br>with withCredentials<br>Last, so the other three see the relative URL<br>(MR-D11 of 12.8.2)"]
   response(["Response"])
-  request --> error --> jwt --> region --> response
+  request --> reporting --> error --> jwt --> region --> response
 ```
 
 Rules in the block above: [MR-D11](#mr-d11).

@@ -242,7 +242,10 @@ describe('ErrorCaptureService', () => {
         null
       );
 
-      expect(metrics.recordErrorCaptured).toHaveBeenCalledTimes(2);
+      // Each report counts as captured, the sampled ones too.
+      expect(metrics.recordErrorCaptured).toHaveBeenCalledTimes(
+        CLIENT_SAMPLE_EVERY * 2
+      );
       expect(metrics.recordErrorsDropped).toHaveBeenCalledTimes(
         (CLIENT_SAMPLE_EVERY - 1) * 2
       );

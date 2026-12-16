@@ -11,6 +11,7 @@ import type { ClientErrorReportRequest } from '@app/shared/types';
 import { AuthStore } from '@features/auth/store/auth.store';
 import {
   ErrorReporterService,
+  KEEPALIVE_BUDGET_BYTES,
   REPORT_FLUSH_DELAY_MS
 } from './error-reporter.service';
 
@@ -116,6 +117,34 @@ describe('ErrorReporterService', () => {
 
     service.flush();
 
+    expect(bodies().flatMap(({ reports }) => reports)).toHaveLength(
+      CLIENT_ERROR_REPORTS_PER_PAGE
+    );
+  });
+
+  it('keeps the keepalive bodies of one burst inside the budget of the browser, and still sends every report', () => {
+    for (let i = 0; i < 30; i++) {
+      service.addBreadcrumb('navigation', `/${'p'.repeat(498)}${i}`);
+    }
+
+    for (let i = 0; i < CLIENT_ERROR_REPORTS_PER_PAGE; i++) {
+      service.report(new Error(`${i} ${'m'.repeat(1990)}`));
+    }
+
+    service.flush();
+
+    const calls = fetchMock.mock.calls as [string, RequestInit][];
+    const keepaliveBytes = calls
+      .filter(([, init]) => init.keepalive)
+      .reduce(
+        (sum, [, init]) =>
+          sum + new TextEncoder().encode(init.body as string).length,
+        0
+      );
+
+    expect(keepaliveBytes).toBeGreaterThan(0);
+    expect(keepaliveBytes).toBeLessThanOrEqual(KEEPALIVE_BUDGET_BYTES);
+    expect(calls.some(([, init]) => init.keepalive === false)).toBe(true);
     expect(bodies().flatMap(({ reports }) => reports)).toHaveLength(
       CLIENT_ERROR_REPORTS_PER_PAGE
     );

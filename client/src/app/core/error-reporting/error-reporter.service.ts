@@ -22,6 +22,14 @@ import {
 /** The wait after the first report, so that one failure sends one request. */
 export const REPORT_FLUSH_DELAY_MS = 2000;
 
+/**
+ * The keepalive bodies that the Fetch standard lets a page have in flight
+ * together (`inflightKeepaliveBytes`, 64 KiB).
+ */
+export const KEEPALIVE_BUDGET_BYTES = 64 * 1024;
+
+const encoder = new TextEncoder();
+
 // The element that a click names: its role and test id, never its text.
 const CLICK_TARGET =
   'button, a, input, select, textarea, [role], [data-testid]';
@@ -45,6 +53,7 @@ export class ErrorReporterService {
   #queue: ClientErrorReport[] = [];
   #sentOnPage = 0;
   #timer: ReturnType<typeof setTimeout> | null = null;
+  #keepaliveBytes = 0;
 
   /** Records the navigations and the clicks, and sends the queue on page hide. */
   start(): void {
@@ -121,7 +130,9 @@ export class ErrorReporterService {
 
     this.#queue = [];
 
-    for (const batch of reportBatches(reports)) this.#send(batch);
+    for (const batch of reportBatches(reports)) {
+      this.#send(JSON.stringify({ reports: batch }));
+    }
   }
 
   #enqueue(report: ClientErrorReport): void {
@@ -159,7 +170,7 @@ export class ErrorReporterService {
 
   // The API of the region of the session, as the region interceptor sends a
   // call; the token of one region never goes to the pool of another.
-  #send(reports: ClientErrorReport[]): void {
+  #send(body: string): void {
     const location = this.#document.defaultView?.location;
     const fetchFn = this.#document.defaultView?.fetch;
 
@@ -167,6 +178,12 @@ export class ErrorReporterService {
 
     const origin = regionApiOrigin(this.#authStore.region(), location) ?? '';
     const token = this.#authStore.getAccessToken();
+    const bytes = encoder.encode(body).length;
+    // A body past the keepalive budget is refused by the browser, so it is
+    // sent as a plain request, which a page that stays open completes.
+    const keepalive = this.#keepaliveBytes + bytes <= KEEPALIVE_BUDGET_BYTES;
+
+    if (keepalive) this.#keepaliveBytes += bytes;
 
     fetchFn
       .call(
@@ -174,15 +191,18 @@ export class ErrorReporterService {
         `${origin}${CLIENT_ERROR_REPORT_PATH}`,
         {
           method: 'POST',
-          keepalive: true,
+          keepalive,
           credentials: 'omit',
           headers: {
             'Content-Type': 'application/json',
             ...(token === null ? {} : { Authorization: `Bearer ${token}` })
           },
-          body: JSON.stringify({ reports })
+          body
         }
       )
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(() => {
+        if (keepalive) this.#keepaliveBytes -= bytes;
+      });
   }
 }

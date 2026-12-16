@@ -312,6 +312,8 @@ export class ErrorCaptureService
         this.#sampleCount += 1;
 
         if (this.#sampleCount % CLIENT_SAMPLE_EVERY !== 0) {
+          // Counted as captured, as a `buffer_full` drop is.
+          this.metrics.recordErrorCaptured('client', 'error');
           this.metrics.recordErrorsDropped('sampled', 1);
           continue;
         }

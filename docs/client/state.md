@@ -384,6 +384,11 @@ has exactly one meaning.
 
 ## HTTP Interceptors
 
+`errorReportingInterceptor` (`client/src/app/core/error-reporting/`) runs before the interceptors
+of the list below. It sees each answer after their retries and records it as a breadcrumb of the
+error reports, with the status and the `X-Request-Id`. It reports a call that got no answer
+(status 0), and it does not report a 5xx, which the server captured.
+
 1. **errorInterceptor** catches the errors and shows a snackbar through
    `NotifyService.reportLater`, one macrotask later, unless the caller reported the same error
    first (see NotifyService). It ignores a 401. `NotifyService` does the parse
