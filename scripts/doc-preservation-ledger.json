@@ -1,5 +1,20 @@
 [
   {
+    "sentence": "- `admin/`: the admin panel with roles, resources, users, feature flags, billing and the audit log.",
+    "kept": "- `admin/`: the admin panel with roles, resources, users, feature flags, billing, the audit log and the error log.",
+    "file": "client/README.md"
+  },
+  {
+    "sentence": "`/admin` route with the sections \"Users\", \"Roles\", \"Resources\", \"Feature flags\", \"Subscriptions\" and \"Audit log\".",
+    "kept": "`/admin` route with the sections \"Users\", \"Roles\", \"Resources\", \"Feature flags\", \"Subscriptions\", \"Audit log\" and \"Error logs\".",
+    "file": "docs/design/project-spec.md"
+  },
+  {
+    "sentence": "- **Role management.** The sections of `/admin` (users, roles, resources, feature flags,   subscriptions) are pages under \"Admin panel\" in the sidenav.",
+    "kept": "- **Role management.** The sections of `/admin` (users, roles, resources, feature flags,   subscriptions, audit log, error logs) are pages under \"Admin panel\" in the sidenav.",
+    "file": "docs/features/administration.md"
+  },
+  {
     "sentence": "There are 57 values now:",
     "kept": "The values, which `npm run check:doc-inventory` compares with that file:",
     "file": "docs/design/project-spec.md"

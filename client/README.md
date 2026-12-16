@@ -40,7 +40,7 @@ whole app. `features/` holds one directory for each feature. `shared/` holds the
 directives, pipes, stores and utilities that two or more features use.
 
 <!-- doc-inventory: list dir=client/src/app/features -->
-- `admin/`: the admin panel with roles, resources, users, feature flags, billing and the audit log.
+- `admin/`: the admin panel with roles, resources, users, feature flags, billing, the audit log and the error log.
 - `auth/`: sign-in, registration, profile, OAuth, two-factor, CASL permissions, guards and the auth store.
 - `billing/`: pricing, checkout return, billing settings, notices and the entitlements store.
 - `feature-flags/`: the store, guard, directive and pipe that read the evaluated flags.

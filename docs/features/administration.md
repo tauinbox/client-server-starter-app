@@ -3,7 +3,7 @@
 ## Admin Panel
 
 - **Role management.** The sections of `/admin` (users, roles, resources, feature flags,
-  subscriptions) are pages under "Admin panel" in the sidenav. The role list has create, edit and
+  subscriptions, audit log, error logs) are pages under "Admin panel" in the sidenav. The role list has create, edit and
   delete dialogs.
   `RolePermissionsDialogComponent` assigns the permissions to a role with optional CASL conditions:
   ownership, fieldMatch, userAttr and custom.
@@ -32,6 +32,14 @@
 
   Each list is cursor-paginated behind an infinite scroll, and each has its own store. Thus the page
   never reads a whole table. The console has full EN and RU translations.
+- **Error logs.** The "Error logs" section is at `/admin/error-logs` and needs `search:ErrorLog`.
+  It lists the error issues of the pool and opens on the unresolved errors. The filters are a
+  search, the status, the level, the source and "Regressions only".
+  The page of an issue shows the event that `?event=` selects, the newest by default. Its tabs show
+  the stack, the actions before the error, the context and all events. Each request of the actions
+  links to the audit log search for its request id.
+  Resolve, ignore and reopen need `update:ErrorLog`. "Copy as Markdown" copies the issue and the
+  shown event as text for an analysis.
 - **CASL condition editors.** The permissions dialog supports the four condition types. `ownership`
   is a checkbox. `fieldMatch` and `userAttr` are JSON editors. `custom` is a visual condition builder
   with a field, operator and value form, nested `$or` and `$and` groups, a JSON preview, and a toggle
