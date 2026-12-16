@@ -3,6 +3,7 @@ import type {
   ErrorBreadcrumb,
   ErrorStackFrame
 } from '../types/error-log.types';
+import { CLIENT_ERROR_LIMITS } from '../constants/error-log.constants';
 import { EMAIL_IN_TEXT, maskEmailsInText } from './email';
 
 const UUID =
@@ -104,13 +105,19 @@ export function storedClientReport({
   };
 }
 
-/** The top application frame of a client error, as `function (file)`. */
+/**
+ * The top application frame of a client error, as `function (file)`, cut to
+ * the text limit, as the server stores a culprit.
+ */
 export function clientErrorCulprit(
   frames: readonly ErrorStackFrame[]
 ): string | null {
   const [top] = appFrames(frames);
 
   return top
-    ? `${top.function ?? '<anonymous>'} (${stableFrameFile(top.file)})`
+    ? `${top.function ?? '<anonymous>'} (${stableFrameFile(top.file)})`.slice(
+        0,
+        CLIENT_ERROR_LIMITS.text
+      )
     : null;
 }

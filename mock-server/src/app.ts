@@ -36,7 +36,14 @@ export function createApp({
   app.use(errorEnvelope);
   // A host of its own answers the SPA origin only, as the pool of a region
   // with its `CORS_ORIGINS`.
-  app.use(cors({ origin: requiredOrigin ?? true, credentials: true }));
+  // Mirrors `exposedHeaders` of the server CORS options.
+  app.use(
+    cors({
+      origin: requiredOrigin ?? true,
+      credentials: true,
+      exposedHeaders: ['X-Request-Id']
+    })
+  );
 
   if (requiredOrigin !== null) app.use(originGuard(requiredOrigin));
 

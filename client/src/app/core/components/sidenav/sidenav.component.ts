@@ -29,6 +29,7 @@ import { TranslocoDirective } from '@jsverse/transloco';
 import { filter, map } from 'rxjs';
 import { SidenavStateService } from '@core/services/sidenav-state.service';
 import { AuthStore } from '@features/auth/store/auth.store';
+import { withoutQuery } from '@app/shared/utils/error-grouping';
 import { AppRouteSegmentEnum } from '../../../app.route-segment.enum';
 
 // A short open delay keeps a pointer that crosses the menu from opening every
@@ -58,10 +59,6 @@ type EntryKey = {
   depth: number;
   route: string;
 };
-
-function pathOf(url: string): string {
-  return url.split(/[?#]/, 1)[0];
-}
 
 @Component({
   selector: 'nxs-sidenav',
@@ -102,9 +99,9 @@ export class SidenavComponent {
   readonly #currentPath = toSignal(
     this.#router.events.pipe(
       filter((event) => event instanceof NavigationEnd),
-      map(({ urlAfterRedirects }) => pathOf(urlAfterRedirects))
+      map(({ urlAfterRedirects }) => withoutQuery(urlAfterRedirects))
     ),
-    { initialValue: pathOf(this.#router.url) }
+    { initialValue: withoutQuery(this.#router.url) }
   );
 
   /** A branch that the user opened or closed in the tree, by route. */

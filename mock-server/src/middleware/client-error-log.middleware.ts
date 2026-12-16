@@ -30,8 +30,6 @@ import {
 
 const router = Router();
 
-const MAX_POSITION = 10_000_000;
-const MAX_STATUS = 599;
 const FRAME_KEYS = ['function', 'file', 'line', 'column', 'inApp'] as const;
 const BREADCRUMB_KEYS = [
   'kind',
@@ -59,7 +57,7 @@ function nullableString(field: string, value: unknown): string[] {
 function nullablePosition(field: string, value: unknown): string[] {
   return value === null
     ? []
-    : intErrors(field, value, { min: 0, max: MAX_POSITION });
+    : intErrors(field, value, { min: 0, max: CLIENT_ERROR_LIMITS.position });
 }
 
 // Mirrors `ClientErrorFrameDto`.
@@ -93,7 +91,7 @@ function breadcrumbErrors(path: string, breadcrumb: object): string[] {
     }),
     ...intErrors('status', b['status'], {
       min: 0,
-      max: MAX_STATUS,
+      max: CLIENT_ERROR_LIMITS.status,
       optional: 'nullable'
     }),
     ...stringErrors('requestId', b['requestId'], {

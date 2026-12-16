@@ -131,6 +131,34 @@ describe('POST /api/v1/error-logs/client', () => {
     expect(events.map(({ userId }) => userId === null)).toEqual([true, false]);
   });
 
+  it('cuts the culprit to the text limit, as the server stores it', async () => {
+    const long = report('long culprit');
+
+    long.frames = [
+      {
+        ...long.frames[0],
+        function: 'f'.repeat(CLIENT_ERROR_LIMITS.text),
+        file: `/${'g'.repeat(CLIENT_ERROR_LIMITS.text - 1)}`
+      }
+    ];
+
+    expect((await post({ reports: [long] })).status).toBe(204);
+
+    const [issue] = [...getState().errorIssues.values()];
+
+    expect(issue.culprit).toHaveLength(CLIENT_ERROR_LIMITS.text);
+  });
+
+  it('exposes X-Request-Id to an allowed origin, as the server does', async () => {
+    const res = await fetch(`${baseUrl}/api/health`, {
+      headers: { origin: 'http://localhost:4200' }
+    });
+
+    expect(res.headers.get('access-control-expose-headers')).toBe(
+      'X-Request-Id'
+    );
+  });
+
   it('refuses a body over the limit of the route', async () => {
     const big = { ...report('big'), message: 'x'.repeat(2000) };
     const res = await post({ reports: Array.from({ length: 18 }, () => big) });

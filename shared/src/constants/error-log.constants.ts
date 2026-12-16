@@ -32,6 +32,10 @@ export const CLIENT_ERROR_LIMITS = {
   text: 500,
   release: 100,
   requestId: 100,
+  /** The line or the column of a frame. */
+  position: 10_000_000,
+  /** The status of an HTTP breadcrumb. */
+  status: 599,
   /** The JSON body of one request, in bytes. */
   bodyBytes: 32 * 1024
 } as const;

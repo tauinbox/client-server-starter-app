@@ -28,9 +28,6 @@ import type {
   ErrorStackFrame
 } from '@app/shared/types';
 
-const MAX_POSITION = 10_000_000;
-const MAX_STATUS = 599;
-
 export class ClientErrorFrameDto implements ErrorStackFrame {
   @ApiProperty({
     type: String,
@@ -52,14 +49,14 @@ export class ClientErrorFrameDto implements ErrorStackFrame {
   @ValidateIf((_, value) => value !== null)
   @IsInt()
   @Min(0)
-  @Max(MAX_POSITION)
+  @Max(CLIENT_ERROR_LIMITS.position)
   line: number | null;
 
   @ApiProperty({ type: Number, nullable: true })
   @ValidateIf((_, value) => value !== null)
   @IsInt()
   @Min(0)
-  @Max(MAX_POSITION)
+  @Max(CLIENT_ERROR_LIMITS.position)
   column: number | null;
 
   @ApiProperty({ description: 'False for a frame of a library or the browser' })
@@ -85,7 +82,7 @@ export class ClientErrorBreadcrumbDto implements ErrorBreadcrumb {
   @IsOptional()
   @IsInt()
   @Min(0)
-  @Max(MAX_STATUS)
+  @Max(CLIENT_ERROR_LIMITS.status)
   status?: number;
 
   @ApiPropertyOptional({ description: 'The X-Request-Id of the answer' })
