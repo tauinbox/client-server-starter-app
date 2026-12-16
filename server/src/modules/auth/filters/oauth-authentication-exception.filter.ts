@@ -33,6 +33,9 @@ export class OAuthAuthenticationExceptionFilter implements ExceptionFilter {
     const http = host.switchToHttp();
     const request = http.getRequest<Request>();
     const response = http.getResponse<Response>();
+    // The log line passes the captured Error, so the log hook skips it.
+    const error =
+      exception.reason instanceof Error ? exception.reason : exception;
 
     // Before the log line, as in the global exception filter.
     this.errorCapture.captureHttp(request, {
@@ -41,13 +44,13 @@ export class OAuthAuthenticationExceptionFilter implements ExceptionFilter {
       // eslint-disable-next-line no-restricted-syntax -- the error log record of a redirect, not an answer body
       errorKey: exception.oauthError,
       message,
-      error: exception.reason instanceof Error ? exception.reason : exception
+      error
     });
 
     // The level rule of the global exception filter, applied here because this
     // filter answers with a redirect.
     if (exception.fault) {
-      this.logger.error(message, exception.reason);
+      this.logger.error(message, error);
     } else {
       this.logger.warn(message);
     }
