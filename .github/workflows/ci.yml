@@ -453,7 +453,8 @@ jobs:
           docker volume rm nexus-pool-ci_postgres_data_18 2>/dev/null || true
           docker network create nexus-pool-ci-proxy
           docker volume create nexus-pool-ci_postgres_data_18
-          bash scripts/pull-images.sh $(docker compose config --images 2>/dev/null | sort -u)
+          images=$(docker compose config --images | sort -u)
+          bash scripts/pull-images.sh $images
           bash scripts/pool.sh up
           bash scripts/pool.sh health
 
