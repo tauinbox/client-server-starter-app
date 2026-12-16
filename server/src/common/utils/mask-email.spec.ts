@@ -1,4 +1,4 @@
-import { maskEmail } from './mask-email';
+import { maskEmail } from '@app/shared/utils/email';
 
 describe('maskEmail', () => {
   it.each([

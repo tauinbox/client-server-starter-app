@@ -962,6 +962,13 @@ Database errors are automatically mapped to user-friendly responses:
 - **Response (200):** `ErrorIssueResponse` with the new status.
 - **Audit:** one `ERROR_ISSUE_STATUS_UPDATE` row with `details: { status, previousStatus }`, in the transaction of the change. A repeat of the current status writes no row.
 
+#### `POST /api/v1/error-logs/client`
+- **Auth:** optional (`@OptionalAuth`). A caller with no session may report. The user of each event is the user of a valid access token. A refused token is an anonymous caller.
+- **Request:** `ClientErrorReportRequest`: `reports`, 1 to 20 `ClientErrorReport` items. A report has `type` (at most 200 characters), `message` (at most 2000), `page` and `release`. It also has `frames` (at most 50 `ErrorStackFrame` items with no `source`) and `breadcrumbs` (at most 30 `ErrorBreadcrumb` items). A file, a function, a page and a breadcrumb message have at most 500 characters. A field that the types do not name, a `userId` included, answers 422. The limits are `CLIENT_ERROR_LIMITS` of `shared/src/constants/error-log.constants.ts`.
+- **Limits:** a body over 32 KB answers 413. A throttle of 10 requests a minute for each IP answers 429.
+- **Response (204):** no body. Each report becomes an event of a `client` issue of the pool that received it ([MR-05](./architecture.md#mr-05)). The paths are stored with no query, and the email addresses of the text are masked. When the capture buffer is half full, one report in ten is kept, and `app_errors_dropped_total{reason="sampled"}` counts the others.
+- **Audit:** none.
+
 <a id="section-3-9"></a>
 
 ### 3.9 DTOs Reference

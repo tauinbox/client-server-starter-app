@@ -447,7 +447,10 @@ rejection or an uncaught exception is logged at the `fatal` level. Then the HTTP
 its connections, the buffer is written, and the process exits with code 1.
 
 `http-error-capture.ts` builds the event of a request and skips the noise refusals.
-`error-fingerprint.ts` builds the fingerprint that groups the events into one issue.
+`client-error-capture.ts` builds the event of a browser report with `storedClientReport` and
+`clientErrorGroupBy` of `shared/src/utils/error-grouping.ts`, which the mock server uses too.
+`captureClient` captures the reports of one request, and keeps one report in ten when the buffer
+is half full. `error-fingerprint.ts` builds the fingerprint that groups the events into one issue.
 
 `error-log-cleanup.service.ts` holds `ErrorLogCleanupService`. A nightly cron job deletes the
 events that are older than `ERROR_LOG_RETENTION_DAYS` days. It keeps the newest 200 events of an
@@ -456,7 +459,9 @@ issue, and it deletes an `unresolved` issue with no event left. The design is in
 
 `error-log-api.module.ts` holds `ErrorLogApiModule`, the admin API of the log. It is a module of
 its own because the controller needs `AuthModule`, and the global `ErrorLogModule` captures the
-errors of every module. `ErrorLogAdminService` lists the issues and the events with `applyList`.
+errors of every module. Its second controller, `ErrorLogsController`, takes the browser reports
+at `POST /api/v1/error-logs/client` (`@OptionalAuth`, a throttle of 10 a minute for each IP).
+`ClientErrorBodyGuard` refuses a body over 32 KB with 413. `ErrorLogAdminService` lists the issues and the events with `applyList`.
 It also sets the status of an issue and writes the audit row in the same transaction.
 `server/src/modules/error-log/controllers/error-logs-admin.controller.ts` holds the four routes of
 `/admin/error-logs`.

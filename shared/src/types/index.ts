@@ -122,5 +122,7 @@ export type {
   ErrorEventPayload,
   ErrorStackFrame,
   ErrorBreadcrumb,
+  ClientErrorReport,
+  ClientErrorReportRequest,
   UpdateErrorIssueRequest
 } from './error-log.types';

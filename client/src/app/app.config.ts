@@ -18,6 +18,8 @@ import { DomSanitizer } from '@angular/platform-browser';
 import { jwtInterceptor } from '@features/auth/interceptors/jwt.interceptor';
 import { regionInterceptor } from '@features/auth/interceptors/region.interceptor';
 import { errorInterceptor } from '@core/interceptors/error.interceptor';
+import { errorReportingInterceptor } from '@core/error-reporting/error-reporting.interceptor';
+import { provideErrorReporting } from '@core/error-reporting/provide-error-reporting';
 import { reloadOnStaleChunk } from '@core/navigation/stale-chunk-reload';
 import { registerOAuthIcons } from '@features/auth/utils/register-oauth-icons';
 import { restoreSession } from '@features/auth/utils/restore-session';
@@ -33,11 +35,16 @@ export const appConfig: ApplicationConfig = {
       withComponentInputBinding(),
       withNavigationErrorHandler(reloadOnStaleChunk)
     ),
-    // Error interceptor must be registered before JWT interceptor:
-    // JWT handles 401s (refresh + retry), error interceptor handles everything else.
+    provideErrorReporting(),
+    // The error interceptor is before JWT, which handles a 401 (refresh, retry).
     // The region interceptor is last: the others see the relative URL.
     provideHttpClient(
-      withInterceptors([errorInterceptor, jwtInterceptor, regionInterceptor])
+      withInterceptors([
+        errorReportingInterceptor,
+        errorInterceptor,
+        jwtInterceptor,
+        regionInterceptor
+      ])
     ),
     provideNativeDateAdapter(),
     provideAppInitializer(() => {

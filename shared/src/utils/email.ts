@@ -16,3 +16,41 @@
 export function normalizeEmail(value: unknown): string | null {
   return typeof value === 'string' ? value.trim().toLowerCase() : null;
 }
+
+/**
+ * An email address inside free text. Bounded quantifiers (RFC 5321 length
+ * limits) keep the scan linear, and the alphabetic TLD keeps `pkg@1.2.3` and
+ * `node_modules/@scope` in a stack intact.
+ */
+export const EMAIL_IN_TEXT =
+  /[A-Za-z0-9._%+-]{1,64}@(?:[A-Za-z0-9-]{1,63}\.){1,8}[A-Za-z]{2,63}/g;
+
+/**
+ * Masks an email address for display in security notifications sent to the
+ * OLD address during a self-service email change. Reveals only the first and
+ * last character of the local-part plus the full domain.
+ *
+ * Examples:
+ *   maskEmail('alice@example.com')   -> 'a***e@example.com'
+ *   maskEmail('al@example.com')      -> 'a***l@example.com'
+ *   maskEmail('a@example.com')       -> 'a***@example.com'
+ */
+export function maskEmail(email: string): string {
+  const atIndex = email.indexOf('@');
+
+  if (atIndex <= 0) return email;
+
+  const local = email.slice(0, atIndex);
+  const domain = email.slice(atIndex);
+
+  if (local.length <= 1) return `${local[0]}***${domain}`;
+
+  return `${local[0]}***${local.slice(-1)}${domain}`;
+}
+
+/** Masks each email address of a log line or an error text. */
+export function maskEmailsInText(text: string): string {
+  return text.includes('@')
+    ? text.replaceAll(EMAIL_IN_TEXT, (email) => maskEmail(email))
+    : text;
+}

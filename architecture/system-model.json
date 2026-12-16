@@ -713,7 +713,7 @@
     "billing-admin": 6,
     "billing": 21,
     "config": 1,
-    "error-log": 4,
+    "error-log": 5,
     "feature-flags": 8,
     "health": 2,
     "notifications": 4,

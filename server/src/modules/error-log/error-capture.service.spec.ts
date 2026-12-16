@@ -4,7 +4,10 @@ import {
   HTTP_LOG_CONTEXT
 } from '../core/logged-error-sink';
 import { ShutdownWaitService } from '../core/shutdown-wait.service';
+import type { ClientErrorReport } from '@app/shared/types';
 import {
+  CLIENT_SAMPLE_EVERY,
+  CLIENT_SAMPLE_FROM,
   ERROR_BUFFER_LIMIT,
   ERROR_FLUSH_THRESHOLD,
   EVENTS_PER_FINGERPRINT,
@@ -151,6 +154,100 @@ describe('ErrorCaptureService', () => {
 
     expect(transaction).toHaveBeenCalledTimes(1);
     expect(metrics.recordErrorsDropped).toHaveBeenCalledWith('buffer_full', 1);
+  });
+
+  describe('captureClient', () => {
+    function report(overrides: Partial<ClientErrorReport> = {}) {
+      return {
+        type: 'TypeError',
+        message: 'Cannot read properties of undefined (reading 7)',
+        frames: [
+          {
+            function: 'load',
+            file: 'https://app.example.com/main-4F2K7QXA.js?v=1',
+            line: 1,
+            column: 20,
+            inApp: true
+          }
+        ],
+        breadcrumbs: [
+          {
+            kind: 'http' as const,
+            at: '2026-12-16T10:00:00.000Z',
+            message: 'GET /api/v1/users?token=secret',
+            status: 500,
+            requestId: 'req-9'
+          }
+        ],
+        page: '/admin/users?q=ann@example.com',
+        release: 'client-1',
+        ...overrides
+      };
+    }
+
+    it('stores a client issue with the release, the user and the frames of the report', async () => {
+      service.captureClient([report()], 'user-1');
+      await service.flush();
+
+      const [[, issue]] = query.mock.calls as [[string, unknown[]]];
+      const [[, [event]]] = insert.mock.calls as [[unknown, ErrorEvent[]]];
+
+      expect(issue.slice(1, 6)).toEqual([
+        'client',
+        'error',
+        'TypeError',
+        'Cannot read properties of undefined (reading 7)',
+        'load (/main.js)'
+      ]);
+      expect(issue[9]).toBe('client-1');
+      expect(event).toMatchObject({ release: 'client-1', userId: 'user-1' });
+      expect(event.payload).toMatchObject({
+        page: '/admin/users',
+        frames: [{ file: 'https://app.example.com/main-4F2K7QXA.js' }],
+        breadcrumbs: [{ message: 'GET /api/v1/users', requestId: 'req-9' }]
+      });
+    });
+
+    it('groups two builds of one error, and splits two errors', async () => {
+      const build = (file: string) =>
+        report({
+          message: 'Cannot read properties of undefined (reading 8)',
+          frames: [{ ...report().frames[0], file }]
+        });
+
+      service.captureClient(
+        [
+          report(),
+          build('/main-ZZZZ9999.js'),
+          build('https://app.example.com/main--A6Ui_hg.js')
+        ],
+        null
+      );
+      service.captureClient([report({ message: 'other' })], null);
+      await service.flush();
+
+      expect(query).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps one report in CLIENT_SAMPLE_EVERY from half of the buffer limit', () => {
+      transaction.mockReturnValue(new Promise(() => undefined));
+
+      for (let i = 0; i < ERROR_FLUSH_THRESHOLD + CLIENT_SAMPLE_FROM; i++) {
+        service.capture(captured());
+      }
+
+      metrics.recordErrorCaptured.mockClear();
+      service.captureClient(
+        Array.from({ length: CLIENT_SAMPLE_EVERY * 2 }, () => report()),
+        null
+      );
+
+      expect(metrics.recordErrorCaptured).toHaveBeenCalledTimes(2);
+      expect(metrics.recordErrorsDropped).toHaveBeenCalledTimes(
+        (CLIENT_SAMPLE_EVERY - 1) * 2
+      );
+      expect(metrics.recordErrorsDropped).toHaveBeenCalledWith('sampled', 1);
+    });
   });
 
   it('drains the events captured while a write runs', async () => {

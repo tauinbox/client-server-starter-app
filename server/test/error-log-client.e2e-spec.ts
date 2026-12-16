@@ -1,0 +1,196 @@
+import { randomBytes } from 'node:crypto';
+import type { INestApplication } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { Test, type TestingModule } from '@nestjs/testing';
+import request from 'supertest';
+import type { Server } from 'http';
+import { DataSource } from 'typeorm';
+import {
+  CLIENT_ERROR_LIMITS,
+  CLIENT_ERROR_REPORT_PATH
+} from '@app/shared/constants';
+import type { ClientErrorReport } from '@app/shared/types';
+import { configureRouting } from '../src/openapi';
+import { ApiValidationPipe } from '../src/common/pipes/api-validation.pipe';
+import { CoreModule } from '../src/modules/core/core.module';
+import {
+  applyBodyParsers,
+  HTTP_BODY_APP_OPTIONS
+} from '../src/modules/core/http-body.config';
+import { AuthService } from '../src/modules/auth/services/auth.service';
+import { UsersService } from '../src/modules/users/services/users.service';
+import { SYSTEM_ABILITY } from '../src/modules/auth/casl/app-ability';
+import { User } from '../src/modules/users/entities/user.entity';
+import { ErrorCaptureService } from '../src/modules/error-log/error-capture.service';
+import { CLIENT_ERROR_THROTTLE } from '../src/modules/error-log/controllers/error-logs.controller';
+import { withPrivateThrottlerStorage } from './private-throttler';
+
+// Letters only: the fingerprint replaces digits.
+const TOKEN = [...randomBytes(8)]
+  .map((byte) => String.fromCodePoint(97 + (byte % 26)))
+  .join('');
+
+interface StoredEvent {
+  source: string;
+  type: string;
+  culprit: string | null;
+  last_release: string | null;
+  user_id: string | null;
+  payload: { page?: string; frames?: unknown[]; breadcrumbs?: unknown[] };
+}
+
+const runWithDb = process.env['DB_HOST'] ? describe : describe.skip;
+
+// The private storage starts the throttle at 0, also when a run before this
+// one left a count of the route in Redis.
+runWithDb('Error log takes the reports of the browser (e2e)', () => {
+  let app: INestApplication;
+  let dataSource: DataSource;
+  const email = `${TOKEN}-client-errors@example.com`;
+  const password = 'Lantern-Orchard-47';
+  // The throttle counts each request of this route from the one IP of the suite.
+  let sent = 0;
+
+  function report(message: string): ClientErrorReport {
+    return {
+      type: 'TypeError',
+      message: `${message} ${TOKEN}`,
+      frames: [
+        {
+          function: 'load',
+          file: '/main-4F2K7QXA.js',
+          line: 1,
+          column: 20,
+          inApp: true
+        }
+      ],
+      breadcrumbs: [
+        {
+          kind: 'http',
+          at: '2026-12-16T10:00:00.000Z',
+          message: 'GET /api/v1/users/cursor',
+          status: 200,
+          requestId: 'req-1'
+        }
+      ],
+      page: '/admin/users',
+      release: 'client-release'
+    };
+  }
+
+  function post(body: unknown, token?: string) {
+    sent += 1;
+    const call = request(app.getHttpServer() as Server)
+      .post(CLIENT_ERROR_REPORT_PATH)
+      .send(body as object);
+
+    return token ? call.auth(token, { type: 'bearer' }) : call;
+  }
+
+  async function eventsOf(message: string): Promise<StoredEvent[]> {
+    await app.get(ErrorCaptureService).drain();
+
+    return dataSource.query<StoredEvent[]>(
+      `SELECT i."source", i."type", i."culprit", i."last_release",
+              e."user_id", e."payload"
+       FROM "error_issues" i
+       JOIN "error_events" e ON e."issue_id" = i."id"
+       WHERE i."message" = $1`,
+      [`${message} ${TOKEN}`]
+    );
+  }
+
+  beforeAll(async () => {
+    const moduleRef: TestingModule = await withPrivateThrottlerStorage(
+      Test.createTestingModule({ imports: [CoreModule.forRoot()] })
+    ).compile();
+    const expressApp = moduleRef.createNestApplication<NestExpressApplication>(
+      HTTP_BODY_APP_OPTIONS
+    );
+
+    applyBodyParsers(expressApp);
+    app = expressApp;
+    app.useGlobalPipes(new ApiValidationPipe());
+    configureRouting(app);
+    await app.init();
+    dataSource = app.get(DataSource);
+  });
+
+  afterAll(async () => {
+    await dataSource?.query(
+      `DELETE FROM "error_issues" WHERE "message" LIKE $1`,
+      [`% ${TOKEN}`]
+    );
+    await dataSource?.getRepository(User).delete({ email });
+    await app?.close();
+  });
+
+  it('stores the report of a browser with no session as a client issue', async () => {
+    await post({ reports: [report('anonymous failure')] }).expect(204);
+
+    const [event] = await eventsOf('anonymous failure');
+
+    expect(event).toMatchObject({
+      source: 'client',
+      type: 'TypeError',
+      culprit: 'load (/main.js)',
+      last_release: 'client-release',
+      user_id: null
+    });
+    expect(event.payload).toMatchObject({
+      page: '/admin/users',
+      frames: [{ file: '/main-4F2K7QXA.js', inApp: true }],
+      breadcrumbs: [{ kind: 'http', requestId: 'req-1' }]
+    });
+  });
+
+  it('takes the user from the access token, and refuses a user field', async () => {
+    await request(app.getHttpServer() as Server)
+      .post('/api/v1/auth/register')
+      .send({ email, password, name: 'Client Errors', residenceCountry: 'DE' })
+      .expect(201);
+
+    const [user] = await dataSource.getRepository(User).findBy({ email });
+    const { tokens } = await app
+      .get(AuthService)
+      .login(await app.get(UsersService).findOne(user.id, SYSTEM_ABILITY), {
+        userAgent: 'error-log-client-e2e',
+        ipAddress: null
+      });
+
+    await post(
+      { reports: [report('signed-in failure')] },
+      tokens.access_token
+    ).expect(204);
+    await post({
+      reports: [{ ...report('forged failure'), userId: user.id }]
+    }).expect(422);
+
+    expect(await eventsOf('signed-in failure')).toMatchObject([
+      { user_id: user.id }
+    ]);
+    expect(await eventsOf('forged failure')).toEqual([]);
+  });
+
+  it('refuses a body over the limit of the route', async () => {
+    const big = report('oversized failure');
+
+    big.message = 'x'.repeat(CLIENT_ERROR_LIMITS.message);
+
+    const reports = Array.from({ length: 18 }, () => big);
+    const res = await post({ reports }).expect(413);
+
+    expect(JSON.stringify({ reports }).length).toBeGreaterThan(
+      CLIENT_ERROR_LIMITS.bodyBytes
+    );
+    expect(res.body).toMatchObject({ message: 'request entity too large' });
+  });
+
+  it('answers 429 past the throttle of the route', async () => {
+    while (sent < CLIENT_ERROR_THROTTLE.limit) {
+      await post({ reports: [report('throttle failure')] }).expect(204);
+    }
+
+    await post({ reports: [report('throttle failure')] }).expect(429);
+  });
+});

@@ -10,7 +10,8 @@ import { ConfigService } from '@nestjs/config';
 import { Interval } from '@nestjs/schedule';
 import type { Request } from 'express';
 import { DataSource, type EntityManager } from 'typeorm';
-import { maskEmailsInText } from '../core/logger-options';
+import type { ClientErrorReport } from '@app/shared/types';
+import { maskEmailsInText } from '@app/shared/utils/email';
 import {
   EXCEPTION_FILTER_LOG_CONTEXT,
   HTTP_LOG_CONTEXT,
@@ -19,6 +20,7 @@ import {
 } from '../core/logged-error-sink';
 import { MetricsService } from '../core/metrics/metrics.service';
 import { ShutdownWaitService } from '../core/shutdown-wait.service';
+import { clientCapturedError } from './client-error-capture';
 import { ErrorEvent } from './entities/error-event.entity';
 import {
   culpritOf,
@@ -35,6 +37,10 @@ export const ERROR_LOG_FLUSH_INTERVAL_NAME = 'error-log-flush';
 export const ERROR_BUFFER_LIMIT = 1000;
 /** A buffer of this size flushes before the interval. */
 export const ERROR_FLUSH_THRESHOLD = 100;
+/** From this buffer size, the client reports are sampled. */
+export const CLIENT_SAMPLE_FROM = ERROR_BUFFER_LIMIT / 2;
+/** The sampling keeps one client report in this many. */
+export const CLIENT_SAMPLE_EVERY = 10;
 /** The events of one fingerprint that one flush stores; it counts them all. */
 export const EVENTS_PER_FINGERPRINT = 10;
 
@@ -164,6 +170,7 @@ export class ErrorCaptureService
   #buffer: BufferedEvent[] = [];
   #writing: Promise<void> | null = null;
   #releaseSink: (() => void) | null = null;
+  #sampleCount = 0;
 
   constructor(
     private readonly dataSource: DataSource,
@@ -195,7 +202,8 @@ export class ErrorCaptureService
         stack,
         context: storableValue(error.context) as Record<string, unknown>
       };
-      const culprit = culpritOf(stack);
+      const culprit =
+        error.culprit === undefined ? culpritOf(stack) : error.culprit;
 
       // From the raw text: a masked address keeps a letter of the user.
       this.#buffer.push({
@@ -290,6 +298,29 @@ export class ErrorCaptureService
     }
   }
 
+  /**
+   * Captures the reports of a browser. Past half of the buffer limit it keeps
+   * one report in `CLIENT_SAMPLE_EVERY`, so a flood of anonymous reports
+   * leaves room for the errors of the server.
+   */
+  captureClient(
+    reports: readonly ClientErrorReport[],
+    userId: string | null
+  ): void {
+    for (const report of reports) {
+      if (this.#buffer.length >= CLIENT_SAMPLE_FROM) {
+        this.#sampleCount += 1;
+
+        if (this.#sampleCount % CLIENT_SAMPLE_EVERY !== 0) {
+          this.metrics.recordErrorsDropped('sampled', 1);
+          continue;
+        }
+      }
+
+      this.capture(clientCapturedError(report, userId));
+    }
+  }
+
   @Interval(ERROR_LOG_FLUSH_INTERVAL_NAME, ERROR_LOG_FLUSH_INTERVAL_MS)
   flushOnInterval(): Promise<void> {
     return this.flush();
@@ -361,7 +392,7 @@ export class ErrorCaptureService
           group.length,
           group[0].at,
           latest.at,
-          this.#release
+          error.release ?? this.#release
         ]
       );
 
@@ -369,7 +400,7 @@ export class ErrorCaptureService
         events.push({
           issueId: id,
           createdAt: at,
-          release: this.#release,
+          release: event.release ?? this.#release,
           requestId: event.requestId,
           userId: event.userId,
           payload: {

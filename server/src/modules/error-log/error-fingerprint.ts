@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto';
-import { EMAIL_IN_TEXT } from '../core/logger-options';
+import { EMAIL_IN_TEXT } from '@app/shared/utils/email';
+import {
+  FINGERPRINT_FRAMES,
+  normalizeMessage
+} from '@app/shared/utils/error-grouping';
 import type { CapturedError } from './error-log.types';
-
-/** The frames of the stack that group an error: deeper frames vary by caller. */
-export const FINGERPRINT_FRAMES = 5;
 
 export interface StackFrame {
   fn: string;
@@ -19,15 +20,6 @@ const SCRIPT_EXTENSION = /\.(?:[cm]?js|ts)$/;
 
 const UUID =
   /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi;
-const DIGITS = /\d+/g;
-
-/** Replaces the values that differ between two events of one error. */
-export function normalizeMessage(message: string): string {
-  return message
-    .replaceAll(EMAIL_IN_TEXT, '<email>')
-    .replaceAll(UUID, '<uuid>')
-    .replaceAll(DIGITS, '<n>');
-}
 
 // A provider id such as `sub_01h9...`: six or more word characters with a
 // letter and a digit.

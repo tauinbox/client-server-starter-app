@@ -1,6 +1,6 @@
 import { writeSync } from 'node:fs';
 import { Logger } from '@nestjs/common';
-import { maskEmailsInText } from '../core/logger-options';
+import { maskEmailsInText } from '@app/shared/utils/email';
 import type { ErrorCaptureService } from './error-capture.service';
 
 /** The time that the last flush of a failing process may take. */

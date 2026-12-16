@@ -4,6 +4,14 @@ import {
 } from '@nestjs/common/interfaces/external/cors-options.interface';
 import { Request } from 'express';
 
+// The SPA on another origin reads the request id of an answer for the
+// breadcrumbs of its error reports; the browser hides an unlisted header.
+const ALLOWED_ORIGIN_OPTIONS: CorsOptions = {
+  exposedHeaders: ['X-Request-Id'],
+  preflightContinue: false,
+  optionsSuccessStatus: 204
+};
+
 /**
  * `requiredOrigin` is the SPA origin when the API of this pool has a host of
  * its own (`RegionService.requiredOrigin`, MR-16). That host answers CORS for
@@ -23,10 +31,9 @@ export const corsOptions = (
     }
 
     return {
+      ...ALLOWED_ORIGIN_OPTIONS,
       origin: [requiredOrigin],
-      credentials: true,
-      preflightContinue: false,
-      optionsSuccessStatus: 204
+      credentials: true
     };
   }
 
@@ -37,27 +44,24 @@ export const corsOptions = (
       }
 
       return {
+        ...ALLOWED_ORIGIN_OPTIONS,
         origin: '*',
-        credentials: false,
-        preflightContinue: false,
-        optionsSuccessStatus: 204
+        credentials: false
       };
     }
 
     return {
+      ...ALLOWED_ORIGIN_OPTIONS,
       origin: originsString.split(','),
-      credentials: true,
-      preflightContinue: false,
-      optionsSuccessStatus: 204
+      credentials: true
     };
   }
 
   if (process.env['ENVIRONMENT'] === 'local') {
     return {
+      ...ALLOWED_ORIGIN_OPTIONS,
       origin: ['http://localhost:4200', 'http://localhost:3000'],
-      credentials: true,
-      preflightContinue: false,
-      optionsSuccessStatus: 204
+      credentials: true
     };
   }
 

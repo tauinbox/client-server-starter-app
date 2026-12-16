@@ -1,23 +1,12 @@
+import { maskEmailsInText } from '@app/shared/utils/email';
 import { redactSensitiveQuery } from '@app/shared/utils/redact-url';
 import type { Params } from 'nestjs-pino';
 import { stdSerializers } from 'pino';
 import type { LogFn } from 'pino';
-import { maskEmail } from '../../common/utils/mask-email';
 import { reportLoggedError } from './logged-error-sink';
 
 /** The pino level number of `error`; `fatal` is above it. */
 const ERROR_LOG_LEVEL = 50;
-
-// Bounded quantifiers (RFC 5321 length limits) keep the scan linear, and the
-// alphabetic TLD keeps `pkg@1.2.3` and `node_modules/@scope` in a stack intact.
-export const EMAIL_IN_TEXT =
-  /[A-Za-z0-9._%+-]{1,64}@(?:[A-Za-z0-9-]{1,63}\.){1,8}[A-Za-z]{2,63}/g;
-
-export function maskEmailsInText(text: string): string {
-  return text.includes('@')
-    ? text.replaceAll(EMAIL_IN_TEXT, (email) => maskEmail(email))
-    : text;
-}
 
 /**
  * The Nest logger hands every argument after the message to pino as a printf

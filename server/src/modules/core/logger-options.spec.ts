@@ -8,11 +8,8 @@ import { IncomingMessage, ServerResponse } from 'http';
 import { Socket } from 'net';
 import { Writable } from 'stream';
 import { QueryFailedError } from 'typeorm';
-import {
-  buildLoggerOptions,
-  maskEmailsInText,
-  serializeLoggedError
-} from './logger-options';
+import { maskEmailsInText } from '@app/shared/utils/email';
+import { buildLoggerOptions, serializeLoggedError } from './logger-options';
 import { type LoggedError, setLoggedErrorSink } from './logged-error-sink';
 
 const ADDRESS = 'alice.private@example.com';

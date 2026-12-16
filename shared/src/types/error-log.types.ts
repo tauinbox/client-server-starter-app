@@ -43,6 +43,25 @@ export interface ErrorEventPayload {
   breadcrumbs?: ErrorBreadcrumb[];
 }
 
+/** One error that the browser reports. */
+export interface ClientErrorReport {
+  /** The class of the error: `TypeError`, `UnhandledRejection`, `NetworkError`. */
+  type: string;
+  message: string;
+  /** The frames of the stack, with no `source`. */
+  frames: ErrorStackFrame[];
+  breadcrumbs: ErrorBreadcrumb[];
+  /** The path of the page, with no query. */
+  page: string;
+  /** The commit of the client build. */
+  release: string;
+}
+
+/** The body of `POST /api/v1/error-logs/client`. */
+export interface ClientErrorReportRequest {
+  reports: ClientErrorReport[];
+}
+
 /** The events of one fingerprint, as the admin list shows them. */
 export interface ErrorIssueResponse {
   id: string;
