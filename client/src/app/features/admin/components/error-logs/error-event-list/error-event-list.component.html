@@ -1,0 +1,110 @@
+<ng-container *transloco="let t; scope: 'admin'">
+  @if (loading() && rows().length === 0) {
+    <nxs-list-skeleton [cells]="skeletonCells" />
+  } @else if (rows().length === 0) {
+    <nxs-list-empty
+      icon="event_busy"
+      [message]="t('admin.errorLogs.events.empty')"
+    />
+  } @else if (layout.isHandset() || layout.isTablet()) {
+    <div class="event-card-list">
+      @for (row of rows(); track row.id) {
+        <a
+          class="event-card"
+          [class.shown]="row.id === shownId()"
+          routerLink="../stack"
+          [queryParams]="{ event: row.id }"
+          queryParamsHandling="merge"
+        >
+          <div class="event-time">
+            {{ row.createdAt | localizedDate: 'medium' }}
+          </div>
+          <div class="mono">
+            {{ t('admin.errorLogs.issue.releaseLabel') }}:
+            {{ row.release ?? t('common.emptyPlaceholder') }}
+          </div>
+          @if (row.requestId) {
+            <div class="mono">{{ row.requestId }}</div>
+          }
+        </a>
+      }
+    </div>
+  } @else {
+    <div class="table-wrapper">
+      <table
+        mat-table
+        [dataSource]="rows()"
+        class="event-table"
+        matSort
+        [matSortActive]="sortView().active"
+        [matSortDirection]="sortView().direction"
+        (matSortChange)="sortData($event)"
+      >
+        <ng-container matColumnDef="createdAt">
+          <th mat-header-cell *matHeaderCellDef mat-sort-header>
+            {{ t('admin.errorLogs.issue.eventTime') }}
+          </th>
+          <td mat-cell *matCellDef="let row">
+            <a
+              routerLink="../stack"
+              [queryParams]="{ event: row.id }"
+              queryParamsHandling="merge"
+              >{{ row.createdAt | localizedDate: 'medium' }}</a
+            >
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="release">
+          <th mat-header-cell *matHeaderCellDef>
+            {{ t('admin.errorLogs.issue.releaseLabel') }}
+          </th>
+          <td mat-cell *matCellDef="let row" class="mono">
+            {{ row.release ?? t('common.emptyPlaceholder') }}
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="requestId">
+          <th mat-header-cell *matHeaderCellDef>
+            {{ t('admin.errorLogs.issue.requestId') }}
+          </th>
+          <td mat-cell *matCellDef="let row" class="mono">
+            {{ row.requestId ?? t('common.emptyPlaceholder') }}
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="userId">
+          <th mat-header-cell *matHeaderCellDef>
+            {{ t('admin.errorLogs.issue.userId') }}
+          </th>
+          <td mat-cell *matCellDef="let row" class="mono">
+            {{ row.userId ?? t('common.emptyPlaceholder') }}
+          </td>
+        </ng-container>
+
+        <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
+        <tr
+          mat-row
+          *matRowDef="let row; columns: displayedColumns"
+          [class.shown]="row.id === shownId()"
+        ></tr>
+      </table>
+    </div>
+  }
+
+  <div
+    class="scroll-sentinel"
+    nxsInfiniteScroll
+    [hasMore]="hasMore()"
+    [busy]="busy()"
+    (loadMore)="loadMore()"
+  ></div>
+
+  @if (isLoadingMore()) {
+    <div class="load-more-container">
+      <mat-spinner
+        [attr.aria-label]="t('common.loading')"
+        [diameter]="36"
+      ></mat-spinner>
+    </div>
+  }
+</ng-container>

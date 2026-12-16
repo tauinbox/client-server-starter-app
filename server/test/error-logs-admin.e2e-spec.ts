@@ -123,7 +123,7 @@ runWithInfra('Error log admin API (e2e)', () => {
         createdAt: new Date(base + issue.minutes * 60_000),
         lastSeen: new Date(base + issue.seen * 60_000),
         lastRelease: '1.0.0',
-        regressedAt: null
+        regressedAt: index === 0 ? new Date(base + 5 * 60_000) : null
       });
 
       issueIds.push(id);
@@ -314,6 +314,18 @@ runWithInfra('Error log admin API (e2e)', () => {
         400
       );
     });
+
+    it('filters the issues that a new event reopened', async () => {
+      const token = await tokenFor(superEmail);
+
+      expect(
+        (await issuePages(token, 'regressed=true')).map(({ id }) => id)
+      ).toEqual([issueIds[0]]);
+      expect(
+        (await issuePages(token, 'regressed=false')).map(({ id }) => id)
+      ).toEqual([issueIds[2], issueIds[1]]);
+      await get(token, '/issues', 'regressed=yes').expect(400);
+    });
   });
 
   describe('GET /issues/:id', () => {
@@ -375,6 +387,26 @@ runWithInfra('Error log admin API (e2e)', () => {
         userId: null,
         payload: { stack: 'TypeError: 0' }
       } satisfies ErrorEventResponse);
+    });
+
+    it('selects events by their ids', async () => {
+      const res = await get(
+        await tokenFor(superEmail),
+        `/issues/${issueIds[0]}/events`,
+        `ids=${eventIds[0]},${eventIds[2]}`
+      ).expect(200);
+
+      expect(
+        (res.body as { data: ErrorEventResponse[] }).data.map(({ id }) => id)
+      ).toEqual([eventIds[2], eventIds[0]]);
+    });
+
+    it('refuses an id list with a value that is not a UUID', async () => {
+      await get(
+        await tokenFor(superEmail),
+        `/issues/${issueIds[0]}/events`,
+        'ids=not-a-uuid'
+      ).expect(400);
     });
 
     it('lists no event of another issue', async () => {

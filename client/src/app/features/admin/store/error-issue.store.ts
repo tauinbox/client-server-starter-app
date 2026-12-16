@@ -1,0 +1,131 @@
+import { inject } from '@angular/core';
+import type { HttpErrorResponse } from '@angular/common/http';
+import { map, pipe, switchMap, tap } from 'rxjs';
+import { tapResponse } from '@ngrx/operators';
+import { patchState, signalStore, withMethods, withState } from '@ngrx/signals';
+import { rxMethod } from '@ngrx/signals/rxjs-interop';
+import type { ErrorIssueStatus } from '@app/shared/constants';
+import type { ErrorEventResponse, ErrorIssueResponse } from '@app/shared/types';
+import { NotifyService } from '@core/services/notify.service';
+import { ErrorLogAdminService } from '../services/error-log-admin.service';
+
+type ErrorIssueState = {
+  /** The issue of the page; the event list of the page reads it. */
+  issueId: string;
+  issue: ErrorIssueResponse | null;
+  issueLoading: boolean;
+  /** HTTP status of the failed issue load; 0 when no response arrived. */
+  issueError: number | null;
+  /** The event that the tabs show: `?event=`, or the latest one. */
+  event: ErrorEventResponse | null;
+  eventLoading: boolean;
+  /** The status that a request in progress sets. */
+  pendingStatus: ErrorIssueStatus | null;
+};
+
+const initialState: ErrorIssueState = {
+  issueId: '',
+  issue: null,
+  issueLoading: false,
+  issueError: null,
+  event: null,
+  eventLoading: false,
+  pendingStatus: null
+};
+
+/** One issue of the error log, the event that its page shows, and its status. */
+export const ErrorIssueStore = signalStore(
+  withState(initialState),
+  withMethods((store) => {
+    const service = inject(ErrorLogAdminService);
+    const notify = inject(NotifyService);
+
+    const loadIssue = rxMethod<string>(
+      pipe(
+        switchMap((id) =>
+          service.getIssue(id).pipe(
+            tapResponse({
+              next: (issue) =>
+                patchState(store, { issue, issueLoading: false }),
+              error: (error: HttpErrorResponse) =>
+                patchState(store, {
+                  issueLoading: false,
+                  issueError: error.status
+                })
+            })
+          )
+        )
+      )
+    );
+
+    const loadEvent = rxMethod<{ issueId: string; eventId: string | null }>(
+      pipe(
+        tap(() => patchState(store, { eventLoading: true })),
+        switchMap(({ issueId, eventId }) =>
+          service
+            .listEvents(issueId, {
+              request: { limit: 1 },
+              query: eventId === null ? {} : { ids: [eventId] }
+            })
+            .pipe(
+              map(({ data }) => data.at(0) ?? null),
+              tapResponse({
+                next: (event) =>
+                  patchState(store, { event, eventLoading: false }),
+                // The issue load reports the failure of the page.
+                error: () =>
+                  patchState(store, { event: null, eventLoading: false })
+              })
+            )
+        )
+      )
+    );
+
+    return {
+      /** Opens an issue; the tabs show `eventId`, or its latest event. */
+      open(issueId: string, eventId: string | null): void {
+        if (issueId !== store.issueId()) {
+          patchState(store, {
+            ...initialState,
+            issueId,
+            issueLoading: true
+          });
+          loadIssue(issueId);
+        } else if (eventId !== null && store.event()?.id === eventId) {
+          return;
+        }
+
+        loadEvent({ issueId, eventId });
+      },
+
+      /** Forgets the issue, so the next `open` loads it again. */
+      reset(): void {
+        patchState(store, initialState);
+      },
+
+      setStatus(status: ErrorIssueStatus): void {
+        const issue = store.issue();
+
+        if (
+          !issue ||
+          store.pendingStatus() !== null ||
+          issue.status === status
+        ) {
+          return;
+        }
+
+        patchState(store, { pendingStatus: status });
+        service.setStatus(issue.id, status).subscribe({
+          next: (updated) => {
+            patchState(store, { issue: updated, pendingStatus: null });
+            notify.success('admin.errorLogs.issue.successStatusChanged');
+          },
+          error: (error: HttpErrorResponse) => {
+            patchState(store, { pendingStatus: null });
+            notify.error(error, 'admin.errorLogs.issue.errorStatusFailed');
+          }
+        });
+      }
+    };
+  })
+);

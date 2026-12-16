@@ -119,5 +119,8 @@ export type { AuditActionName, AuditLogResponse } from './audit-log.types';
 export type {
   ErrorIssueResponse,
   ErrorEventResponse,
+  ErrorEventPayload,
+  ErrorStackFrame,
+  ErrorBreadcrumb,
   UpdateErrorIssueRequest
 } from './error-log.types';

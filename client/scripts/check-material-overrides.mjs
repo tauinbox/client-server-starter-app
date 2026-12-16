@@ -97,9 +97,12 @@ function lastCompound(selector) {
   return parts.at(-1) ?? '';
 }
 
-// The glyph box of an icon is sized in the component (UI rules): an icon has
-// no size token.
-const EXEMPT_TAGS = new Set(['mat-icon']);
+/**
+ * Material elements with no size of their own: an icon has no size token (the
+ * component sizes its glyph box), and the panel of a tab nav bar is a bare
+ * `<ng-content>` host with no styles, tokens or density.
+ */
+const EXEMPT_TAGS = new Set(['mat-icon', 'mat-tab-nav-panel']);
 
 function targetsMaterial(selector, classes) {
   const compound = lastCompound(selector).replaceAll(
@@ -211,6 +214,12 @@ const SELF_TEST_CASES = [
     name: 'the glyph box of an icon passes',
     template: '<mat-icon class="big">info</mat-icon>',
     scss: '.big { height: 3rem; font-size: 3rem; } .card mat-icon { height: 1rem; }',
+    props: []
+  },
+  {
+    name: 'a padding on the panel of a tab nav bar passes',
+    template: '<mat-tab-nav-panel class="tab-panel"></mat-tab-nav-panel>',
+    scss: '.tab-panel { padding-top: 1rem; } mat-tab-nav-panel { padding: 0; }',
     props: []
   },
   {

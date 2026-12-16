@@ -90,6 +90,6 @@ export function auditActionOptions(
       value: action,
       label: action,
       literal: true,
-      group: 'admin.auditLog.actionGroup.' + GROUP_OF[action]
+      group: `admin.auditLog.actionGroup.${GROUP_OF[action]}`
     }));
 }

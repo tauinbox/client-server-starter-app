@@ -34,7 +34,8 @@
       "resources": "Resources",
       "featureFlags": "Feature flags",
       "billing": "Subscriptions",
-      "auditLog": "Audit log"
+      "auditLog": "Audit log",
+      "errorLogs": "Error logs"
     },
     "billing": "Billing",
     "billingPlans": "Plans",

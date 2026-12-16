@@ -26,7 +26,7 @@
                 [highlighted]="subTone === 'positive'"
                 [class.app-chip-danger]="subTone === 'negative'"
               >
-                {{ t('billing.status.' + subStatus) }}
+                {{ t(`billing.status.${subStatus}`) }}
               </mat-chip>
             </div>
 
@@ -193,7 +193,7 @@
                     [highlighted]="cardTone === 'positive'"
                     [class.app-chip-danger]="cardTone === 'negative'"
                     >{{
-                      t('billing.invoiceStatus.' + invoice.status)
+                      t(`billing.invoiceStatus.${invoice.status}`)
                     }}</mat-chip
                   >
                   @if (invoice.receiptRef) {
@@ -236,7 +236,7 @@
                       [highlighted]="rowTone === 'positive'"
                       [class.app-chip-danger]="rowTone === 'negative'"
                       >{{
-                        t('billing.invoiceStatus.' + invoice.status)
+                        t(`billing.invoiceStatus.${invoice.status}`)
                       }}</mat-chip
                     >
                   </td>

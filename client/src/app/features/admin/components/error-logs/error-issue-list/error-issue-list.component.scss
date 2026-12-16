@@ -1,0 +1,105 @@
+@use 'abstracts/variables' as vars;
+@use 'abstracts/mixins' as mix;
+@use '../error-tags' as tags;
+
+:host {
+  position: relative;
+  display: block;
+
+  @include mix.card-container;
+  @include tags.error-tags;
+}
+
+.table-wrapper {
+  overflow-x: auto;
+}
+
+.issue-table {
+  width: 100%;
+
+  /* stylelint-disable selector-class-pattern */
+  td.mat-column-source,
+  td.mat-column-lastSeen,
+  td.mat-column-createdAt,
+  td.mat-column-status {
+    white-space: nowrap;
+  }
+  /* stylelint-enable selector-class-pattern */
+
+  td.count {
+    font-weight: vars.$font-weight-medium;
+    text-align: end;
+  }
+}
+
+.issue-link {
+  color: inherit;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+
+  &:hover,
+  &:focus-visible {
+    text-decoration: underline;
+  }
+}
+
+.issue-type {
+  font-weight: vars.$font-weight-bold;
+}
+
+.issue-tag {
+  margin-inline-start: vars.$spacing-xs;
+}
+
+.issue-culprit {
+  font-family: monospace;
+  font-size: vars.$font-size-sm;
+  color: var(--mat-sys-on-surface-variant);
+  overflow-wrap: anywhere;
+}
+
+.load-more-container {
+  display: flex;
+  justify-content: center;
+  padding: vars.$spacing-md 0;
+}
+
+// ── Handset card list ──────────────────────────────────────────────────────
+
+.issue-card-list {
+  display: flex;
+  flex-direction: column;
+  gap: vars.$spacing-sm;
+}
+
+.issue-card {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+
+  mat-card-content {
+    display: flex;
+    flex-direction: column;
+    gap: vars.$spacing-xs;
+  }
+}
+
+.issue-card-head {
+  display: flex;
+  gap: vars.$spacing-xs;
+  align-items: center;
+
+  .issue-tag {
+    margin: 0;
+  }
+}
+
+.spacer {
+  flex: 1;
+}
+
+.issue-time,
+.issue-meta {
+  font-size: vars.$font-size-sm;
+  color: var(--mat-sys-on-surface-variant);
+}

@@ -8,6 +8,7 @@ export enum AppRouteSegmentEnum {
   Resources = 'resources',
   FeatureFlags = 'feature-flags',
   AuditLog = 'audit-log',
+  ErrorLogs = 'error-logs',
   Billing = 'billing',
   BillingPlans = 'plans',
   BillingSettings = 'settings',

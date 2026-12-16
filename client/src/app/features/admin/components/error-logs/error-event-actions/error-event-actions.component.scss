@@ -1,0 +1,69 @@
+@use 'abstracts/variables' as vars;
+
+:host {
+  display: block;
+}
+
+.loading-container {
+  display: flex;
+  justify-content: center;
+  padding: vars.$spacing-md 0;
+}
+
+.timeline {
+  display: flex;
+  flex-direction: column;
+  gap: vars.$spacing-sm;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.step {
+  display: flex;
+  gap: vars.$spacing-sm;
+  align-items: flex-start;
+}
+
+.step-icon {
+  flex-shrink: 0;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.step-body {
+  display: flex;
+  flex-direction: column;
+  gap: vars.$spacing-xs;
+  min-width: 0;
+}
+
+.step-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 vars.$spacing-sm;
+  font-size: vars.$font-size-sm;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.step-kind {
+  font-weight: vars.$font-weight-medium;
+}
+
+.step-message {
+  font-family: monospace;
+  overflow-wrap: anywhere;
+}
+
+.step-status {
+  margin-inline-start: vars.$spacing-xs;
+  font-weight: vars.$font-weight-medium;
+
+  &.failed {
+    color: var(--mat-sys-error);
+  }
+}
+
+.step-request {
+  font-size: vars.$font-size-sm;
+  overflow-wrap: anywhere;
+}

@@ -69,6 +69,7 @@ export {
   ERROR_EVENT_LIST_QUERY,
   type AuditLogListQuery,
   type ErrorIssueListQuery,
+  type ErrorEventListQuery,
   type UserListQuery,
   type UserListFilters,
   type FeatureFlagListQuery,
@@ -129,6 +130,8 @@ export {
   ERROR_SOURCES,
   ERROR_LEVELS,
   ERROR_ISSUE_STATUSES,
+  ERROR_BREADCRUMB_KINDS,
+  type ErrorBreadcrumbKind,
   type ErrorSource,
   type ErrorLevel,
   type ErrorIssueStatus

@@ -11,7 +11,7 @@
             <div class="oauth-provider-info">
               <mat-icon [svgIcon]="provider"></mat-icon>
               <div class="oauth-provider-text">
-                <span>{{ t('auth.providers.' + provider) }}</span>
+                <span>{{ t(`auth.providers.${provider}`) }}</span>
                 @let since = linkedAt(provider);
                 @if (since) {
                   <span class="oauth-provider-since">{{

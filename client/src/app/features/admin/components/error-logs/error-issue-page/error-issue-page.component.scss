@@ -1,0 +1,137 @@
+@use 'abstracts/variables' as vars;
+@use 'abstracts/mixins' as mix;
+@use 'abstracts/functions' as func;
+@use '../error-tags' as tags;
+
+:host {
+  position: relative;
+  display: block;
+
+  @include mix.card-container;
+  @include tags.error-tags;
+}
+
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  margin-bottom: vars.$spacing-sm;
+  font-size: vars.$font-size-sm;
+  color: var(--mat-sys-primary);
+  text-decoration: none;
+
+  &:hover,
+  &:focus-visible {
+    text-decoration: underline;
+  }
+}
+
+.loading-container,
+.page-message {
+  display: flex;
+  flex-direction: column;
+  gap: vars.$spacing-sm;
+  align-items: center;
+  padding: vars.$spacing-lg 0;
+}
+
+.issue-header {
+  display: flex;
+  flex-direction: column;
+  gap: vars.$spacing-sm;
+  padding-bottom: vars.$spacing-md;
+  border-bottom: func.rem(1) solid var(--mat-sys-outline-variant);
+}
+
+.issue-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: vars.$spacing-xs;
+}
+
+.issue-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: vars.$spacing-md;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.issue-title {
+  flex: 1 1 func.rem(384);
+  min-width: 0;
+
+  h2 {
+    margin: 0;
+    font-size: vars.$font-size-lg;
+    font-weight: vars.$font-weight-bold;
+    overflow-wrap: anywhere;
+  }
+}
+
+.issue-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: vars.$spacing-sm;
+}
+
+.issue-culprit,
+.mono {
+  font-family: monospace;
+  overflow-wrap: anywhere;
+}
+
+.issue-culprit {
+  margin: vars.$spacing-xs 0 0;
+  font-size: vars.$font-size-sm;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.issue-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: vars.$spacing-sm vars.$spacing-xl;
+  margin: 0;
+
+  dt {
+    font-size: vars.$font-size-xs;
+    color: var(--mat-sys-on-surface-variant);
+  }
+
+  dd {
+    margin: 0;
+    font-size: vars.$font-size-sm;
+  }
+
+  .count {
+    font-size: vars.$font-size-lg;
+    font-weight: vars.$font-weight-bold;
+  }
+}
+
+.event-panel {
+  margin-top: vars.$spacing-md;
+}
+
+.event-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: vars.$spacing-sm;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: vars.$spacing-sm;
+}
+
+.event-title {
+  font-weight: vars.$font-weight-medium;
+}
+
+.event-note,
+.event-id {
+  font-size: vars.$font-size-xs;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.tab-panel {
+  display: block;
+  padding-top: vars.$spacing-md;
+}

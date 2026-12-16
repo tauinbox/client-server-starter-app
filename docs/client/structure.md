@@ -218,6 +218,19 @@ client/src/app/
 │   │   │   │         # newest first: a search, an action select, a mat-table on
 │   │   │   │         # a desktop (a row opens its details, actor ID and request
 │   │   │   │         # ID) and a card list on a handset.
+│   │   │   ├── error-logs/
+│   │   │   │         # ErrorIssueListComponent lists the error issues of the
+│   │   │   │         # pool: a search, the status, level and source selects
+│   │   │   │         # and a regressions checkbox, a mat-table on a desktop
+│   │   │   │         # and a card list on a handset or a tablet. The route
+│   │   │   │         # opens on the unresolved errors (listUrlDefaultsGuard).
+│   │   │   │         # ErrorIssuePageComponent opens one issue: its facts,
+│   │   │   │         # the resolve, ignore and reopen actions, a copy as
+│   │   │   │         # Markdown, and the event that ?event= selects (the
+│   │   │   │         # newest by default) in four tab routes: stack (the
+│   │   │   │         # application frames open, the library frames folded),
+│   │   │   │         # actions (the breadcrumbs, each request linked to the
+│   │   │   │         # audit log), context and all events.
 │   │   │   └── billing/
 │   │   │       └── billing-admin-list.component.ts
 │   │   │             # BillingAdminListComponent shows read-only Subscriptions
@@ -242,6 +255,8 @@ client/src/app/
 │   │   │                   # subscriptions, invoices, cancel and refund.
 │   │   │                   # AuditLogAdminService reads
 │   │   │                   # /api/v1/admin/audit-logs.
+│   │   │                   # ErrorLogAdminService reads and updates
+│   │   │                   # /api/v1/admin/error-logs/issues.
 │   │   └── store/          # RolesStore (route level).
 │   │                       # ResourcesStore (route level: resources, actions,
 │   │                       # loading).
@@ -252,6 +267,12 @@ client/src/app/
 │   │                       # plus cancel and refund).
 │   │                       # AuditLogStore (route level of /admin/audit-log:
 │   │                       # withList, urlKey 'audit').
+│   │                       # ErrorIssuesStore (the issue list: withList,
+│   │                       # urlKey 'errors'). ErrorIssueStore (one issue,
+│   │                       # its shown event and its status) and
+│   │                       # ErrorEventsStore (its events: withList, urlKey
+│   │                       # 'events') at the route level of
+│   │                       # /admin/error-logs/:id.
 │   ├── legal/              # Legal documents for each jurisdiction (`ru` for
 │   │   │                   # YooKassa and 152-FZ, `intl` for Paddle and GDPR):
 │   │   │                   # terms, privacy, refund and contacts. The texts are
@@ -599,7 +620,7 @@ client/src/app/
 | `/users` | UserListComponent | permissionGuard('search', 'User') |
 | `/users/:id` | UserDetailComponent | permissionGuard('read', 'User') |
 | `/users/:id/edit` | UserEditComponent | permissionGuard('update', 'User') |
-| `/admin` | AdminPanelComponent | adminPanelGuard (search/User OR read/Role OR read/Permission OR search/FeatureFlag OR search/Billing OR search/AuditLog) |
+| `/admin` | AdminPanelComponent | adminPanelGuard (search/User OR read/Role OR read/Permission OR search/FeatureFlag OR search/Billing OR search/AuditLog OR search/ErrorLog) |
 | `/admin/users` | UserListComponent | permissionGuard('search', 'User') |
 | `/admin/users/:id` | UserDetailComponent | permissionGuard('read', 'User') |
 | `/admin/users/:id/edit` | UserEditComponent | permissionGuard('update', 'User') |
@@ -609,6 +630,8 @@ client/src/app/
 | `/admin/feature-flags` | FeatureFlagListComponent | permissionGuard('search', 'FeatureFlag') |
 | `/admin/billing` | BillingAdminListComponent | permissionGuard('search', 'Billing') |
 | `/admin/audit-log` | AuditLogListComponent | permissionGuard('search', 'AuditLog') |
+| `/admin/error-logs` | ErrorIssueListComponent | permissionGuard('search', 'ErrorLog') + listUrlDefaultsGuard |
+| `/admin/error-logs/:id/(stack\|actions\|context\|events)` | ErrorIssuePageComponent with one tab child | permissionGuard('search', 'ErrorLog') |
 | `/billing` | redirect to `/billing/plans` | billingAvailableGuard |
 | `/billing/plans` | PricingPageComponent | billingAvailableGuard (public: anonymous pricing) |
 | `/billing/settings` | BillingSettingsComponent | billingAvailableGuard + authGuard |

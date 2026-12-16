@@ -54,7 +54,7 @@
                       [disabled]="role.isSystem || isReadonly()"
                       (change)="togglePermission(permission.id)"
                     >
-                      {{ t('rbacActions.' + permission.action.name) }}
+                      {{ t(`rbacActions.${permission.action.name}`) }}
                     </mat-checkbox>
                     @if (isChecked(permission.id) && isDeny(permission.id)) {
                       <mat-chip

@@ -21,7 +21,7 @@
       @if (grantEntitlement(); as entitlement) {
         <p class="product-grant">
           <mat-icon aria-hidden="true">lock_open</mat-icon>
-          <span>{{ t('billing.entitlements.' + entitlement) }}</span>
+          <span>{{ t(`billing.entitlements.${entitlement}`) }}</span>
           @if (grantDays(); as days) {
             <span class="grant-days">
               · {{ t('billing.oneTime.validDays', { days }) }}

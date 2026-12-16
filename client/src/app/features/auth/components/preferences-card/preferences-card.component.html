@@ -12,8 +12,11 @@
       (change)="onLocaleChange($event.value)"
       [attr.aria-label]="t('auth.profile.language')"
     >
-      <mat-button-toggle value="en">English</mat-button-toggle>
-      <mat-button-toggle value="ru">Русский</mat-button-toggle>
+      @for (language of languages; track language.code) {
+        <mat-button-toggle [value]="language.code">{{
+          language.name
+        }}</mat-button-toggle>
+      }
     </mat-button-toggle-group>
 
     <div class="display-section">

@@ -32,7 +32,8 @@ const ISSUE_LIST_COLUMNS: ListColumns<typeof ERROR_ISSUE_LIST_QUERY> = {
   filters: {
     status: 'issue.status',
     level: 'issue.level',
-    source: 'issue.source'
+    source: 'issue.source',
+    regressed: 'issue.regressedAt'
   },
   sort: {
     createdAt: 'issue.createdAt',
@@ -44,7 +45,7 @@ const ISSUE_LIST_COLUMNS: ListColumns<typeof ERROR_ISSUE_LIST_QUERY> = {
 
 const EVENT_LIST_COLUMNS: ListColumns<typeof ERROR_EVENT_LIST_QUERY> = {
   search: {},
-  filters: {},
+  filters: { ids: 'event.id' },
   sort: { createdAt: 'event.createdAt' },
   id: 'event.id'
 };

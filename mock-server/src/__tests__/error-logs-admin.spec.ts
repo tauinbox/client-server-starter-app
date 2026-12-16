@@ -54,7 +54,7 @@ beforeEach(() => {
       createdAt: at(issue.minutes),
       lastSeen: at(issue.seen),
       lastRelease: '1.0.0',
-      regressedAt: null
+      regressedAt: index === 0 ? at(5) : null
     });
   }
 
@@ -195,6 +195,18 @@ describe('GET /issues', () => {
     ).toEqual([issueIds[0]]);
   });
 
+  it('filters the issues that a new event reopened', async () => {
+    const token = await tokenFor('admin@example.com');
+
+    expect(
+      (await issuePages(token, 'regressed=true')).map(({ id }) => id)
+    ).toEqual([issueIds[0]]);
+    expect(
+      (await issuePages(token, 'regressed=false')).map(({ id }) => id)
+    ).toEqual([issueIds[2], issueIds[1]]);
+    expect((await get(token, '/issues?regressed=yes')).status).toBe(400);
+  });
+
   it('refuses a level outside the error levels', async () => {
     const res = await get(
       await tokenFor('admin@example.com'),
@@ -267,6 +279,29 @@ describe('GET /issues/:id/events', () => {
       userId: null,
       payload: { stack: 'TypeError: 0' }
     } satisfies ErrorEventResponse);
+  });
+
+  it('selects events by their ids', async () => {
+    const res = await get(
+      await tokenFor('admin@example.com'),
+      `/issues/${issueIds[0]}/events?ids=${eventIds[0]},${eventIds[2]}`
+    );
+
+    expect(res.status).toBe(200);
+    expect(
+      ((await res.json()) as { data: ErrorEventResponse[] }).data.map(
+        ({ id }) => id
+      )
+    ).toEqual([eventIds[2], eventIds[0]]);
+  });
+
+  it('refuses an id list with a value that is not a UUID', async () => {
+    const res = await get(
+      await tokenFor('admin@example.com'),
+      `/issues/${issueIds[0]}/events?ids=not-a-uuid`
+    );
+
+    expect(res.status).toBe(400);
   });
 
   it('lists no event of another issue', async () => {

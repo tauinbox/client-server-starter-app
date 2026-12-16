@@ -1,0 +1,55 @@
+<ng-container *transloco="let t; scope: 'admin'">
+  @let current = event();
+  @if (loading() && !current) {
+    <div class="loading-container">
+      <mat-spinner [attr.aria-label]="t('common.loading')" [diameter]="36" />
+    </div>
+  } @else if (!current) {
+    <p class="muted">{{ t('admin.errorLogs.issue.noEvent') }}</p>
+  } @else {
+    <section class="context-group">
+      <h3>{{ t('admin.errorLogs.issue.contextGroup.event') }}</h3>
+      <dl>
+        <dt>{{ t('admin.errorLogs.issue.eventId') }}</dt>
+        <dd class="mono">{{ current.id }}</dd>
+        <dt>{{ t('admin.errorLogs.issue.eventTime') }}</dt>
+        <dd>{{ current.createdAt | localizedDate: 'medium' }}</dd>
+        <dt>{{ t('admin.errorLogs.issue.releaseLabel') }}</dt>
+        <dd class="mono">
+          {{ current.release ?? t('common.emptyPlaceholder') }}
+        </dd>
+        <dt>{{ t('admin.errorLogs.issue.requestId') }}</dt>
+        <dd class="mono">
+          @if (current.requestId; as requestId) {
+            @let link = auditLogLink(requestId);
+            <a [routerLink]="link.commands" [queryParams]="link.queryParams">{{
+              requestId
+            }}</a>
+          } @else {
+            {{ t('common.emptyPlaceholder') }}
+          }
+        </dd>
+        <dt>{{ t('admin.errorLogs.issue.userId') }}</dt>
+        <dd class="mono">
+          @if (current.userId; as userId) {
+            <a [routerLink]="['/admin/users', userId]">{{ userId }}</a>
+          } @else {
+            {{ t('common.emptyPlaceholder') }}
+          }
+        </dd>
+      </dl>
+    </section>
+
+    @for (group of groups(); track group.key) {
+      <section class="context-group">
+        <h3>{{ t(`admin.errorLogs.issue.contextGroup.${group.key}`) }}</h3>
+        <dl>
+          @for (field of group.fields; track field.name) {
+            <dt class="mono">{{ field.name }}</dt>
+            <dd class="mono">{{ field.value }}</dd>
+          }
+        </dl>
+      </section>
+    }
+  }
+</ng-container>

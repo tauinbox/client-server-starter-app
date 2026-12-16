@@ -6,7 +6,7 @@
           [matButton]="item === jurisdiction() ? 'tonal' : 'text'"
           [routerLink]="['/', legalSegment, item, kind()]"
           [attr.aria-current]="item === jurisdiction() ? 'page' : null"
-          >{{ t('legal.jurisdictions.' + item) }}</a
+          >{{ t(`legal.jurisdictions.${item}`) }}</a
         >
       }
     </nav>

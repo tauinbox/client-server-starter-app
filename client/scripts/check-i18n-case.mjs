@@ -20,6 +20,7 @@ const srcDir = resolve(__dirname, '..', 'src');
 const ALLOWED_CAPITALISED = new Set([
   'Enter',
   'If-Match',
+  'Markdown',
   'MongoQuery',
   'Russia'
 ]);

@@ -7,6 +7,7 @@ import {
   type MockServerApi
 } from './fixtures/base.fixture';
 import { createMockUser } from './fixtures/mock-data';
+import type { MockErrorIssue } from '../../mock-server/src/types';
 
 // Keyed by `ListUrlKey`, the one key of each list: a new list does not
 // compile here until it has a case that seeds more rows than one page.
@@ -22,7 +23,29 @@ type ListCase = {
   /** Seeds the rows and returns the number of rows the list must show. */
   seed(mock: MockServerApi): Promise<number>;
   rows(page: Page): Locator;
+  /** A page that reads the same route for another purpose names its own requests. */
+  isListRequest?(url: URL): boolean;
 };
+
+const uuidOf = (i: number): string =>
+  `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`;
+const ERROR_ISSUE_ID = uuidOf(999);
+
+const errorIssue = (id: string, i: number): MockErrorIssue => ({
+  id,
+  fingerprint: id.replaceAll('-', '').padEnd(64, '0'),
+  source: 'client',
+  level: 'error',
+  status: 'unresolved',
+  type: 'TypeError',
+  message: `seeded issue ${i}`,
+  culprit: null,
+  eventCount: 1,
+  createdAt: minuteOf(i),
+  lastSeen: minuteOf(i),
+  lastRelease: null,
+  regressedAt: null
+});
 
 const seededIds = (prefix: string): string[] =>
   Array.from({ length: SEEDED }, (_, i) => `${prefix}-${i}`);
@@ -206,6 +229,42 @@ const cases: Record<ListUrlKey, ListCase> = {
       return SEEDED + 1;
     },
     rows: (page) => page.locator('tbody tr:not(.audit-detail-row)')
+  },
+  // The page opens on the open errors, so each row is one.
+  errors: {
+    url: '/admin/error-logs',
+    api: '/api/v1/admin/error-logs/issues',
+    async seed(mock) {
+      await mock.seedErrorIssues(
+        Array.from({ length: SEEDED }, (_, i) => errorIssue(uuidOf(i), i))
+      );
+
+      return SEEDED;
+    },
+    rows: tableRows()
+  },
+  events: {
+    url: `/admin/error-logs/${ERROR_ISSUE_ID}/events`,
+    api: `/api/v1/admin/error-logs/issues/${ERROR_ISSUE_ID}/events`,
+    async seed(mock) {
+      await mock.seedErrorIssues([errorIssue(ERROR_ISSUE_ID, 0)]);
+      await mock.seedErrorEvents(
+        Array.from({ length: SEEDED }, (_, i) => ({
+          id: uuidOf(i),
+          issueId: ERROR_ISSUE_ID,
+          createdAt: minuteOf(i),
+          release: null,
+          requestId: null,
+          userId: null,
+          payload: { message: `seeded event ${i}` }
+        }))
+      );
+
+      return SEEDED;
+    },
+    rows: tableRows(),
+    // The header of the page reads the shown event with a page of one.
+    isListRequest: (url) => url.searchParams.get('limit') !== '1'
   }
 };
 
@@ -228,7 +287,9 @@ test.describe('List infinite scroll', () => {
       const requests: string[] = [];
 
       page.on('request', (request) => {
-        if (new URL(request.url()).pathname === list.api) {
+        const url = new URL(request.url());
+
+        if (url.pathname === list.api && (list.isListRequest?.(url) ?? true)) {
           requests.push(request.url());
         }
       });

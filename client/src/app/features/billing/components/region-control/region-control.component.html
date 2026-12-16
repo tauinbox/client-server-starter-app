@@ -12,7 +12,7 @@
     >
       @for (option of regionOptions; track option) {
         <mat-button-toggle [value]="option">
-          {{ t('billing.region.' + option) }}
+          {{ t(`billing.region.${option}`) }}
         </mat-button-toggle>
       }
     </mat-button-toggle-group>

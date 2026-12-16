@@ -263,7 +263,24 @@ export default tseslint.config(
       prettier
     ],
     rules: {
-      'no-restricted-syntax': ['error', ...periodEndSyntax]
+      'no-restricted-syntax': ['error', ...periodEndSyntax],
+      // Text with a letter outside an interpolation is text that no
+      // translation covers; `{{ t('key') }}` has no static letter.
+      '@angular-eslint/template/i18n': [
+        'error',
+        {
+          checkId: false,
+          checkAttributes: false,
+          checkText: true,
+          // A ligature names the glyph of an icon, not a text.
+          ignoreTags: ['mat-icon']
+        }
+      ]
     }
+  },
+  {
+    // The inline template of a spec is a test fixture, not a screen.
+    files: ['**/*.spec.ts/**/*.html'],
+    rules: { '@angular-eslint/template/i18n': 'off' }
   }
 );

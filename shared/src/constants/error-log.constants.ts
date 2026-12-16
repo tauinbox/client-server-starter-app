@@ -12,6 +12,11 @@ export const ERROR_LEVELS = ['error', 'warning'] as const;
 
 export type ErrorLevel = (typeof ERROR_LEVELS)[number];
 
+/** What a breadcrumb of a client event records. */
+export const ERROR_BREADCRUMB_KINDS = ['navigation', 'http', 'click'] as const;
+
+export type ErrorBreadcrumbKind = (typeof ERROR_BREADCRUMB_KINDS)[number];
+
 export const ERROR_ISSUE_STATUSES = [
   'unresolved',
   'resolved',
