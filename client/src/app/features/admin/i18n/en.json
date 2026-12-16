@@ -67,6 +67,7 @@
     },
     "issue": {
       "notFound": "The error is not found.",
+      "eventId": "event {{id}}",
       "errorLoadFailed": "Failed to load the error",
       "resolve": "Resolve",
       "resolving": "Resolving",

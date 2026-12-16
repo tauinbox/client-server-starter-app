@@ -50,7 +50,9 @@ const GROUP_FIELDS = {
   server: ['node', 'logger', 'logMessage']
 } as const;
 
-const LIBRARY_FILE = /(^|[/\\])node_modules[/\\]|^node:|^native$|^<anonymous>$/;
+// `index 0` is the V8 location of a `Promise.all` or `Promise.any` element.
+const LIBRARY_FILE =
+  /(^|[/\\])node_modules[/\\]|^node:|^native$|^<anonymous>$|^index \d+$/;
 // `at fn (file:1:2)`, `at file:1:2`, `at async fn (file:1:2)`.
 const V8_FRAME = /^\s*at (.+)$/;
 // `fn@file:1:2` (Firefox, Safari).

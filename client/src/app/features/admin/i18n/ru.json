@@ -67,6 +67,7 @@
     },
     "issue": {
       "notFound": "Ошибка не найдена.",
+      "eventId": "событие {{id}}",
       "errorLoadFailed": "Не удалось загрузить ошибку",
       "resolve": "Решить",
       "resolving": "Решаем",

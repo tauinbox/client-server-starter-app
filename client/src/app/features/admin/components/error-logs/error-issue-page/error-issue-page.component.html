@@ -172,9 +172,9 @@
                   </div>
                 }
               </div>
-              <span class="mono event-id" [matTooltip]="event.id"
-                >event {{ shortId(event.id) }}</span
-              >
+              <span class="mono event-id" [matTooltip]="event.id">{{
+                t('admin.errorLogs.issue.eventId', { id: shortId(event.id) })
+              }}</span>
             } @else if (!eventLoading()) {
               <div class="event-note">
                 {{ t('admin.errorLogs.issue.noEvent') }}

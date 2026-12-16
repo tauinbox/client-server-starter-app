@@ -53,7 +53,7 @@ describe('parseStack', () => {
         file: 'index 0',
         line: null,
         column: null,
-        inApp: true
+        inApp: false
       },
       {
         function: 'RouterExplorer.handler',
