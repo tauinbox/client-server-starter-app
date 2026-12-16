@@ -126,7 +126,9 @@ runWithDb('Error log takes the reports of the browser (e2e)', () => {
   });
 
   it('stores the report of a browser with no session as a client issue', async () => {
-    await post({ reports: [report('anonymous failure')] }).expect(204);
+    const res = await post({ reports: [report('anonymous failure')] });
+
+    expect(res.status).toBe(204);
 
     const [event] = await eventsOf('anonymous failure');
 
