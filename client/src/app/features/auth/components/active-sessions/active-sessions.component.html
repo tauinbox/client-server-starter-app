@@ -100,8 +100,9 @@
       @if (showGeoAttribution()) {
         <p class="sessions-attribution">
           {{ t('auth.sessions.geoAttribution') }}
-          <!-- eslint-disable-next-line @angular-eslint/template/i18n -- the name of the data provider -->
-          <a href="https://db-ip.com" target="_blank" rel="noopener">DB-IP</a>
+          <a [href]="geoProvider.url" target="_blank" rel="noopener">{{
+            geoProvider.name
+          }}</a>
         </p>
       }
 

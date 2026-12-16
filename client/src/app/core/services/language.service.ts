@@ -10,6 +10,12 @@ export type AppLanguage = 'en' | 'ru';
 const LANGUAGE_KEY = 'preferred-language';
 const SUPPORTED_LANGUAGES: AppLanguage[] = ['en', 'ru'];
 
+/** Each language named in itself, as the language switch shows it. */
+export const LANGUAGE_NAMES: Readonly<Record<AppLanguage, string>> = {
+  en: 'English',
+  ru: 'Русский'
+};
+
 @Injectable({
   providedIn: 'root'
 })

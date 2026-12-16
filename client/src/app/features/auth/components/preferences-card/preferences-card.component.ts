@@ -24,7 +24,10 @@ import type { HttpErrorResponse } from '@angular/common/http';
 import { TranslocoDirective } from '@jsverse/transloco';
 import type { UserResponse } from '@app/shared/types';
 import { NotifyService } from '@core/services/notify.service';
-import { LanguageService } from '@core/services/language.service';
+import {
+  LANGUAGE_NAMES,
+  LanguageService
+} from '@core/services/language.service';
 import type { AppLanguage } from '@core/services/language.service';
 import {
   DENSITY_MAX,
@@ -74,6 +77,9 @@ export class PreferencesCardComponent {
   protected readonly displayDensity = this.#displayPreferences.density;
   protected readonly densityMin = DENSITY_MIN;
   protected readonly densityMax = DENSITY_MAX;
+  protected readonly languages = Object.entries(LANGUAGE_NAMES).map(
+    ([code, name]) => ({ code, name })
+  );
 
   /**
    * Persists the account's preferred locale (used for server-sent emails) and

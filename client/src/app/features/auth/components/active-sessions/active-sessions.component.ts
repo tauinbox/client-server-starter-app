@@ -115,6 +115,9 @@ export class ActiveSessionsComponent {
     this.sessions().some((s) => s.location)
   );
 
+  // The license asks for a link back to the provider.
+  protected readonly geoProvider = { name: 'DB-IP', url: 'https://db-ip.com' };
+
   protected readonly loading = signal(true);
   protected readonly loadFailed = signal(false);
 

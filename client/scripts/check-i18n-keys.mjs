@@ -35,9 +35,15 @@ const LITERAL = /'([a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9_-]+)*\.?)'/g;
 const TEMPLATE_PREFIX = /`([a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9_-]+)*[._])\$\{/g;
 // The other form of a dynamic key, which the check refuses: 'a.b.' + x.
 const CONCAT_PREFIX = /'([a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9_-]*)*[._])'\s*\+/g;
+// A text outside a key is refused by the lint rule; a proper noun comes from
+// data, so a disable of the rule is never needed.
+const TEXT_RULE_DISABLE =
+  /eslint-disable[\w-]*\s+[^\n]*@angular-eslint\/template\/i18n/;
 // A component input that translates its value takes the key as a static
 // attribute: `label="auth.login.email"`.
-const ATTRIBUTE = /="([a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9_-]+)+)"/g;
+// A bound input (`[value]="language.code"`) holds an expression, not a key.
+const ATTRIBUTE =
+  /(?:^|\s)[a-zA-Z][\w-]*="([a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9_-]+)+)"/g;
 
 /**
  * Groups whose keys the code builds from data, so no literal names them. Each
@@ -209,6 +215,11 @@ for (const file of files) {
     ].map((m) => m[1]);
     if (file.endsWith('.html')) {
       literals.push(...[...line.matchAll(ATTRIBUTE)].map((m) => m[1]));
+    }
+    if (TEXT_RULE_DISABLE.test(line)) {
+      violations.push(
+        `  ${file}:${index + 1}  a disable of @angular-eslint/template/i18n: take a proper noun from a constant ({{ provider.name }})`
+      );
     }
     for (const [, prefix] of line.matchAll(CONCAT_PREFIX)) {
       if (scopeOf(prefix) && !isComment(line)) {
