@@ -316,13 +316,9 @@ export class ErrorCaptureService
     );
 
     kept.forEach((report, index) => {
-      const mapped = frames[index];
-
-      if (mapped === null) this.dropClientReport('map_budget');
-      else
-        this.capture(
-          clientCapturedError({ ...report, frames: mapped }, userId)
-        );
+      this.capture(
+        clientCapturedError({ ...report, frames: frames[index] }, userId)
+      );
     });
   }
 
@@ -333,15 +329,11 @@ export class ErrorCaptureService
 
     if (this.#sampleCount % CLIENT_SAMPLE_EVERY === 0) return true;
 
-    this.dropClientReport('sampled');
-
-    return false;
-  }
-
-  private dropClientReport(reason: 'sampled' | 'map_budget'): void {
     // Counted as captured, as a `buffer_full` drop is.
     this.metrics.recordErrorCaptured('client', 'error');
-    this.metrics.recordErrorsDropped(reason, 1);
+    this.metrics.recordErrorsDropped('sampled', 1);
+
+    return false;
   }
 
   @Interval(ERROR_LOG_FLUSH_INTERVAL_NAME, ERROR_LOG_FLUSH_INTERVAL_MS)

@@ -277,27 +277,6 @@ describe('ErrorCaptureService', () => {
       });
     });
 
-    it('drops a report whose map is past the parse limits, so it makes no minified issue', async () => {
-      const symbolicate = jest
-        .spyOn(ClientSourceMapsService.prototype, 'symbolicate')
-        .mockResolvedValue([null, report().frames]);
-
-      try {
-        await service.captureClient([report(), report()], null);
-        await service.flush();
-
-        expect(query).toHaveBeenCalledTimes(1);
-        expect(metrics.recordErrorCaptured).toHaveBeenCalledTimes(2);
-        expect(metrics.recordErrorsDropped).toHaveBeenCalledTimes(1);
-        expect(metrics.recordErrorsDropped).toHaveBeenCalledWith(
-          'map_budget',
-          1
-        );
-      } finally {
-        symbolicate.mockRestore();
-      }
-    });
-
     it('keeps one report in CLIENT_SAMPLE_EVERY from half of the buffer limit', async () => {
       transaction.mockReturnValue(new Promise(() => undefined));
 

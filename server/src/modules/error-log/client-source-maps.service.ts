@@ -1,4 +1,4 @@
-import { readdir, readFile } from 'node:fs/promises';
+import { readdir, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -12,17 +12,17 @@ import { CLIENT_ERROR_LIMITS } from '@app/shared/constants';
 import type { ErrorStackFrame } from '@app/shared/types';
 import { withoutQuery } from '@app/shared/utils/error-grouping';
 
-/** The parsed maps that stay in memory; all maps of a build hold about 60 MB. */
-export const SOURCE_MAP_CACHE_SIZE = 8;
 /**
- * The maps that a node parses in `SOURCE_MAP_PARSE_WINDOW_MS`. The route takes
- * anonymous reports, so the parse work of all callers has one limit: past it a
- * report that needs a map outside the cache is dropped.
+ * The map files of a build that a node keeps in memory. Measured: 7.7 MB of
+ * maps hold 13 MB of heap after the parse and 42 MB when every map is decoded.
+ * Past this size the node loads no map, so each frame stays minified the same
+ * way on every node.
  */
-export const SOURCE_MAP_PARSES_PER_WINDOW = 8;
-export const SOURCE_MAP_PARSE_WINDOW_MS = 60_000;
+export const SOURCE_MAP_MAX_BYTES = 16 * 1024 * 1024;
 /** The source lines above and below the line of a frame. */
 export const SOURCE_CONTEXT_LINES = 2;
+
+type BuildMaps = ReadonlyMap<string, TraceMap>;
 
 // The content hash is in the name of each build file, so one name is one
 // content in every release.
@@ -62,80 +62,52 @@ function sourceLines(
   return { firstLine, lines };
 }
 
+/** The map of the build file of a frame, or null. */
+function mapOf(frame: ErrorStackFrame | undefined, maps: BuildMaps) {
+  if (!frame?.inApp || frame.file === null) return null;
+
+  const base = withoutQuery(frame.file).split('/').at(-1) ?? '';
+
+  return BUILD_FILE.test(base) ? (maps.get(`${base}.map`) ?? null) : null;
+}
+
 /**
  * Maps the frames of a browser report to the TypeScript source with the
  * hidden source maps of the client build. The browser never gets the maps:
- * the server image holds them in `CLIENT_SOURCE_MAPS_DIR`. A frame whose file
- * has no map stays as the browser sent it.
+ * the server image holds them in `CLIENT_SOURCE_MAPS_DIR`. The node reads all
+ * maps once and keeps them, so the mapping of a frame never depends on other
+ * reports. A frame whose file has no map stays as the browser sent it.
  */
 @Injectable()
 export class ClientSourceMapsService {
   private readonly logger = new Logger(ClientSourceMapsService.name);
   private readonly dir: string | undefined;
-  private files: Promise<ReadonlySet<string>> | null = null;
-  // Map order is the order of use: the first key is the least recently used.
-  private readonly maps = new Map<string, Promise<TraceMap | null>>();
-  // The `performance.now()` of each parse in the current window.
-  private parsedAt: number[] = [];
+  private maps: Promise<BuildMaps> | null = null;
 
   constructor(config: ConfigService) {
     // eslint-disable-next-line no-restricted-syntax -- an empty path means no maps, not a default
     this.dir = config.get<string>('CLIENT_SOURCE_MAPS_DIR') || undefined;
   }
 
-  /**
-   * The frames of each report mapped to the source. A call uses at most
-   * `SOURCE_MAP_CACHE_SIZE` maps, and a node parses at most
-   * `SOURCE_MAP_PARSES_PER_WINDOW` maps in a window for all callers. A report
-   * that needs a map past these limits is `null`: with its frames minified it
-   * would group into a second issue of the same error.
-   */
+  /** The frames of each report mapped to the source. */
   async symbolicate(
     reports: readonly (readonly ErrorStackFrame[])[]
-  ): Promise<(ErrorStackFrame[] | null)[]> {
+  ): Promise<ErrorStackFrame[][]> {
     if (!this.dir) return reports.map((frames) => [...frames]);
 
-    const files = await this.listFiles(this.dir);
-    const used = new Map<string, TraceMap | null>();
-    const missed = new Set<string>();
+    this.maps ??= this.readAll(this.dir);
 
-    for (const name of reports.flat().map((frame) => this.mapName(frame))) {
-      if (name === null || !files.has(name) || used.has(name)) continue;
-
-      const loading =
-        used.size < SOURCE_MAP_CACHE_SIZE ? this.load(name) : null;
-
-      if (loading) used.set(name, await loading);
-      else missed.add(name);
-    }
+    const maps = await this.maps;
 
     return reports.map((frames) =>
-      frames.some((frame) => missed.has(this.mapName(frame) ?? ''))
-        ? null
-        : this.mapFrames(frames, used)
+      frames.map((frame, index) => {
+        const map = mapOf(frame, maps);
+
+        return map
+          ? this.mapFrame(map, { frame, caller: frames[index + 1], maps })
+          : { ...frame };
+      })
     );
-  }
-
-  private mapFrames(
-    frames: readonly ErrorStackFrame[],
-    used: ReadonlyMap<string, TraceMap | null>
-  ): ErrorStackFrame[] {
-    return frames.map((frame, index) => {
-      const name = this.mapName(frame);
-      const map = name === null ? null : (used.get(name) ?? null);
-
-      return map
-        ? this.mapFrame(map, { frame, caller: frames[index + 1], used })
-        : { ...frame };
-    });
-  }
-
-  private mapName({ file, inApp }: ErrorStackFrame): string | null {
-    if (!inApp || file === null) return null;
-
-    const base = withoutQuery(file).split('/').at(-1) ?? '';
-
-    return BUILD_FILE.test(base) ? `${base}.map` : null;
   }
 
   private mapFrame(
@@ -143,11 +115,11 @@ export class ClientSourceMapsService {
     {
       frame,
       caller,
-      used
+      maps
     }: {
       frame: ErrorStackFrame;
       caller: ErrorStackFrame | undefined;
-      used: ReadonlyMap<string, TraceMap | null>;
+      maps: BuildMaps;
     }
   ): ErrorStackFrame {
     const needle = needleOf(frame);
@@ -161,7 +133,7 @@ export class ClientSourceMapsService {
     return {
       // A minified function name maps at the call site in the caller frame.
       function:
-        this.calledName(caller, used) ?? lastSegment(frame.function) ?? null,
+        this.calledName(caller, maps) ?? lastSegment(frame.function) ?? null,
       file: file.replace(PARENT_DIRS, ''),
       line,
       column: column + 1,
@@ -172,75 +144,51 @@ export class ClientSourceMapsService {
 
   private calledName(
     caller: ErrorStackFrame | undefined,
-    used: ReadonlyMap<string, TraceMap | null>
+    maps: BuildMaps
   ): string | null {
-    if (!caller) return null;
-
-    const name = this.mapName(caller);
-    const map = name === null ? null : used.get(name);
-    const needle = needleOf(caller);
+    const map = mapOf(caller, maps);
+    const needle = caller ? needleOf(caller) : null;
 
     return map && needle ? originalPositionFor(map, needle).name : null;
   }
 
-  private listFiles(dir: string): Promise<ReadonlySet<string>> {
-    this.files ??= readdir(dir)
-      .then((names) => new Set(names.filter((name) => name.endsWith('.map'))))
-      .catch((err: unknown) => {
-        this.logger.warn(
-          { err },
-          'The client source maps cannot be read; the client frames stay minified'
-        );
+  private async readAll(dir: string): Promise<BuildMaps> {
+    let names: string[];
+    let bytes: number;
 
-        return new Set<string>();
-      });
+    try {
+      names = (await readdir(dir)).filter((name) => name.endsWith('.map'));
+      bytes = (
+        await Promise.all(names.map((name) => stat(join(dir, name))))
+      ).reduce((sum, { size }) => sum + size, 0);
+    } catch (err) {
+      this.logger.warn(
+        { err },
+        'The client source maps cannot be read; the client frames stay minified'
+      );
 
-    return this.files;
-  }
-
-  // `null` when the parse budget is spent and the map is not in the cache.
-  private load(name: string): Promise<TraceMap | null> | null {
-    const cached = this.maps.get(name);
-
-    if (cached) {
-      this.maps.delete(name);
-      this.maps.set(name, cached);
-
-      return cached;
+      return new Map();
     }
 
-    if (!this.takeParse()) return null;
+    if (bytes > SOURCE_MAP_MAX_BYTES) {
+      this.logger.error(
+        { bytes, limit: SOURCE_MAP_MAX_BYTES },
+        'The client source maps are over the memory limit of a node; the client frames stay minified'
+      );
 
-    const loaded = this.parse(name);
-
-    this.maps.set(name, loaded);
-
-    if (this.maps.size > SOURCE_MAP_CACHE_SIZE) {
-      const [oldest] = this.maps.keys();
-
-      this.maps.delete(oldest);
+      return new Map();
     }
 
-    return loaded;
-  }
-
-  private takeParse(): boolean {
-    const now = performance.now();
-
-    this.parsedAt = this.parsedAt.filter(
-      (at) => now - at < SOURCE_MAP_PARSE_WINDOW_MS
+    const parsed = await Promise.all(
+      names.map(async (name) => [name, await this.parse(dir, name)] as const)
     );
 
-    if (this.parsedAt.length >= SOURCE_MAP_PARSES_PER_WINDOW) return false;
-
-    this.parsedAt.push(now);
-
-    return true;
+    return new Map(parsed.flatMap(([name, map]) => (map ? [[name, map]] : [])));
   }
 
-  private async parse(name: string): Promise<TraceMap | null> {
+  private async parse(dir: string, name: string): Promise<TraceMap | null> {
     try {
-      return new TraceMap(await readFile(join(this.dir ?? '', name), 'utf8'));
+      return new TraceMap(await readFile(join(dir, name), 'utf8'));
     } catch (err) {
       this.logger.warn({ err, name }, 'A client source map cannot be read');
 

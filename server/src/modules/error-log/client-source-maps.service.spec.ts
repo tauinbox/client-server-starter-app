@@ -1,4 +1,4 @@
-import { copyFile, mkdtemp, rm } from 'node:fs/promises';
+import { copyFile, mkdtemp, rm, truncate } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { Logger } from '@nestjs/common';
@@ -6,9 +6,7 @@ import type { ErrorStackFrame } from '@app/shared/types';
 import { isolatedConfig } from '../../common/testing/isolated-config';
 import {
   ClientSourceMapsService,
-  SOURCE_MAP_CACHE_SIZE,
-  SOURCE_MAP_PARSE_WINDOW_MS,
-  SOURCE_MAP_PARSES_PER_WINDOW
+  SOURCE_MAP_MAX_BYTES
 } from './client-source-maps.service';
 
 const FIXTURES = path.join(
@@ -40,23 +38,10 @@ function service(dir: string | undefined): ClientSourceMapsService {
   );
 }
 
-// The frames of the first report, which the call must not drop.
-async function firstMapped(
-  maps: ClientSourceMapsService,
-  frames: ErrorStackFrame[]
-): Promise<ErrorStackFrame[]> {
-  const [mapped] = await maps.symbolicate([frames]);
-
-  if (mapped === null) throw new Error('the report was dropped');
-
-  return mapped;
-}
-
 describe('ClientSourceMapsService', () => {
   it('maps a frame to the file, the position, the source lines and the name at the call site', async () => {
-    const [thrown, caller] = await firstMapped(service(FIXTURES), [
-      THROW,
-      CALL
+    const [[thrown, caller]] = await service(FIXTURES).symbolicate([
+      [THROW, CALL]
     ]);
 
     expect(thrown).toEqual({
@@ -85,7 +70,7 @@ describe('ClientSourceMapsService', () => {
   });
 
   it('marks a frame in a source of the ignore list of the map as not of the app', async () => {
-    const [vendor] = await firstMapped(service(FIXTURES), [VENDOR]);
+    const [[vendor]] = await service(FIXTURES).symbolicate([[VENDOR]]);
 
     expect(vendor).toMatchObject({
       file: 'node_modules/rxjs/dist/esm/internal/util/pipe.js',
@@ -119,14 +104,16 @@ describe('ClientSourceMapsService', () => {
     warn.mockRestore();
   });
 
-  describe('with more maps than the cache', () => {
+  describe('with a folder of many maps', () => {
     let dir: string;
     const names = Array.from(
-      { length: SOURCE_MAP_CACHE_SIZE + 1 },
+      { length: 20 },
       (_, i) => `chunk-Copy${String(i).padStart(4, '0')}.js`
     );
+    const at = (name: string) => frame({ ...THROW, file: `/${name}` });
+    const MAPPED = 'src/app/probe/probe.service.ts';
 
-    beforeAll(async () => {
+    beforeEach(async () => {
       dir = await mkdtemp(path.join(tmpdir(), 'client-maps-'));
       await Promise.all(
         names.map((name) =>
@@ -138,72 +125,55 @@ describe('ClientSourceMapsService', () => {
       );
     });
 
-    afterAll(() => rm(dir, { recursive: true, force: true }));
+    afterEach(() => rm(dir, { recursive: true, force: true }));
 
-    const at = (name: string) => frame({ ...THROW, file: `/${name}` });
-    const MAPPED = 'src/app/probe/probe.service.ts';
+    it('maps every frame of every report, whatever the reports before it named', async () => {
+      const maps = service(dir);
+      const frames = names.map((name) => at(name));
 
-    function withFakeClock(run: () => Promise<void>): () => Promise<void> {
-      return async () => {
-        jest.useFakeTimers({
-          doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask']
-        });
+      const [first] = await maps.symbolicate([frames]);
+      const [again] = await maps.symbolicate([[...frames].reverse()]);
 
-        try {
-          await run();
-        } finally {
-          jest.useRealTimers();
-        }
-      };
-    }
+      expect(first.map(({ file }) => file)).toEqual(
+        Array(names.length).fill(MAPPED)
+      );
+      expect(again).toEqual([...first].reverse());
+    });
 
-    it(
-      'uses at most SOURCE_MAP_CACHE_SIZE maps for one call, with parse budget left',
-      withFakeClock(async () => {
+    it('reads the maps once and keeps them for the later reports', async () => {
+      const maps = service(dir);
+
+      await maps.symbolicate([[at(names[0])]]);
+      await rm(dir, { recursive: true, force: true });
+
+      const [[late]] = await maps.symbolicate([[at(names.at(-1) ?? '')]]);
+
+      expect(late.file).toBe(MAPPED);
+    });
+
+    it('loads no map and logs an error once when the maps are over SOURCE_MAP_MAX_BYTES', async () => {
+      const error = jest
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation(() => undefined);
+
+      try {
+        await truncate(
+          path.join(dir, `${names[0]}.map`),
+          SOURCE_MAP_MAX_BYTES + 1
+        );
+
         const maps = service(dir);
-        const cached = names.slice(0, SOURCE_MAP_CACHE_SIZE);
 
-        for (const name of cached) await maps.symbolicate([[at(name)]]);
-
-        jest.advanceTimersByTime(SOURCE_MAP_PARSE_WINDOW_MS);
-
-        const [one, past] = await maps.symbolicate([
-          names.map((name) => at(name)),
-          [at(names[SOURCE_MAP_CACHE_SIZE])]
+        expect(await maps.symbolicate([[at(names[1])]])).toEqual([
+          [at(names[1])]
         ]);
-
-        expect(one).toBeNull();
-        expect(past).toBeNull();
-
-        const [alone] = await firstMapped(maps, [
-          at(names[SOURCE_MAP_CACHE_SIZE])
+        expect(await maps.symbolicate([[at(names[2])]])).toEqual([
+          [at(names[2])]
         ]);
-
-        expect(alone.file).toBe(MAPPED);
-      })
-    );
-
-    it(
-      'parses at most SOURCE_MAP_PARSES_PER_WINDOW maps in a window for all calls',
-      withFakeClock(async () => {
-        const maps = service(dir);
-        const budget = names.slice(0, SOURCE_MAP_PARSES_PER_WINDOW);
-        const late = names[SOURCE_MAP_PARSES_PER_WINDOW];
-
-        for (const name of budget) await maps.symbolicate([[at(name)]]);
-
-        expect(await maps.symbolicate([[at(late)]])).toEqual([null]);
-
-        const [cached] = await firstMapped(maps, [at(budget[0])]);
-
-        expect(cached.file).toBe(MAPPED);
-
-        jest.advanceTimersByTime(SOURCE_MAP_PARSE_WINDOW_MS);
-
-        const [next] = await firstMapped(maps, [at(late)]);
-
-        expect(next.file).toBe(MAPPED);
-      })
-    );
+        expect(error).toHaveBeenCalledTimes(1);
+      } finally {
+        error.mockRestore();
+      }
+    });
   });
 });

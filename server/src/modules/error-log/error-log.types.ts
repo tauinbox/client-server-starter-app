@@ -4,14 +4,11 @@ import type { ErrorLevel, ErrorSource } from '@app/shared/constants';
  * `buffer_full`: the buffer held its limit, so the event was not kept.
  * `flush_failed`: the write of a batch failed, so its events were lost.
  * `sampled`: a client report that the sampling of a full buffer left out.
- * `map_budget`: a client report that needs a source map past the parse limits
- * of the node, so its frames cannot be mapped now.
  */
 export const ERROR_DROP_REASONS = [
   'buffer_full',
   'flush_failed',
-  'sampled',
-  'map_budget'
+  'sampled'
 ] as const;
 
 export type ErrorDropReason = (typeof ERROR_DROP_REASONS)[number];
