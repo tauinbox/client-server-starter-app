@@ -1,0 +1,86 @@
+import { TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { of } from 'rxjs';
+import type {
+  CursorPaginatedResponse,
+  ErrorEventResponse,
+  ErrorIssueResponse
+} from '@app/shared/types';
+import { NotifyService } from '@core/services/notify.service';
+import { AuthStore } from '@features/auth/store/auth.store';
+import { TranslocoTestingModuleWithLangs } from '../../../../../../test-utils/transloco-testing';
+import { ErrorLogAdminService } from '../../../services/error-log-admin.service';
+import { ErrorIssueStore } from '../../../store/error-issue.store';
+import { ErrorIssuePageComponent } from './error-issue-page.component';
+
+const ISSUE: ErrorIssueResponse = {
+  id: 'issue-1',
+  fingerprint: 'a91f3c0d',
+  source: 'server_http',
+  level: 'error',
+  type: 'TypeError',
+  message: 'boom',
+  culprit: null,
+  status: 'unresolved',
+  eventCount: 3,
+  createdAt: '2026-12-09T14:05:00.000Z',
+  lastSeen: '2026-12-15T10:27:41.000Z',
+  lastRelease: '7ed4e7a',
+  regressedAt: null
+};
+
+const EVENT: ErrorEventResponse = {
+  id: '0f3a9c12-4b7e-4d21-9e8a-55c1d2e3f4a6',
+  issueId: ISSUE.id,
+  createdAt: '2026-12-15T10:27:41.000Z',
+  release: '7ed4e7a',
+  requestId: null,
+  userId: null,
+  payload: { message: 'boom' }
+};
+
+const EVENTS: CursorPaginatedResponse<ErrorEventResponse> = {
+  data: [EVENT],
+  meta: { nextCursor: null, hasMore: false, limit: 1 }
+};
+
+describe('ErrorIssuePageComponent', () => {
+  const service = {
+    getIssue: vi.fn(),
+    listEvents: vi.fn(),
+    setStatus: vi.fn()
+  };
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    service.getIssue.mockReturnValue(of(ISSUE));
+    service.listEvents.mockReturnValue(of(EVENTS));
+    TestBed.configureTestingModule({
+      imports: [ErrorIssuePageComponent, TranslocoTestingModuleWithLangs],
+      providers: [
+        provideRouter([]),
+        ErrorIssueStore,
+        { provide: ErrorLogAdminService, useValue: service },
+        {
+          provide: NotifyService,
+          useValue: { success: vi.fn(), error: vi.fn() }
+        },
+        { provide: AuthStore, useValue: { hasPermissions: () => false } }
+      ]
+    });
+  });
+
+  it('shows the short id of the shown event', async () => {
+    const fixture = TestBed.createComponent(ErrorIssuePageComponent);
+
+    fixture.componentRef.setInput('id', ISSUE.id);
+    await fixture.whenStable();
+
+    const element: HTMLElement = fixture.nativeElement;
+
+    expect(element.querySelector('.event-id')?.textContent?.trim()).toBe(
+      'event 0f3a...f4a6'
+    );
+  });
+});

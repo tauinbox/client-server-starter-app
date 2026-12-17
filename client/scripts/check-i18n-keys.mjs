@@ -17,7 +17,10 @@
  * 4. Every key of en.json is read by the code: a literal names it, or the
  *    head of a dynamic key covers it. The root "errors" group is exempt (the
  *    server sends those keys), and so is each group in DYNAMIC_GROUPS.
+ * 5. No object of a language file holds a key twice. JSON.parse keeps the
+ *    last value with no error, so the first text is lost.
  *
+ * Usage: node check-i18n-keys.mjs [--self-test]
  * Exit code 1 if violations found.
  */
 
@@ -54,6 +57,103 @@ const DYNAMIC_GROUPS = [
   'billing.catalog.'
 ];
 
+/**
+ * The dot paths of the keys that an object of the JSON text holds a second
+ * time, in the order of the text.
+ */
+export function duplicateKeys(text) {
+  const found = [];
+  const stack = [];
+  const childPath = (top) => {
+    if (!top) return '';
+    if (!top.keys) return top.path;
+    return top.path ? `${top.path}.${top.lastKey}` : top.lastKey;
+  };
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    const top = stack.at(-1);
+    if (ch === '"') {
+      let end = i + 1;
+      while (end < text.length && text[end] !== '"') {
+        end += text[end] === '\\' ? 2 : 1;
+      }
+      if (end >= text.length) break;
+      if (top?.keys && top.expectKey) {
+        const key = JSON.parse(text.slice(i, end + 1));
+        if (top.keys.has(key)) {
+          found.push(top.path ? `${top.path}.${key}` : key);
+        }
+        top.keys.add(key);
+        top.lastKey = key;
+        top.expectKey = false;
+      }
+      i = end;
+    } else if (ch === '{') {
+      stack.push({ path: childPath(top), keys: new Set(), expectKey: true });
+    } else if (ch === '[') {
+      stack.push({ path: childPath(top) });
+    } else if (ch === '}' || ch === ']') {
+      stack.pop();
+    } else if (ch === ',' && top?.keys) {
+      top.expectKey = true;
+    }
+  }
+  return found;
+}
+
+const SELF_TEST_CASES = [
+  {
+    name: 'a key twice in one object',
+    text: '{"issue": {"eventId": "event {{id}}", "x": "y", "eventId": "Event ID"}}',
+    want: ['issue.eventId']
+  },
+  {
+    name: 'the same key in two objects',
+    text: '{"a": {"eventId": "1"}, "b": {"eventId": "2", "c": {"eventId": "3"}}}',
+    want: []
+  },
+  {
+    name: 'a string with no closing quote ends the scan',
+    text: '{"a": "1, "b": "2", "b": "3}',
+    want: []
+  },
+  {
+    name: 'a key twice at the top level',
+    text: '{"a": "1", "a": {"b": "2"}}',
+    want: ['a']
+  },
+  {
+    name: 'a value that holds an escaped quote, a brace and a comma',
+    text: '{"a": "say \\"{x}, y\\"", "b": "2", "g": {"a": "3"}}',
+    want: []
+  },
+  {
+    name: 'a duplicate after a nested object',
+    text: '{"g": {"h": {"k": "1"}, "k": "2", "h": "3"}}',
+    want: ['g.h']
+  }
+];
+
+function selfTest() {
+  let failed = 0;
+  for (const { name, text, want } of SELF_TEST_CASES) {
+    const got = duplicateKeys(text);
+    if (JSON.stringify(got) !== JSON.stringify(want)) {
+      failed++;
+      console.error(
+        `self-test FAIL: ${name}\n  want ${JSON.stringify(want)}\n  got  ${JSON.stringify(got)}`
+      );
+    }
+  }
+  if (failed > 0) process.exit(1);
+  console.log(`check-i18n-keys self-test: ${SELF_TEST_CASES.length} cases OK`);
+}
+
+if (process.argv.includes('--self-test')) {
+  selfTest();
+  process.exit(0);
+}
+
 const isComment = (line) => /^\s*(\/\/|\/?\*)/.test(line);
 const FEATURE_I18N = /^app\/features\/([^/]+)\/i18n\/(en|ru)\.json$/;
 const ROOT_I18N = /^assets\/i18n\/(en|ru)\.json$/;
@@ -72,8 +172,7 @@ try {
   process.exit(2);
 }
 
-const readJson = (file) =>
-  JSON.parse(readFileSync(resolve(srcDir, file), 'utf-8'));
+const violations = [];
 
 // scope name ('' for root) -> { en, ru }
 const scopes = new Map();
@@ -83,12 +182,16 @@ for (const file of files) {
   if (!feature && !root) continue;
   const scope = feature ? feature[1] : '';
   const lang = feature ? feature[2] : root[1];
+  const text = readFileSync(resolve(srcDir, file), 'utf-8');
+  const json = JSON.parse(text);
+  // 5. no key twice in one object
+  for (const path of duplicateKeys(text)) {
+    violations.push(`  ${file}  ${path}: the object holds this key twice`);
+  }
   const entry = scopes.get(scope) ?? {};
-  entry[lang] = { file, json: readJson(file) };
+  entry[lang] = { file, json };
   scopes.set(scope, entry);
 }
-
-const violations = [];
 
 const leafPaths = (node, path = '') =>
   Object.entries(node).flatMap(([key, value]) => {

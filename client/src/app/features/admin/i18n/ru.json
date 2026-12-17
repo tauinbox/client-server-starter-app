@@ -115,7 +115,7 @@
         "server": "Сервер",
         "other": "Прочее"
       },
-      "eventId": "ID события",
+      "eventIdLabel": "ID события",
       "eventTime": "Время",
       "releaseLabel": "Релиз",
       "requestId": "ID запроса",
