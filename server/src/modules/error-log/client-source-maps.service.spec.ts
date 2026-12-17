@@ -40,10 +40,23 @@ function service(dir: string | undefined): ClientSourceMapsService {
   );
 }
 
+// The frames of the first report, which the call must not drop.
+async function firstMapped(
+  maps: ClientSourceMapsService,
+  frames: ErrorStackFrame[]
+): Promise<ErrorStackFrame[]> {
+  const [mapped] = await maps.symbolicate([frames]);
+
+  if (mapped === null) throw new Error('the report was dropped');
+
+  return mapped;
+}
+
 describe('ClientSourceMapsService', () => {
   it('maps a frame to the file, the position, the source lines and the name at the call site', async () => {
-    const [[thrown, caller]] = await service(FIXTURES).symbolicate([
-      [THROW, CALL]
+    const [thrown, caller] = await firstMapped(service(FIXTURES), [
+      THROW,
+      CALL
     ]);
 
     expect(thrown).toEqual({
@@ -72,7 +85,7 @@ describe('ClientSourceMapsService', () => {
   });
 
   it('marks a frame in a source of the ignore list of the map as not of the app', async () => {
-    const [[vendor]] = await service(FIXTURES).symbolicate([[VENDOR]]);
+    const [vendor] = await firstMapped(service(FIXTURES), [VENDOR]);
 
     expect(vendor).toMatchObject({
       file: 'node_modules/rxjs/dist/esm/internal/util/pipe.js',
@@ -127,43 +140,70 @@ describe('ClientSourceMapsService', () => {
 
     afterAll(() => rm(dir, { recursive: true, force: true }));
 
-    it('loads at most SOURCE_MAP_CACHE_SIZE maps for one call', async () => {
-      const frames = names.map((name) => frame({ ...THROW, file: `/${name}` }));
-      const [mapped] = await service(dir).symbolicate([frames]);
+    const at = (name: string) => frame({ ...THROW, file: `/${name}` });
+    const MAPPED = 'src/app/probe/probe.service.ts';
 
-      expect(mapped.slice(0, -1).map(({ file }) => file)).toEqual(
-        Array(SOURCE_MAP_CACHE_SIZE).fill('src/app/probe/probe.service.ts')
-      );
-      expect(mapped.at(-1)).toEqual(frames.at(-1));
-    });
+    function withFakeClock(run: () => Promise<void>): () => Promise<void> {
+      return async () => {
+        jest.useFakeTimers({
+          doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask']
+        });
 
-    it('parses at most SOURCE_MAP_PARSES_PER_WINDOW maps in a window for all calls', async () => {
-      jest.useFakeTimers({
-        doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask']
-      });
+        try {
+          await run();
+        } finally {
+          jest.useRealTimers();
+        }
+      };
+    }
 
-      try {
+    it(
+      'uses at most SOURCE_MAP_CACHE_SIZE maps for one call, with parse budget left',
+      withFakeClock(async () => {
         const maps = service(dir);
-        const one = (name: string) =>
-          maps.symbolicate([[frame({ ...THROW, file: `/${name}` })]]);
-        const budget = names.slice(0, SOURCE_MAP_PARSES_PER_WINDOW);
+        const cached = names.slice(0, SOURCE_MAP_CACHE_SIZE);
 
-        for (const name of budget) await one(name);
-
-        const [[late]] = await one(names[SOURCE_MAP_PARSES_PER_WINDOW]);
-        const [[cached]] = await one(budget[0]);
-
-        expect(late.file).toBe(`/${names[SOURCE_MAP_PARSES_PER_WINDOW]}`);
-        expect(cached.file).toBe('src/app/probe/probe.service.ts');
+        for (const name of cached) await maps.symbolicate([[at(name)]]);
 
         jest.advanceTimersByTime(SOURCE_MAP_PARSE_WINDOW_MS);
 
-        const [[next]] = await one(names[SOURCE_MAP_PARSES_PER_WINDOW]);
+        const [one, past] = await maps.symbolicate([
+          names.map((name) => at(name)),
+          [at(names[SOURCE_MAP_CACHE_SIZE])]
+        ]);
 
-        expect(next.file).toBe('src/app/probe/probe.service.ts');
-      } finally {
-        jest.useRealTimers();
-      }
-    });
+        expect(one).toBeNull();
+        expect(past).toBeNull();
+
+        const [alone] = await firstMapped(maps, [
+          at(names[SOURCE_MAP_CACHE_SIZE])
+        ]);
+
+        expect(alone.file).toBe(MAPPED);
+      })
+    );
+
+    it(
+      'parses at most SOURCE_MAP_PARSES_PER_WINDOW maps in a window for all calls',
+      withFakeClock(async () => {
+        const maps = service(dir);
+        const budget = names.slice(0, SOURCE_MAP_PARSES_PER_WINDOW);
+        const late = names[SOURCE_MAP_PARSES_PER_WINDOW];
+
+        for (const name of budget) await maps.symbolicate([[at(name)]]);
+
+        expect(await maps.symbolicate([[at(late)]])).toEqual([null]);
+
+        const [cached] = await firstMapped(maps, [at(budget[0])]);
+
+        expect(cached.file).toBe(MAPPED);
+
+        jest.advanceTimersByTime(SOURCE_MAP_PARSE_WINDOW_MS);
+
+        const [next] = await firstMapped(maps, [at(late)]);
+
+        expect(next.file).toBe(MAPPED);
+      })
+    );
   });
 });

@@ -452,6 +452,14 @@ its connections, the buffer is written, and the process exits with code 1.
 `captureClient` captures the reports of one request, and keeps one report in ten when the buffer
 is half full. `error-fingerprint.ts` builds the fingerprint that groups the events into one issue.
 
+`client-source-maps.service.ts` holds `ClientSourceMapsService`. `captureClient` calls it after
+the sampling and before the grouping. It maps each application frame of a report with the hidden
+source maps of the client build in `CLIENT_SOURCE_MAPS_DIR`. The mapped frame has the TypeScript
+file, line, column and function, and the five source lines around it. A frame with no map stays
+as the browser sent it. A node parses at most 8 maps a minute and keeps at most 8 in memory. A
+report that needs a map past these limits is dropped with the reason `map_budget`. Thus one error
+never makes a second issue with minified frames.
+
 `error-log-cleanup.service.ts` holds `ErrorLogCleanupService`. A nightly cron job deletes the
 events that are older than `ERROR_LOG_RETENTION_DAYS` days. It keeps the newest 200 events of an
 issue, and it deletes an `unresolved` issue with no event left. The design is in

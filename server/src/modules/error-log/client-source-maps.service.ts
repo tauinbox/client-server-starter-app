@@ -17,7 +17,7 @@ export const SOURCE_MAP_CACHE_SIZE = 8;
 /**
  * The maps that a node parses in `SOURCE_MAP_PARSE_WINDOW_MS`. The route takes
  * anonymous reports, so the parse work of all callers has one limit: past it a
- * frame uses only a map in the cache.
+ * report that needs a map outside the cache is dropped.
  */
 export const SOURCE_MAP_PARSES_PER_WINDOW = 8;
 export const SOURCE_MAP_PARSE_WINDOW_MS = 60_000;
@@ -86,37 +86,48 @@ export class ClientSourceMapsService {
   /**
    * The frames of each report mapped to the source. A call uses at most
    * `SOURCE_MAP_CACHE_SIZE` maps, and a node parses at most
-   * `SOURCE_MAP_PARSES_PER_WINDOW` maps in a window for all callers.
+   * `SOURCE_MAP_PARSES_PER_WINDOW` maps in a window for all callers. A report
+   * that needs a map past these limits is `null`: with its frames minified it
+   * would group into a second issue of the same error.
    */
   async symbolicate(
     reports: readonly (readonly ErrorStackFrame[])[]
-  ): Promise<ErrorStackFrame[][]> {
+  ): Promise<(ErrorStackFrame[] | null)[]> {
     if (!this.dir) return reports.map((frames) => [...frames]);
 
     const files = await this.listFiles(this.dir);
     const used = new Map<string, TraceMap | null>();
+    const missed = new Set<string>();
 
     for (const name of reports.flat().map((frame) => this.mapName(frame))) {
-      if (
-        name !== null &&
-        files.has(name) &&
-        !used.has(name) &&
-        used.size < SOURCE_MAP_CACHE_SIZE
-      ) {
-        used.set(name, await this.load(name));
-      }
+      if (name === null || !files.has(name) || used.has(name)) continue;
+
+      const loading =
+        used.size < SOURCE_MAP_CACHE_SIZE ? this.load(name) : null;
+
+      if (loading) used.set(name, await loading);
+      else missed.add(name);
     }
 
     return reports.map((frames) =>
-      frames.map((frame, index) => {
-        const name = this.mapName(frame);
-        const map = name === null ? null : (used.get(name) ?? null);
-
-        return map
-          ? this.mapFrame(map, { frame, caller: frames[index + 1], used })
-          : { ...frame };
-      })
+      frames.some((frame) => missed.has(this.mapName(frame) ?? ''))
+        ? null
+        : this.mapFrames(frames, used)
     );
+  }
+
+  private mapFrames(
+    frames: readonly ErrorStackFrame[],
+    used: ReadonlyMap<string, TraceMap | null>
+  ): ErrorStackFrame[] {
+    return frames.map((frame, index) => {
+      const name = this.mapName(frame);
+      const map = name === null ? null : (used.get(name) ?? null);
+
+      return map
+        ? this.mapFrame(map, { frame, caller: frames[index + 1], used })
+        : { ...frame };
+    });
   }
 
   private mapName({ file, inApp }: ErrorStackFrame): string | null {
@@ -187,7 +198,8 @@ export class ClientSourceMapsService {
     return this.files;
   }
 
-  private load(name: string): Promise<TraceMap | null> {
+  // `null` when the parse budget is spent and the map is not in the cache.
+  private load(name: string): Promise<TraceMap | null> | null {
     const cached = this.maps.get(name);
 
     if (cached) {
@@ -197,7 +209,7 @@ export class ClientSourceMapsService {
       return cached;
     }
 
-    if (!this.takeParse()) return Promise.resolve(null);
+    if (!this.takeParse()) return null;
 
     const loaded = this.parse(name);
 
