@@ -6,7 +6,9 @@ import type { ErrorStackFrame } from '@app/shared/types';
 import { isolatedConfig } from '../../common/testing/isolated-config';
 import {
   ClientSourceMapsService,
-  SOURCE_MAP_CACHE_SIZE
+  SOURCE_MAP_CACHE_SIZE,
+  SOURCE_MAP_PARSE_WINDOW_MS,
+  SOURCE_MAP_PARSES_PER_WINDOW
 } from './client-source-maps.service';
 
 const FIXTURES = path.join(
@@ -133,6 +135,35 @@ describe('ClientSourceMapsService', () => {
         Array(SOURCE_MAP_CACHE_SIZE).fill('src/app/probe/probe.service.ts')
       );
       expect(mapped.at(-1)).toEqual(frames.at(-1));
+    });
+
+    it('parses at most SOURCE_MAP_PARSES_PER_WINDOW maps in a window for all calls', async () => {
+      jest.useFakeTimers({
+        doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask']
+      });
+
+      try {
+        const maps = service(dir);
+        const one = (name: string) =>
+          maps.symbolicate([[frame({ ...THROW, file: `/${name}` })]]);
+        const budget = names.slice(0, SOURCE_MAP_PARSES_PER_WINDOW);
+
+        for (const name of budget) await one(name);
+
+        const [[late]] = await one(names[SOURCE_MAP_PARSES_PER_WINDOW]);
+        const [[cached]] = await one(budget[0]);
+
+        expect(late.file).toBe(`/${names[SOURCE_MAP_PARSES_PER_WINDOW]}`);
+        expect(cached.file).toBe('src/app/probe/probe.service.ts');
+
+        jest.advanceTimersByTime(SOURCE_MAP_PARSE_WINDOW_MS);
+
+        const [[next]] = await one(names[SOURCE_MAP_PARSES_PER_WINDOW]);
+
+        expect(next.file).toBe('src/app/probe/probe.service.ts');
+      } finally {
+        jest.useRealTimers();
+      }
     });
   });
 });

@@ -14,6 +14,13 @@ import { withoutQuery } from '@app/shared/utils/error-grouping';
 
 /** The parsed maps that stay in memory; all maps of a build hold about 60 MB. */
 export const SOURCE_MAP_CACHE_SIZE = 8;
+/**
+ * The maps that a node parses in `SOURCE_MAP_PARSE_WINDOW_MS`. The route takes
+ * anonymous reports, so the parse work of all callers has one limit: past it a
+ * frame uses only a map in the cache.
+ */
+export const SOURCE_MAP_PARSES_PER_WINDOW = 8;
+export const SOURCE_MAP_PARSE_WINDOW_MS = 60_000;
 /** The source lines above and below the line of a frame. */
 export const SOURCE_CONTEXT_LINES = 2;
 
@@ -68,6 +75,8 @@ export class ClientSourceMapsService {
   private files: Promise<ReadonlySet<string>> | null = null;
   // Map order is the order of use: the first key is the least recently used.
   private readonly maps = new Map<string, Promise<TraceMap | null>>();
+  // The `performance.now()` of each parse in the current window.
+  private parsedAt: number[] = [];
 
   constructor(config: ConfigService) {
     // eslint-disable-next-line no-restricted-syntax -- an empty path means no maps, not a default
@@ -75,9 +84,9 @@ export class ClientSourceMapsService {
   }
 
   /**
-   * The frames of each report mapped to the source. A call loads at most
-   * `SOURCE_MAP_CACHE_SIZE` maps, so one request cannot parse every map of
-   * the build.
+   * The frames of each report mapped to the source. A call uses at most
+   * `SOURCE_MAP_CACHE_SIZE` maps, and a node parses at most
+   * `SOURCE_MAP_PARSES_PER_WINDOW` maps in a window for all callers.
    */
   async symbolicate(
     reports: readonly (readonly ErrorStackFrame[])[]
@@ -188,6 +197,8 @@ export class ClientSourceMapsService {
       return cached;
     }
 
+    if (!this.takeParse()) return Promise.resolve(null);
+
     const loaded = this.parse(name);
 
     this.maps.set(name, loaded);
@@ -199,6 +210,20 @@ export class ClientSourceMapsService {
     }
 
     return loaded;
+  }
+
+  private takeParse(): boolean {
+    const now = performance.now();
+
+    this.parsedAt = this.parsedAt.filter(
+      (at) => now - at < SOURCE_MAP_PARSE_WINDOW_MS
+    );
+
+    if (this.parsedAt.length >= SOURCE_MAP_PARSES_PER_WINDOW) return false;
+
+    this.parsedAt.push(now);
+
+    return true;
   }
 
   private async parse(name: string): Promise<TraceMap | null> {
