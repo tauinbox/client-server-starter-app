@@ -52,6 +52,11 @@ run on `ng serve` had 20 such stalls in 10.4 min; two full runs on the build had
 4.1 min. Set `E2E_DEV_SERVER=1` to run against `ng serve` for a debugging session. Only that mode reuses
 a server that is already on the port.
 
+The static server sends the `Content-Security-Policy` header of `client/nginx.conf`
+(`client/e2e/production-csp.ts`), and each test fails on a policy violation of its pages
+(`cspViolations` in `client/e2e/fixtures/base.fixture.ts`). Thus a change that needs `'unsafe-eval'`,
+an inline script or a new origin fails the e2e and not production. The `ng serve` mode sends no policy.
+
 Seed data: 5 well-known users and 65 users from faker, thus 70 users in total. The credentials are
 `admin@example.com / Password1` for the administrator and `user@example.com / Password1` for the
 user.
