@@ -62,6 +62,25 @@ function sourceLines(
   return { firstLine, lines };
 }
 
+const escaped = (name: string) => name.replaceAll('$', String.raw`\$`);
+
+/**
+ * The source of a frame declares `name` as a function or a method. A call
+ * site through a parameter (`task()`) names no function of the frame.
+ */
+function declares(
+  map: TraceMap,
+  { source, name }: { source: string; name: string }
+): boolean {
+  const id = escaped(name);
+  const declaration = new RegExp(
+    String.raw`(?:\bfunction\s*\*?\s*${id}\s*[(<]|\b(?:const|let|var)\s+${id}\s*=|^\s*(?:(?:public|private|protected|static|async|override|get|set)\s+)*\*?${id}\s*(?:<[^>]*>)?\([^)]*\)\s*(?::[^{;=]*)?\{|^\s*(?:(?:public|private|protected|static|readonly|override)\s+)*${id}\s*(?::[^=]*)?=\s*(?:async\s*)?(?:\([^)]*\)|[\w$]+)\s*(?::[^=]*)?=>)`,
+    'm'
+  );
+
+  return declaration.test(sourceContentFor(map, source) ?? '');
+}
+
 /** The map of the build file of a frame, or null. */
 function mapOf(frame: ErrorStackFrame | undefined, maps: BuildMaps) {
   if (!frame?.inApp || frame.file === null) return null;
@@ -130,10 +149,14 @@ export class ClientSourceMapsService {
     const { source: file, line, column } = position;
     const source = sourceLines(map, { source: file, line });
 
+    const called = this.calledName(caller, maps);
+
     return {
       // A minified function name maps at the call site in the caller frame.
       function:
-        this.calledName(caller, maps) ?? lastSegment(frame.function) ?? null,
+        (called && declares(map, { source: file, name: called })
+          ? called
+          : lastSegment(frame.function)) ?? null,
       file: file.replace(PARENT_DIRS, ''),
       line,
       column: column + 1,
@@ -149,7 +172,12 @@ export class ClientSourceMapsService {
     const map = mapOf(caller, maps);
     const needle = caller ? needleOf(caller) : null;
 
-    return map && needle ? originalPositionFor(map, needle).name : null;
+    if (!map || !needle) return null;
+
+    const { source, name } = originalPositionFor(map, needle);
+
+    // A library calls the callbacks of the app through its own parameters.
+    return source && !isIgnored(map, source) ? name : null;
   }
 
   private async readAll(dir: string): Promise<BuildMaps> {

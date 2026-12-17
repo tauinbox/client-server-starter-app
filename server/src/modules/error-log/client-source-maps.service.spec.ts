@@ -79,6 +79,18 @@ describe('ClientSourceMapsService', () => {
   });
 
   it.each([
+    ['a library call site', frame({ function: 'p', column: 109 })],
+    ['an app call site of a parameter', frame({ function: 'v', column: 134 })]
+  ])(
+    'does not take the name at %s, which names no function of the frame',
+    async (_case, caller) => {
+      const [[thrown]] = await service(FIXTURES).symbolicate([[THROW, caller]]);
+
+      expect(thrown).toMatchObject({ function: 'a', line: 8 });
+    }
+  );
+
+  it.each([
     ['a file with no map', frame({ file: '/nexus/chunk-N0M4pXyz.js' })],
     ['a frame of another origin', frame({ inApp: false })],
     ['a name that is not a build file', frame({ file: '/x/..%2fsecret.js' })],
