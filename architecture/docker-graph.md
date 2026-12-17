@@ -151,6 +151,7 @@ flowchart LR
   subgraph b_server["server/Dockerfile"]
     b_server_deps["stage deps<br/>FROM node:24-alpine (digest-pinned)"]
     b_server_builder["stage builder<br/>FROM node:24-alpine (digest-pinned)"]
+    b_server_client-builder["stage client-builder<br/>FROM node:24-alpine (digest-pinned)"]
     b_server_geoip["stage geoip<br/>FROM node:24-alpine (digest-pinned)"]
     b_server_runner["stage runner<br/>FROM node:24-alpine (digest-pinned)"]
   end
@@ -158,11 +159,15 @@ flowchart LR
   b_server_ctx -->|"COPY server/package*.json"| b_server_builder
   b_server_ctx -->|"COPY shared/"| b_server_builder
   b_server_ctx -->|"COPY server/"| b_server_builder
+  b_server_ctx -->|"COPY client/package*.json"| b_server_client-builder
+  b_server_ctx -->|"COPY shared/"| b_server_client-builder
+  b_server_ctx -->|"COPY client/"| b_server_client-builder
   dl_download_db_ip_com["download at build time: download.db-ip.com"]
   dl_download_db_ip_com -->|"https://download.db-ip.com/free/dbip-city-lite-${month}.mmdb.gz"| b_server_geoip
   b_server_deps -->|"COPY /app/server/node_modules to ./server/node_modules"| b_server_runner
   b_server_builder -->|"COPY /app/server/dist to ./server/dist"| b_server_runner
   b_server_geoip -->|"COPY /geoip to ./server/geoip"| b_server_runner
+  b_server_client-builder -->|"COPY /app/client-maps to ./server/client-maps"| b_server_runner
   b_server_ctx -->|"COPY server/docker-entrypoint.sh"| b_server_runner
   b_server_image["image of service server<br/>compose: ${SERVER_IMAGE:-nexus-server:latest}<br/>pushed to ghcr.io/#lt;OWNER#gt;/nexus-server<br/>runs as node"]
   b_server_runner --> b_server_image
@@ -197,6 +202,15 @@ flowchart LR
 | `server/Dockerfile` | builder | COPY | `shared/ ./shared/` |
 | `server/Dockerfile` | builder | COPY | `server/ ./server/` |
 | `server/Dockerfile` | builder | RUN | `cd server && npm run build` |
+| `server/Dockerfile` | client-builder | WORKDIR | `/app` |
+| `server/Dockerfile` | client-builder | COPY | `client/package*.json ./client/` |
+| `server/Dockerfile` | client-builder | RUN | `cd client && npm ci --ignore-scripts` |
+| `server/Dockerfile` | client-builder | COPY | `shared/ ./shared/` |
+| `server/Dockerfile` | client-builder | COPY | `client/ ./client/` |
+| `server/Dockerfile` | client-builder | ARG | `COMMIT_HASH=unknown` |
+| `server/Dockerfile` | client-builder | ARG | `BUILD_DATE=` |
+| `server/Dockerfile` | client-builder | ARG | `BASE_HREF=/nexus/` |
+| `server/Dockerfile` | client-builder | RUN | `cd client && COMMIT_HASH=$COMMIT_HASH BUILD_DATE=$BUILD_DATE NODE_OPTIONS="--max-old-space-size=2048" npm run build -- --base-href $BASE_HREF && mkdir -p /app/client-maps && mv dist/client/browser/*.map /app/client-maps/` |
 | `server/Dockerfile` | geoip | WORKDIR | `/geoip` |
 | `server/Dockerfile` | geoip | RUN | `set -o pipefail; this_month=$(date -u +%Y-%m); last_month=$(date -u -d "@$(( $(date -u -d "${this_month}-01" +%s) - 86400 ))" +%Y-%m); for month in "$this_month" "$last_month"; do if wget -qO- "https://download.db-ip.com/free/dbip-city-lite-${month}.mmdb.gz" \| gunzip > dbip-city-lite.mmdb; then echo "GeoIP database: dbip-city-lite-${month}"; exit 0; fi; done; rm -f dbip-city-lite.mmdb; echo "WARNING: GeoIP database not downloaded; session locations are disabled"` |
 | `server/Dockerfile` | runner | RUN | `apk upgrade --no-cache && rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx` |
@@ -205,6 +219,8 @@ flowchart LR
 | `server/Dockerfile` | runner | COPY | `--from=builder /app/server/dist ./server/dist` |
 | `server/Dockerfile` | runner | COPY | `--from=geoip /geoip ./server/geoip` |
 | `server/Dockerfile` | runner | ENV | `GEOIP_DB_PATH=/app/server/geoip/dbip-city-lite.mmdb` |
+| `server/Dockerfile` | runner | COPY | `--from=client-builder /app/client-maps ./server/client-maps` |
+| `server/Dockerfile` | runner | ENV | `CLIENT_SOURCE_MAPS_DIR=/app/server/client-maps` |
 | `server/Dockerfile` | runner | COPY | `server/docker-entrypoint.sh ./server/docker-entrypoint.sh` |
 | `server/Dockerfile` | runner | RUN | `chmod +x server/docker-entrypoint.sh` |
 | `server/Dockerfile` | runner | RUN | `chown -R node:node /app/server` |
@@ -219,8 +235,9 @@ flowchart LR
 | `client/Dockerfile` | builder | COPY | `shared/ ./shared/` |
 | `client/Dockerfile` | builder | COPY | `client/ ./client/` |
 | `client/Dockerfile` | builder | ARG | `COMMIT_HASH=unknown` |
+| `client/Dockerfile` | builder | ARG | `BUILD_DATE=` |
 | `client/Dockerfile` | builder | ARG | `BASE_HREF=/nexus/` |
-| `client/Dockerfile` | builder | RUN | `cd client && COMMIT_HASH=$COMMIT_HASH NODE_OPTIONS="--max-old-space-size=2048" npm run build -- --base-href $BASE_HREF` |
+| `client/Dockerfile` | builder | RUN | `cd client && COMMIT_HASH=$COMMIT_HASH BUILD_DATE=$BUILD_DATE NODE_OPTIONS="--max-old-space-size=2048" npm run build -- --base-href $BASE_HREF && mkdir -p /app/client-maps && mv dist/client/browser/*.map /app/client-maps/` |
 | `client/Dockerfile` | runner | RUN | `apk upgrade --no-cache && mkdir -p /var/cache/nginx /tmp/nginx && chown -R nginx:nginx /var/cache/nginx /tmp/nginx /usr/share/nginx/html && sed -i 's\|/run/nginx.pid\|/tmp/nginx/nginx.pid\|' /etc/nginx/nginx.conf` |
 | `client/Dockerfile` | runner | RUN | `apk add --no-cache --upgrade brotli-libs` |
 | `client/Dockerfile` | runner | COPY | `--from=builder /app/client/dist/client/browser /usr/share/nginx/html` |

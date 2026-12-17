@@ -90,7 +90,9 @@ export function storedClientReport({
       file: frame.file === null ? null : storedText(frame.file),
       line: frame.line,
       column: frame.column,
-      inApp: frame.inApp
+      inApp: frame.inApp,
+      // Set by the source map lookup of the server, never by the browser.
+      ...(frame.source ? { source: frame.source } : {})
     })),
     breadcrumbs: breadcrumbs.map(
       ({ kind, at, message, status, requestId }) => ({

@@ -82,6 +82,7 @@
     "@a2seven/yoo-checkout": "^1.1.4",
     "@casl/ability": "^7.0.1",
     "@jorgebodega/typeorm-seeding": "^9.0.0",
+    "@jridgewell/trace-mapping": "^0.3.31",
     "@keyv/redis": "^5.1.6",
     "@nestjs/bullmq": "^12.0.0",
     "@nestjs/cache-manager": "^12.0.0",

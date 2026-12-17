@@ -1389,6 +1389,7 @@ whose value is a server default (`APPLICATION_PORT`, the DB pool settings and ot
 All three workspace packages (`client/`, `server/`, `mock-server/`) share a single version number. The canonical version is managed from `client/package.json`.
 
 - **Build-time generation**: `APP_VERSION` and `BUILD_HASH` are auto-generated before builds/tests and displayed in the header toolbar
+- **Build time**: the header also shows `BUILD_DATE`. A local build sets it to the current time. An image build sets it to the time of the commit, so two builds of one commit give the same files
 - **Commit convention**: Conventional Commits enforced via commitlint + Husky hook. The same hook rejects a bare `@name` in the subject or in the body. Such a name goes into `CHANGELOG.md` and into the GitHub release body as a user mention, and it gives credit to an unrelated account. Thus a code identifier must have backticks
 - **Release**: `npm run release` from `client/` bumps all three `package.json` files, generates `CHANGELOG.md`, and creates a git tag. Its `postchangelog` hook escapes any mention that reached the generated file; `npm run release:publish` escapes the release body again before posting it
 

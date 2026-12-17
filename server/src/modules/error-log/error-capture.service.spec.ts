@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { isolatedConfig } from '../../common/testing/isolated-config';
 import {
   EXCEPTION_FILTER_LOG_CONTEXT,
@@ -14,7 +15,13 @@ import {
   ErrorCaptureService
 } from './error-capture.service';
 import type { CapturedError } from './error-log.types';
+import { ClientSourceMapsService } from './client-source-maps.service';
 import type { ErrorEvent } from './entities/error-event.entity';
+
+const SOURCE_MAP_FIXTURES = path.join(
+  __dirname,
+  '../../../test/fixtures/client-source-maps'
+);
 
 function captured(message = 'boom'): CapturedError {
   return {
@@ -57,7 +64,10 @@ describe('ErrorCaptureService', () => {
       { transaction },
       isolatedConfig({ APP_RELEASE: 'abc123' }),
       metrics,
-      new ShutdownWaitService()
+      new ShutdownWaitService(),
+      new ClientSourceMapsService(
+        isolatedConfig({ CLIENT_SOURCE_MAPS_DIR: SOURCE_MAP_FIXTURES })
+      )
     );
   });
 
@@ -186,7 +196,7 @@ describe('ErrorCaptureService', () => {
     }
 
     it('stores a client issue with the release, the user and the frames of the report', async () => {
-      service.captureClient([report()], 'user-1');
+      await service.captureClient([report()], 'user-1');
       await service.flush();
 
       const [[, issue]] = query.mock.calls as [[string, unknown[]]];
@@ -215,7 +225,7 @@ describe('ErrorCaptureService', () => {
           frames: [{ ...report().frames[0], file }]
         });
 
-      service.captureClient(
+      await service.captureClient(
         [
           report(),
           build('/main-ZZZZ9999.js'),
@@ -223,13 +233,51 @@ describe('ErrorCaptureService', () => {
         ],
         null
       );
-      service.captureClient([report({ message: 'other' })], null);
+      await service.captureClient([report({ message: 'other' })], null);
       await service.flush();
 
       expect(query).toHaveBeenCalledTimes(2);
     });
 
-    it('keeps one report in CLIENT_SAMPLE_EVERY from half of the buffer limit', () => {
+    it('maps the frames before the grouping, so other minified names give one issue', async () => {
+      // `chunk-Pr0beM4p.js` of the fixture maps: the throw at column 65, the
+      // call at column 31.
+      const minified = (names: [string, string]) =>
+        report({
+          frames: names.map((name, index) => ({
+            function: name,
+            file: '/nexus/chunk-Pr0beM4p.js',
+            line: 1,
+            column: index === 0 ? 65 : 31,
+            inApp: true
+          }))
+        });
+
+      await service.captureClient(
+        [minified(['a', 'i.loadProfile']), minified(['b', 'k.loadProfile'])],
+        null
+      );
+      await service.flush();
+
+      const [[, issue]] = query.mock.calls as [[string, unknown[]]];
+      const [[, [event]]] = insert.mock.calls as [[unknown, ErrorEvent[]]];
+
+      expect(query).toHaveBeenCalledTimes(1);
+      expect(issue[5]).toBe('fail (src/app/probe/probe.service.ts)');
+      expect(event.payload).toMatchObject({
+        frames: [
+          {
+            function: 'fail',
+            file: 'src/app/probe/probe.service.ts',
+            line: 8,
+            source: { firstLine: 6 }
+          },
+          { function: 'loadProfile', line: 3 }
+        ]
+      });
+    });
+
+    it('keeps one report in CLIENT_SAMPLE_EVERY from half of the buffer limit', async () => {
       transaction.mockReturnValue(new Promise(() => undefined));
 
       for (let i = 0; i < ERROR_FLUSH_THRESHOLD + CLIENT_SAMPLE_FROM; i++) {
@@ -237,7 +285,7 @@ describe('ErrorCaptureService', () => {
       }
 
       metrics.recordErrorCaptured.mockClear();
-      service.captureClient(
+      await service.captureClient(
         Array.from({ length: CLIENT_SAMPLE_EVERY * 2 }, () => report()),
         null
       );

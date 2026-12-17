@@ -21,6 +21,7 @@ import {
 import { MetricsService } from '../core/metrics/metrics.service';
 import { ShutdownWaitService } from '../core/shutdown-wait.service';
 import { clientCapturedError } from './client-error-capture';
+import { ClientSourceMapsService } from './client-source-maps.service';
 import { ErrorEvent } from './entities/error-event.entity';
 import {
   culpritOf,
@@ -176,7 +177,8 @@ export class ErrorCaptureService
     private readonly dataSource: DataSource,
     config: ConfigService,
     private readonly metrics: MetricsService,
-    private readonly shutdownWait: ShutdownWaitService
+    private readonly shutdownWait: ShutdownWaitService,
+    private readonly sourceMaps: ClientSourceMapsService
   ) {
     // eslint-disable-next-line no-restricted-syntax -- no value means a build with no release id
     this.#release = config.get<string>('APP_RELEASE') ?? null;
@@ -301,26 +303,37 @@ export class ErrorCaptureService
   /**
    * Captures the reports of a browser. Past half of the buffer limit it keeps
    * one report in `CLIENT_SAMPLE_EVERY`, so a flood of anonymous reports
-   * leaves room for the errors of the server.
+   * leaves room for the errors of the server. The sampling runs before the
+   * source map lookup, so a left-out report costs no lookup.
    */
-  captureClient(
+  async captureClient(
     reports: readonly ClientErrorReport[],
     userId: string | null
-  ): void {
-    for (const report of reports) {
-      if (this.#buffer.length >= CLIENT_SAMPLE_FROM) {
-        this.#sampleCount += 1;
+  ): Promise<void> {
+    const kept = reports.filter(() => this.keepClientReport());
+    const frames = await this.sourceMaps.symbolicate(
+      kept.map((report) => report.frames)
+    );
 
-        if (this.#sampleCount % CLIENT_SAMPLE_EVERY !== 0) {
-          // Counted as captured, as a `buffer_full` drop is.
-          this.metrics.recordErrorCaptured('client', 'error');
-          this.metrics.recordErrorsDropped('sampled', 1);
-          continue;
-        }
-      }
+    kept.forEach((report, index) => {
+      this.capture(
+        clientCapturedError({ ...report, frames: frames[index] }, userId)
+      );
+    });
+  }
 
-      this.capture(clientCapturedError(report, userId));
-    }
+  private keepClientReport(): boolean {
+    if (this.#buffer.length < CLIENT_SAMPLE_FROM) return true;
+
+    this.#sampleCount += 1;
+
+    if (this.#sampleCount % CLIENT_SAMPLE_EVERY === 0) return true;
+
+    // Counted as captured, as a `buffer_full` drop is.
+    this.metrics.recordErrorCaptured('client', 'error');
+    this.metrics.recordErrorsDropped('sampled', 1);
+
+    return false;
   }
 
   @Interval(ERROR_LOG_FLUSH_INTERVAL_NAME, ERROR_LOG_FLUSH_INTERVAL_MS)

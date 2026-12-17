@@ -166,6 +166,10 @@ jobs:
       # The CVE patcher of the weekly rebuild writes the Dockerfiles; it runs
       # only when a scan fails, so its self-test runs here.
       - run: node ../scripts/patch-dockerfile.mjs --self-test
+      # The server image builds the client a second time for its hidden source
+      # maps; the two builds must give the same files.
+      - run: node ../scripts/check-client-build-stage.mjs --self-test
+      - run: node ../scripts/check-client-build-stage.mjs
       # Reads client/src and mock-server/src as text only: no install needed.
       - run: npm run check:duplicate-functions -- --self-test
       - run: npm run check:duplicate-functions
@@ -758,7 +762,11 @@ jobs:
           context: .
           file: server/Dockerfile
           push: false
-          build-args: COMMIT_HASH=${{ github.sha }}
+          # A fixed time of the run, the same for both images, as Deploy gives
+          # them the time of the commit.
+          build-args: |
+            COMMIT_HASH=${{ github.sha }}
+            BUILD_DATE=${{ github.event.head_commit.timestamp || github.event.pull_request.updated_at }}
           cache-from: type=gha,scope=server
 
       - name: Build client image
@@ -767,5 +775,7 @@ jobs:
           context: .
           file: client/Dockerfile
           push: false
-          build-args: COMMIT_HASH=${{ github.sha }}
+          build-args: |
+            COMMIT_HASH=${{ github.sha }}
+            BUILD_DATE=${{ github.event.head_commit.timestamp || github.event.pull_request.updated_at }}
           cache-from: type=gha,scope=client

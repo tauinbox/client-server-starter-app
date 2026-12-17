@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import path from 'node:path';
 import type { INestApplication } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, type TestingModule } from '@nestjs/testing';
@@ -22,6 +23,8 @@ import { UsersService } from '../src/modules/users/services/users.service';
 import { SYSTEM_ABILITY } from '../src/modules/auth/casl/app-ability';
 import { User } from '../src/modules/users/entities/user.entity';
 import { ErrorCaptureService } from '../src/modules/error-log/error-capture.service';
+import { ClientSourceMapsService } from '../src/modules/error-log/client-source-maps.service';
+import { isolatedConfig } from '../src/common/testing/isolated-config';
 import { CLIENT_ERROR_THROTTLE } from '../src/modules/error-log/controllers/error-logs.controller';
 import { withPrivateThrottlerStorage } from './private-throttler';
 
@@ -103,6 +106,17 @@ runWithDb('Error log takes the reports of the browser (e2e)', () => {
   beforeAll(async () => {
     const moduleRef: TestingModule = await withPrivateThrottlerStorage(
       Test.createTestingModule({ imports: [CoreModule.forRoot()] })
+        .overrideProvider(ClientSourceMapsService)
+        .useValue(
+          new ClientSourceMapsService(
+            isolatedConfig({
+              CLIENT_SOURCE_MAPS_DIR: path.join(
+                __dirname,
+                'fixtures/client-source-maps'
+              )
+            })
+          )
+        )
     ).compile();
     const expressApp = moduleRef.createNestApplication<NestExpressApplication>(
       HTTP_BODY_APP_OPTIONS
@@ -144,6 +158,45 @@ runWithDb('Error log takes the reports of the browser (e2e)', () => {
       frames: [{ file: '/main-4F2K7QXA.js', inApp: true }],
       breadcrumbs: [{ kind: 'http', requestId: 'req-1' }]
     });
+  });
+
+  it('stores the frames of a minified build mapped to the TypeScript source', async () => {
+    // The throw and the call of `chunk-Pr0beM4p.js` in the fixture maps.
+    const minified = report('minified failure');
+
+    minified.frames = [65, 31].map((column, index) => ({
+      function: index === 0 ? 'a' : 'i.loadProfile',
+      file: 'https://app.example.com/nexus/chunk-Pr0beM4p.js',
+      line: 1,
+      column,
+      inApp: true
+    }));
+
+    await post({ reports: [minified] }).expect(204);
+
+    const [event] = await eventsOf('minified failure');
+
+    expect(event.culprit).toBe('fail (src/app/probe/probe.service.ts)');
+    expect(event.payload.frames).toEqual([
+      {
+        function: 'fail',
+        file: 'src/app/probe/probe.service.ts',
+        line: 8,
+        column: 3,
+        inApp: true,
+        source: {
+          firstLine: 6,
+          lines: [
+            '',
+            'function fail(message: string): never {',
+            '  throw new TypeError(message);',
+            '}',
+            ''
+          ]
+        }
+      },
+      expect.objectContaining({ function: 'loadProfile', line: 3 })
+    ]);
   });
 
   it('takes the user from the access token, and refuses a user field', async () => {

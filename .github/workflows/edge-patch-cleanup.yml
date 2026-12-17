@@ -54,7 +54,9 @@ jobs:
 
       - name: Lowercase owner
         if: steps.check.outputs.found == 'true'
-        run: echo "OWNER=${GITHUB_REPOSITORY_OWNER,,}" >> $GITHUB_ENV
+        run: |
+          echo "OWNER=${GITHUB_REPOSITORY_OWNER,,}" >> $GITHUB_ENV
+          echo "BUILD_DATE=$(git log -1 --format=%cI)" >> $GITHUB_ENV
 
       - name: Build server image
         if: steps.check.outputs.found == 'true'
@@ -64,6 +66,9 @@ jobs:
           file: server/Dockerfile
           load: true
           tags: ghcr.io/${{ env.OWNER }}/nexus-server:patch-check
+          build-args: |
+            COMMIT_HASH=patch-check
+            BUILD_DATE=${{ env.BUILD_DATE }}
           no-cache: true
 
       - name: Scan server image
@@ -85,7 +90,9 @@ jobs:
           file: client/Dockerfile
           load: true
           tags: ghcr.io/${{ env.OWNER }}/nexus-client:patch-check
-          build-args: COMMIT_HASH=patch-check
+          build-args: |
+            COMMIT_HASH=patch-check
+            BUILD_DATE=${{ env.BUILD_DATE }}
           no-cache: true
 
       - name: Scan client image

@@ -54,7 +54,7 @@ export class ErrorLogsController {
   report(
     @Body() dto: ClientErrorReportRequestDto,
     @Req() req: OptionalUserRequest
-  ): void {
-    this.capture.captureClient(dto.reports, req.user?.userId ?? null);
+  ): Promise<void> {
+    return this.capture.captureClient(dto.reports, req.user?.userId ?? null);
   }
 }
