@@ -33,7 +33,7 @@
     "title": "Разовые покупки",
     "subtitle": "Оплата один раз — без подписки, ваш тариф не меняется.",
     "buy": "Купить",
-    "validDays": "на {{ days }} дней",
+    "validDays": "{days, plural, one {на # день} few {на # дня} many {на # дней} other {на # дня}}",
     "custom": "Своя сумма",
     "amountLabel": "Сумма",
     "amountBounds": "От {{ min }} до {{ max }}",
@@ -149,7 +149,7 @@
     "invoiceStatus": "Статус",
     "invoiceAmount": "Сумма",
     "receipt": "Чек",
-    "deviceAllowance": "Одновременных устройств: {{ count }}",
+    "deviceAllowance": "{count, plural, one {До # устройства одновременно} few {До # устройств одновременно} many {До # устройств одновременно} other {До # устройства одновременно}}",
     "deviceAllowanceHint": "Вход сверх лимита отключает самую старую сессию.",
     "errorPaymentFormUnavailable": "Не удалось открыть форму оплаты. Попробуйте позже."
   },

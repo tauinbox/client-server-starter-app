@@ -25,6 +25,7 @@ import { registerOAuthIcons } from '@features/auth/utils/register-oauth-icons';
 import { restoreSession } from '@features/auth/utils/restore-session';
 import { OAuthIntentService } from '@features/auth/services/oauth-intent.service';
 import { TranslocoHttpLoader } from '@core/transloco-loader';
+import { provideIcuTranspiler } from '@core/icu-transpiler';
 import { LanguageService } from '@core/services/language.service';
 import { DisplayPreferencesService } from '@core/services/display-preferences.service';
 
@@ -76,6 +77,7 @@ export const appConfig: ApplicationConfig = {
       },
       loader: TranslocoHttpLoader
     }),
+    provideIcuTranspiler(),
     provideAppInitializer(() => {
       inject(LanguageService);
     }),

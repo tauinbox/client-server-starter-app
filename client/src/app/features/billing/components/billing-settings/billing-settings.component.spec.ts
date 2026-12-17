@@ -260,7 +260,7 @@ describe('BillingSettingsComponent', () => {
     expect(entitlementsMock.limit).toHaveBeenCalledWith('sessions');
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
 
-    expect(text).toContain('Devices at once: 10');
+    expect(text).toContain('Up to 10 devices at once');
     expect(text).toContain('drops your oldest session');
   });
 
@@ -268,7 +268,7 @@ describe('BillingSettingsComponent', () => {
     await setup(false);
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
 
-    expect(text).toContain(`Devices at once: ${MAX_CONCURRENT_SESSIONS}`);
+    expect(text).toContain(`Up to ${MAX_CONCURRENT_SESSIONS} devices at once`);
   });
 
   it('renders billing-boundary dates in UTC regardless of the browser timezone', async () => {
