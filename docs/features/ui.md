@@ -13,7 +13,10 @@
 - **Multilingual support at run time (EN and RU).** The app uses `@jsverse/transloco` with a scope for
   each feature that loads on demand. A language switcher with flag icons is in the toolbar, and the
   app keeps the selection in `localStorage`. The client translates a server error key through the
-  shared `ErrorKeys` constant.
+  shared `ErrorKeys` constant. A text with a count uses the ICU plural form of its language (`one`,
+  `few`, `many` and `other` in Russian). `IcuTranspiler` gives only a text with an ICU argument to
+  `@jsverse/transloco-messageformat`, so a parameter value with a brace stays plain text. A Vitest
+  spec formats each ICU text for sample counts and refuses a count in a `{{ }}` value.
 - **Interface density preference.** The Preferences section of the Profile page has an "Interface
   density" slider with the Material density levels 0 to 5. The app applies the level at run time
   through `data-ui-density` on `<html>` and keeps it in `localStorage` for each device. The browser

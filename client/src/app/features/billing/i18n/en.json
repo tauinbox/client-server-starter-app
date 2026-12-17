@@ -33,7 +33,7 @@
     "title": "One-time purchases",
     "subtitle": "Pay once — no subscription needed, your plan stays unchanged.",
     "buy": "Buy",
-    "validDays": "valid {{ days }} days",
+    "validDays": "{days, plural, one {valid # day} other {valid # days}}",
     "custom": "Custom",
     "amountLabel": "Amount",
     "amountBounds": "Between {{ min }} and {{ max }}",
@@ -149,7 +149,7 @@
     "invoiceStatus": "Status",
     "invoiceAmount": "Amount",
     "receipt": "Receipt",
-    "deviceAllowance": "Devices at once: {{ count }}",
+    "deviceAllowance": "{count, plural, one {Up to # device at once} other {Up to # devices at once}}",
     "deviceAllowanceHint": "Signing in beyond this drops your oldest session.",
     "errorPaymentFormUnavailable": "Could not open the payment form. Please try again later."
   },
