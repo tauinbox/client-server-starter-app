@@ -74,7 +74,10 @@ export function duplicateKeys(text) {
     const top = stack.at(-1);
     if (ch === '"') {
       let end = i + 1;
-      while (text[end] !== '"') end += text[end] === '\\' ? 2 : 1;
+      while (end < text.length && text[end] !== '"') {
+        end += text[end] === '\\' ? 2 : 1;
+      }
+      if (end >= text.length) break;
       if (top?.keys && top.expectKey) {
         const key = JSON.parse(text.slice(i, end + 1));
         if (top.keys.has(key)) {
@@ -107,6 +110,11 @@ const SELF_TEST_CASES = [
   {
     name: 'the same key in two objects',
     text: '{"a": {"eventId": "1"}, "b": {"eventId": "2", "c": {"eventId": "3"}}}',
+    want: []
+  },
+  {
+    name: 'a string with no closing quote ends the scan',
+    text: '{"a": "1, "b": "2", "b": "3}',
     want: []
   },
   {
@@ -175,12 +183,13 @@ for (const file of files) {
   const scope = feature ? feature[1] : '';
   const lang = feature ? feature[2] : root[1];
   const text = readFileSync(resolve(srcDir, file), 'utf-8');
+  const json = JSON.parse(text);
   // 5. no key twice in one object
   for (const path of duplicateKeys(text)) {
     violations.push(`  ${file}  ${path}: the object holds this key twice`);
   }
   const entry = scopes.get(scope) ?? {};
-  entry[lang] = { file, json: JSON.parse(text) };
+  entry[lang] = { file, json };
   scopes.set(scope, entry);
 }
 

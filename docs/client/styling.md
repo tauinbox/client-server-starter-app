@@ -143,3 +143,5 @@ the two files of a scope hold the same keys. A dynamic key is a literal prefix t
 `_`. Every key of `en.json` must be read by the code: a literal names it or a literal prefix covers it.
 The root `errors` group is exempt, because the server sends those keys. A group whose keys the code
 builds from data goes into `DYNAMIC_GROUPS` with the file that builds them (`billing.catalog`).
+The check also refuses a key that one object of a language file holds twice. `JSON.parse` keeps the
+last value and gives no error, so the first text is lost.
