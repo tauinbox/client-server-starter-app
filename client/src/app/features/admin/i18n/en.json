@@ -115,7 +115,7 @@
         "server": "Server",
         "other": "Other"
       },
-      "eventId": "Event ID",
+      "eventIdLabel": "Event ID",
       "eventTime": "Time",
       "releaseLabel": "Release",
       "requestId": "Request ID",

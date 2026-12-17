@@ -24,7 +24,7 @@
     "check:spinner-labels": "node scripts/check-spinner-labels.mjs --self-test && node scripts/check-spinner-labels.mjs",
     "check:material-overrides": "node scripts/check-material-overrides.mjs --self-test && node scripts/check-material-overrides.mjs",
     "check:i18n-case": "node scripts/check-i18n-case.mjs",
-    "check:i18n-keys": "node scripts/check-i18n-keys.mjs",
+    "check:i18n-keys": "node scripts/check-i18n-keys.mjs --self-test && node scripts/check-i18n-keys.mjs",
     "check:styles": "node scripts/check-styles.mjs --self-test && node scripts/check-styles.mjs",
     "check:imports": "node ../scripts/check-imports.mjs",
     "check:versions": "node ../scripts/check-workspace-versions.mjs",
