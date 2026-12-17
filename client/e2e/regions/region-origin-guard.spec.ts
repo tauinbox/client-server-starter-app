@@ -1,9 +1,5 @@
-import {
-  expect,
-  signInOnRegionHost,
-  SPA_HOST,
-  test
-} from '../fixtures/regions.fixture';
+import { expect, signInOnRegionHost, test } from '../fixtures/regions.fixture';
+import { SPA_HOST } from '../production-csp';
 
 test.describe('The API host of a region', () => {
   test('refuses a request from another subdomain of the site, which carries its cookie', async ({
@@ -23,7 +19,20 @@ test.describe('The API host of a region', () => {
       const sibling = new URL(baseURL ?? '');
 
       sibling.hostname = `other.${SPA_HOST}`;
-      await page.goto(`${sibling.origin}/assets/i18n/en.json`);
+      // A page of another subdomain is not the app and has no CSP of the app,
+      // whose `form-action 'self'` would stop the form post below.
+      await page.route(`${sibling.origin}/`, (route) =>
+        route.fulfill({
+          contentType: 'text/html',
+          body: '<!doctype html><title>other</title><body></body>'
+        })
+      );
+      // Chromium puts a fulfilled page in the public address space, and the
+      // API host of the test is on the loopback.
+      await page
+        .context()
+        .grantPermissions(['local-network-access'], { origin: sibling.origin });
+      await page.goto(`${sibling.origin}/`);
 
       const [response] = await Promise.all([
         page.waitForResponse(refreshUrl),

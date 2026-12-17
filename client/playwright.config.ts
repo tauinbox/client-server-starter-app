@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { writeServeConfig } from './e2e/production-csp';
 
 const port = process.env['E2E_PORT'] || '4200';
 const baseURL = `http://localhost:${port}`;
@@ -39,7 +40,7 @@ export default defineConfig({
     {
       command: useDevServer
         ? `npx ng serve --host 127.0.0.1 --port ${port}`
-        : `npx serve -s dist/client/browser -l ${port}`,
+        : `npx serve -s dist/client/browser -l ${port} --config "${writeServeConfig(port)}"`,
       url: baseURL,
       // A cold `ng serve` (empty .angular/cache) can exceed Playwright's 60s default.
       timeout: 180_000,

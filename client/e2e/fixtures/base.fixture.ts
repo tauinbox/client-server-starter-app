@@ -30,7 +30,23 @@ type WorkerFixtures = {
 
 type TestFixtures = {
   _mockServer: MockServerApi;
+  cspViolations: CspViolation[];
 };
+
+type CspViolation = {
+  directive: string;
+  blockedURI: string;
+  sourceFile: string;
+};
+
+declare global {
+  // Only an interface merges into the global `Window` declaration.
+  // eslint-disable-next-line @typescript-eslint/consistent-type-definitions
+  interface Window {
+    /** The binding of `cspViolations`, in each page of the context. */
+    __reportCspViolation(violation: CspViolation): void;
+  }
+}
 
 export const test = base.extend<TestFixtures, WorkerFixtures>({
   _workerMockServer: [
@@ -49,6 +65,33 @@ export const test = base.extend<TestFixtures, WorkerFixtures>({
       server.close();
     },
     { scope: 'worker' }
+  ],
+
+  // The e2e server sends the CSP of nginx.conf. A refused eval, inline script
+  // or origin often breaks no assertion, so each violation fails the test.
+  cspViolations: [
+    async ({ context }, use) => {
+      const violations: CspViolation[] = [];
+
+      await context.exposeBinding(
+        '__reportCspViolation',
+        (_source, violation: CspViolation) => {
+          violations.push(violation);
+        }
+      );
+      await context.addInitScript(() => {
+        document.addEventListener('securitypolicyviolation', (event) => {
+          window.__reportCspViolation({
+            directive: event.effectiveDirective,
+            blockedURI: event.blockedURI,
+            sourceFile: event.sourceFile
+          });
+        });
+      });
+      await use(violations);
+      expect(violations, 'Content-Security-Policy violations').toEqual([]);
+    },
+    { auto: true }
   ],
 
   _mockServer: async ({ _workerMockServer, page }, use, testInfo) => {

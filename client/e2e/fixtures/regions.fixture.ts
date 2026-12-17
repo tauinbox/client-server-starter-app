@@ -12,19 +12,10 @@ import {
   listenOnUnblockedPort,
   portOf
 } from '../../../mock-server/src/utils/listen';
+import { SPA_HOST } from '../production-csp';
 import { expect, test as base } from './base.fixture';
 import { controlCall } from './helpers';
 import { trackRoutedRequest } from './pending-requests';
-
-/**
- * The host of the SPA in a test of many regions. Chromium resolves each
- * `*.localhost` name to the loopback, and the API host of a region
- * (`<apiSubdomain>.nexus.localhost`) is then in the same site as the SPA, as
- * `ru-api.<domain>` is in production. Under `localhost` itself it is not:
- * `localhost` and `ru-api.localhost` are two sites, and the browser drops a
- * `SameSite=strict` cookie between them.
- */
-export const SPA_HOST = 'nexus.localhost';
 
 /** The origin of the SPA on `SPA_HOST`, with the port of `baseURL`. */
 function spaOrigin(baseURL: string | undefined): string {
