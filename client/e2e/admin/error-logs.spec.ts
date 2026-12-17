@@ -44,7 +44,18 @@ function event(
           file: 'src/app/user-permissions.component.ts',
           line: 142,
           column: 31,
-          inApp: true
+          inApp: true,
+          // The server adds the lines from the source map of the build.
+          source: {
+            firstLine: 140,
+            lines: [
+              '  private buildMatrix(user: User): Row[] {',
+              '    const granted = this.granted();',
+              '    return user.roles.map((role) => toRow(role, granted));',
+              '  }',
+              ''
+            ]
+          }
         },
         {
           function: 'invokeTask',
@@ -91,6 +102,14 @@ test.describe('Error logs', () => {
       page.getByRole('heading', { name: /TypeError: Cannot read/ })
     ).toBeVisible();
     await expect(page.getByText('buildMatrix').first()).toBeVisible();
+    // The first application frame opens with its source lines.
+    await expect(
+      page.getByText('return user.roles.map((role) => toRow(role, granted));')
+    ).toBeVisible();
+    await page.getByRole('button', { name: 'Hide the source' }).click();
+    await expect(
+      page.getByText('return user.roles.map((role) => toRow(role, granted));')
+    ).toHaveCount(0);
 
     await page.getByRole('tab', { name: 'Actions before the error' }).click();
     await expect(

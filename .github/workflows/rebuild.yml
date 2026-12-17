@@ -35,6 +35,9 @@ jobs:
         run: |
           SHA=$(git rev-parse --short HEAD)
           echo "COMMIT_HASH=$SHA" >> $GITHUB_ENV
+          # The time of the commit, so the client build of the server image
+          # gives the files of the client image (its source maps).
+          echo "BUILD_DATE=$(git log -1 --format=%cI)" >> $GITHUB_ENV
           echo "sha=$SHA" >> $GITHUB_OUTPUT
 
       # An anonymous Docker Hub pull shares the rate limit of the runner IP
@@ -97,6 +100,9 @@ jobs:
           push: false
           load: true
           tags: ${{ steps.meta-server.outputs.tags }}
+          build-args: |
+            COMMIT_HASH=${{ env.COMMIT_HASH }}
+            BUILD_DATE=${{ env.BUILD_DATE }}
           no-cache: true
 
       - name: Scan server image
@@ -118,7 +124,9 @@ jobs:
           push: false
           load: true
           tags: ${{ steps.meta-client.outputs.tags }}
-          build-args: COMMIT_HASH=${{ env.COMMIT_HASH }}
+          build-args: |
+            COMMIT_HASH=${{ env.COMMIT_HASH }}
+            BUILD_DATE=${{ env.BUILD_DATE }}
           no-cache: true
 
       - name: Scan client image

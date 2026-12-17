@@ -298,6 +298,7 @@ export const configValidationSchema = Joi.object({
     .default(DEFAULT_DB_POOL_CONNECTION_TIMEOUT_MS),
   TRUSTED_PROXIES: Joi.string().optional().allow(''),
   GEOIP_DB_PATH: Joi.string().optional().allow(''),
+  CLIENT_SOURCE_MAPS_DIR: Joi.string().optional().allow(''),
   // Empty: no captcha. The rule at the end of the schema requires the keys of
   // the selected provider and refuses the keys of any other.
   CAPTCHA_PROVIDER: Joi.string()

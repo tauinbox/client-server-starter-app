@@ -36,14 +36,13 @@ extract_pkgs() {
     ' | sort -u
 }
 
+# Both images get the same build args, as in the workflow builds: the server
+# image builds the client too (scripts/check-client-build-stage.mjs).
 rebuild() {
   local svc="$1"
-  if [[ "$svc" == "client" ]]; then
-    docker build --no-cache -f "${DOCKERFILE[$svc]}" \
-      --build-arg COMMIT_HASH="$COMMIT_HASH" -t "${IMAGE[$svc]}" .
-  else
-    docker build --no-cache -f "${DOCKERFILE[$svc]}" -t "${IMAGE[$svc]}" .
-  fi
+  docker build --no-cache -f "${DOCKERFILE[$svc]}" \
+    --build-arg COMMIT_HASH="$COMMIT_HASH" \
+    --build-arg BUILD_DATE="${BUILD_DATE:-}" -t "${IMAGE[$svc]}" .
 }
 
 rescan_clean() {
