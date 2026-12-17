@@ -16,9 +16,11 @@ test.describe('the production Content-Security-Policy', () => {
 
     const response = await page.goto('/login');
 
-    expect(response?.headers()['content-security-policy']).toBe(
-      productionCsp(nginxConf, port)
-    );
+    const policy = productionCsp(nginxConf, port);
+    const asset = await page.request.get('/assets/i18n/en.json');
+
+    expect(response?.headers()['content-security-policy']).toBe(policy);
+    expect(asset.headers()['content-security-policy']).toBe(policy);
 
     // `page.evaluate` runs outside the CSP of the page, so the code comes from
     // a script of the origin, as the code of the app does.
