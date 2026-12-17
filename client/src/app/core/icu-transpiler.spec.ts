@@ -4,6 +4,7 @@ import {
   TranslocoService,
   TranslocoTestingModule
 } from '@jsverse/transloco';
+import { IntlMessageFormat } from 'intl-messageformat';
 import enBase from '../../assets/i18n/en.json';
 import ruBase from '../../assets/i18n/ru.json';
 import enAdmin from '../features/admin/i18n/en.json';
@@ -15,7 +16,7 @@ import ruBilling from '../features/billing/i18n/ru.json';
 import enUsers from '../features/users/i18n/en.json';
 import ruUsers from '../features/users/i18n/ru.json';
 import {
-  ICU_ARGUMENT,
+  ICU_PLURAL,
   IcuTranspiler,
   provideIcuTranspiler
 } from './icu-transpiler';
@@ -57,6 +58,21 @@ function texts(node: unknown, path = ''): [string, string][] {
   );
 }
 
+function pluralCases(elements: unknown[]): string[] {
+  return elements.flatMap((element) => {
+    if (element === null || typeof element !== 'object') return [];
+
+    if (!('pluralType' in element) || !('options' in element)) return [];
+
+    const options = element.options as Record<string, { value: unknown[] }>;
+
+    return Object.entries(options).flatMap(([category, { value }]) => [
+      category,
+      ...pluralCases(value)
+    ]);
+  });
+}
+
 function setup(
   langs: Record<string, Record<string, string>>
 ): TranslocoService {
@@ -86,6 +102,7 @@ describe('IcuTranspiler', () => {
     expect(
       [1, 3, 5, 21].map((count) => transloco.translate('events', { count }))
     ).toEqual(['1 событие', '3 события', '5 событий', '21 событие']);
+    expect(transloco.translate('events', { count: 1.5 })).toBe('1,5 события');
   });
 
   it('gives the English forms after a switch back from Russian', () => {
@@ -130,7 +147,7 @@ describe('translation files', () => {
       value
     }))
   );
-  const icuCases = cases.filter(({ value }) => ICU_ARGUMENT.test(value));
+  const icuCases = cases.filter(({ value }) => ICU_PLURAL.test(value));
 
   it('finds the ICU texts', () => {
     expect(icuCases.length).toBeGreaterThan(0);
@@ -148,7 +165,23 @@ describe('translation files', () => {
     ).toEqual([]);
   });
 
-  it('formats each ICU text in its language for each sample count', () => {
+  it('uses only the plural cases of the language of each file', () => {
+    const failures = icuCases.flatMap(({ lang, key, value }) => {
+      const valid = new Set<string>(
+        new Intl.PluralRules(lang).resolvedOptions().pluralCategories
+      );
+
+      return pluralCases(new IntlMessageFormat(value, lang).getAst())
+        .filter((category) => !category.startsWith('=') && !valid.has(category))
+        .map((category) => `${key}: ${category}`);
+    });
+
+    expect(failures).toEqual([]);
+  });
+
+  // The production Content-Security-Policy has no 'unsafe-eval': a formatter
+  // that builds code from a string throws there, so this run forbids it too.
+  it('formats each ICU text for each sample count with no code built from a string', () => {
     TestBed.configureTestingModule({ providers: [provideIcuTranspiler()] });
     const transpiler = TestBed.inject(TRANSLOCO_TRANSPILER);
 
@@ -156,26 +189,39 @@ describe('translation files', () => {
       throw new Error('no IcuTranspiler');
 
     const failures: string[] = [];
+    const refuse = (): never => {
+      throw new EvalError('code built from a string');
+    };
 
-    for (const { lang, key, value } of icuCases) {
-      transpiler.setLocale(lang);
+    vi.stubGlobal(
+      'Function',
+      new Proxy(Function, { apply: refuse, construct: refuse })
+    );
+    vi.stubGlobal('eval', refuse);
 
-      for (const n of SAMPLES) {
-        const params = Object.fromEntries([
-          ...COUNT_PARAMS.map((name) => [name, n]),
-          ['names', 'a, b']
-        ]);
+    try {
+      for (const { lang, key, value } of icuCases) {
+        transpiler.onLangChanged(lang);
 
-        try {
-          const text = String(
-            transpiler.transpile({ value, params, translation: {}, key })
-          );
+        for (const n of SAMPLES) {
+          const params = Object.fromEntries([
+            ...COUNT_PARAMS.map((name) => [name, n]),
+            ['names', 'a, b']
+          ]);
 
-          if (/[{}#]/.test(text)) failures.push(`${key} (${n}): ${text}`);
-        } catch (error) {
-          failures.push(`${key} (${n}): ${String(error)}`);
+          try {
+            const text = String(
+              transpiler.transpile({ value, params, translation: {}, key })
+            );
+
+            if (/[{}#]/.test(text)) failures.push(`${key} (${n}): ${text}`);
+          } catch (error) {
+            failures.push(`${key} (${n}): ${String(error)}`);
+          }
         }
       }
+    } finally {
+      vi.unstubAllGlobals();
     }
 
     expect(failures).toEqual([]);
