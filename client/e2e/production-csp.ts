@@ -1,6 +1,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { parse, unquote, walk } from '../scripts/nginx-conf.mjs';
 
 /**
  * The host of the SPA in a test of many regions. Chromium resolves each
@@ -14,7 +15,6 @@ export const SPA_HOST = 'nexus.localhost';
 
 // Playwright loads the config and the specs as CommonJS, with no `import.meta`.
 const NGINX_CONF = join(__dirname, '..', 'nginx.conf');
-const CSP_DIRECTIVE = /add_header\s+Content-Security-Policy\s+"([^"]*)"/g;
 const REGION_API_SOURCE = /https:\/\/([a-z0-9-]+)\.\$host\b/g;
 
 /**
@@ -24,7 +24,12 @@ const REGION_API_SOURCE = /https:\/\/([a-z0-9-]+)\.\$host\b/g;
  * `https://<subdomain>.$host` source takes that origin.
  */
 export function productionCsp(nginxConf: string, port: string): string {
-  const policies = [...nginxConf.matchAll(CSP_DIRECTIVE)].map(([, p]) => p);
+  const policies = [...walk(parse(nginxConf))]
+    .filter(
+      ({ name, args }) =>
+        name === 'add_header' && args[0] === 'Content-Security-Policy'
+    )
+    .map(({ args }) => unquote(args[1]));
 
   // `serve` sends one header for every path, so a policy of one location
   // has no e2e form.

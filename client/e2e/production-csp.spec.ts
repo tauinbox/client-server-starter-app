@@ -43,4 +43,30 @@ test.describe('the production Content-Security-Policy', () => {
     // The refusal above is the subject of this test, not a defect.
     cspViolations.splice(0);
   });
+
+  test.describe('read from nginx.conf', () => {
+    const header = (policy: string) =>
+      `add_header Content-Security-Policy "${policy}" always;`;
+
+    test('gives the API host of a region the e2e origin, and skips a comment', () => {
+      const conf = [
+        `# ${header("default-src 'none'")}`,
+        `server { ${header("default-src 'self'; connect-src 'self' https://ru-api.$host")} }`
+      ].join('\n');
+
+      expect(productionCsp(conf, '4200')).toBe(
+        "default-src 'self'; connect-src 'self' http://ru-api.nexus.localhost:4200"
+      );
+    });
+
+    test('refuses no policy, two policies and an nginx variable it cannot fill', () => {
+      expect(() => productionCsp('server {}', '4200')).toThrow(/found 0/);
+      expect(() =>
+        productionCsp(`${header('a')}\n${header('b')}`, '4200')
+      ).toThrow(/found 2/);
+      expect(() =>
+        productionCsp(header("connect-src 'self' https://$host"), '4200')
+      ).toThrow(/nginx variable/);
+    });
+  });
 });
