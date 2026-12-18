@@ -1,8 +1,8 @@
 @use 'abstracts/variables' as vars;
 
-// Two classes: the CDK loads its `.cdk-overlay-pane { max-width: 100% }` at
-// run time, after the global styles, so one class loses by source order.
-.cdk-overlay-pane.app-select-overlay {
+// The pane of each mat-select panel. Specificity 0,2,0: the CDK loads its
+// `.cdk-overlay-pane { max-width: 100% }` after the global styles.
+.cdk-overlay-pane:has(> .mat-mdc-select-panel) {
   max-width: calc(100% - #{vars.$spacing-md});
 
   .mat-mdc-option {

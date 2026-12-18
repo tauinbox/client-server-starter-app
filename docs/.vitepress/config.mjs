@@ -90,7 +90,8 @@ export default withMermaid({
           { text: 'State and services', link: '/client/state' },
           { text: 'Feature flags', link: '/client/feature-flags' },
           { text: 'Styling', link: '/client/styling' },
-          { text: 'Tests', link: '/client/testing' }
+          { text: 'Tests', link: '/client/testing' },
+          { text: 'Build size and budgets', link: '/client/build-size' }
         ]
       },
       {

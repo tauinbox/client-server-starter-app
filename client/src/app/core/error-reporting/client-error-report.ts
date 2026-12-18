@@ -1,4 +1,4 @@
-import ErrorStackParser from 'error-stack-parser';
+import { parse, type StackFrame } from 'error-stack-parser-es';
 import { CLIENT_ERROR_LIMITS } from '@app/shared/constants';
 import type {
   ClientErrorReport,
@@ -24,10 +24,10 @@ function position(value: number | undefined): number | null {
 
 /** The frames of an Error; a script of another origin is not of the app. */
 function framesOf(error: Error, origin: string): ErrorStackFrame[] {
-  let parsed: ErrorStackParser.StackFrame[];
+  let parsed: StackFrame[];
 
   try {
-    parsed = ErrorStackParser.parse(error);
+    parsed = parse(error);
   } catch {
     return [];
   }

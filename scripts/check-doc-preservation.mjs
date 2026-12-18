@@ -218,7 +218,9 @@ function ledgerErrors(ledger, index) {
       return [`${where}: "kept" has fewer than ${MIN_WORDS} words`];
 
     if (!index.fileHas(file, normalize(kept)))
-      return [`${where}: the kept text is not in the public doc ${file}`];
+      return [
+        `${where}: the kept text is not in the public doc ${file}. If a change rewrote that sentence again, set "kept" of this entry to the new text.`
+      ];
 
     return [];
   });
