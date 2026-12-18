@@ -352,9 +352,19 @@ export async function loginViaApi(
     (value) => localStorage.setItem('auth_user', JSON.stringify(value)),
     signedIn
   );
+
+  // A profile list that arrives after a test ends the access tokens starts a
+  // refresh, and the next navigation drops its response: the session ends.
+  const profileLists = ['/auth/sessions', '/auth/oauth/accounts'].map((path) =>
+    page.waitForResponse((response) =>
+      new URL(response.url()).pathname.endsWith(path)
+    )
+  );
+
   await page.goto('/profile');
 
   await expect(page.getByRole('heading', { level: 2, name })).toBeVisible();
+  await Promise.all(profileLists);
 }
 
 export async function expectAuthRedirect(
