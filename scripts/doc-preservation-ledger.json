@@ -1863,5 +1863,30 @@
     "sentence": "On a line at the `error` or `fatal` level, the hook also sends that `Error` to the error log sink.",
     "kept": "On a line at the `error` or `fatal` level, the hook also sends that `Error` to the error tracking sink.",
     "file": "docs/server/modules.md"
+  },
+  {
+    "sentence": "typecheck:e2e (after the mock-server install), ng build, then serve the static output, then Playwright Chromium; then each spec that the change adds or edits runs 10 times with no retry (`test:e2e:changed`)",
+    "kept": "typecheck:e2e (after the mock-server install), ng build, then serve the static output, then Playwright Chromium with one retry.",
+    "file": "CONTRIBUTING.md"
+  },
+  {
+    "sentence": "**Repeated changed specs.** After the suite, `npm run test:e2e:changed` (`client/scripts/e2e-repeat-changed.mjs`) runs each spec file that differs from `origin/master` 10 times with `--retries=0`, on the same build.",
+    "kept": "A test is repeated only after a red run showed it as unreliable.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "The suite runs a test once and CI retries once, so a spec that fails in a few percent of its runs passes it and can reach `master`.",
+    "kept": "A test that fails and then passes on its retry fails the step, so a flaky test cannot reach `master` without a red run.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "Only the changed spec files run, not Playwright `--only-changed`, which also selects every spec that imports a changed fixture.",
+    "kept": "A test is repeated only after a red run showed it as unreliable.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "**Static E2E server.** Each `test:e2e*` script except `test:e2e:changed` builds the Angular app first, through a `pre` hook that runs `npm run build`.",
+    "kept": "**Static E2E server.** Each `test:e2e*` script builds the Angular app first, through a `pre` hook that runs `npm run build`.",
+    "file": "docs/design/architecture.md"
   }
 ]
