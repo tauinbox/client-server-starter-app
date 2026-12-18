@@ -1,5 +1,10 @@
 [
   {
+    "sentence": "The ASCII art shows the intent of the layout.",
+    "kept": "Each list gives the blocks of a screen from top to bottom and the sample values.",
+    "file": "docs/design/billing-design.md"
+  },
+  {
     "sentence": "`reason`, one of `buffer_full` or `flush_failed`",
     "kept": "`reason`, one of `buffer_full`, `flush_failed` or `sampled`",
     "file": "docs/operations/observability.md"
