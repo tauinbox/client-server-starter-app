@@ -109,13 +109,6 @@ export const adminRoutes: Routes = [
         canActivate: [permissionGuard('search', 'AuditLog')]
       },
       {
-        // The address of the page before its rename; a saved link still opens it.
-        path: 'error-logs',
-        pathMatch: 'full',
-        data: navExempt('alias'),
-        redirectTo: AppRouteSegmentEnum.ErrorTracking
-      },
-      {
         path: AppRouteSegmentEnum.ErrorTracking,
         canActivate: [permissionGuard('search', 'ErrorTracking')],
         children: [

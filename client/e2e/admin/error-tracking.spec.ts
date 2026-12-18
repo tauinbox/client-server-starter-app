@@ -164,21 +164,4 @@ test.describe('Error tracking', () => {
       page.getByRole('link', { name: /came back after the fix/ })
     ).toBeVisible();
   });
-
-  test('opens the page from its address before the rename', async ({
-    _mockServer,
-    page
-  }) => {
-    await loginViaApi(page, _mockServer.url, { roles: ['admin'] });
-    await _mockServer.seedErrorIssues([issue]);
-
-    await page.goto('/admin/error-logs');
-
-    await expect(page).toHaveURL(
-      /\/admin\/error-tracking\?.*errors\.status=unresolved/
-    );
-    await expect(
-      page.getByRole('link', { name: /Cannot read properties/ })
-    ).toBeVisible();
-  });
 });

@@ -34,6 +34,20 @@ runWithInfra('Rename of the error tracking resource (e2e)', () => {
 
         try {
           await migration.down(runner);
+          // A database with only the migrations has no row of the resource:
+          // the resource sync of an app boot writes it.
+          await runner.query(
+            `INSERT INTO "settings"."resources" ("name", "subject", "display_name")
+             VALUES ('error-log', 'ErrorLog', 'Error log')
+             ON CONFLICT ("name") DO NOTHING`
+          );
+          await runner.query(
+            `INSERT INTO "settings"."permissions" ("resource_id", "action_id")
+             SELECT r."id", a."id"
+               FROM "settings"."resources" r, "settings"."actions" a
+              WHERE r."name" = 'error-log' AND a."name" = 'search'
+             ON CONFLICT ("resource_id", "action_id") DO NOTHING`
+          );
 
           const [{ id: roleId }] = await runner.manager.query<{ id: string }[]>(
             `INSERT INTO "settings"."roles" ("name") VALUES ('error-log-rename-probe') RETURNING "id"`

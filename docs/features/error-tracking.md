@@ -18,8 +18,7 @@
 ## In the admin panel
 
 - **The error tracking screen.** The "Error tracking" section is at `/admin/error-tracking` and
-  needs `search:ErrorTracking`. The address `/admin/error-logs` of the time before the rename opens
-  the same page.
+  needs `search:ErrorTracking`.
   It lists the error issues of the pool and opens on the unresolved errors. The filters are a
   search, the status, the level, the source and "Regressions only".
   The page of an issue shows the event that `?event=` selects, the newest by default. Its tabs show

@@ -634,9 +634,7 @@ client/src/app/
 | `/admin/billing` | BillingAdminListComponent | permissionGuard('search', 'Billing') |
 | `/admin/audit-log` | AuditLogListComponent | permissionGuard('search', 'AuditLog') |
 | `/admin/error-tracking` | ErrorIssueListComponent | permissionGuard('search', 'ErrorTracking') + listUrlDefaultsGuard |
-| `/admin/error-tracking/:id/(stack\|actions\|context\|events)` | ErrorIssuePageComponent with one tab child | permissionGuard('search', 'ErrorTracking') |
-| `/admin/error-logs` | redirect to `/admin/error-tracking` (the address before the rename) | - |
-| `/billing` | redirect to `/billing/plans` | billingAvailableGuard |
+| `/admin/error-tracking/:id/(stack\|actions\|context\|events)` | ErrorIssuePageComponent with one tab child | permissionGuard('search', 'ErrorTracking') || `/billing` | redirect to `/billing/plans` | billingAvailableGuard |
 | `/billing/plans` | PricingPageComponent | billingAvailableGuard (public: anonymous pricing) |
 | `/billing/settings` | BillingSettingsComponent | billingAvailableGuard + authGuard |
 | `/billing/notifications` | NotificationsPageComponent (opened by the bell of the header) | billingAvailableGuard + authGuard |
