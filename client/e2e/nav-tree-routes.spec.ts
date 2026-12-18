@@ -40,13 +40,17 @@ test.describe('Sidenav tree', () => {
 
       await expect(labels.first()).not.toBeEmpty();
 
-      const cut = await labels.evaluateAll((spans) =>
-        spans
-          .filter((span) => span.scrollWidth > span.clientWidth)
-          .map((span) => span.textContent?.trim())
-      );
-
-      expect(cut).toEqual([]);
+      // The rail animates its width after the toggle, so a label reads as
+      // cut until the transition ends; a label that stays cut fails.
+      await expect
+        .poll(() =>
+          labels.evaluateAll((spans) =>
+            spans
+              .filter((span) => span.scrollWidth > span.clientWidth)
+              .map((span) => span.textContent?.trim())
+          )
+        )
+        .toEqual([]);
     });
   }
 
