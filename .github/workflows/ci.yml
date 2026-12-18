@@ -756,7 +756,9 @@ jobs:
               mirrors = ["mirror.gcr.io"]
 
       # Read the cache that Deploy writes; do not write it from here.
+      # A step limit: a hung import of the GHA cache manifest kept the job to its limit.
       - name: Build server image
+        timeout-minutes: 8
         uses: docker/build-push-action@v7
         with:
           context: .
@@ -770,6 +772,7 @@ jobs:
           cache-from: type=gha,scope=server
 
       - name: Build client image
+        timeout-minutes: 8
         uses: docker/build-push-action@v7
         with:
           context: .

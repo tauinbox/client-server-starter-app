@@ -1588,5 +1588,10 @@
     "sentence": "Each endpoint answers   `{ data, meta: { nextCursor, hasMore, limit } }`.",
     "kept": "**The response format of a cursor-paginated endpoint:**",
     "file": "docs/api.md"
+  },
+  {
+    "sentence": "Two steps have their own bound, because a job-level bound only turns a stall into a very expensive red check.",
+    "kept": "Four steps have their own bound, because a job-level bound only turns a stall into a very expensive red check.",
+    "file": "docs/design/architecture.md"
   }
 ]

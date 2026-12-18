@@ -98,7 +98,10 @@ jobs:
       # export (e.g. "error writing layer blob: not_found"). The cache is an
       # optimization, so a failed export must not abort a production deploy of an
       # already-built, scanned image.
+      # A step limit: the job has none, and a hung import of the GHA cache manifest
+      # would hold the deploy-production group for the 6 h default of GitHub.
       - name: Build server image
+        timeout-minutes: 8
         uses: docker/build-push-action@v7
         with:
           context: .
@@ -124,6 +127,7 @@ jobs:
           trivyignores: .trivyignore.yaml
 
       - name: Build client image
+        timeout-minutes: 8
         uses: docker/build-push-action@v7
         with:
           context: .

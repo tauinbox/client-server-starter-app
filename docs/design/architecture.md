@@ -2696,13 +2696,15 @@ The navigation waits in that file are not the cost. No navigation wait in it too
 
 Each value is several times the worst observed duration of its job on `master`, across the five most recent successful runs. `Repo - Checks` took 71 s, `Mock Server` 42 s, `Client` 111 s, `Server - Tests & Build` 163 s and `Client E2E` 251 s. Thus only a hang can reach a bound.
 
-Two steps have their own bound, because a job-level bound only turns a stall into a very expensive red check.
+Four steps have their own bound, because a job-level bound only turns a stall into a very expensive red check.
 
 `timeout-minutes: 5` on the browser install fails the known extract-zip stall in five minutes, and not at the job bound.
 
 `timeout-minutes: 4` with `continue-on-error: true` covers `npx playwright install-deps chromium`. That step installs approximately 21 MB of font packages from `azure.archive.ubuntu.com` at each run. Nothing about apt is cacheable, and the browser cache covers `~/.cache/ms-playwright` only. Thus the duration of the step follows the throughput of the mirror, and not anything in this repository.
 
 The step usually takes 11 s to 20 s, but a slow mirror can make it take several minutes, and a stall without a bound uses the full job budget and reports red with no test executed.
+
+`timeout-minutes: 8` covers each of the two image builds of the `Docker Images` job, and the same two builds of the Deploy workflow. Each build first imports the manifest of the GitHub Actions cache. One import stalled for more than 14 minutes, and no build step ran in that time. The longest build in 60 CI runs took 113 s and in 27 Deploy runs 192 s. The `Build & Push Images` job of Deploy has no job bound. Its concurrency group does not cancel a run, so a stall there holds every later deploy.
 
 The step can fail, and that is acceptable. The `ubuntu-latest` image already has each shared library that chromium needs, and apt reports each one as "already the newest version". No spec compares pixels, thus the packages that the step adds change no assertion. If a future image truly drops a library, the browser cannot start, and `npm run test:e2e` reports that loudly.
 
