@@ -10,92 +10,56 @@
  * step, so a cache-reading build needs a bound below the job bound.
  *
  * A job that calls a reusable workflow (`uses:` on the job) has no runner and
- * cannot take the key, so it is skipped. `--self-test` runs the detector on
- * planted workflows and fails if it gives a wrong answer.
+ * cannot take the key, so it is skipped. The workflows are read with the YAML
+ * parser of the server install, so a comment or a block scalar does not hide a
+ * key. `--self-test` runs the detector on planted workflows and fails if it
+ * gives a wrong answer.
  */
 
 import { readdirSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const WORKFLOWS = '.github/workflows';
+const { parse } = createRequire(join(ROOT, 'server', 'package.json'))('yaml');
+
+const readsGhaCache = (step) =>
+  typeof step?.uses === 'string' &&
+  step.uses.startsWith('docker/build-push-action@') &&
+  /\btype=gha\b/.test(String(step.with?.['cache-from'] ?? ''));
 
 /** The problems of one workflow text, each as `<job>: <reason>`. */
 export function workflowProblems(text) {
-  const out = [];
-  let inJobs = false;
-  let job = null;
-  let step = null;
-  const closeStep = () => {
-    if (step?.build && step.gha && !step.bound)
-      out.push(
-        `${job.name}: the step "${step.name}" reads the GHA cache with no timeout-minutes`
-      );
+  const jobs = parse(text)?.jobs ?? {};
 
-    step = null;
-  };
-  const closeJob = () => {
-    closeStep();
+  return Object.entries(jobs).flatMap(([name, job]) => {
+    if (!job || job['runs-on'] === undefined) return [];
 
-    if (job?.runner && !job.bound) out.push(`${job.name}: no timeout-minutes`);
+    const out =
+      job['timeout-minutes'] === undefined
+        ? [`${name}: no timeout-minutes`]
+        : [];
 
-    job = null;
-  };
-
-  for (const line of text.split(/\r?\n/)) {
-    if (/^\S/.test(line)) {
-      closeJob();
-      inJobs = /^jobs:\s*$/.test(line);
-      continue;
+    for (const step of job.steps ?? []) {
+      if (readsGhaCache(step) && step['timeout-minutes'] === undefined)
+        out.push(
+          `${name}: the step "${step.name ?? step.uses}" reads the GHA cache with no timeout-minutes`
+        );
     }
 
-    if (!inJobs) continue;
-
-    const jobKey = /^ {2}([\w-]+):\s*$/.exec(line);
-
-    if (jobKey) {
-      closeJob();
-      job = { name: jobKey[1], runner: false, bound: false };
-      continue;
-    }
-
-    if (!job) continue;
-
-    if (/^ {4}runs-on:/.test(line)) job.runner = true;
-    else if (/^ {4}timeout-minutes:/.test(line)) job.bound = true;
-    else if (/^ {4}\S/.test(line)) closeStep();
-
-    const stepStart = /^ {6}- (.*)$/.exec(line);
-
-    if (stepStart) {
-      closeStep();
-      step = { name: stepStart[1], build: false, gha: false, bound: false };
-    }
-
-    if (!step) continue;
-
-    if (/^ {6}(- | {2})name:\s*(.+)$/.test(line))
-      step.name = /name:\s*(.+)$/.exec(line)[1].trim();
-
-    if (/^ {6}(- | {2})uses:\s*docker\/build-push-action@/.test(line))
-      step.build = true;
-
-    if (/^ {8}timeout-minutes:/.test(line)) step.bound = true;
-
-    if (/^ {10}cache-from:.*\btype=gha\b/.test(line)) step.gha = true;
-  }
-
-  closeJob();
-
-  return out;
+    return out;
+  });
 }
 
 function selfTest() {
   const job = (body) =>
     `name: X\non:\n  push:\n    branches: [master]\njobs:\n  a:\n${body}`;
-  const build = (bound) =>
-    `      - name: Build image\n${bound ? '        timeout-minutes: 8\n' : ''}        uses: docker/build-push-action@v7\n        with:\n          context: .\n          cache-from: type=gha,scope=server\n`;
+  const build = (bound, cacheFrom = 'cache-from: type=gha,scope=server') =>
+    `      - name: Build image\n${bound ? '        timeout-minutes: 8\n' : ''}        uses: docker/build-push-action@v7\n        with:\n          context: .\n          ${cacheFrom}\n`;
+  const bounded =
+    '    runs-on: ubuntu-latest\n    timeout-minutes: 20\n    steps:\n';
   const cases = [
     [
       'a bounded job passes',
@@ -116,24 +80,23 @@ function selfTest() {
       ),
       0
     ],
-    [
-      'a bounded cache build passes',
-      job(
-        `    runs-on: ubuntu-latest\n    timeout-minutes: 20\n    steps:\n${build(true)}`
-      ),
-      0
-    ],
+    ['a bounded cache build passes', job(`${bounded}${build(true)}`), 0],
     [
       'a cache build with no step bound fails',
+      job(`${bounded}${build(false)}`),
+      1
+    ],
+    [
+      'a block scalar cache-from with no step bound fails',
       job(
-        `    runs-on: ubuntu-latest\n    timeout-minutes: 20\n    steps:\n${build(false)}`
+        `${bounded}${build(false, 'cache-from: |\n            type=gha,scope=server')}`
       ),
       1
     ],
     [
       'a build with no cache needs no step bound',
       job(
-        '    runs-on: ubuntu-latest\n    timeout-minutes: 20\n    steps:\n      - uses: docker/build-push-action@v7\n        with:\n          no-cache: true\n'
+        `${bounded}      - uses: docker/build-push-action@v7\n        with:\n          no-cache: true\n`
       ),
       0
     ],
@@ -146,6 +109,13 @@ function selfTest() {
       'a second job with no bound fails',
       job(
         '    runs-on: ubuntu-latest\n    timeout-minutes: 5\n  b:\n    runs-on: ubuntu-latest\n'
+      ),
+      1
+    ],
+    [
+      'a job key with a comment and no bound fails',
+      job(
+        '    runs-on: ubuntu-latest\n    timeout-minutes: 5\n  b: # second job\n    runs-on: ubuntu-latest\n'
       ),
       1
     ]

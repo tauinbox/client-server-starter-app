@@ -2704,11 +2704,11 @@ Four steps have their own bound, because a job-level bound only turns a stall in
 
 The step usually takes 11 s to 20 s, but a slow mirror can make it take several minutes, and a stall without a bound uses the full job budget and reports red with no test executed.
 
+The step can fail, and that is acceptable. The `ubuntu-latest` image already has each shared library that chromium needs, and apt reports each one as "already the newest version". No spec compares pixels, thus the packages that the step adds change no assertion. If a future image truly drops a library, the browser cannot start, and `npm run test:e2e` reports that loudly.
+
 `timeout-minutes: 8` covers each of the two image builds of the `Docker Images` job, and the same two builds of the Deploy workflow. Each build first imports the manifest of the GitHub Actions cache. One import stalled for more than 14 minutes, and no build step ran in that time. The longest build in 60 CI runs took 113 s and in 27 Deploy runs 192 s. The concurrency group of Deploy does not cancel a run, so a stall there holds every later deploy. Thus its `Build & Push Images` job also has `timeout-minutes: 25`: the longest of 27 runs took 334 s. The two other image jobs have the same bound: `Rebuild & Push Images` (336 s in 20 runs, in the same group) and `Check & Clean CVE Patches` (164 s). The `retag` job of Rollback has `timeout-minutes: 5`.
 
 `npm run check:workflow-timeouts` (`scripts/check-workflow-timeouts.mjs`, in `Repo - Checks`) keeps these bounds. It fails on a workflow job on a runner with no `timeout-minutes`. It also fails on an image build that reads the GitHub Actions cache with no step bound.
-
-The step can fail, and that is acceptable. The `ubuntu-latest` image already has each shared library that chromium needs, and apt reports each one as "already the newest version". No spec compares pixels, thus the packages that the step adds change no assertion. If a future image truly drops a library, the browser cannot start, and `npm run test:e2e` reports that loudly.
 
 ### GitHub Actions Workflow (`.github/workflows/deploy.yml`)
 
