@@ -416,10 +416,7 @@ name as the gate. Thus a later reader can go from the code to the configuration 
 Each list endpoint of this API uses cursor pagination. Offset pagination does not exist in this
 repository.
 
-Each list endpoint takes `cursor`, `limit`
-(with a cap of 100), `sortBy` and `sortOrder`. `sortBy` has a whitelist for each entity in
-`shared/src/constants/sort-columns.constants.ts`. Each endpoint answers
-`{ data, meta: { nextCursor, hasMore, limit } }`.
+`sortBy` has a whitelist for each entity in `shared/src/constants/sort-columns.constants.ts`.
 
 One definition for each list (`shared/src/constants/list-query.constants.ts`) holds its search,
 filters and sort whitelist. The server builds the query DTO from it (`ListCursorQueryDto`) and
