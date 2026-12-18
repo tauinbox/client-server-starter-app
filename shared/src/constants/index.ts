@@ -139,7 +139,7 @@ export {
   type ErrorSource,
   type ErrorLevel,
   type ErrorIssueStatus
-} from './error-log.constants';
+} from './error-tracking.constants';
 export { ERROR_STATUS, type ErrorKey, type ErrorStatus } from './error-status';
 
 export { httpStatusText } from './http-status.constants';

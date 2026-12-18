@@ -941,30 +941,30 @@ Database errors are automatically mapped to user-friendly responses:
 
 <a id="section-3-8-1"></a>
 
-### 3.8.1 Error Log API (`/api/v1/admin/error-logs`)
+### 3.8.1 Error Tracking API (`/api/v1/admin/error-tracking`)
 
-- **Auth:** the resource `error-log` with the subject `ErrorLog`, and no conditional action. The three reads need `search:ErrorLog`, and the status change needs `update:ErrorLog`. No role has them by default. No session answers 401, and an account with no grant answers 403 `errors.general.insufficientPermissions`.
-- **Scope:** the issues of the region of the pool ([MR-05](./architecture.md#mr-05)). An issue id of another pool answers 404 `errors.errorLog.issueNotFound`.
+- **Auth:** the resource `error-tracking` with the subject `ErrorTracking`, and no conditional action. The three reads need `search:ErrorTracking`, and the status change needs `update:ErrorTracking`. No role has them by default. No session answers 401, and an account with no grant answers 403 `errors.general.insufficientPermissions`.
+- **Scope:** the issues of the region of the pool ([MR-05](./architecture.md#mr-05)). An issue id of another pool answers 404 `errors.errorTracking.issueNotFound`.
 
-#### `GET /api/v1/admin/error-logs/issues`
+#### `GET /api/v1/admin/error-tracking/issues`
 - **Query:** `cursor`, `limit`, `sortBy` (`createdAt`, `lastSeen` or `eventCount`), `sortOrder` (default `desc`), and the filters of `ERROR_ISSUE_LIST_QUERY`. `q` is a substring of `type`, `message` or `culprit`. `status`, `level` and `source` each take one value of their list, and another value is a 400. `regressed=true` keeps the issues that a new event reopened (`regressedAt` is set), `regressed=false` the others; another value is a 400.
 - **Response (200):** `CursorPaginatedResponse<ErrorIssueResponse>`: `id`, `fingerprint`, `source`, `level`, `type`, `message`, `culprit`, `status`, `eventCount` (a number), `createdAt` (the first event), `lastSeen`, `lastRelease`, `regressedAt`.
 
-#### `GET /api/v1/admin/error-logs/issues/:id`
-- **Response (200):** `ErrorIssueResponse`. An unknown id answers 404 `errors.errorLog.issueNotFound`, and an id that is not a UUID answers 400.
+#### `GET /api/v1/admin/error-tracking/issues/:id`
+- **Response (200):** `ErrorIssueResponse`. An unknown id answers 404 `errors.errorTracking.issueNotFound`, and an id that is not a UUID answers 400.
 
-#### `GET /api/v1/admin/error-logs/issues/:id/events`
+#### `GET /api/v1/admin/error-tracking/issues/:id/events`
 - **Query:** `cursor`, `limit`, `sortBy` (`createdAt`), `sortOrder` (default `desc`) and `ids`. `ids` is a comma-separated list of at most 100 event UUIDs, and another value is a 400. The issue page opens one event by its id.
-- **Response (200):** `CursorPaginatedResponse<ErrorEventResponse>`: `id`, `issueId`, `createdAt`, `release`, `requestId`, `userId`, `payload` (the stack and the context of the source). An unknown issue answers 404 `errors.errorLog.issueNotFound`.
+- **Response (200):** `CursorPaginatedResponse<ErrorEventResponse>`: `id`, `issueId`, `createdAt`, `release`, `requestId`, `userId`, `payload` (the stack and the context of the source). An unknown issue answers 404 `errors.errorTracking.issueNotFound`.
 
-#### `PATCH /api/v1/admin/error-logs/issues/:id`
+#### `PATCH /api/v1/admin/error-tracking/issues/:id`
 - **Request:** `{ status }`, one of `unresolved`, `resolved` and `ignored`. Another value answers 422.
 - **Response (200):** `ErrorIssueResponse` with the new status.
 - **Audit:** one `ERROR_ISSUE_STATUS_UPDATE` row with `details: { status, previousStatus }`, in the transaction of the change. A repeat of the current status writes no row.
 
-#### `POST /api/v1/error-logs/client`
+#### `POST /api/v1/error-tracking/client`
 - **Auth:** optional (`@OptionalAuth`). A caller with no session may report. The user of each event is the user of a valid access token. A refused token is an anonymous caller.
-- **Request:** `ClientErrorReportRequest`: `reports`, 1 to 20 `ClientErrorReport` items. A report has `type` (at most 200 characters), `message` (at most 2000), `page` and `release`. It also has `frames` (at most 50 `ErrorStackFrame` items with no `source`) and `breadcrumbs` (at most 30 `ErrorBreadcrumb` items). A file, a function, a page and a breadcrumb message have at most 500 characters. A field that the types do not name, a `userId` included, answers 422. The limits are `CLIENT_ERROR_LIMITS` of `shared/src/constants/error-log.constants.ts`.
+- **Request:** `ClientErrorReportRequest`: `reports`, 1 to 20 `ClientErrorReport` items. A report has `type` (at most 200 characters), `message` (at most 2000), `page` and `release`. It also has `frames` (at most 50 `ErrorStackFrame` items with no `source`) and `breadcrumbs` (at most 30 `ErrorBreadcrumb` items). A file, a function, a page and a breadcrumb message have at most 500 characters. A field that the types do not name, a `userId` included, answers 422. The limits are `CLIENT_ERROR_LIMITS` of `shared/src/constants/error-tracking.constants.ts`.
 - **Limits:** a body over 32 KB answers 413. A throttle of 10 requests a minute for each IP answers 429.
 - **Response (204):** no body. Each report becomes an event of a `client` issue of the pool that received it ([MR-05](./architecture.md#mr-05)). The paths are stored with no query, and the email addresses of the text are masked. When the capture buffer is half full, one report in ten is kept, and `app_errors_dropped_total{reason="sampled"}` counts the others.
 - **Audit:** none.

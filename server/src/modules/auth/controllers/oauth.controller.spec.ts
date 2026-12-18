@@ -33,7 +33,7 @@ import { OAuthAuthenticationFailedException } from '../exceptions/oauth-authenti
 import { AccountRefusedException } from '../exceptions/account-refused.exception';
 import { AuthCookies } from '../utils/auth-cookies';
 import { OAuthFailureAudit } from '../utils/oauth-failure-audit';
-import { ErrorCaptureService } from '../../error-log/error-capture.service';
+import { ErrorCaptureService } from '../../error-tracking/error-capture.service';
 import { AccessRefusalService } from '../../audit/access-refusal.service';
 import { RegionRegistryService } from '../../core/region-registry/region-registry.service';
 import { emailExistsConflict } from '../../users/utils/email-taken';

@@ -21,7 +21,7 @@ client/src/app/
 │                           # that users and admin do not depend on each other.
 │                           # error-reporting/ sends the browser errors, with
 │                           # the breadcrumbs of the user, to
-│                           # POST /api/v1/error-logs/client.
+│                           # POST /api/v1/error-tracking/client.
 ├── features/
 │   ├── auth/               # Login, register, profile, OAuth callback,
 │   │   │                   # verify-email, forgot-password, reset-password,
@@ -221,7 +221,7 @@ client/src/app/
 │   │   │   │         # newest first: a search, an action select, a mat-table on
 │   │   │   │         # a desktop (a row opens its details, actor ID and request
 │   │   │   │         # ID) and a card list on a handset.
-│   │   │   ├── error-logs/
+│   │   │   ├── error-tracking/
 │   │   │   │         # ErrorIssueListComponent lists the error issues of the
 │   │   │   │         # pool: a search, the status, level and source selects
 │   │   │   │         # and a regressions checkbox, a mat-table on a desktop
@@ -258,8 +258,8 @@ client/src/app/
 │   │   │                   # subscriptions, invoices, cancel and refund.
 │   │   │                   # AuditLogAdminService reads
 │   │   │                   # /api/v1/admin/audit-logs.
-│   │   │                   # ErrorLogAdminService reads and updates
-│   │   │                   # /api/v1/admin/error-logs/issues.
+│   │   │                   # ErrorTrackingAdminService reads and updates
+│   │   │                   # /api/v1/admin/error-tracking/issues.
 │   │   └── store/          # RolesStore (route level).
 │   │                       # ResourcesStore (route level: resources, actions,
 │   │                       # loading).
@@ -275,7 +275,7 @@ client/src/app/
 │   │                       # its shown event and its status) and
 │   │                       # ErrorEventsStore (its events: withList, urlKey
 │   │                       # 'events') at the route level of
-│   │                       # /admin/error-logs/:id.
+│   │                       # /admin/error-tracking/:id.
 │   ├── legal/              # Legal documents for each jurisdiction (`ru` for
 │   │   │                   # YooKassa and 152-FZ, `intl` for Paddle and GDPR):
 │   │   │                   # terms, privacy, refund and contacts. The texts are
@@ -623,7 +623,7 @@ client/src/app/
 | `/users` | UserListComponent | permissionGuard('search', 'User') |
 | `/users/:id` | UserDetailComponent | permissionGuard('read', 'User') |
 | `/users/:id/edit` | UserEditComponent | permissionGuard('update', 'User') |
-| `/admin` | AdminPanelComponent | adminPanelGuard (search/User OR read/Role OR read/Permission OR search/FeatureFlag OR search/Billing OR search/AuditLog OR search/ErrorLog) |
+| `/admin` | AdminPanelComponent | adminPanelGuard (search/User OR read/Role OR read/Permission OR search/FeatureFlag OR search/Billing OR search/AuditLog OR search/ErrorTracking) |
 | `/admin/users` | UserListComponent | permissionGuard('search', 'User') |
 | `/admin/users/:id` | UserDetailComponent | permissionGuard('read', 'User') |
 | `/admin/users/:id/edit` | UserEditComponent | permissionGuard('update', 'User') |
@@ -633,8 +633,9 @@ client/src/app/
 | `/admin/feature-flags` | FeatureFlagListComponent | permissionGuard('search', 'FeatureFlag') |
 | `/admin/billing` | BillingAdminListComponent | permissionGuard('search', 'Billing') |
 | `/admin/audit-log` | AuditLogListComponent | permissionGuard('search', 'AuditLog') |
-| `/admin/error-logs` | ErrorIssueListComponent | permissionGuard('search', 'ErrorLog') + listUrlDefaultsGuard |
-| `/admin/error-logs/:id/(stack\|actions\|context\|events)` | ErrorIssuePageComponent with one tab child | permissionGuard('search', 'ErrorLog') |
+| `/admin/error-tracking` | ErrorIssueListComponent | permissionGuard('search', 'ErrorTracking') + listUrlDefaultsGuard |
+| `/admin/error-tracking/:id/(stack\|actions\|context\|events)` | ErrorIssuePageComponent with one tab child | permissionGuard('search', 'ErrorTracking') |
+| `/admin/error-logs` | redirect to `/admin/error-tracking` (the address before the rename) | - |
 | `/billing` | redirect to `/billing/plans` | billingAvailableGuard |
 | `/billing/plans` | PricingPageComponent | billingAvailableGuard (public: anonymous pricing) |
 | `/billing/settings` | BillingSettingsComponent | billingAvailableGuard + authGuard |

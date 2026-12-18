@@ -71,7 +71,7 @@ flowchart TB
   module_billing["billing<br/>12 entities"]
   module_core["core<br/>1 entity"]
   module_entitlements["entitlements"]
-  module_error_log["error-log<br/>2 entities"]
+  module_error_tracking["error-tracking<br/>2 entities"]
   module_feature_flags["feature-flags<br/>3 entities"]
   module_mail["mail"]
   module_notifications["notifications<br/>1 entity"]
@@ -79,7 +79,7 @@ flowchart TB
   queue_billing_renewal["queue billing-renewal"]
   queue_billing_webhook["queue billing-webhook"]
   queue_mail["queue mail"]
-  module_audit ~~~ module_error_log
+  module_audit ~~~ module_error_tracking
   module_auth ~~~ module_feature_flags
   module_billing ~~~ module_mail
   module_core ~~~ module_notifications
@@ -105,7 +105,7 @@ flowchart TB
   routes_billing_admin["billing-admin<br/>6 routes"]
   routes_billing["billing<br/>21 routes"]
   routes_config["config<br/>1 route"]
-  routes_error_log["error-log<br/>5 routes"]
+  routes_error_tracking["error-tracking<br/>5 routes"]
   routes_feature_flags["feature-flags<br/>8 routes"]
   routes_health["health<br/>2 routes"]
   routes_notifications["notifications<br/>4 routes"]
@@ -114,12 +114,12 @@ flowchart TB
   routes_regions["regions<br/>1 route"]
   routes_roles["roles<br/>13 routes"]
   routes_users["users<br/>10 routes"]
-  routes_audit ~~~ routes_error_log
+  routes_audit ~~~ routes_error_tracking
   routes_auth ~~~ routes_feature_flags
   routes_billing_admin ~~~ routes_health
   routes_billing ~~~ routes_notifications
   routes_config ~~~ routes_oauth
-  routes_error_log ~~~ routes_rbac
+  routes_error_tracking ~~~ routes_rbac
   routes_feature_flags ~~~ routes_regions
   routes_health ~~~ routes_roles
   routes_notifications ~~~ routes_users
@@ -220,7 +220,7 @@ erDiagram
   RegionRegistryEntry["RegionRegistryEntry"] {}
 ```
 
-### error-log
+### error-tracking
 
 ```mermaid
 erDiagram

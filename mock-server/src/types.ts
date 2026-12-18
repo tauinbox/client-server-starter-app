@@ -516,7 +516,7 @@ export interface State {
   billingConsents: MockBillingConsent[];
   // Stored notices, keyed by id, mirroring `user_notifications`.
   userNotifications: Map<string, MockUserNotification>;
-  // The error log, keyed by id, mirroring `error_issues` and `error_events`.
+  // The error issues and events, keyed by id, mirroring `error_issues` and `error_events`.
   // The mock captures no error, so only a test adds a row.
   errorIssues: Map<string, MockErrorIssue>;
   errorEvents: Map<string, MockErrorEvent>;

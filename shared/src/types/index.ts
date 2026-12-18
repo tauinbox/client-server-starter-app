@@ -125,4 +125,4 @@ export type {
   ClientErrorReport,
   ClientErrorReportRequest,
   UpdateErrorIssueRequest
-} from './error-log.types';
+} from './error-tracking.types';

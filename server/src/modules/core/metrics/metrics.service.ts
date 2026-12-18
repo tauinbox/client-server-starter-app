@@ -10,8 +10,8 @@ import {
 } from '@app/shared/constants';
 import type { BillingProviderId } from '@app/shared/types';
 import { AuditAction } from '@app/shared/enums/audit-action.enum';
-import { ERROR_DROP_REASONS } from '../../error-log/error-log.types';
-import type { ErrorDropReason } from '../../error-log/error-log.types';
+import { ERROR_DROP_REASONS } from '../../error-tracking/error-tracking.types';
+import type { ErrorDropReason } from '../../error-tracking/error-tracking.types';
 
 export const AUTH_EVENTS = [
   'login_success',

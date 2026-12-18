@@ -27,7 +27,7 @@
     "noDetails": "No details.",
     "errorLoadFailed": "Failed to load the audit log"
   },
-  "errorLogs": {
+  "errorTracking": {
     "title": "Error tracking",
     "subtitle": "Events are kept 30 days and grouped by the error signature.",
     "empty": "No errors yet.",
@@ -46,7 +46,7 @@
     "tagRegressed": "Regression",
     "tagNew": "New",
     "eventsCount": "{count, plural, one {# event} other {# events}}",
-    "errorLoadFailed": "Failed to load the error log",
+    "errorLoadFailed": "Failed to load the errors",
     "status": {
       "unresolved": "Unresolved",
       "resolved": "Resolved",

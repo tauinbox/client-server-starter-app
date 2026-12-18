@@ -91,7 +91,7 @@ describe('GlobalExceptionFilter', () => {
     expect(typeof body.path).toBe('string');
   });
 
-  // --- Error log ---
+  // --- Error tracking ---
 
   it('captures a fault with the thrown error', () => {
     const error = new Error('boom');

@@ -33,7 +33,7 @@ import { OAuthProvider } from '../enums/oauth-provider.enum';
 import { TOKEN_PURPOSE } from '@app/shared/constants';
 import { AuthCookies } from '../utils/auth-cookies';
 import { OAuthFailureAudit } from '../utils/oauth-failure-audit';
-import { ErrorCaptureService } from '../../error-log/error-capture.service';
+import { ErrorCaptureService } from '../../error-tracking/error-capture.service';
 import { AccessRefusalService } from '../../audit/access-refusal.service';
 
 const CLIENT = 'http://localhost:4200';

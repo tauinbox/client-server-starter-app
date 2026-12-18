@@ -12,7 +12,7 @@ import {
   MetricsService
 } from './metrics.service';
 import { ERROR_LEVELS, ERROR_SOURCES } from '@app/shared/constants';
-import { ERROR_DROP_REASONS } from '../../error-log/error-log.types';
+import { ERROR_DROP_REASONS } from '../../error-tracking/error-tracking.types';
 
 const mockCounter: jest.Mocked<Pick<Counter<string>, 'inc'>> = {
   inc: jest.fn()
@@ -289,7 +289,7 @@ describe('MetricsService', () => {
     });
   });
 
-  describe('error log counters', () => {
+  describe('error tracking counters', () => {
     it('starts every source, level and drop reason at zero', () => {
       for (const source of ERROR_SOURCES) {
         for (const level of ERROR_LEVELS) {

@@ -135,7 +135,7 @@ fullstack-starter-app/
 │   │   │                   # RolesController, PermissionsGuard (CASL)
 │   │   ├── audit/          # Audit log, access-refusal records, retention
 │   │   │                   # cleanup
-│   │   ├── error-log/      # Error capture, issues and events, retention
+│   │   ├── error-tracking/ # Error capture, issues and events, retention
 │   │   │                   # cleanup
 │   │   ├── billing/        # Plans, subscriptions, invoices, credits, renewals,
 │   │   │                   # Paddle/YooKassa webhooks

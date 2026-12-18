@@ -1,0 +1,122 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Query,
+  Req
+} from '@nestjs/common';
+import {
+  ApiBearerAuth,
+  ApiBody,
+  ApiExtraModels,
+  ApiForbiddenResponse,
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiParam,
+  ApiTags,
+  ApiUnauthorizedResponse
+} from '@nestjs/swagger';
+import { Authorize } from '../../auth/decorators/authorize.decorator';
+import { RegisterResource } from '../../auth/decorators/register-resource.decorator';
+import { JwtAuthRequest } from '../../auth/types/auth.request';
+import { extractAuditActor } from '../../../common/utils/audit-context.util';
+import { ErrorTrackingAdminService } from '../error-tracking-admin.service';
+import {
+  ErrorEventCursorQueryDto,
+  ErrorIssueCursorQueryDto
+} from '../dtos/error-tracking-cursor-query.dto';
+import {
+  ErrorEventResponseDto,
+  ErrorIssueResponseDto
+} from '../dtos/error-tracking-response.dto';
+import { UpdateErrorIssueDto } from '../dtos/update-error-issue.dto';
+
+@ApiTags('Error Tracking Admin API')
+@ApiBearerAuth()
+@ApiUnauthorizedResponse({ description: 'Unauthorized' })
+@ApiForbiddenResponse({ description: 'Insufficient permissions' })
+@ApiExtraModels(ErrorIssueResponseDto, ErrorEventResponseDto)
+@Controller({
+  path: 'admin/error-tracking',
+  version: '1'
+})
+@RegisterResource({
+  name: 'error-tracking',
+  subject: 'ErrorTracking',
+  displayName: 'Error tracking',
+  description: 'The errors of the client and the server, grouped into issues',
+  actions: ['search', 'update'],
+  conditionalActions: []
+})
+export class ErrorTrackingAdminController {
+  constructor(private readonly errorTracking: ErrorTrackingAdminService) {}
+
+  @Get('issues')
+  @Authorize(['search', 'ErrorTracking'])
+  @ApiOperation({
+    summary: 'List the error issues (cursor-paginated).',
+    description:
+      'The issues of the region of the pool, cursor paginated (`ERROR_ISSUE_LIST_QUERY`). Filters: `q` (type, message or culprit), `status`, `level`, `source`, `regressed` (`true`: a new event reopened the resolved issue). Sort: `createdAt` (the first event), `lastSeen`, `eventCount`. No role has the grant by default, so only a super role sees it'
+  })
+  @ApiOkResponse({ description: 'Cursor-paginated list of error issues' })
+  listIssues(@Query() query: ErrorIssueCursorQueryDto) {
+    return this.errorTracking.listIssues(query);
+  }
+
+  @Get('issues/:id')
+  @Authorize(['search', 'ErrorTracking'])
+  @ApiOperation({
+    summary: 'Get one error issue.',
+    description:
+      'One issue of the pool. An id of another pool answers 404 `errors.errorTracking.issueNotFound`'
+  })
+  @ApiParam({ name: 'id' })
+  @ApiOkResponse({ type: ErrorIssueResponseDto })
+  @ApiNotFoundResponse({ description: 'Error issue not found' })
+  getIssue(@Param('id', ParseUUIDPipe) id: string) {
+    return this.errorTracking.findIssue(id);
+  }
+
+  @Get('issues/:id/events')
+  @Authorize(['search', 'ErrorTracking'])
+  @ApiOperation({
+    summary: 'List the events of one error issue (cursor-paginated).',
+    description:
+      'The events of the issue, newest first, cursor paginated (`ERROR_EVENT_LIST_QUERY`). Filter: `ids` (a comma-separated list of at most 100 event ids). An event is kept `ERROR_TRACKING_RETENTION_DAYS` days (default 30); the newest 200 events of each issue stay longer'
+  })
+  @ApiParam({ name: 'id' })
+  @ApiOkResponse({ description: 'Cursor-paginated list of error events' })
+  @ApiNotFoundResponse({ description: 'Error issue not found' })
+  listEvents(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: ErrorEventCursorQueryDto
+  ) {
+    return this.errorTracking.listEvents(id, query);
+  }
+
+  @Patch('issues/:id')
+  @Authorize(['update', 'ErrorTracking'])
+  @ApiOperation({
+    summary: 'Resolve, ignore or reopen an error issue.',
+    description:
+      'Sets the status of the issue (`{ status }`) and writes an `ERROR_ISSUE_STATUS_UPDATE` audit row. A repeat of the current status writes nothing. A new event of a resolved issue sets it to `unresolved` again'
+  })
+  @ApiParam({ name: 'id' })
+  @ApiBody({ type: UpdateErrorIssueDto })
+  @ApiOkResponse({ type: ErrorIssueResponseDto })
+  @ApiNotFoundResponse({ description: 'Error issue not found' })
+  updateIssue(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateErrorIssueDto,
+    @Req() req: JwtAuthRequest
+  ) {
+    return this.errorTracking.setStatus(id, {
+      status: dto.status,
+      actor: extractAuditActor(req)
+    });
+  }
+}

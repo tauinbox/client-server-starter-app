@@ -8,7 +8,7 @@ import type {
   ErrorIssueResponse
 } from '@app/shared/types';
 import { NotifyService } from '@core/services/notify.service';
-import { ErrorLogAdminService } from '../services/error-log-admin.service';
+import { ErrorTrackingAdminService } from '../services/error-tracking-admin.service';
 import { ErrorIssueStore } from './error-issue.store';
 
 const ISSUE: ErrorIssueResponse = {
@@ -61,7 +61,7 @@ describe('ErrorIssueStore', () => {
     TestBed.configureTestingModule({
       providers: [
         ErrorIssueStore,
-        { provide: ErrorLogAdminService, useValue: service },
+        { provide: ErrorTrackingAdminService, useValue: service },
         { provide: NotifyService, useValue: notify }
       ]
     });
@@ -167,7 +167,7 @@ describe('ErrorIssueStore', () => {
       expect(store.issue()?.status).toBe('resolved');
       expect(store.pendingStatus()).toBeNull();
       expect(notify.success).toHaveBeenCalledWith(
-        'admin.errorLogs.issue.successStatusChanged'
+        'admin.errorTracking.issue.successStatusChanged'
       );
     });
 
@@ -197,7 +197,7 @@ describe('ErrorIssueStore', () => {
       expect(store.pendingStatus()).toBeNull();
       expect(notify.error).toHaveBeenCalledWith(
         error,
-        'admin.errorLogs.issue.errorStatusFailed'
+        'admin.errorTracking.issue.errorStatusFailed'
       );
     });
   });

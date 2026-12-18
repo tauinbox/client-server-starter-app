@@ -2,15 +2,15 @@ import { inject } from '@angular/core';
 import { signalStore } from '@ngrx/signals';
 import { ERROR_ISSUE_LIST_QUERY } from '@app/shared/constants';
 import { withList } from '@shared/store/with-list';
-import { ErrorLogAdminService } from '../services/error-log-admin.service';
+import { ErrorTrackingAdminService } from '../services/error-tracking-admin.service';
 
 export const ErrorIssuesStore = signalStore(
   withList({
     spec: ERROR_ISSUE_LIST_QUERY,
     urlKey: 'errors',
-    fallbackKey: 'admin.errorLogs.errorLoadFailed',
+    fallbackKey: 'admin.errorTracking.errorLoadFailed',
     fetcher: () => {
-      const service = inject(ErrorLogAdminService);
+      const service = inject(ErrorTrackingAdminService);
 
       return (request, filters) => service.listIssues(request, filters);
     }

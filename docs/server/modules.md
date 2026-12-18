@@ -77,7 +77,7 @@ not register its own serializer. A test that mounts a controller without `CoreMo
 Nest `Logger` gives each argument after the message to pino as a printf value, and pino drops a
 value with no placeholder. Thus `logger.error('msg', err)` wrote no cause and no stack. A
 `hooks.logMethod` hook moves the first `Error` after the message into the `err` field. On a line at
-the `error` or `fatal` level, the hook also sends that `Error` to the error log sink. A line at those
+the `error` or `fatal` level, the hook also sends that `Error` to the error tracking sink. A line at those
 levels with no `Error` goes to the sink with its message and `error: null`.
 
 The `err` serializer writes an allowlist only: `type`, `message`, `stack` and `code`. It masks each
@@ -424,9 +424,9 @@ writes its row with `AuditService.log(params, manager)` in the transaction of th
 `entities/` holds the `AuditLog` entity, with `action`, `actorId`, `actorEmail`, `targetId`, `ip`,
 `requestId` and `createdAt`.
 
-## error-log
+## error-tracking
 
-`error-log.module.ts` holds `ErrorLogModule`, a global module that `CoreModule` imports. It keeps
+`error-tracking.module.ts` holds `ErrorTrackingModule`, a global module that `CoreModule` imports. It keeps
 the errors of the pool in the regional tables `error_issues` and `error_events`.
 
 `error-capture.service.ts` holds `ErrorCaptureService`. `GlobalExceptionFilter` and
@@ -460,20 +460,20 @@ as the browser sent it. At the first report the node reads all maps once and kee
 mapping of a frame does not change with other reports. When the map files are larger than
 `SOURCE_MAP_MAX_BYTES` (16 MiB), the node loads no map and logs an error.
 
-`error-log-cleanup.service.ts` holds `ErrorLogCleanupService`. A nightly cron job deletes the
-events that are older than `ERROR_LOG_RETENTION_DAYS` days. It keeps the newest 200 events of an
+`error-tracking-cleanup.service.ts` holds `ErrorTrackingCleanupService`. A nightly cron job deletes
+the events that are older than `ERROR_TRACKING_RETENTION_DAYS` days. It keeps the newest 200 events of an
 issue, and it deletes an `unresolved` issue with no event left. The design is in
 [the observability section of the architecture](../design/architecture.md).
 
-`error-log-api.module.ts` holds `ErrorLogApiModule`, the admin API of the log. It is a module of
-its own because the controller needs `AuthModule`, and the global `ErrorLogModule` captures the
-errors of every module. Its second controller, `ErrorLogsController`, takes the browser reports
-at `POST /api/v1/error-logs/client` (`@OptionalAuth`, a throttle of 10 a minute for each IP).
-`ClientErrorBodyGuard` refuses a body over 32 KB with 413. `ErrorLogAdminService` lists the
+`error-tracking-api.module.ts` holds `ErrorTrackingApiModule`, the admin API of the errors. It is
+a module of its own because the controller needs `AuthModule`, and the global `ErrorTrackingModule`
+captures the errors of every module. Its second controller, `ErrorTrackingController`, takes the
+browser reports at `POST /api/v1/error-tracking/client` (`@OptionalAuth`, a throttle of 10 a minute
+for each IP). `ClientErrorBodyGuard` refuses a body over 32 KB with 413. `ErrorTrackingAdminService` lists the
 issues and the events with `applyList`.
 It also sets the status of an issue and writes the audit row in the same transaction.
-`server/src/modules/error-log/controllers/error-logs-admin.controller.ts` holds the four routes of
-`/admin/error-logs`.
+`server/src/modules/error-tracking/controllers/error-tracking-admin.controller.ts` holds the four
+routes of `/admin/error-tracking`.
 
 ## mail
 

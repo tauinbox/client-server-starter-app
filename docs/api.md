@@ -169,24 +169,24 @@ the life of a request, thus the recycle stops unbounded growth on a tab that sta
 
 <!-- /openapi -->
 
-## Error log (`/api/v1/admin/error-logs`, `/api/v1/error-logs`)
+## Error tracking (`/api/v1/admin/error-tracking`, `/api/v1/error-tracking`)
 
-<!-- openapi:tag=Error Log API -->
+<!-- openapi:tag=Error Tracking API -->
 
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
-| POST | `/error-logs/client` | Optional | Takes at most 20 reports of uncaught errors, unhandled rejections and failed network calls, and stores each as an event of a `client` issue. A caller with no session may report. The user of an event is the user of a valid access token, never a field of the body. The body is at most 32768 bytes. When the capture buffer is half full, one report in ten is kept. The answer has no body |
+| POST | `/error-tracking/client` | Optional | Takes at most 20 reports of uncaught errors, unhandled rejections and failed network calls, and stores each as an event of a `client` issue. A caller with no session may report. The user of an event is the user of a valid access token, never a field of the body. The body is at most 32768 bytes. When the capture buffer is half full, one report in ten is kept. The answer has no body |
 
 <!-- /openapi -->
 
-<!-- openapi:tag=Error Log Admin API -->
+<!-- openapi:tag=Error Tracking Admin API -->
 
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
-| GET | `/admin/error-logs/issues` | `search:ErrorLog` | The issues of the region of the pool, cursor paginated (`ERROR_ISSUE_LIST_QUERY`). Filters: `q` (type, message or culprit), `status`, `level`, `source`, `regressed` (`true`: a new event reopened the resolved issue). Sort: `createdAt` (the first event), `lastSeen`, `eventCount`. No role has the grant by default, so only a super role sees it |
-| GET | `/admin/error-logs/issues/:id` | `search:ErrorLog` | One issue of the pool. An id of another pool answers 404 `errors.errorLog.issueNotFound` |
-| PATCH | `/admin/error-logs/issues/:id` | `update:ErrorLog` | Sets the status of the issue (`{ status }`) and writes an `ERROR_ISSUE_STATUS_UPDATE` audit row. A repeat of the current status writes nothing. A new event of a resolved issue sets it to `unresolved` again |
-| GET | `/admin/error-logs/issues/:id/events` | `search:ErrorLog` | The events of the issue, newest first, cursor paginated (`ERROR_EVENT_LIST_QUERY`). Filter: `ids` (a comma-separated list of at most 100 event ids). An event is kept `ERROR_LOG_RETENTION_DAYS` days (default 30); the newest 200 events of each issue stay longer |
+| GET | `/admin/error-tracking/issues` | `search:ErrorTracking` | The issues of the region of the pool, cursor paginated (`ERROR_ISSUE_LIST_QUERY`). Filters: `q` (type, message or culprit), `status`, `level`, `source`, `regressed` (`true`: a new event reopened the resolved issue). Sort: `createdAt` (the first event), `lastSeen`, `eventCount`. No role has the grant by default, so only a super role sees it |
+| GET | `/admin/error-tracking/issues/:id` | `search:ErrorTracking` | One issue of the pool. An id of another pool answers 404 `errors.errorTracking.issueNotFound` |
+| PATCH | `/admin/error-tracking/issues/:id` | `update:ErrorTracking` | Sets the status of the issue (`{ status }`) and writes an `ERROR_ISSUE_STATUS_UPDATE` audit row. A repeat of the current status writes nothing. A new event of a resolved issue sets it to `unresolved` again |
+| GET | `/admin/error-tracking/issues/:id/events` | `search:ErrorTracking` | The events of the issue, newest first, cursor paginated (`ERROR_EVENT_LIST_QUERY`). Filter: `ids` (a comma-separated list of at most 100 event ids). An event is kept `ERROR_TRACKING_RETENTION_DAYS` days (default 30); the newest 200 events of each issue stay longer |
 
 <!-- /openapi -->
 
@@ -430,8 +430,8 @@ Thus a timestamp sort key is a `timestamptz(3)` column, because the cursor encod
 millisecond precision.
 
 This standard covers the users, the three billing lists, and the catalogs of the roles, the
-resources and the feature flags. It also covers the audit log, the issues and the events of the
-error log, and the notices of a user. No list endpoint reports a `total`, because a keyset
+resources and the feature flags. It also covers the audit log, the issues and the events of
+error tracking, and the notices of a user. No list endpoint reports a `total`, because a keyset
 query cannot produce one without a second COUNT over the whole table.
 
 **A picker is the intentional exception.** A select, an autocomplete or a checkbox list that offers

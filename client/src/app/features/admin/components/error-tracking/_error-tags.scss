@@ -1,0 +1,37 @@
+@use 'abstracts/variables' as vars;
+
+/** The small level and state tags of the error tracking pages. */
+@mixin error-tags {
+  .level-tag,
+  .issue-tag {
+    display: inline-block;
+    padding: 0 vars.$spacing-xs;
+    font-size: vars.$font-size-xs;
+    font-weight: vars.$font-weight-medium;
+    line-height: 1.6;
+    vertical-align: middle;
+    white-space: nowrap;
+    border-radius: vars.$border-radius-sm;
+  }
+
+  .level-tag {
+    font-family: monospace;
+    color: var(--mat-sys-on-surface-variant);
+    background: var(--mat-sys-surface-container-high);
+
+    &.error {
+      color: var(--mat-sys-on-error-container);
+      background: var(--mat-sys-error-container);
+    }
+  }
+
+  .issue-tag {
+    color: var(--mat-sys-on-secondary-container);
+    background: var(--mat-sys-secondary-container);
+
+    &.regressed {
+      color: var(--mat-sys-on-tertiary-container);
+      background: var(--mat-sys-tertiary-container);
+    }
+  }
+}

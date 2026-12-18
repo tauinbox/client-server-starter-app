@@ -168,7 +168,7 @@ Copy `.env.example` to `.env`, and then configure it:
 | `REDIS_FULL_URL` | - | For a test only. `server/test/redis-full.e2e-spec.ts` fills this Redis to its `maxmemory` and clears it with `FLUSHALL`, so it must be a Redis of its own (`redis-full` of `server/docker-compose.yml`, `redis://localhost:6380`). The suite skips without it |
 | `E2E_SETTINGS_PORT` | - | For a test only. The port of the Postgres server of the settings primary of `server/test/region-topology.e2e-spec.ts` on `DB_HOST` (`postgres-settings` of `server/docker-compose.yml`, `5433`). The server of the replicas connects to it by the container name `postgres-settings`. The suite skips without it, and without `SMTP_HOST` |
 | `AUDIT_LOG_RETENTION_DAYS` | `90` | Days to keep an audit log entry before the nightly deletion |
-| `ERROR_LOG_RETENTION_DAYS` | `30` | Days to keep an error log event before the nightly deletion |
+| `ERROR_TRACKING_RETENTION_DAYS` | `30` | Days to keep an error tracking event before the nightly deletion |
 | `APP_RELEASE` | - | The commit of the server image. The `COMMIT_HASH` build argument of `server/Dockerfile` sets it. The error log stores it with each event |
 | `CLIENT_SOURCE_MAPS_DIR` | - (local), `/app/server/client-maps` (Docker image) | The folder of the hidden source maps of the client production build. The error log maps the frames of a browser report to the TypeScript source with them. Without it, the client frames stay as the browser sent them |
 | `CAPTCHA_PROVIDER` | - | The CAPTCHA vendor of this cell for `/register`, `/forgot-password` and `/resend-verification`: `turnstile`, or empty for no CAPTCHA. The boot is refused when a key of the selected vendor is empty, and when a key of a vendor that is not selected is set. Turnstile receives the IP of the caller, thus it runs only in an `intl` cell. Refer to [Enabling CAPTCHA in production](../docs/operations/captcha.md) |
@@ -221,7 +221,7 @@ src/
     ├── auth/               # Authentication, OAuth, RBAC: roles, permissions,
     │                       #   resource catalog, CASL ability factory, guards
     ├── audit/              # Audit log service, decorator, interceptor, entity
-    ├── error-log/          # Error capture, issues and events, retention
+    ├── error-tracking/     # Error capture, issues and events, retention
     ├── mail/               # Email delivery
     ├── notifications/      # SSE push hub and the stored notices of each user
     ├── feature-flags/      # Flag entities, resolver, admin API, guard,

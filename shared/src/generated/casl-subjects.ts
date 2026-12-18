@@ -5,7 +5,7 @@
 export type KnownSubjects =
   | 'AuditLog'
   | 'Billing'
-  | 'ErrorLog'
+  | 'ErrorTracking'
   | 'FeatureFlag'
   | 'Permission'
   | 'Profile'

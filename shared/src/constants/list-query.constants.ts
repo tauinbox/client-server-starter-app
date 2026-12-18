@@ -9,7 +9,7 @@ import {
   ERROR_ISSUE_STATUSES,
   ERROR_LEVELS,
   ERROR_SOURCES
-} from './error-log.constants';
+} from './error-tracking.constants';
 import {
   ALLOWED_AUDIT_LOG_SORT_COLUMNS,
   ALLOWED_ERROR_EVENT_SORT_COLUMNS,

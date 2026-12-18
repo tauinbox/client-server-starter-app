@@ -7,7 +7,7 @@ import { rxMethod } from '@ngrx/signals/rxjs-interop';
 import type { ErrorIssueStatus } from '@app/shared/constants';
 import type { ErrorEventResponse, ErrorIssueResponse } from '@app/shared/types';
 import { NotifyService } from '@core/services/notify.service';
-import { ErrorLogAdminService } from '../services/error-log-admin.service';
+import { ErrorTrackingAdminService } from '../services/error-tracking-admin.service';
 
 type ErrorIssueState = {
   /** The issue of the page; the event list of the page reads it. */
@@ -33,11 +33,11 @@ const initialState: ErrorIssueState = {
   pendingStatus: null
 };
 
-/** One issue of the error log, the event that its page shows, and its status. */
+/** One error issue, the event that its page shows, and its status. */
 export const ErrorIssueStore = signalStore(
   withState(initialState),
   withMethods((store) => {
-    const service = inject(ErrorLogAdminService);
+    const service = inject(ErrorTrackingAdminService);
     const notify = inject(NotifyService);
 
     const loadIssue = rxMethod<string>(
@@ -118,11 +118,11 @@ export const ErrorIssueStore = signalStore(
         service.setStatus(issue.id, status).subscribe({
           next: (updated) => {
             patchState(store, { issue: updated, pendingStatus: null });
-            notify.success('admin.errorLogs.issue.successStatusChanged');
+            notify.success('admin.errorTracking.issue.successStatusChanged');
           },
           error: (error: HttpErrorResponse) => {
             patchState(store, { pendingStatus: null });
-            notify.error(error, 'admin.errorLogs.issue.errorStatusFailed');
+            notify.error(error, 'admin.errorTracking.issue.errorStatusFailed');
           }
         });
       }
