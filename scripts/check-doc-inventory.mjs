@@ -27,8 +27,9 @@
  *     child directory of `dir`.
  *
  * The check reads every tracked Markdown file, and each local doc that git does
- * not track and that `DOC_INVENTORY_LOCAL_DOCS` names (paths from the root,
- * separated by commas); a named doc that is missing fails. `REQUIRED` names the
+ * not track and that `DOC_INVENTORY_LOCAL_DOCS` names (absolute paths or paths
+ * from the root, separated by commas; an absolute path reaches a doc outside a
+ * clean worktree); a named doc that is missing fails. `REQUIRED` names the
  * markers that must stay, so a deleted marker or a deleted doc fails too.
  *
  * `--self-test` runs the check on planted docs and fails if it stays silent.
@@ -556,7 +557,7 @@ function localDocs(value = '', exists = existsSync) {
     .split(',')
     .map((file) => file.trim())
     .filter(Boolean);
-  const present = (file) => exists(join(ROOT, file));
+  const present = (file) => exists(resolve(ROOT, file));
 
   return {
     docs: named.filter(present),
@@ -580,9 +581,13 @@ function run() {
   const docs = [...files.filter((file) => file.endsWith('.md')), ...local.docs];
   const found = new Map();
   const errors = [...local.errors];
+  const read = (file) =>
+    local.docs.includes(file)
+      ? readFileSync(resolve(ROOT, file), 'utf8')
+      : repo.read(file);
 
   for (const file of docs) {
-    const result = checkDoc({ file, text: repo.read(file), repo });
+    const result = checkDoc({ file, text: read(file), repo });
 
     found.set(file, result.kinds);
     errors.push(...result.errors);
@@ -998,6 +1003,15 @@ function selfTest() {
     failed = true;
     console.error(
       `ERROR: check-doc-inventory self-test: the local docs were not read, or a missing one was not reported: ${JSON.stringify(local)}`
+    );
+  }
+
+  const outside = resolve(ROOT, '..', 'outside.md');
+
+  if (localDocs(outside, (path) => path === outside).docs[0] !== outside) {
+    failed = true;
+    console.error(
+      'ERROR: check-doc-inventory self-test: an absolute local doc outside the tree was not read.'
     );
   }
 
