@@ -1,11 +1,11 @@
 /**
  * Refuses a text diagram of a public doc that the docs site shows broken.
  *
- * - A frame (a box corner, a tee of a frame or an arrow head such as `┌`,
- *   `┬` or `▼`, or an ASCII corner such as `+--` or `--+`) in a code block
- *   that is not `mermaid`. The right edge of a frame moves with each edit of
- *   a line. Draw the diagram as a Mermaid block, or write the content as a
- *   list.
+ * - A frame or an arrow in a code block that is not `mermaid`: a box corner,
+ *   a tee of a frame or an arrow head such as `┌`, `┬` or `▼`, or the ASCII
+ *   form of one (`ASCII_FRAME`). The right edge of a frame moves with each
+ *   edit of a line. Draw the diagram as a Mermaid block, or write the content
+ *   as a list.
  * - A tree line that is not connected. In a code block that holds `├──` or
  *   `└──`, the character above each `├`, `└` and `│` must be `│`, `├` or the
  *   first character of a parent label, and the character below each `├` and
@@ -26,7 +26,23 @@ import { fileURLToPath } from 'node:url';
 import { docsOfTree, fenceStates } from './check-doc-preservation.mjs';
 
 const SKIPPED = new Set(['mermaid']);
-const FRAME = /[┌┐┘┬┴┼╭╮╯╰╔╗╚╝═║▼▲►◄]|\+[-=]{2,}|[-=]{2,}\+/u;
+const FRAME = /[┌┐┘┬┴┼╭╮╯╰╔╗╚╝═║▼▲►◄]/u;
+
+/**
+ * The ASCII forms of a frame or an arrow. A corner `+` has a rule on one side
+ * only, so the cross of a psql header (`--+--`) and an SQL `--+ hint` pass.
+ */
+const ASCII_FRAME = [
+  /(?:^|[^-=])\+[-=]{2,}/u, // left corner: `+--`, `+==`
+  /[-=]{2,}\+(?=\s*(?:\||$))/u, // right corner before an edge or the end
+  /(?:^|\s)[.'][-]{2,}[.'](?=\s|$)/u, // round corners: `.--.`, `'--'`
+  /\|_{2,}\|/u, // underscore bottom: `|__|`
+  /^\s*[v^]\s*$/u, // arrow head alone on its line
+  /\w\s*-{2,}>|<-{2,}\s*\w/u // horizontal arrow: `a ---> b`
+];
+
+const isFrame = (line) =>
+  FRAME.test(line) || ASCII_FRAME.some((pattern) => pattern.test(line));
 
 /** A code block that holds a branch is a text tree; the docs site config reads it too. */
 export const TREE_BRANCH = /[├└]──/u;
@@ -88,7 +104,7 @@ export function checkDocs(files) {
       const found = [];
 
       for (const { line, cells } of rows)
-        if (FRAME.test(cells.join('')))
+        if (isFrame(cells.join('')))
           found.push({
             line,
             text: 'a framed text diagram; draw it as a Mermaid block or write a list'
@@ -139,6 +155,16 @@ function selfTest() {
     ],
     ['an ASCII double rule fails', block('+====+', '| a  |'), 1],
     ['a plus in code passes', block('a + b', 'i++', 'x += 1', 'a -> b'), 0],
+    ['a round ASCII box fails', block('.------.', '| a    |', "'------'"), 2],
+    ['an underscore box fails', block(' ______', '| a    |', '|______|'), 1],
+    ['an ASCII arrow head fails', block('a', '|', 'v', 'b'), 1],
+    ['a horizontal ASCII arrow fails', block('client ----> server'), 1],
+    [
+      'a psql result header passes',
+      block(' id | status', '----+--------', '  1 | active'),
+      0
+    ],
+    ['an SQL comment with a plus passes', block('SELECT 1; --+ hint'), 0],
     [
       'an ASCII frame in a mermaid block passes',
       doc('```mermaid\n+--+\n```'),
