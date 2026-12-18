@@ -22,11 +22,19 @@ const STATS = resolve(
   'browser-stats.json'
 );
 
-/** Returns the inputs of a metafile that esbuild read as CommonJS. */
-function commonJsInputs(meta) {
+/**
+ * Returns the problems of a build: a missing metafile, or each input that
+ * esbuild read as CommonJS. `meta` is null when the metafile is absent.
+ */
+function problemsOf(meta) {
+  if (meta === null) {
+    return [
+      `no metafile at ${STATS}: the production build must write it (statsJson, outputPath)`
+    ];
+  }
   return Object.entries(meta.inputs ?? {})
     .filter(([, input]) => input.format === 'cjs')
-    .map(([path]) => path);
+    .map(([path]) => `CommonJS module: ${path}`);
 }
 
 if (process.argv.includes('--self-test')) {
@@ -43,11 +51,12 @@ if (process.argv.includes('--self-test')) {
       },
       2
     ],
-    [{}, 0]
+    [{}, 0],
+    [null, 1]
   ];
   let failed = 0;
   for (const [meta, expected] of cases) {
-    const got = commonJsInputs(meta).length;
+    const got = problemsOf(meta).length;
     if (got !== expected) {
       failed++;
       console.error(`FAIL ${JSON.stringify(meta)}: ${got} != ${expected}`);
@@ -71,19 +80,17 @@ if (production.statsJson !== true) {
   process.exit(1);
 }
 
-if (!existsSync(STATS)) {
-  // A development build has no statsJson: only the production build is checked.
-  console.log('check-esm-bundle: no browser-stats.json, skipped.');
-  process.exit(0);
-}
+// `npm run build` is always the production build (`watch` is another script),
+// so a missing metafile is a lost check, not a development build.
+const problems = problemsOf(
+  existsSync(STATS) ? JSON.parse(readFileSync(STATS, 'utf-8')) : null
+);
 
-const found = commonJsInputs(JSON.parse(readFileSync(STATS, 'utf-8')));
-
-if (found.length > 0) {
+if (problems.length > 0) {
   console.error(
-    'ERROR: the browser bundle holds CommonJS modules. Use an ESM package:\n'
+    'ERROR: the browser bundle check failed. Use ESM packages only:\n'
   );
-  for (const path of found) console.error(`  ${path}`);
+  for (const problem of problems) console.error(`  ${problem}`);
   process.exit(1);
 }
 
