@@ -13,6 +13,8 @@ jobs:
   rebuild-push:
     name: Rebuild & Push Images
     runs-on: ubuntu-latest
+    # The longest of 20 runs took 336 s; the 6 h default would hold the deploy group.
+    timeout-minutes: 25
     permissions:
       contents: write
       packages: write

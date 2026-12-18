@@ -106,6 +106,8 @@ jobs:
     name: Retag sha-${{ needs.resolve.outputs.version }} as latest
     needs: resolve
     runs-on: ubuntu-latest
+    # The longest of 3 runs took 32 s; the 6 h default would hold the deploy group.
+    timeout-minutes: 5
     permissions:
       contents: read
       packages: write

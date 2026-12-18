@@ -30,6 +30,8 @@ jobs:
       github.event.workflow_run.head_repository.full_name == github.repository &&
       github.event.workflow_run.conclusion == 'success') }}
     runs-on: ubuntu-latest
+    # The longest of 27 runs took 334 s; the 6 h default would hold the deploy group.
+    timeout-minutes: 25
     permissions:
       contents: read
       packages: write
@@ -98,7 +100,10 @@ jobs:
       # export (e.g. "error writing layer blob: not_found"). The cache is an
       # optimization, so a failed export must not abort a production deploy of an
       # already-built, scanned image.
+      # A step limit below the job bound: a hung import of the GHA cache manifest
+      # held the Docker Images job of CI for 14 min with no build output.
       - name: Build server image
+        timeout-minutes: 8
         uses: docker/build-push-action@v7
         with:
           context: .
@@ -124,6 +129,7 @@ jobs:
           trivyignores: .trivyignore.yaml
 
       - name: Build client image
+        timeout-minutes: 8
         uses: docker/build-push-action@v7
         with:
           context: .

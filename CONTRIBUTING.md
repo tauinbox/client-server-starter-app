@@ -198,6 +198,10 @@ minutes) and `playwright install-deps` (4 minutes). The second step also uses `c
 adds font packages only, and their absence changes no assertion. Its duration depends on the Ubuntu
 mirror and not on this repository.
 
+Each image build that reads the GitHub Actions cache has a bound of 8 minutes, in `Docker Images` and
+in the Deploy workflow. The import of the cache manifest can stall with no build step.
+`npm run check:workflow-timeouts` (from `server/`) fails on a job or such a step with no bound.
+
 The `audit (high)` step in `Repo - Checks`, `Mock Server` and `Client` runs `npm run audit:ci`. That script runs
 `npm audit --json --omit=dev` in `scripts/audit-ci.mjs` and fails on a high or critical advisory.
 An advisory with no fixed release can pass only through an entry of `security/accepted-risks.json`:

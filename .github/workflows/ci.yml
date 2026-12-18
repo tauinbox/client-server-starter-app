@@ -125,6 +125,10 @@ jobs:
       # path changes. It reads two tracked files only: no install needed.
       - run: npm run check:deploy-mounts -- --self-test
       - run: npm run check:deploy-mounts
+      # Each workflow job on a runner has a bound, and each image build that
+      # reads the GHA cache has a step bound. It reads the workflow files only.
+      - run: npm run check:workflow-timeouts -- --self-test
+      - run: npm run check:workflow-timeouts
       # Each marked doc inventory (a tree, the environment table, a list of
       # modules) equals its source in the repository. It reads tracked files
       # only: the docs that git does not track are checked where they exist.
@@ -756,7 +760,9 @@ jobs:
               mirrors = ["mirror.gcr.io"]
 
       # Read the cache that Deploy writes; do not write it from here.
+      # A step limit: a hung import of the GHA cache manifest kept the job to its limit.
       - name: Build server image
+        timeout-minutes: 8
         uses: docker/build-push-action@v7
         with:
           context: .
@@ -770,6 +776,7 @@ jobs:
           cache-from: type=gha,scope=server
 
       - name: Build client image
+        timeout-minutes: 8
         uses: docker/build-push-action@v7
         with:
           context: .
