@@ -16,7 +16,7 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -50,15 +50,6 @@ function privateNoteLines(text) {
     );
 }
 
-function toolingNameLines(text) {
-  if (text.includes('\0')) return [];
-
-  return text
-    .split(/\r?\n/)
-    .map((line, i) => ({ line: i + 1, text: line }))
-    .filter(({ text: line }) => TOOLING_NAME.test(line));
-}
-
 function trackedFiles(pattern) {
   return execFileSync('git', ['-C', ROOT, 'ls-files', ...pattern], {
     encoding: 'utf8',
@@ -66,6 +57,52 @@ function trackedFiles(pattern) {
   })
     .split(/\r?\n/)
     .filter(Boolean);
+}
+
+/**
+ * The lines of `git grep -z -n` output that name the tooling. The grep only
+ * selects candidates and skips binary files; `TOOLING_NAME` decides.
+ */
+function grepHits(output) {
+  return output
+    .split('\n')
+    .filter(Boolean)
+    .map((row) => {
+      const [file, line, ...rest] = row.split('\0');
+
+      return { file, line: Number(line), text: rest.join('\0') };
+    })
+    .filter(({ text }) => TOOLING_NAME.test(text));
+}
+
+// The staged blobs, not the files: a fresh worktree on Windows pays about 15 s
+// for the first read of every file, and the index holds the same content.
+function trackedToolingNames() {
+  try {
+    return grepHits(
+      execFileSync(
+        'git',
+        [
+          '-C',
+          ROOT,
+          'grep',
+          '--cached',
+          '-I',
+          '-z',
+          '-n',
+          '-i',
+          '-F',
+          '-e',
+          TOOLING
+        ],
+        { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }
+      )
+    );
+  } catch (error) {
+    if (error.status === 1) return [];
+
+    throw error;
+  }
 }
 
 function located(file, found) {
@@ -79,11 +116,9 @@ function run() {
   const notes = docs.flatMap((file) =>
     located(file, privateNoteLines(readFileSync(join(ROOT, file), 'utf8')))
   );
-  const tracked = trackedFiles([]).filter((file) =>
-    existsSync(join(ROOT, file))
-  );
-  const names = tracked.flatMap((file) =>
-    located(file, toolingNameLines(readFileSync(join(ROOT, file), 'utf8')))
+  const tracked = trackedFiles([]);
+  const names = trackedToolingNames().flatMap(({ file, ...hit }) =>
+    located(file, [hit])
   );
 
   for (const note of [...notes, ...names]) console.error(note);
@@ -136,14 +171,17 @@ function selfTest() {
     ],
     ['a longer folder name passes', `.${TOOLING}-cache/x`, 0],
     ['a word that contains the name passes', `the ${TOOLING}ia key`, 0],
-    ['a binary file passes', `\0.${TOOLING}/x`, 0],
     ['a plain line passes', 'const ROOT = resolve(here);', 0]
   ];
+  const [hit] = grepHits(`docs/a:b.md\x007\x00See .${TOOLING}/x\n`);
   const failed = [
     ...cases.filter(([, text, want]) => privateNoteLines(text).length !== want),
     ...trackedCases.filter(
-      ([, text, want]) => toolingNameLines(text).length !== want
-    )
+      ([, text, want]) => grepHits(`x.mjs\x001\x00${text}\n`).length !== want
+    ),
+    ...(hit?.file === 'docs/a:b.md' && hit.line === 7
+      ? []
+      : [['a grep row with a colon in the file name is parsed']])
   ];
 
   for (const [name] of failed)
