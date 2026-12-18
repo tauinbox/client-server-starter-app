@@ -501,7 +501,7 @@
   },
   {
     "sentence": "The `DialogSize` enum and `dialogSizeConfig()` in `shared/utils/dialog.utils.ts` control the dialog sizes.",
-    "kept": "The `DialogSize` enum and `dialogSizeConfig()` in `client/src/app/shared/utils/dialog.utils.ts` control the dialog sizes.",
+    "kept": "the `dialogSizeConfig()` helper applies them (`client/src/app/shared/utils/dialog.utils.ts`).",
     "file": "docs/client/styling.md"
   },
   {
@@ -1533,5 +1533,15 @@
     "sentence": "- **Operations.** Feature flags, an audit log, real-time notifications over SSE, metrics and   alerts.",
     "kept": "Feature flags, an audit log, error tracking, real-time notifications over SSE, metrics and alerts.",
     "file": "docs/index.md"
+  },
+  {
+    "sentence": "This standard covers the users, the three billing lists, and the catalogs of the roles, the   resources, the actions and the feature flags.",
+    "kept": "This standard covers the users, the three billing lists, and the catalogs of the roles, the resources and the feature flags. It also covers the audit log, the issues and the events of the error log, and the notices of a user.",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "The `DialogSize` enum and `dialogSizeConfig()` in `client/src/app/shared/utils/dialog.utils.ts` control the dialog sizes.",
+    "kept": "the `dialogSizeConfig()` helper applies them (`client/src/app/shared/utils/dialog.utils.ts`).",
+    "file": "docs/client/styling.md"
   }
 ]

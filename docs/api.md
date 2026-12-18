@@ -433,7 +433,8 @@ Thus a timestamp sort key is a `timestamptz(3)` column, because the cursor encod
 millisecond precision.
 
 This standard covers the users, the three billing lists, and the catalogs of the roles, the
-resources, the actions and the feature flags. No list endpoint reports a `total`, because a keyset
+resources and the feature flags. It also covers the audit log, the issues and the events of the
+error log, and the notices of a user. No list endpoint reports a `total`, because a keyset
 query cannot produce one without a second COUNT over the whole table.
 
 **A picker is the intentional exception.** A select, an autocomplete or a checkbox list that offers

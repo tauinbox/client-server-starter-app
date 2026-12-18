@@ -82,7 +82,7 @@ fullstack-starter-app/
 ├── SECURITY.md             # Vulnerability reporting and the security measures
 ├── docs/                   # Pages of the documentation site (VitePress, npm
 │   │                       # run docs:build in server/)
-│   ├── features/           # Authentication, administration, billing, UI
+│   ├── features/           # One page for each feature
 │   ├── operations/         # Docker deployment, data-region cells, alerting
 │   ├── design/             # Architecture, project specification, billing
 │   │                       # design, ASVS coverage
