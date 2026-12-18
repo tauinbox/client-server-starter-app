@@ -254,8 +254,8 @@ a 400, thus the bar does not send it and the field shows the error.
 A select option can name a `group`: adjacent options of one group show under one `mat-optgroup`
 heading. A select with `fitOptions` sizes its panel by the longest option, not by the field, and
 takes two grid tracks, as the search does. A literal option can break after each `_` (`<wbr>`).
-Each `mat-select` panel stops 16px before the right edge of the viewport (`MAT_SELECT_CONFIG` in
-`app.config.ts`, class `app-select-overlay` in `client/src/styles/material/_select.scss`). The action filter of the audit log uses both: `auditActionOptions` (`audit-action-groups.ts`) puts each
+Each `mat-select` panel stops 16px before the right edge of the viewport (the overlay pane that
+holds a `.mat-mdc-select-panel`, in `client/src/styles/material/_select.scss`). The action filter of the audit log uses both: `auditActionOptions` (`audit-action-groups.ts`) puts each
 `AuditAction` in a group through a `Record`, so a new action does not compile until it has one.
 
 ## Other services

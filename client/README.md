@@ -58,6 +58,7 @@ The detail of the client is on the pages of the documentation site:
 | The use of the feature flags in the client | [Feature flags](../docs/client/feature-flags.md) |
 | The SCSS layer, the theme, the Stylelint rules and the i18n key checks | [Styling](../docs/client/styling.md) |
 | The Vitest unit tests and the Playwright e2e tests | [Testing](../docs/client/testing.md) |
+| The size of the build and the reason of each budget limit | [Build size and budgets](../docs/client/build-size.md) |
 | The Docker image and the nginx configuration | [Client container](../docs/operations/client-container.md) |
 | The version string and the release | [Contributing, "Versioning"](../CONTRIBUTING.md#versioning) |
 

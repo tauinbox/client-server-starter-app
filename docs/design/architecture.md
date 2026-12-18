@@ -2073,7 +2073,7 @@ src/styles/
     ├── _cards.scss        (Material card overrides)
     ├── _chips.scss        (.app-chip-danger)
     ├── _dialogs.scss      (dialog overrides and panel classes)
-    └── _select.scss       (.app-select-overlay)
+    └── _select.scss       (the overlay pane of a select panel)
 ```
 
 `abstracts` emits no CSS. `material` holds the global overrides of Material components and the

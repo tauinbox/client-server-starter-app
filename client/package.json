@@ -20,7 +20,7 @@
     "lint:fix": "ng lint --fix && npm run lint:styles -- --fix",
     "lint:styles": "stylelint \"src/**/*.scss\"",
     "lint:no-mat-color": "node scripts/lint-no-mat-color.mjs",
-    "check:form-fields": "node scripts/check-form-fields.mjs",
+    "check:form-fields": "node scripts/check-form-fields.mjs --self-test && node scripts/check-form-fields.mjs",
     "check:spinner-labels": "node scripts/check-spinner-labels.mjs --self-test && node scripts/check-spinner-labels.mjs",
     "check:material-overrides": "node scripts/check-material-overrides.mjs --self-test && node scripts/check-material-overrides.mjs",
     "check:i18n-case": "node scripts/check-i18n-case.mjs",

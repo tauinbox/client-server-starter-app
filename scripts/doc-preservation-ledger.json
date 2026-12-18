@@ -1493,5 +1493,10 @@
     "sentence": "NOT NULL, default false (no code reads or writes it; a later release drops it)",
     "kept": "UUID PK, unique `name`, unique `subject`, `displayName`, description.",
     "file": "docs/server/database.md"
+  },
+  {
+    "sentence": "Each `mat-select` panel stops 16px before the right edge of the viewport (`MAT_SELECT_CONFIG` in `app.config.ts`, class `app-select-overlay` in `client/src/styles/material/_select.scss`).",
+    "kept": "Each `mat-select` panel stops 16px before the right edge of the viewport (the overlay pane that holds a `.mat-mdc-select-panel`, in `client/src/styles/material/_select.scss`).",
+    "file": "docs/client/state.md"
   }
 ]
