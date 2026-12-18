@@ -161,7 +161,7 @@ GitHub Actions runs on each push to `master` and on each pull request into `mast
 | **Pool - two nodes** | repo-checks | Build the server image, start a pool of two nodes behind the balancer, then the e2e suite through the balancer. Then a roll of both nodes, a Postgres failover and a Redis failover under load | - | 30 |
 | **Mock Server** | - | audit (high), lint, format:check, typecheck, test | - | 10 |
 | **Client** | - | audit (high), lint, format:check, typecheck, test:cov, build | Coverage report | 15 |
-| **Client E2E** | mock-server | typecheck:e2e (after the mock-server install), ng build, then serve the static output, then Playwright Chromium; then each spec that the change adds or edits runs 10 times with no retry (`test:e2e:changed`) | HTML report, test results | 20 |
+| **Client E2E** | mock-server | typecheck:e2e (after the mock-server install), ng build, then serve the static output, then Playwright Chromium with one retry. A test that passes only on its retry fails the job | HTML report, test results | 20 |
 | **Docker Images** | - | Build the server image and the client image as the Deploy workflow does, with no push | - | 20 |
 
 The `Docker Images` job exists because the Dockerfiles copy only some directories. A build input

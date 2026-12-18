@@ -12,6 +12,8 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env['CI'],
   retries: process.env['CI'] ? 1 : 0,
+  // A test that passes only on its retry is flaky: CI keeps its trace and fails.
+  failOnFlakyTests: !!process.env['CI'],
   workers: process.env['CI'] ? 4 : undefined,
   // The report has inline scripts with global names such as `vi`. Inside
   // `client/` the IDE resolves the Vitest globals to them, even when the folder
