@@ -49,9 +49,7 @@ test.describe('Reactive access-token refresh', () => {
     // the last page). The title is a `mat-card-title` (not an ARIA heading)
     // so we match it by text. Confirms the user list loaded successfully for
     // an authenticated admin.
-    await expect(
-      page.getByText('User management', { exact: true })
-    ).toBeVisible();
+    await expect(page.locator('mat-card-title').first()).toHaveText('Users');
     await expect(
       page.getByRole('cell', { name: /@example\.com$/ }).first()
     ).toBeVisible();

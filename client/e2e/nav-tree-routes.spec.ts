@@ -58,7 +58,13 @@ test.describe('Sidenav tree', () => {
     const routes = await nav
       .locator('a.nav-link, a.nav-child')
       .evaluateAll((links) =>
-        links.map((link) => link.getAttribute('href') ?? '')
+        links.map((link) => ({
+          route: link.getAttribute('href') ?? '',
+          label:
+            link
+              .querySelector('.nav-label, .nav-child-label')
+              ?.textContent?.trim() ?? ''
+        }))
       );
 
     expect(routes.length).toBeGreaterThanOrEqual(7);
@@ -66,7 +72,7 @@ test.describe('Sidenav tree', () => {
     // one fixed budget for the loop ran out at the eleventh route.
     test.setTimeout(30_000 + routes.length * 10_000);
 
-    for (const route of routes) {
+    for (const { route, label } of routes) {
       await page.goto(route);
       await expect(page.locator('main')).not.toBeEmpty();
 
@@ -79,6 +85,15 @@ test.describe('Sidenav tree', () => {
       await expect(
         page.getByRole('heading', { name: 'Page not found' })
       ).toHaveCount(0);
+
+      // An admin section and its page carry one name, so the menu, the page
+      // and the feature docs name the same thing.
+      if (route.startsWith('/admin/')) {
+        await expect(
+          page.locator('main mat-card-title').first(),
+          `${route} title`
+        ).toHaveText(label);
+      }
     }
   });
 });

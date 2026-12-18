@@ -6,17 +6,57 @@
   },
   {
     "sentence": "- `admin/`: the admin panel with roles, resources, users, feature flags, billing and the audit log.",
-    "kept": "- `admin/`: the admin panel with roles, resources, users, feature flags, billing, the audit log and the error log.",
+    "kept": "- `admin/`: the admin panel with roles, resources, users, feature flags, billing, the audit log and error tracking.",
     "file": "client/README.md"
   },
   {
+    "sentence": "- `admin/`: the admin panel with roles, resources, users, feature flags, billing, the audit log and the error log.",
+    "kept": "- `admin/`: the admin panel with roles, resources, users, feature flags, billing, the audit log and error tracking.",
+    "file": "client/README.md"
+  },
+  {
+    "sentence": "The Error logs page of the admin panel (`/admin/error-logs`) reads this API and opens on the unresolved errors.",
+    "kept": "The Error tracking page of the admin panel (`/admin/error-logs`) reads this API and opens on the unresolved errors.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "`/admin` route with the sections \"Users\", \"Roles\", \"Resources\", \"Feature flags\", \"Subscriptions\", \"Audit log\" and \"Error logs\".",
+    "kept": "`/admin` route with the sections \"Users\", \"Roles\", \"Resources\", \"Feature flags\", \"Subscriptions\", \"Audit log\" and \"Error tracking\".",
+    "file": "docs/design/project-spec.md"
+  },
+  {
+    "sentence": "The shared filter bar (`nxs-list-filters`) on the Manage Users page shows a search field (`q`) and the selects Role (`role`), Status (`isActive`), Email (`isEmailVerified`), Two-factor (`mfaEnabled`), Lock (`isLocked`) and Sign-in (`hasPassword`: has a password or provider only), plus the Include deleted checkbox.",
+    "kept": "Its selects are Role (`role`), Status (`isActive`), Email (`isEmailVerified`), Two-factor (`mfaEnabled`), Lock (`isLocked`) and Sign-in (`hasPassword`).",
+    "file": "docs/design/project-spec.md"
+  },
+  {
+    "sentence": "- **Role management.** The role list has create, edit and delete dialogs.",
+    "kept": "The role list   has create, edit and delete dialogs.",
+    "file": "docs/features/access-control.md"
+  },
+  {
+    "sentence": "- **Error logs.** The \"Error logs\" section is at `/admin/error-logs` and needs `search:ErrorLog`.",
+    "kept": "- **The error tracking screen.** The \"Error tracking\" section is at `/admin/error-logs` and needs   `search:ErrorLog`.",
+    "file": "docs/features/error-tracking.md"
+  },
+  {
+    "sentence": "- **One Manage Users page.** The shared filter bar is on the same page as the user list.",
+    "kept": "The shared filter bar is on the same page as the user list.",
+    "file": "docs/features/users.md"
+  },
+  {
+    "sentence": "- **Admin panel.** The sections of `/admin` (users, roles, resources, feature flags,   subscriptions, audit log, error logs) are pages under \"Admin panel\" in the sidenav.",
+    "kept": "- **Admin panel.** The sections of `/admin` (users, roles, resources, feature flags,   subscriptions, audit log, error tracking) are pages under \"Admin panel\" in the sidenav.",
+    "file": "docs/features/interface.md"
+  },
+  {
     "sentence": "`/admin` route with the sections \"Users\", \"Roles\", \"Resources\", \"Feature flags\", \"Subscriptions\" and \"Audit log\".",
-    "kept": "`/admin` route with the sections \"Users\", \"Roles\", \"Resources\", \"Feature flags\", \"Subscriptions\", \"Audit log\" and \"Error logs\".",
+    "kept": "`/admin` route with the sections \"Users\", \"Roles\", \"Resources\", \"Feature flags\", \"Subscriptions\", \"Audit log\" and \"Error tracking\".",
     "file": "docs/design/project-spec.md"
   },
   {
     "sentence": "- **Role management.** The sections of `/admin` (users, roles, resources, feature flags,   subscriptions, audit log, error logs) are pages under \"Admin panel\" in the sidenav.",
-    "kept": "- **Admin panel.** The sections of `/admin` (users, roles, resources, feature flags,   subscriptions, audit log, error logs) are pages under \"Admin panel\" in the sidenav.",
+    "kept": "- **Admin panel.** The sections of `/admin` (users, roles, resources, feature flags,   subscriptions, audit log, error tracking) are pages under \"Admin panel\" in the sidenav.",
     "file": "docs/features/interface.md"
   },
   {

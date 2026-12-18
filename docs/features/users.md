@@ -1,6 +1,7 @@
 # User management
 
-- **One Manage Users page.** The shared filter bar is on the same page as the user list. It has one
+- **One users page.** The "Users" section of the admin panel is at `/admin/users` and needs
+  `search:User`. The shared filter bar is on the same page as the user list. It has one
   unified search field and the selects Role, Status, Email (verified), Two-factor, Lock and Sign-in
   (has a password or provider only), plus Include deleted. Each filter applies at once (the search
   after 350 ms of idle time), with no Search button. Empty filters load all users. Filled

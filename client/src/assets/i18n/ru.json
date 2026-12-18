@@ -35,7 +35,7 @@
       "featureFlags": "Фича-флаги",
       "billing": "Подписки",
       "auditLog": "Журнал аудита",
-      "errorLogs": "Журнал ошибок"
+      "errorLogs": "Трекинг ошибок"
     },
     "billing": "Оплата",
     "billingPlans": "Тарифы",

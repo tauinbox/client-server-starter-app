@@ -64,6 +64,7 @@ export default withMermaid({
       {
         text: 'Features',
         items: [
+          { text: 'Feature map', link: '/features/' },
           { text: 'Authentication', link: '/features/authentication' },
           { text: 'Access control', link: '/features/access-control' },
           { text: 'User management', link: '/features/users' },

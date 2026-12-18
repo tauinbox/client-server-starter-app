@@ -43,7 +43,7 @@ the model in `master`.
 
 | Subject | Page |
 |---------|------|
-| Features | [Authentication](docs/features/authentication.md), [Access control and CASL permission conditions](docs/features/access-control.md), [User management](docs/features/users.md), [Audit log](docs/features/audit-log.md), [Error tracking](docs/features/error-tracking.md), [Feature flags](docs/features/feature-flags.md), [Notifications](docs/features/notifications.md), [Billing](docs/features/billing.md), [Interface](docs/features/interface.md), [Legal documents](docs/features/legal.md) |
+| Features | [Feature map](docs/features/index.md), [Authentication](docs/features/authentication.md), [Access control and CASL permission conditions](docs/features/access-control.md), [User management](docs/features/users.md), [Audit log](docs/features/audit-log.md), [Error tracking](docs/features/error-tracking.md), [Feature flags](docs/features/feature-flags.md), [Notifications](docs/features/notifications.md), [Billing](docs/features/billing.md), [Interface](docs/features/interface.md), [Legal documents](docs/features/legal.md) |
 | API | [API documentation and the endpoint table](docs/api.md) |
 | Operations | [Docker deployment and the deploy pipeline](docs/operations/deployment.md), [Data-region cells](docs/operations/data-regions.md), [Alerting](docs/operations/alerting.md) |
 | Design | [System design](docs/design/architecture.md), [Project specification](docs/design/project-spec.md), [Billing design](docs/design/billing-design.md), [ASVS auth coverage](docs/design/asvs-auth-coverage.md) |

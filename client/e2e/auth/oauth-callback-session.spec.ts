@@ -83,6 +83,6 @@ test.describe('OAuth sign-in — completed session', () => {
     // In-app navigation, so the guard evaluates against the same live ability.
     await adminLink.click();
     await expect(page).toHaveURL(/\/admin\/users$/);
-    await expect(page.getByText('User management')).toBeVisible();
+    await expect(page.locator('mat-card-title').first()).toHaveText('Users');
   });
 });
