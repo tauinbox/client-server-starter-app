@@ -35,7 +35,7 @@
       "featureFlags": "Feature flags",
       "billing": "Subscriptions",
       "auditLog": "Audit log",
-      "errorLogs": "Error tracking"
+      "errorTracking": "Error tracking"
     },
     "billing": "Billing",
     "billingPlans": "Plans",
@@ -225,7 +225,7 @@
       "cannotCloseHome": "The home region always takes new accounts and cannot be closed",
       "settingsReadOnly": "Settings can be changed only in the home region"
     },
-    "errorLog": {
+    "errorTracking": {
       "issueNotFound": "Error issue not found"
     },
     "notifications": {

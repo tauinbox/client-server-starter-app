@@ -15,7 +15,7 @@ import {
   type ErrorKey
 } from '@app/shared/constants';
 import { redactSensitiveQuery } from '@app/shared/utils/redact-url';
-import { ErrorCaptureService } from '../../error-log/error-capture.service';
+import { ErrorCaptureService } from '../../error-tracking/error-capture.service';
 import { EXCEPTION_FILTER_LOG_CONTEXT } from '../logged-error-sink';
 import { ErrorResponse } from './error-response.interface';
 
@@ -97,7 +97,7 @@ export class GlobalExceptionFilter implements ExceptionFilter {
     const loggedPath = redactSensitiveQuery(path);
     const fault = statusCode >= 500;
 
-    // Before the log line: the capture claims the error, so the error log
+    // Before the log line: the capture claims the error, so the error tracking
     // hook of the logger does not record it a second time.
     this.errorCapture.captureHttp(request, {
       fault,

@@ -35,7 +35,7 @@
       "featureFlags": "Фича-флаги",
       "billing": "Подписки",
       "auditLog": "Журнал аудита",
-      "errorLogs": "Трекинг ошибок"
+      "errorTracking": "Трекинг ошибок"
     },
     "billing": "Оплата",
     "billingPlans": "Тарифы",
@@ -225,8 +225,8 @@
       "cannotCloseHome": "Домашний регион всегда принимает новые аккаунты, его нельзя закрыть",
       "settingsReadOnly": "Настройки можно менять только в домашнем регионе"
     },
-    "errorLog": {
-      "issueNotFound": "Ошибка в журнале не найдена"
+    "errorTracking": {
+      "issueNotFound": "Ошибка не найдена"
     },
     "notifications": {
       "notFound": "Уведомление не найдено"

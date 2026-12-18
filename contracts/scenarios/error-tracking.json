@@ -1,0 +1,128 @@
+{
+  "scenarios": [
+    {
+      "name": "an administrator resolves an error issue",
+      "route": "PATCH /api/v1/admin/error-tracking/issues/1",
+      "path": "/api/v1/admin/error-tracking/issues/$errorIssueId",
+      "actor": "admin",
+      "auth": "bearer",
+      "state": [
+        "error-issue"
+      ],
+      "body": {
+        "status": "resolved"
+      },
+      "expect": {
+        "status": 200,
+        "errorKey": null,
+        "audit": [
+          "ERROR_ISSUE_STATUS_UPDATE"
+        ]
+      }
+    },
+    {
+      "name": "a repeat of the status of an error issue writes nothing",
+      "route": "PATCH /api/v1/admin/error-tracking/issues/1",
+      "path": "/api/v1/admin/error-tracking/issues/$errorIssueId",
+      "actor": "admin",
+      "auth": "bearer",
+      "state": [
+        "error-issue"
+      ],
+      "body": {
+        "status": "unresolved"
+      },
+      "expect": {
+        "status": 200,
+        "errorKey": null,
+        "audit": []
+      }
+    },
+    {
+      "name": "a user with no grant on error tracking may not change an issue",
+      "route": "PATCH /api/v1/admin/error-tracking/issues/1",
+      "path": "/api/v1/admin/error-tracking/issues/$errorIssueId",
+      "actor": "user",
+      "auth": "bearer",
+      "state": [
+        "error-issue"
+      ],
+      "body": {
+        "status": "ignored"
+      },
+      "expect": {
+        "status": 403,
+        "errorKey": "errors.general.insufficientPermissions",
+        "audit": [
+          "PERMISSION_CHECK_FAILURE"
+        ]
+      }
+    },
+    {
+      "name": "a browser with no session reports an error",
+      "route": "POST /api/v1/error-tracking/client",
+      "auth": "none",
+      "body": {
+        "reports": [
+          {
+            "type": "TypeError",
+            "message": "Cannot read properties of undefined (reading 'id')",
+            "frames": [
+              {
+                "function": "load",
+                "file": "/main-4F2K7QXA.js",
+                "line": 1,
+                "column": 2045,
+                "inApp": true
+              }
+            ],
+            "breadcrumbs": [
+              {
+                "kind": "navigation",
+                "at": "2026-12-16T10:00:00.000Z",
+                "message": "/login"
+              }
+            ],
+            "page": "/login",
+            "release": "fe3fcf9d8"
+          }
+        ]
+      },
+      "expect": {
+        "status": 204,
+        "errorKey": null,
+        "audit": []
+      }
+    },
+    {
+      "name": "a report with no field is refused",
+      "route": "POST /api/v1/error-tracking/client",
+      "auth": "none",
+      "body": {
+        "reports": [
+          {}
+        ]
+      },
+      "expect": {
+        "status": 422,
+        "errorKey": null,
+        "audit": []
+      }
+    },
+    {
+      "name": "an error issue that does not exist is not found",
+      "route": "PATCH /api/v1/admin/error-tracking/issues/1",
+      "path": "/api/v1/admin/error-tracking/issues/00000000-0000-4000-8000-000000000000",
+      "actor": "admin",
+      "auth": "bearer",
+      "body": {
+        "status": "resolved"
+      },
+      "expect": {
+        "status": 404,
+        "errorKey": "errors.errorTracking.issueNotFound",
+        "audit": []
+      }
+    }
+  ]
+}

@@ -34,7 +34,7 @@ const srcDir = resolve(__dirname, '..', 'src');
 
 const LITERAL = /'([a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9_-]+)*\.?)'/g;
 // A dynamic key is a template literal whose head is the prefix:
-// `admin.errorLogs.status.${status}`.
+// `admin.errorTracking.status.${status}`.
 const TEMPLATE_PREFIX = /`([a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9_-]+)*[._])\$\{/g;
 // The other form of a dynamic key, which the check refuses: 'a.b.' + x.
 const CONCAT_PREFIX = /'([a-z][A-Za-z0-9]*(?:\.[A-Za-z0-9_-]*)*[._])'\s*\+/g;

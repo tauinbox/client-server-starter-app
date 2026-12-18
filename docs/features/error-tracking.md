@@ -10,22 +10,22 @@
   of its events and the time of its last event.
 - **Regressions.** A new event of a resolved issue sets the issue to `unresolved` again and records
   the regression. The "Regressions only" filter shows such issues.
-- **Retention.** A nightly cleanup deletes an event that is older than `ERROR_LOG_RETENTION_DAYS`
+- **Retention.** A nightly cleanup deletes an event that is older than `ERROR_TRACKING_RETENTION_DAYS`
   days. The default is 30. The newest 200 events of each issue stay longer.
 - **Each data region keeps its own log.** The issues and the events of a pool belong to its region
   only.
 
 ## In the admin panel
 
-- **The error tracking screen.** The "Error tracking" section is at `/admin/error-logs` and needs
-  `search:ErrorLog`.
+- **The error tracking screen.** The "Error tracking" section is at `/admin/error-tracking` and
+  needs `search:ErrorTracking`.
   It lists the error issues of the pool and opens on the unresolved errors. The filters are a
   search, the status, the level, the source and "Regressions only".
   The page of an issue shows the event that `?event=` selects, the newest by default. Its tabs show
   the stack, the actions before the error, the context and all events. Each request of the actions
   links to the audit log search for its request id.
-  Resolve, ignore and reopen need `update:ErrorLog`. "Copy as Markdown" copies the issue and the
+  Resolve, ignore and reopen need `update:ErrorTracking`. "Copy as Markdown" copies the issue and the
   shown event as text for an analysis.
 
-The routes are in [API Documentation](../api.md), "Error log". The server module is in
-[Server modules](../server/modules.md), "error-log".
+The routes are in [API Documentation](../api.md), "Error tracking". The server module is in
+[Server modules](../server/modules.md), "error-tracking".

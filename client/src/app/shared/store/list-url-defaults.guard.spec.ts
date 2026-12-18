@@ -28,15 +28,15 @@ describe('listUrlDefaultsGuard', () => {
   });
 
   it('adds the default filters to a URL with no param of the list', () => {
-    const result = run('/admin/error-logs?tab=1');
+    const result = run('/admin/error-tracking?tab=1');
 
     expect(result).toBeInstanceOf(UrlTree);
     expect(String(result)).toBe(
-      '/admin/error-logs?tab=1&errors.status=unresolved&errors.level=error'
+      '/admin/error-tracking?tab=1&errors.status=unresolved&errors.level=error'
     );
   });
 
   it('keeps a URL that holds a param of the list', () => {
-    expect(run('/admin/error-logs?errors.q=boom')).toBe(true);
+    expect(run('/admin/error-tracking?errors.q=boom')).toBe(true);
   });
 });

@@ -1,0 +1,71 @@
+{
+  "routes": [
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/error-tracking/issues",
+      "expectedStatus": 401,
+      "policy": {
+        "access": "search:ErrorTracking",
+        "writes": null,
+        "stepUp": false,
+        "countFailuresOnlyWhenBody": false,
+        "skipMfaEnrolmentGate": false,
+        "throttle": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/error-tracking/issues/1",
+      "expectedStatus": 401,
+      "policy": {
+        "access": "search:ErrorTracking",
+        "writes": null,
+        "stepUp": false,
+        "countFailuresOnlyWhenBody": false,
+        "skipMfaEnrolmentGate": false,
+        "throttle": null
+      }
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/error-tracking/issues/1/events",
+      "expectedStatus": 401,
+      "policy": {
+        "access": "search:ErrorTracking",
+        "writes": null,
+        "stepUp": false,
+        "countFailuresOnlyWhenBody": false,
+        "skipMfaEnrolmentGate": false,
+        "throttle": null
+      }
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/admin/error-tracking/issues/1",
+      "expectedStatus": 401,
+      "policy": {
+        "access": "update:ErrorTracking",
+        "writes": "update:ErrorTracking",
+        "stepUp": false,
+        "countFailuresOnlyWhenBody": false,
+        "skipMfaEnrolmentGate": false,
+        "throttle": null
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/error-tracking/client",
+      "expectedStatus": 422,
+      "policy": {
+        "access": "optional",
+        "writes": null,
+        "stepUp": false,
+        "countFailuresOnlyWhenBody": false,
+        "skipMfaEnrolmentGate": false,
+        "throttle": [
+          "default"
+        ]
+      }
+    }
+  ]
+}

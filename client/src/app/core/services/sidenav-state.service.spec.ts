@@ -158,8 +158,8 @@ describe('SidenavStateService — nav-link source and defaultRoute', () => {
           children: []
         },
         {
-          route: '/admin/error-logs',
-          labelKey: 'sidenav.admin.errorLogs',
+          route: '/admin/error-tracking',
+          labelKey: 'sidenav.admin.errorTracking',
           children: []
         }
       ]);

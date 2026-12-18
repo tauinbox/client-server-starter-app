@@ -40,7 +40,7 @@ export type BreadcrumbDetails = {
 };
 
 /**
- * Sends the errors of the browser to the error log, with the last steps of
+ * Sends the errors of the browser to error tracking, with the last steps of
  * the user. A failed send is dropped: the reporter never reports itself.
  */
 @Injectable({ providedIn: 'root' })

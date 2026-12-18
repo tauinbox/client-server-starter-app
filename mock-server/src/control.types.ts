@@ -58,7 +58,7 @@ export type ControlApi = {
   seedFeatureFlags(flags: MockFeatureFlag[]): Promise<void>;
   seedNotifications(notifications: MockUserNotification[]): Promise<void>;
   // The mock captures no error, so a test adds the issues and the events of
-  // the error log itself.
+  // error tracking itself.
   seedErrorIssues(issues: MockErrorIssue[]): Promise<void>;
   seedErrorEvents(events: MockErrorEvent[]): Promise<void>;
   // Sets user.tokenRevokedAt = now so existing access tokens fail authentication

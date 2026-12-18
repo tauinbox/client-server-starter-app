@@ -27,7 +27,7 @@
     "noDetails": "Нет деталей.",
     "errorLoadFailed": "Не удалось загрузить журнал аудита"
   },
-  "errorLogs": {
+  "errorTracking": {
     "title": "Трекинг ошибок",
     "subtitle": "События хранятся 30 дней и сгруппированы по сигнатуре ошибки.",
     "empty": "Пока нет ошибок.",
@@ -46,7 +46,7 @@
     "tagRegressed": "Регрессия",
     "tagNew": "Новая",
     "eventsCount": "{count, plural, one {# событие} few {# события} many {# событий} other {# события}}",
-    "errorLoadFailed": "Не удалось загрузить журнал ошибок",
+    "errorLoadFailed": "Не удалось загрузить ошибки",
     "status": {
       "unresolved": "Нерешённые",
       "resolved": "Решённые",

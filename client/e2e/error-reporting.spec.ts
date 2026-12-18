@@ -7,7 +7,7 @@ import { expect, test, type MockServerApi } from './fixtures/base.fixture';
 
 const MESSAGE = 'e2e probe failure';
 
-async function errorLog(
+async function capturedErrors(
   mockServer: MockServerApi
 ): Promise<{ issues: MockErrorIssue[]; events: MockErrorEvent[] }> {
   const { errorIssues, errorEvents } = await mockServer.getState();
@@ -49,13 +49,13 @@ test.describe('error reporting', () => {
     await throwOnce(MESSAGE);
 
     await expect
-      .poll(async () => (await errorLog(_mockServer)).issues.length)
+      .poll(async () => (await capturedErrors(_mockServer)).issues.length)
       .toBe(1);
 
     const {
       issues: [issue],
       events: [event]
-    } = await errorLog(_mockServer);
+    } = await capturedErrors(_mockServer);
 
     expect(issue).toMatchObject({
       source: 'client',

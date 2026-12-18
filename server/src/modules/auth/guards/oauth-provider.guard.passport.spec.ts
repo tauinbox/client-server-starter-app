@@ -20,7 +20,7 @@ import { OAuthAuthenticationExceptionFilter } from '../filters/oauth-authenticat
 import { CLIENT_URL } from '../providers/client-url.provider';
 import { AuthCookies } from '../utils/auth-cookies';
 import { OAuthFailureAudit } from '../utils/oauth-failure-audit';
-import { ErrorCaptureService } from '../../error-log/error-capture.service';
+import { ErrorCaptureService } from '../../error-tracking/error-capture.service';
 import { OAuthProvider } from '../enums/oauth-provider.enum';
 import { AuditService } from '../../audit/audit.service';
 import { MetricsService } from '../../core/metrics/metrics.service';

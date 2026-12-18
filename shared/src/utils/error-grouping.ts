@@ -2,8 +2,8 @@ import type {
   ClientErrorReport,
   ErrorBreadcrumb,
   ErrorStackFrame
-} from '../types/error-log.types';
-import { CLIENT_ERROR_LIMITS } from '../constants/error-log.constants';
+} from '../types/error-tracking.types';
+import { CLIENT_ERROR_LIMITS } from '../constants/error-tracking.constants';
 import { EMAIL_IN_TEXT, maskEmailsInText } from './email';
 
 const UUID =
@@ -65,7 +65,7 @@ function storedText(text: string): string {
   return maskEmailsInText(withoutQuery(text));
 }
 
-/** The fields of a client report as the error log stores them. */
+/** The fields of a client report as error tracking stores them. */
 export interface StoredClientReport {
   frames: ErrorStackFrame[];
   breadcrumbs: ErrorBreadcrumb[];

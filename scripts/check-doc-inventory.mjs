@@ -14,7 +14,9 @@
  *   <!-- doc-inventory: table source=<name> -->
  *     The next table lists, in the keys of its first column, the set of
  *     `SOURCES[name]`, no more and no less: the backticked variables of
- *     `server-env`, the bold job names of `ci-jobs`.
+ *     `server-env`, the bold job names of `ci-jobs`. A source with `row`
+ *     also checks the cells of each row: an area of `feature-areas` that is
+ *     named unlike each page of its row states the reason in its third cell.
  *   <!-- doc-inventory: block source=<name> -->
  *     The next fenced block lists the same set, one key on each line that
  *     matches `SOURCES[name].line`: the `├── <job>` branches of `ci-jobs`.
@@ -159,6 +161,28 @@ function featureAreas(repo) {
 }
 
 /**
+ * A feature has one name in its directory and its feature page. An area whose
+ * directory is named unlike each page of its row gives the reason in the third
+ * cell, so a rename of one side alone fails.
+ */
+function featureAreaRow([area = '', pages = '', reason = '']) {
+  const [, path] = area.match(/`([^`]+)`/) ?? [];
+
+  if (!path) return [];
+
+  const name = path.split('/').at(-1);
+  const linked = [...pages.matchAll(/\]\(([^)]+)\.md\)/g)].map(([, link]) =>
+    link.split('/').at(-1)
+  );
+
+  if (linked.includes(name) || reason !== '') return [];
+
+  return [
+    `${path} is named unlike its feature page (${linked.join(', ') || 'no page'}) and gives no reason in the third cell`
+  ];
+}
+
+/**
  * The English menu label of each admin section. A feature page names the
  * section as `"<label>" section`, and each such name in a feature page is a
  * label of the menu, so a rename of the menu or of the docs fails until the
@@ -217,7 +241,8 @@ const SOURCES = {
   'audit-actions': { read: auditActionNames, words: /\b([A-Z][A-Z0-9_]+)\b/g },
   'feature-areas': {
     read: featureAreas,
-    key: /`((?:server\/src\/modules|client\/src\/app\/features)\/[\w-]+)`/g
+    key: /`((?:server\/src\/modules|client\/src\/app\/features)\/[\w-]+)`/g,
+    row: featureAreaRow
   },
   'admin-sections': { read: adminSectionLabels, key: /\*\*([^*]+)\*\*/g }
 };
@@ -387,23 +412,34 @@ function checkTable({ lines, index, attrs, file, repo }) {
 
   let i = blockAfter(lines, index);
   const listed = new Set();
+  const rowErrors = [];
 
   if (!lines[i]?.startsWith('|'))
     return [`${file}:${index + 1}: table marker is not followed by a table`];
 
   for (; lines[i]?.startsWith('|'); i++) {
-    const [, first = ''] = lines[i].split('|');
+    const cells = lines[i]
+      .split('|')
+      .slice(1, -1)
+      .map((cell) => cell.trim());
+    const [first = ''] = cells;
 
     for (const [, key] of first.matchAll(source.key)) listed.add(dash(key));
+
+    for (const error of source.row?.(cells) ?? [])
+      rowErrors.push(`${file}:${i + 1}: ${error}`);
   }
 
-  return sourceErrors({
-    kind: 'table',
-    listed,
-    attrs,
-    where: `${file}:${index + 1}`,
-    repo
-  });
+  return [
+    ...sourceErrors({
+      kind: 'table',
+      listed,
+      attrs,
+      where: `${file}:${index + 1}`,
+      repo
+    }),
+    ...rowErrors
+  ];
 }
 
 function checkBlock({ lines, index, attrs, file, repo }) {
@@ -568,13 +604,15 @@ function selfTest() {
     read: (path) =>
       ({
         [ADMIN_SECTIONS_FILE]:
-          "  { labelKey: 'sidenav.admin.users' },\n  { labelKey: 'sidenav.admin.errorLogs' }\n",
+          "  { labelKey: 'sidenav.admin.users' },\n  { labelKey: 'sidenav.admin.errorTracking' }\n",
         [CLIENT_LABELS]: JSON.stringify({
-          sidenav: { admin: { users: 'Users', errorLogs: 'Error tracking' } }
+          sidenav: {
+            admin: { users: 'Users', errorTracking: 'Error tracking' }
+          }
         }),
         'docs/features/users.md': 'The "Users" section is at `/admin/users`.',
         'docs/features/error-tracking.md':
-          'The "Error tracking" section is at `/admin/error-logs`.',
+          'The "Error tracking" section is at `/admin/error-tracking`.',
         'server/.env.example': 'DB_HOST=localhost\n# REDIS_URL=\n',
         [ENV_SCHEMA]: '  DB_HOST: Joi.string(),\n  JWT_SECRET: Joi.string(),\n',
         'server/src/modules/auth/auth.module.ts':
@@ -659,10 +697,17 @@ function selfTest() {
   const areas = (rows) =>
     [
       '<!-- doc-inventory: table source=feature-areas -->',
-      '| Area | Feature page |',
-      '|---|---|',
+      '| Area | Feature page | Other name because |',
+      '|---|---|---|',
       ...rows
     ].join('\n');
+  const areaRows = (legal) =>
+    areas([
+      '| `server/src/modules/auth` | [Auth](auth.md) | |',
+      '| `server/src/modules/users` | [Users](users.md) | |',
+      '| `client/src/app/features/auth` | [Auth](auth.md) | |',
+      legal
+    ]);
   const sections = (rows) =>
     [
       '<!-- doc-inventory: table source=admin-sections -->',
@@ -674,7 +719,7 @@ function selfTest() {
     ...repo,
     read: (path) =>
       path === 'docs/features/error-tracking.md'
-        ? 'The "Error logs" section is at `/admin/error-logs`.'
+        ? 'The "Error logs" section is at `/admin/error-tracking`.'
         : repo.read(path)
   };
   const cases = [
@@ -700,6 +745,36 @@ function selfTest() {
         'table misses server/src/modules/users',
         'table lists server/src/modules/roles'
       ]
+    },
+    {
+      name: 'an area named as its feature page passes',
+      text: areaRows(
+        '| `client/src/app/features/legal` | [Legal documents](../legal.md) | |'
+      ),
+      expect: []
+    },
+    {
+      name: 'an area named unlike its feature page with no reason fails',
+      text: areaRows(
+        '| `client/src/app/features/legal` | [Legal documents](legal-docs.md) | |'
+      ),
+      expect: [
+        'client/src/app/features/legal is named unlike its feature page (legal-docs)'
+      ]
+    },
+    {
+      name: 'an area with no page and no reason fails',
+      text: areaRows('| `client/src/app/features/legal` | No page | |'),
+      expect: [
+        'client/src/app/features/legal is named unlike its feature page (no page)'
+      ]
+    },
+    {
+      name: 'an area named unlike its feature page with a reason passes',
+      text: areaRows(
+        '| `client/src/app/features/legal` | [Legal documents](legal-docs.md) | The page names the documents |'
+      ),
+      expect: []
     },
     {
       name: 'a complete section table passes',

@@ -59,7 +59,7 @@ subgraph F["core"]
 G["core.module.ts"]
 end
 H["entitlements"]
-I["error-log"]
+I["error-tracking"]
 J["feature-flags"]
 K["mail"]
 L["notifications"]
@@ -347,9 +347,9 @@ end
 subgraph X["notifications"]
 Y["notifications.module.ts"]
 end
-subgraph 11["error-log"]
-12["error-log-api.module.ts"]
-13["error-log.module.ts"]
+subgraph 11["error-tracking"]
+12["error-tracking-api.module.ts"]
+13["error-tracking.module.ts"]
 end
 subgraph 14["mail"]
 15["mail.module.ts"]

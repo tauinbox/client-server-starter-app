@@ -6,7 +6,7 @@
 export const RESOURCE_NAMES = [
   'audit',
   'billing',
-  'error-log',
+  'error-tracking',
   'feature-flags',
   'permissions',
   'profile',

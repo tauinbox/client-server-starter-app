@@ -2,7 +2,7 @@ import { inject } from '@angular/core';
 import { signalStore } from '@ngrx/signals';
 import { ERROR_EVENT_LIST_QUERY } from '@app/shared/constants';
 import { withList } from '@shared/store/with-list';
-import { ErrorLogAdminService } from '../services/error-log-admin.service';
+import { ErrorTrackingAdminService } from '../services/error-tracking-admin.service';
 import { ErrorIssueStore } from './error-issue.store';
 
 /** The events of the issue that `ErrorIssueStore` holds. */
@@ -10,9 +10,9 @@ export const ErrorEventsStore = signalStore(
   withList({
     spec: ERROR_EVENT_LIST_QUERY,
     urlKey: 'events',
-    fallbackKey: 'admin.errorLogs.events.errorLoadFailed',
+    fallbackKey: 'admin.errorTracking.events.errorLoadFailed',
     fetcher: () => {
-      const service = inject(ErrorLogAdminService);
+      const service = inject(ErrorTrackingAdminService);
       const issue = inject(ErrorIssueStore);
 
       return (request, query) =>

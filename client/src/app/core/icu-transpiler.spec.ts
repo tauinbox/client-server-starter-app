@@ -93,8 +93,8 @@ function setup(
 describe('IcuTranspiler', () => {
   it('gives the three Russian plural forms for 1, 3 and 5', () => {
     const transloco = setup({
-      en: { events: enAdmin.errorLogs.eventsCount },
-      ru: { events: ruAdmin.errorLogs.eventsCount }
+      en: { events: enAdmin.errorTracking.eventsCount },
+      ru: { events: ruAdmin.errorTracking.eventsCount }
     });
 
     transloco.setActiveLang('ru');
@@ -107,8 +107,8 @@ describe('IcuTranspiler', () => {
 
   it('gives the English forms after a switch back from Russian', () => {
     const transloco = setup({
-      en: { events: enAdmin.errorLogs.eventsCount },
-      ru: { events: ruAdmin.errorLogs.eventsCount }
+      en: { events: enAdmin.errorTracking.eventsCount },
+      ru: { events: ruAdmin.errorTracking.eventsCount }
     });
 
     transloco.setActiveLang('ru');
@@ -129,7 +129,7 @@ describe('IcuTranspiler', () => {
 
   it('keeps a parameter value with a brace in an ICU text as data', () => {
     const transloco = setup({
-      en: { hidden: enAdmin.errorLogs.issue.hiddenFramesOf },
+      en: { hidden: enAdmin.errorTracking.issue.hiddenFramesOf },
       ru: {}
     });
 

@@ -109,13 +109,13 @@ export const adminRoutes: Routes = [
         canActivate: [permissionGuard('search', 'AuditLog')]
       },
       {
-        path: AppRouteSegmentEnum.ErrorLogs,
-        canActivate: [permissionGuard('search', 'ErrorLog')],
+        path: AppRouteSegmentEnum.ErrorTracking,
+        canActivate: [permissionGuard('search', 'ErrorTracking')],
         children: [
           {
             path: '',
             loadComponent: () =>
-              import('./components/error-logs/error-issue-list/error-issue-list.component').then(
+              import('./components/error-tracking/error-issue-list/error-issue-list.component').then(
                 (c) => c.ErrorIssueListComponent
               ),
             providers: [ErrorIssuesStore],
@@ -132,7 +132,7 @@ export const adminRoutes: Routes = [
             path: ':id',
             data: navExempt('detail'),
             loadComponent: () =>
-              import('./components/error-logs/error-issue-page/error-issue-page.component').then(
+              import('./components/error-tracking/error-issue-page/error-issue-page.component').then(
                 (c) => c.ErrorIssuePageComponent
               ),
             providers: [ErrorIssueStore, ErrorEventsStore],
@@ -141,28 +141,28 @@ export const adminRoutes: Routes = [
               {
                 path: 'stack',
                 loadComponent: () =>
-                  import('./components/error-logs/error-event-stack/error-event-stack.component').then(
+                  import('./components/error-tracking/error-event-stack/error-event-stack.component').then(
                     (c) => c.ErrorEventStackComponent
                   )
               },
               {
                 path: 'actions',
                 loadComponent: () =>
-                  import('./components/error-logs/error-event-actions/error-event-actions.component').then(
+                  import('./components/error-tracking/error-event-actions/error-event-actions.component').then(
                     (c) => c.ErrorEventActionsComponent
                   )
               },
               {
                 path: 'context',
                 loadComponent: () =>
-                  import('./components/error-logs/error-event-context/error-event-context.component').then(
+                  import('./components/error-tracking/error-event-context/error-event-context.component').then(
                     (c) => c.ErrorEventContextComponent
                   )
               },
               {
                 path: 'events',
                 loadComponent: () =>
-                  import('./components/error-logs/error-event-list/error-event-list.component').then(
+                  import('./components/error-tracking/error-event-list/error-event-list.component').then(
                     (c) => c.ErrorEventListComponent
                   )
               }

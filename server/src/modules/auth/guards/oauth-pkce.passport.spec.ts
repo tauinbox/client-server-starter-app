@@ -25,7 +25,7 @@ import { CLIENT_URL } from '../providers/client-url.provider';
 import { CookieStateStore } from '../utils/cookie-state-store';
 import { AuthCookies } from '../utils/auth-cookies';
 import { OAuthFailureAudit } from '../utils/oauth-failure-audit';
-import { ErrorCaptureService } from '../../error-log/error-capture.service';
+import { ErrorCaptureService } from '../../error-tracking/error-capture.service';
 import { OAuthProvider } from '../enums/oauth-provider.enum';
 
 const CLIENT = 'http://localhost:4200';

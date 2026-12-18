@@ -9,7 +9,7 @@ import {
 } from '../constants/oauth.constants';
 import { AuthCookies } from '../utils/auth-cookies';
 import { OAuthFailureAudit } from '../utils/oauth-failure-audit';
-import { ErrorCaptureService } from '../../error-log/error-capture.service';
+import { ErrorCaptureService } from '../../error-tracking/error-capture.service';
 
 @Injectable()
 @Catch(OAuthAuthenticationFailedException)
@@ -41,7 +41,7 @@ export class OAuthAuthenticationExceptionFilter implements ExceptionFilter {
     this.errorCapture.captureHttp(request, {
       fault: exception.fault,
       status: null,
-      // eslint-disable-next-line no-restricted-syntax -- the error log record of a redirect, not an answer body
+      // eslint-disable-next-line no-restricted-syntax -- the captured error of a redirect, not an answer body
       errorKey: exception.oauthError,
       message,
       error

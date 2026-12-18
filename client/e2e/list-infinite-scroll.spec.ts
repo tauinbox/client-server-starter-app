@@ -232,8 +232,8 @@ const cases: Record<ListUrlKey, ListCase> = {
   },
   // The page opens on the open errors, so each row is one.
   errors: {
-    url: '/admin/error-logs',
-    api: '/api/v1/admin/error-logs/issues',
+    url: '/admin/error-tracking',
+    api: '/api/v1/admin/error-tracking/issues',
     async seed(mock) {
       await mock.seedErrorIssues(
         Array.from({ length: SEEDED }, (_, i) => errorIssue(uuidOf(i), i))
@@ -244,8 +244,8 @@ const cases: Record<ListUrlKey, ListCase> = {
     rows: tableRows()
   },
   events: {
-    url: `/admin/error-logs/${ERROR_ISSUE_ID}/events`,
-    api: `/api/v1/admin/error-logs/issues/${ERROR_ISSUE_ID}/events`,
+    url: `/admin/error-tracking/${ERROR_ISSUE_ID}/events`,
+    api: `/api/v1/admin/error-tracking/issues/${ERROR_ISSUE_ID}/events`,
     async seed(mock) {
       await mock.seedErrorIssues([errorIssue(ERROR_ISSUE_ID, 0)]);
       await mock.seedErrorEvents(

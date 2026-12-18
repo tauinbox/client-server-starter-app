@@ -1,0 +1,115 @@
+<ng-container *transloco="let t; scope: 'admin'">
+  @let view = payload();
+  @if (loading() && !view) {
+    <div class="loading-container">
+      <mat-spinner [attr.aria-label]="t('common.loading')" [diameter]="36" />
+    </div>
+  } @else if (!view) {
+    <p class="muted">{{ t('admin.errorTracking.issue.noEvent') }}</p>
+  } @else if (frames().length === 0 && !view.stack) {
+    <p class="muted">{{ t('admin.errorTracking.issue.noStack') }}</p>
+  } @else {
+    <div class="stack-head">
+      <code class="error-line"
+        >{{ issue()?.type }}: {{ view.message || issue()?.message }}</code
+      >
+      <mat-button-toggle-group
+        hideSingleSelectionIndicator
+        [value]="mode()"
+        (change)="mode.set($event.value)"
+        [attr.aria-label]="t('admin.errorTracking.issue.stackMode')"
+      >
+        <mat-button-toggle value="app">{{
+          t('admin.errorTracking.issue.stackApp')
+        }}</mat-button-toggle>
+        <mat-button-toggle value="all">{{
+          t('admin.errorTracking.issue.stackAll')
+        }}</mat-button-toggle>
+        <mat-button-toggle value="raw">{{
+          t('admin.errorTracking.issue.stackRaw')
+        }}</mat-button-toggle>
+      </mat-button-toggle-group>
+    </div>
+
+    @if (mode() === 'raw' || frames().length === 0) {
+      <pre class="raw-stack">{{ rawText() }}</pre>
+    } @else {
+      <ol class="frames">
+        @for (group of groups(); track $index) {
+          @if (group.kind === 'app') {
+            <ng-container
+              *ngTemplateOutlet="frameRow; context: { $implicit: group.frame }"
+            />
+          } @else if (mode() === 'all') {
+            @for (frame of group.frames; track $index) {
+              <ng-container
+                *ngTemplateOutlet="frameRow; context: { $implicit: frame }"
+              />
+            }
+          } @else {
+            <li class="hidden-frames">
+              <mat-icon aria-hidden="true">more_horiz</mat-icon>
+              {{
+                libraryNames(group.frames).length > 0
+                  ? t('admin.errorTracking.issue.hiddenFramesOf', {
+                      count: group.frames.length,
+                      names: libraryNames(group.frames).join(', ')
+                    })
+                  : t('admin.errorTracking.issue.hiddenFrames', {
+                      count: group.frames.length
+                    })
+              }}
+            </li>
+          }
+        }
+      </ol>
+    }
+
+    <ng-template #frameRow let-frame>
+      @let index = indexOf(frame);
+      @let open = frame.source && isOpen(index);
+      <li class="frame" [class.library]="!frame.inApp">
+        <div class="frame-head">
+          @if (frame.source) {
+            <button
+              type="button"
+              class="frame-toggle"
+              [attr.aria-expanded]="open"
+              [attr.aria-label]="
+                t(
+                  open
+                    ? 'admin.errorTracking.issue.hideSource'
+                    : 'admin.errorTracking.issue.showSource'
+                )
+              "
+              (click)="toggle(index)"
+            >
+              <mat-icon>{{ open ? 'expand_more' : 'chevron_right' }}</mat-icon>
+            </button>
+          } @else {
+            <span class="frame-toggle-space"></span>
+          }
+          <code class="frame-text">
+            <span class="frame-function">{{
+              frame.function ?? t('admin.errorTracking.issue.anonymousFrame')
+            }}</span>
+            @if (frameLocation(frame); as location) {
+              · <span class="frame-location">{{ location }}</span>
+            }
+          </code>
+          @if (frame.inApp) {
+            <span class="app-tag">{{
+              t('admin.errorTracking.issue.appCode')
+            }}</span>
+          }
+        </div>
+        @if (open) {
+          <pre
+            class="frame-source"
+          >@for (line of frame.source.lines; track $index) {<span class="source-line" [class.current]="frame.source.firstLine + $index === frame.line"><span class="line-number">{{ frame.source.firstLine + $index }}</span>{{ line }}
+</span>}</pre>
+        }
+      </li>
+    </ng-template>
+  }
+</ng-container>

@@ -18,7 +18,7 @@ per server module:
 | `contracts/routes/rbac.json` | `auth` (rbac controller) |
 | `contracts/routes/notifications.json` | `notifications` |
 | `contracts/routes/feature-flags.json` | `feature-flags` |
-| `contracts/routes/error-log.json` | `error-log` (admin controller and browser reports) |
+| `contracts/routes/error-tracking.json` | `error-tracking` (admin controller and browser reports) |
 | `contracts/routes/billing.json` | `billing` (user + plans + webhooks) |
 | `contracts/routes/billing-admin.json` | `billing` (admin controller) |
 

@@ -78,8 +78,8 @@ import { FeatureFlag } from '../src/modules/feature-flags/entities/feature-flag.
 import { BillingService } from '../src/modules/billing/billing.service';
 import { BillingConsent } from '../src/modules/billing/entities/billing-consent.entity';
 import { UserNotification } from '../src/modules/notifications/entities/user-notification.entity';
-import { ErrorIssue } from '../src/modules/error-log/entities/error-issue.entity';
-import { ErrorEvent } from '../src/modules/error-log/entities/error-event.entity';
+import { ErrorIssue } from '../src/modules/error-tracking/entities/error-issue.entity';
+import { ErrorEvent } from '../src/modules/error-tracking/entities/error-event.entity';
 import {
   LEGAL_DOCUMENT_VERSIONS,
   type LegalDocumentVersions

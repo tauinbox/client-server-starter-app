@@ -16,7 +16,7 @@
   },
   {
     "sentence": "The Error logs page of the admin panel (`/admin/error-logs`) reads this API and opens on the unresolved errors.",
-    "kept": "The Error tracking page of the admin panel (`/admin/error-logs`) reads this API and opens on the unresolved errors.",
+    "kept": "The Error tracking page of the admin panel (`/admin/error-tracking`) reads this API and opens on the unresolved errors.",
     "file": "docs/design/architecture.md"
   },
   {
@@ -36,7 +36,7 @@
   },
   {
     "sentence": "- **Error logs.** The \"Error logs\" section is at `/admin/error-logs` and needs `search:ErrorLog`.",
-    "kept": "- **The error tracking screen.** The \"Error tracking\" section is at `/admin/error-logs` and needs   `search:ErrorLog`.",
+    "kept": "- **The error tracking screen.** The \"Error tracking\" section is at `/admin/error-tracking` and   needs `search:ErrorTracking`.",
     "file": "docs/features/error-tracking.md"
   },
   {
@@ -1576,7 +1576,7 @@
   },
   {
     "sentence": "This standard covers the users, the three billing lists, and the catalogs of the roles, the   resources, the actions and the feature flags.",
-    "kept": "This standard covers the users, the three billing lists, and the catalogs of the roles, the resources and the feature flags. It also covers the audit log, the issues and the events of the error log, and the notices of a user.",
+    "kept": "This standard covers the users, the three billing lists, and the catalogs of the roles, the resources and the feature flags. It also covers the audit log, the issues and the events of error tracking, and the notices of a user.",
     "file": "docs/api.md"
   },
   {
@@ -1593,5 +1593,275 @@
     "sentence": "Two steps have their own bound, because a job-level bound only turns a stall into a very expensive red check.",
     "kept": "Four steps have their own bound, because a job-level bound only turns a stall into a very expensive red check.",
     "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "`contracts/routes/error-log.json`",
+    "kept": "`contracts/routes/error-tracking.json`",
+    "file": "contracts/README.md"
+  },
+  {
+    "sentence": "`error-log` (admin controller and browser reports)",
+    "kept": "`error-tracking` (admin controller and browser reports)",
+    "file": "contracts/README.md"
+  },
+  {
+    "sentence": "## Error log (`/api/v1/admin/error-logs`, `/api/v1/error-logs`)",
+    "kept": "## Error tracking (`/api/v1/admin/error-tracking`, `/api/v1/error-tracking`)",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "`/admin/error-logs/issues/:id`",
+    "kept": "`/admin/error-tracking/issues/:id`",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "An id of another pool answers 404 `errors.errorLog.issueNotFound`",
+    "kept": "An id of another pool answers 404 `errors.errorTracking.issueNotFound`",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "`/admin/error-logs/issues/:id/events`",
+    "kept": "`/admin/error-tracking/issues/:id/events`",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "An event is kept `ERROR_LOG_RETENTION_DAYS` days (default 30); the newest 200 events of each issue stay longer",
+    "kept": "An event is kept `ERROR_TRACKING_RETENTION_DAYS` days (default 30); the newest 200 events of each issue stay longer",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "It also covers the audit log, the issues and the events of the error log, and the notices of a user.",
+    "kept": "It also covers the audit log, the issues and the events of error tracking, and the notices of a user.",
+    "file": "docs/api.md"
+  },
+  {
+    "sentence": "adminPanelGuard (search/User OR read/Role OR read/Permission OR search/FeatureFlag OR search/Billing OR search/AuditLog OR search/ErrorLog)",
+    "kept": "adminPanelGuard (search/User OR read/Role OR read/Permission OR search/FeatureFlag OR search/Billing OR search/AuditLog OR search/ErrorTracking)",
+    "file": "docs/client/structure.md"
+  },
+  {
+    "sentence": "`/admin/error-logs/:id/(stack\\",
+    "kept": "`/admin/error-tracking/:id/(stack\\",
+    "file": "docs/client/structure.md"
+  },
+  {
+    "sentence": "**Error log:** `ErrorCaptureService` (`server/src/modules/error-log/`) keeps the errors of a pool in its regional database.",
+    "kept": "**Error tracking:** `ErrorCaptureService` (`server/src/modules/error-tracking/`) keeps the errors of a pool in its regional database.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "The reports go in batches of at most 20 reports and 32 KB, with `fetch` and `keepalive`, to `POST /api/v1/error-logs/client` of the region of the session.",
+    "kept": "The reports go in batches of at most 20 reports and 32 KB, with `fetch` and `keepalive`, to `POST /api/v1/error-tracking/client` of the region of the session.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "Each night `ErrorLogCleanupService` deletes the events older than `ERROR_LOG_RETENTION_DAYS` (default 30).",
+    "kept": "Each night `ErrorTrackingCleanupService` deletes the events older than `ERROR_TRACKING_RETENTION_DAYS` (default 30).",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "The admin API (`/api/v1/admin/error-logs`, resource `error-log`) lists the issues and the events of each issue of the pool.",
+    "kept": "The admin API (`/api/v1/admin/error-tracking`, resource `error-tracking`) lists the issues and the events of each issue of the pool.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "It uses the subject `ErrorLog` with the actions `search` and `update`, and no role has them by default.",
+    "kept": "It uses the subject `ErrorTracking` with the actions `search` and `update`, and no role has them by default.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "The Error tracking page of the admin panel (`/admin/error-logs`) reads this API and opens on the unresolved errors.",
+    "kept": "The Error tracking page of the admin panel (`/admin/error-tracking`) reads this API and opens on the unresolved errors.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "ErrorCaptureService, each error that a source reports to the error log; each pair starts at 0",
+    "kept": "ErrorCaptureService, each error that a source reports to error tracking; each pair starts at 0",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "ErrorCaptureService, each captured error that the error log did not store: the buffer held its limit, or the write of its batch failed.",
+    "kept": "ErrorCaptureService, each captured error that error tracking did not store: the buffer held its limit, or the write of its batch failed.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "These routes are `GET /feature-flags` and `POST /error-logs/client`",
+    "kept": "These routes are `GET /feature-flags` and `POST /error-tracking/client`",
+    "file": "docs/design/asvs-auth-coverage.md"
+  },
+  {
+    "sentence": "The browser report: `error-log-client.e2e-spec.ts` (an anonymous report, the user of the token)",
+    "kept": "The browser report: `error-tracking-client.e2e-spec.ts` (an anonymous report, the user of the token)",
+    "file": "docs/design/asvs-auth-coverage.md"
+  },
+  {
+    "sentence": "A browser report of `POST /error-logs/client` is stored with no query in a path and with each email address masked (`shared/src/utils/error-grouping.ts` (`export function storedClientReport(`)).",
+    "kept": "A browser report of `POST /error-tracking/client` is stored with no query in a path and with each email address masked (`shared/src/utils/error-grouping.ts` (`export function storedClientReport(`)).",
+    "file": "docs/design/asvs-auth-coverage.md"
+  },
+  {
+    "sentence": "The browser report: `error-capture.service.spec.ts`, `server/test/error-log-client.e2e-spec.ts` and the mock `client-error-log.spec.ts`",
+    "kept": "The browser report: `error-capture.service.spec.ts`, `server/test/error-tracking-client.e2e-spec.ts` and the mock `client-error-tracking.spec.ts`",
+    "file": "docs/design/asvs-auth-coverage.md"
+  },
+  {
+    "sentence": "### 3.8.1 Error Log API (`/api/v1/admin/error-logs`)",
+    "kept": "### 3.8.1 Error Tracking API (`/api/v1/admin/error-tracking`)",
+    "file": "docs/design/project-spec.md"
+  },
+  {
+    "sentence": "- **Auth:** the resource `error-log` with the subject `ErrorLog`, and no conditional action.",
+    "kept": "- **Auth:** the resource `error-tracking` with the subject `ErrorTracking`, and no conditional action.",
+    "file": "docs/design/project-spec.md"
+  },
+  {
+    "sentence": "The three reads need `search:ErrorLog`, and the status change needs `update:ErrorLog`.",
+    "kept": "The three reads need `search:ErrorTracking`, and the status change needs `update:ErrorTracking`.",
+    "file": "docs/design/project-spec.md"
+  },
+  {
+    "sentence": "An issue id of another pool answers 404 `errors.errorLog.issueNotFound`.",
+    "kept": "An issue id of another pool answers 404 `errors.errorTracking.issueNotFound`.",
+    "file": "docs/design/project-spec.md"
+  },
+  {
+    "sentence": "#### `GET /api/v1/admin/error-logs/issues`",
+    "kept": "#### `GET /api/v1/admin/error-tracking/issues`",
+    "file": "docs/design/project-spec.md"
+  },
+  {
+    "sentence": "#### `GET /api/v1/admin/error-logs/issues/:id`",
+    "kept": "#### `GET /api/v1/admin/error-tracking/issues/:id`",
+    "file": "docs/design/project-spec.md"
+  },
+  {
+    "sentence": "An unknown id answers 404 `errors.errorLog.issueNotFound`, and an id that is not a UUID answers 400.",
+    "kept": "An unknown id answers 404 `errors.errorTracking.issueNotFound`, and an id that is not a UUID answers 400.",
+    "file": "docs/design/project-spec.md"
+  },
+  {
+    "sentence": "#### `GET /api/v1/admin/error-logs/issues/:id/events`",
+    "kept": "#### `GET /api/v1/admin/error-tracking/issues/:id/events`",
+    "file": "docs/design/project-spec.md"
+  },
+  {
+    "sentence": "An unknown issue answers 404 `errors.errorLog.issueNotFound`.",
+    "kept": "An unknown issue answers 404 `errors.errorTracking.issueNotFound`.",
+    "file": "docs/design/project-spec.md"
+  },
+  {
+    "sentence": "#### `PATCH /api/v1/admin/error-logs/issues/:id`",
+    "kept": "#### `PATCH /api/v1/admin/error-tracking/issues/:id`",
+    "file": "docs/design/project-spec.md"
+  },
+  {
+    "sentence": "#### `POST /api/v1/error-logs/client`",
+    "kept": "#### `POST /api/v1/error-tracking/client`",
+    "file": "docs/design/project-spec.md"
+  },
+  {
+    "sentence": "The limits are `CLIENT_ERROR_LIMITS` of `shared/src/constants/error-log.constants.ts`.",
+    "kept": "The limits are `CLIENT_ERROR_LIMITS` of `shared/src/constants/error-tracking.constants.ts`.",
+    "file": "docs/design/project-spec.md"
+  },
+  {
+    "sentence": "- **Retention.** A nightly cleanup deletes an event that is older than `ERROR_LOG_RETENTION_DAYS`   days.",
+    "kept": "- **Retention.** A nightly cleanup deletes an event that is older than `ERROR_TRACKING_RETENTION_DAYS`   days.",
+    "file": "docs/features/error-tracking.md"
+  },
+  {
+    "sentence": "- **The error tracking screen.** The \"Error tracking\" section is at `/admin/error-logs` and needs   `search:ErrorLog`.",
+    "kept": "- **The error tracking screen.** The \"Error tracking\" section is at `/admin/error-tracking` and needs   `search:ErrorTracking`.",
+    "file": "docs/features/error-tracking.md"
+  },
+  {
+    "sentence": "Resolve, ignore and reopen need `update:ErrorLog`.",
+    "kept": "Resolve, ignore and reopen need `update:ErrorTracking`.",
+    "file": "docs/features/error-tracking.md"
+  },
+  {
+    "sentence": "The routes are in [API Documentation](../api.md), \"Error log\".",
+    "kept": "The routes are in [API Documentation](../api.md), \"Error tracking\".",
+    "file": "docs/features/error-tracking.md"
+  },
+  {
+    "sentence": "The server module is in [Server modules](../server/modules.md), \"error-log\".",
+    "kept": "The server module is in [Server modules](../server/modules.md), \"error-tracking\".",
+    "file": "docs/features/error-tracking.md"
+  },
+  {
+    "sentence": "`server/src/modules/error-log`",
+    "kept": "`server/src/modules/error-tracking`",
+    "file": "docs/features/index.md"
+  },
+  {
+    "sentence": "Each error that a source reports to the error log.",
+    "kept": "Each error that a source reports to error tracking.",
+    "file": "docs/operations/observability.md"
+  },
+  {
+    "sentence": "Each captured error that the error log did not store: the buffer of the node held its limit, or the write of its batch failed.",
+    "kept": "Each captured error that error tracking did not store: the buffer of the node held its limit, or the write of its batch failed.",
+    "file": "docs/operations/observability.md"
+  },
+  {
+    "sentence": "The filter also reports the error to the error log (`ErrorCaptureService`, [the error-log module](modules.md#error-log)).",
+    "kept": "The filter also reports the error to error tracking (`ErrorCaptureService`, [the error-tracking module](modules.md#error-tracking)).",
+    "file": "docs/server/internals.md"
+  },
+  {
+    "sentence": "`error-log.module.ts` holds `ErrorLogModule`, a global module that `CoreModule` imports.",
+    "kept": "`error-tracking.module.ts` holds `ErrorTrackingModule`, a global module that `CoreModule` imports.",
+    "file": "docs/server/modules.md"
+  },
+  {
+    "sentence": "`error-log-cleanup.service.ts` holds `ErrorLogCleanupService`.",
+    "kept": "`error-tracking-cleanup.service.ts` holds `ErrorTrackingCleanupService`.",
+    "file": "docs/server/modules.md"
+  },
+  {
+    "sentence": "A nightly cron job deletes the events that are older than `ERROR_LOG_RETENTION_DAYS` days.",
+    "kept": "A nightly cron job deletes the events that are older than `ERROR_TRACKING_RETENTION_DAYS` days.",
+    "file": "docs/server/modules.md"
+  },
+  {
+    "sentence": "`error-log-api.module.ts` holds `ErrorLogApiModule`, the admin API of the log.",
+    "kept": "`error-tracking-api.module.ts` holds `ErrorTrackingApiModule`, the admin API of the errors.",
+    "file": "docs/server/modules.md"
+  },
+  {
+    "sentence": "It is a module of its own because the controller needs `AuthModule`, and the global `ErrorLogModule` captures the errors of every module.",
+    "kept": "It is a module of its own because the controller needs `AuthModule`, and the global `ErrorTrackingModule` captures the errors of every module.",
+    "file": "docs/server/modules.md"
+  },
+  {
+    "sentence": "Its second controller, `ErrorLogsController`, takes the browser reports at `POST /api/v1/error-logs/client` (`@OptionalAuth`, a throttle of 10 a minute for each IP).",
+    "kept": "Its second controller, `ErrorTrackingController`, takes the browser reports at `POST /api/v1/error-tracking/client` (`@OptionalAuth`, a throttle of 10 a minute for each IP).",
+    "file": "docs/server/modules.md"
+  },
+  {
+    "sentence": "`ErrorLogAdminService` lists the issues and the events with `applyList`.",
+    "kept": "`ErrorTrackingAdminService` lists the issues and the events with `applyList`.",
+    "file": "docs/server/modules.md"
+  },
+  {
+    "sentence": "`server/src/modules/error-log/controllers/error-logs-admin.controller.ts` holds the four routes of `/admin/error-logs`.",
+    "kept": "`server/src/modules/error-tracking/controllers/error-tracking-admin.controller.ts` holds the four routes of `/admin/error-tracking`.",
+    "file": "docs/server/modules.md"
+  },
+  {
+    "sentence": "Days to keep an error log event before the nightly deletion",
+    "kept": "Days to keep an error tracking event before the nightly deletion",
+    "file": "server/README.md"
+  },
+  {
+    "sentence": "`server/test/global-auth-guard.e2e-spec.ts`, `check-auth-coverage.e2e-spec.ts`, `audit-logs-admin.e2e-spec.ts` (the access of the audit log: none, no grant, a granted role), `error-logs-admin.e2e-spec.ts` (the error log: none, no grant, a read-only grant).",
+    "kept": "`server/test/global-auth-guard.e2e-spec.ts`, `check-auth-coverage.e2e-spec.ts`, `audit-logs-admin.e2e-spec.ts` (the access of the audit log: none, no grant, a granted role), `error-tracking-admin.e2e-spec.ts` (error tracking: none, no grant, a read-only grant).",
+    "file": "docs/design/asvs-auth-coverage.md"
+  },
+  {
+    "sentence": "On a line at the `error` or `fatal` level, the hook also sends that `Error` to the error log sink.",
+    "kept": "On a line at the `error` or `fatal` level, the hook also sends that `Error` to the error tracking sink.",
+    "file": "docs/server/modules.md"
   }
 ]
