@@ -25,7 +25,7 @@ const DOCS = 'docs/*.md';
 const TOOLING = ['cl', 'aude'].join('');
 const LOOKUP_TOOL = ['con', 'text7'].join('');
 const TOOLING_NAME = new RegExp(
-  String.raw`\.${TOOLING}(?![\w-])|\b${TOOLING}\.md\b`,
+  String.raw`\.${TOOLING}(?![\w-])|\b${TOOLING}(?:\.local)?\.md\b`,
   'i'
 );
 const PRIVATE_NOTE = new RegExp(
@@ -129,6 +129,11 @@ function selfTest() {
     ['a tooling path in a script fails', `const DOCS = ['${C}x.md'];`, 1],
     ['the bare tooling folder fails', `ls .${TOOLING}`, 1],
     ['the instruction file fails', `Read ${M} first.`, 1],
+    [
+      'the local instruction file fails',
+      `Read ${TOOLING.toUpperCase()}.local.md first.`,
+      1
+    ],
     ['a longer folder name passes', `.${TOOLING}-cache/x`, 0],
     ['a word that contains the name passes', `the ${TOOLING}ia key`, 0],
     ['a binary file passes', `\0.${TOOLING}/x`, 0],
