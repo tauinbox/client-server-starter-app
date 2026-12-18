@@ -13,6 +13,8 @@ jobs:
   cleanup:
     name: Check & Clean CVE Patches
     runs-on: ubuntu-latest
+    # The longest recent run took 164 s; the default bound is 6 h.
+    timeout-minutes: 25
     # No `packages:` grant and no registry login: both images below are built
     # with `load: true` for a local Trivy scan and never pushed. The base
     # images come from Docker Hub through the mirror.gcr.io pull mirror.

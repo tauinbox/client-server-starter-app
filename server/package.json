@@ -55,6 +55,7 @@
     "check:accepted-risks": "node ../scripts/check-accepted-risks.mjs",
     "check:status-comments": "node ../scripts/check-status-comments.mjs",
     "check:deploy-mounts": "node ../scripts/check-deploy-mounts.mjs",
+    "check:workflow-timeouts": "node ../scripts/check-workflow-timeouts.mjs",
     "check:doc-counts": "node ../scripts/check-doc-counts.mjs",
     "check:doc-identifiers": "node ../scripts/check-doc-identifiers.mjs",
     "check:doc-inventory": "node ../scripts/check-doc-inventory.mjs",
