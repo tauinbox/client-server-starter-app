@@ -77,7 +77,10 @@ e2e file imports (`import-x/no-unused-modules`):
   `expectForbiddenRedirect()`, `openedDialog()` and `routeApiToMockServer()`.
   `loginViaApi()` signs in with `POST /auth/login` from the request context of the page, writes the
   persisted user (`auth_user`) and opens `/profile` once. It waits until the profile heading is
-  visible. It does not fill the login form: one app bootstrap instead of two or three keeps a test
+  visible and the `/auth/sessions` and `/auth/oauth/accounts` responses arrive. A list request that
+  arrives after a test ends the access tokens starts a refresh, and the next navigation drops its
+  response: the session ends. Thus a test that holds or aborts one of these two requests adds its
+  route after `loginViaApi()`. It does not fill the login form: one app bootstrap instead of two or three keeps a test
   inside its budget on a loaded machine. A test of the login form fills the form itself.
   `loginViaUiKeepSse()` fills the login form, stays on the landing page and waits for the
   `/auth/permissions` response.
