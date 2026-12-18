@@ -1,10 +1,29 @@
-# Administration
+# Access control
 
-## Admin Panel
+## Roles and permissions
 
-- **Role management.** The sections of `/admin` (users, roles, resources, feature flags,
-  subscriptions, audit log, error logs) are pages under "Admin panel" in the sidenav. The role list has create, edit and
-  delete dialogs.
+- **Role-Based Access Control (RBAC).** The resources and the actions are dynamic, and
+  `@RegisterResource` discovers them automatically. The `isSuper` flag on a role replaces a hardcoded
+  administrator bypass.
+
+  On the server, `@Authorize(['action', 'Subject'])` takes a typed tuple. On the client there are
+  `permissionGuard(action, subject)`, `AuthStore.hasPermissions({ action, subject, instance? })` and
+  the `*appRequirePermissions="{ action, subject, instance? }"` directive. The `/api/v1/rbac/`
+  endpoints manage the resources and the actions.
+
+  `PermissionsGuard` attaches the `AppAbility` object to the request. A downstream instance-level
+  check reads it with `@CurrentAbility()`. A script generates the valid CASL subject names from the
+  `@RegisterResource` decorators into `shared/src/generated/casl-subjects.ts`.
+- `GET /api/v1/auth/permissions` returns the packed CASL rules. The client hydrates them into
+  `AppAbility` at bootstrap, before the route activation.
+- **A reactive permission refresh on a 403.** `errorInterceptor` finds a 403 in the middle of a
+  session. It reads `/api/v1/auth/permissions` again silently, updates `AuthStore.ability`, and
+  retries the request. `RequirePermissionsDirective` reacts through an Angular `effect()` and needs no
+  page reload.
+
+## In the admin panel
+
+- **Role management.** The role list has create, edit and delete dialogs.
   `RolePermissionsDialogComponent` assigns the permissions to a role with optional CASL conditions:
   ownership, fieldMatch, userAttr and custom.
 - **Resource management.** The resources section is at `/admin/resources` and needs
@@ -18,28 +37,6 @@
   creates, renames or deletes an action. The permission matrix shows each action through the client
   translation `rbacActions.<name>`. `npm run check:permissions` fails when a declared list, a check in
   the server, the client or the mock server, or a translation drifts apart.
-- **Billing console.** The "Subscriptions" section of the admin menu is at `/admin/billing`. It needs `search:Billing`, and the
-  public `billing` flag hides it. A cancel needs `update:Billing` and a refund needs
-  `refund:Billing`, so a role can cancel subscriptions without the right to return money. It shows read-only tables of the subscriptions and the invoices of
-  each customer, as a table on a desktop and as cards on a handset.
-
-  It has the two M1 mutations. The first cancels a subscription, at the end of the period or
-  immediately, through a confirmation dialog. If the subscription is no longer open, the server
-  answers with a conflict and does not cancel it a second time. A period-end cancel is offered only
-  for a paid row with no scheduled cancel; the server refuses a repeat with a conflict. The second
-  refunds a paid invoice. It is offered only for a paid invoice with an amount above zero; the server
-  refuses a paid invoice with nothing left as not refundable.
-
-  Each list is cursor-paginated behind an infinite scroll, and each has its own store. Thus the page
-  never reads a whole table. The console has full EN and RU translations.
-- **Error logs.** The "Error logs" section is at `/admin/error-logs` and needs `search:ErrorLog`.
-  It lists the error issues of the pool and opens on the unresolved errors. The filters are a
-  search, the status, the level, the source and "Regressions only".
-  The page of an issue shows the event that `?event=` selects, the newest by default. Its tabs show
-  the stack, the actions before the error, the context and all events. Each request of the actions
-  links to the audit log search for its request id.
-  Resolve, ignore and reopen need `update:ErrorLog`. "Copy as Markdown" copies the issue and the
-  shown event as text for an analysis.
 - **CASL condition editors.** The permissions dialog supports the four condition types. `ownership`
   is a checkbox. `fieldMatch` and `userAttr` are JSON editors. `custom` is a visual condition builder
   with a field, operator and value form, nested `$or` and `$and` groups, a JSON preview, and a toggle
@@ -49,6 +46,9 @@
   use the shared finders of `permission-condition-shape.ts`, which are the rules that the server DTO
   applies. Thus a malformed condition blocks the save with a translated error and needs no 422 round
   trip. An example of a malformed condition is a `fieldMatch` value that is not a non-empty array.
+
+## Condition safety
+
 - **Operator-safe `custom` conditions.** The `custom` branch runs `validateMongoQueryKeys()` on the
   parsed JSON from the user before any merge. That is the same allow-list that
   `PermissionConditionDto` applies on a write.
@@ -447,62 +447,3 @@ Deny entries also add up: each deny removes its own records from the grant. To a
 restriction at the same time, use one of two methods. Use `$and` in one `custom` condition on one
 role. Or put each additional restriction on a separate role with `effect: 'deny'`. Two such roles on
 the same permission both apply.
-
-## User Management (Admin)
-
-- **One Manage Users page.** The shared filter bar is on the same page as the user list. It has one
-  unified search field and the selects Role, Status, Email (verified), Two-factor, Lock and Sign-in
-  (has a password or provider only), plus Include deleted. Each filter applies at once (the search
-  after 350 ms of idle time), with no Search button. Empty filters load all users. Filled
-  filters start a search through `GET /users/search/cursor`. The `q` value matches with an OR across
-  the id, the email and the name. The `role` filter narrows the list to the users
-  that have a role with that exact name.
-- **Infinite scroll** with column sorting. The page loads 20 users at a time through the cursor
-  endpoints. The shared `nxsInfiniteScroll` sentinel requests the next page while the user scrolls. It
-  continues until the page fills the viewport or the server gives no more cursors.
-- A user detail page, a user edit page, and a **soft delete**. A soft delete keeps the record and sets
-  a `deleted_at` timestamp. It revokes each active session. The count decreases in place and needs no
-  reload.
-- **Restore** a soft-deleted user with `POST /users/:id/restore`. The restore clears `deleted_at`
-  only. An account that a person deactivated before the delete comes back deactivated. Reactivation
-  stays a `PATCH /users/:id { "isActive": true }` operation. Thus `users:delete` alone cannot enable a
-  disabled account through a delete and restore sequence. A restore of a user that is not deleted
-  answers 409 `errors.users.notDeleted` and writes no audit row.
-- An **"Include deleted users"** checkbox is in the filter form of the list. It sends
-  `includeDeleted=true` on the list and on the search. A deleted row shows a "Deleted" status chip and
-  offers restore as its only action, because the detail endpoint and the edit endpoint exclude a
-  soft-deleted row. A delete while the filter is on changes the row in place and does not remove it.
-- Role assignment is in the user edit form. It is a multi-select field, and it is visible to a user
-  with the `assign:Role` permission. On a save it compares the initial roles with the selected roles.
-  Then it sends `POST /roles/assign/:userId` and `DELETE /roles/assign/:userId/:roleId` calls.
-- **Effective permissions preview.** The read-only page is at `/admin/users/:id/permissions`, and the
-  user detail page links to it. It shows the assigned roles and the allow, deny and conditional
-  summary chips. It also shows a `mat-accordion` list of the resolved permissions, grouped by
-  resource. Each rule has an action chip and an effect chip, and its CASL condition JSON expands. A
-  user with a super role sees one "full access" note.
-- **Cursor pagination is the standard for each list.** Each list endpoint takes `cursor`, `limit`
-  (with a cap of 100), `sortBy` and `sortOrder`. `sortBy` has a whitelist for each entity in
-  `shared/src/constants/sort-columns.constants.ts`. Each endpoint answers
-  `{ data, meta: { nextCursor, hasMore, limit } }`.
-
-  One definition for each list (`shared/src/constants/list-query.constants.ts`) holds its search,
-  filters and sort whitelist. The server builds the query DTO from it (`ListCursorQueryDto`) and
-  `applyList` runs the filters and `applyKeysetPagination`, which works on a tuple of
-  `(sortColumn, id)`. On the client, each list has one store composed with `withList`, which works
-  with the `nxsInfiniteScroll` sentinel. The filters and the sort of a list are in the URL, with
-  the prefix of the list (`users.q`, `flags.sortBy`); the cursor is not.
-
-  A sortable column must be NOT NULL. It must also hold no precision that the cursor cannot carry.
-  Thus a timestamp sort key is a `timestamptz(3)` column, because the cursor encodes the value with
-  millisecond precision.
-
-  This standard covers the users, the three billing lists, and the catalogs of the roles, the
-  resources, the actions and the feature flags. **Offset pagination does not exist in this
-  repository.** No list endpoint reports a `total`, because a keyset query cannot produce one without
-  a second COUNT over the whole table.
-
-  **A picker is the intentional exception.** A select, an autocomplete or a checkbox list that offers
-  a whole catalog reads the unpaginated sibling endpoint: `GET /roles`, `GET /admin/feature-flags`
-  or `GET /admin/feature-flags/attribute-keys`. If you feed a picker from
-  a page of the cursor list, the picker drops each item after the first page silently.
-- **Sticky header.** The toolbar stays at the top while the user scrolls through a long list.

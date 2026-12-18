@@ -1,4 +1,6 @@
-# Billing (self-service)
+# Billing
+
+## Self-service
 
 - **Pricing page** (`/billing/plans`; `/billing` redirects to it). The plan tiers are cards, and the recommended tier is lifted with a
   raised elevation, a primary accent and a "Most popular" chip. The currency follows the resolved
@@ -137,3 +139,20 @@
   provider.
 - The billing feature has full EN and RU translations, through a `billing` Transloco scope that loads
   on demand.
+
+## In the admin panel
+
+- **Billing console.** The "Subscriptions" section of the admin menu is at `/admin/billing`. It needs `search:Billing`, and the
+  public `billing` flag hides it. A cancel needs `update:Billing` and a refund needs
+  `refund:Billing`, so a role can cancel subscriptions without the right to return money. It shows read-only tables of the subscriptions and the invoices of
+  each customer, as a table on a desktop and as cards on a handset.
+
+  It has the two M1 mutations. The first cancels a subscription, at the end of the period or
+  immediately, through a confirmation dialog. If the subscription is no longer open, the server
+  answers with a conflict and does not cancel it a second time. A period-end cancel is offered only
+  for a paid row with no scheduled cancel; the server refuses a repeat with a conflict. The second
+  refunds a paid invoice. It is offered only for a paid invoice with an amount above zero; the server
+  refuses a paid invoice with nothing left as not refundable.
+
+  Each list is cursor-paginated behind an infinite scroll, and each has its own store. Thus the page
+  never reads a whole table. The console has full EN and RU translations.

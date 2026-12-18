@@ -416,6 +416,31 @@ name as the gate. Thus a later reader can go from the code to the configuration 
 Each list endpoint of this API uses cursor pagination. Offset pagination does not exist in this
 repository.
 
+Each list endpoint takes `cursor`, `limit`
+(with a cap of 100), `sortBy` and `sortOrder`. `sortBy` has a whitelist for each entity in
+`shared/src/constants/sort-columns.constants.ts`. Each endpoint answers
+`{ data, meta: { nextCursor, hasMore, limit } }`.
+
+One definition for each list (`shared/src/constants/list-query.constants.ts`) holds its search,
+filters and sort whitelist. The server builds the query DTO from it (`ListCursorQueryDto`) and
+`applyList` runs the filters and `applyKeysetPagination`, which works on a tuple of
+`(sortColumn, id)`. On the client, each list has one store composed with `withList`, which works
+with the `nxsInfiniteScroll` sentinel. The filters and the sort of a list are in the URL, with
+the prefix of the list (`users.q`, `flags.sortBy`); the cursor is not.
+
+A sortable column must be NOT NULL. It must also hold no precision that the cursor cannot carry.
+Thus a timestamp sort key is a `timestamptz(3)` column, because the cursor encodes the value with
+millisecond precision.
+
+This standard covers the users, the three billing lists, and the catalogs of the roles, the
+resources, the actions and the feature flags. No list endpoint reports a `total`, because a keyset
+query cannot produce one without a second COUNT over the whole table.
+
+**A picker is the intentional exception.** A select, an autocomplete or a checkbox list that offers
+a whole catalog reads the unpaginated sibling endpoint: `GET /roles`, `GET /admin/feature-flags`
+or `GET /admin/feature-flags/attribute-keys`. If you feed a picker from
+a page of the cursor list, the picker drops each item after the first page silently.
+
 ## Billing
 
 The design of plans, subscriptions, credits and invoices is in the

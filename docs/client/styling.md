@@ -77,12 +77,22 @@ a query uses the range form: `(width < vars.$width-small)` is the handset. So a 
 `BreakpointObserver` query agree at a fractional width.
 
 The global dialog styles are in `_dialogs.scss`. That file holds the title padding, the `::before`
-reset and the correction for bug #26352. It also holds two panel classes that a dialog can select.
+reset and the correction for bug #26352 (Angular Material, a clipped floating label). It also holds two panel classes that a dialog can select.
 `.app-dialog-fullscreen-mobile` gives an edge-to-edge dialog on a handset. `.app-dialog-tall`
 increases the `max-height` of the content from 65vh to 80vh.
 
 The `DialogSize` enum and `dialogSizeConfig()` in `client/src/app/shared/utils/dialog.utils.ts` control the dialog
 sizes.
+
+**A standard dialog system.** The `DialogSize` enum has the values `Confirm`, `Form` and `Wide`, and
+the `dialogSizeConfig()` helper applies them. Each dialog uses the responsive Material Design 3
+pattern `{ width: '90vw', maxWidth }`.
+
+**Adaptive confirm dialogs.** `AdaptiveDialogService.openConfirm()` opens a confirm dialog as a
+bottom sheet on a handset viewport, and as a standard dialog on a larger screen.
+
+**A responsive SCSS architecture.** The `$width-*` breakpoints and the range queries above make the
+layout responsive.
 
 **Spacing tokens.** `_variables.scss` supplies a primitive scale
 (`$spacing-xxs/xs/sm/md/lg/xl/xxl`) and a semantic layer above it (`$space-component-gap`,

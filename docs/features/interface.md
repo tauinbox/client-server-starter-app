@@ -1,6 +1,4 @@
-# UI, UX and legal documents
-
-## UI and UX
+# Interface
 
 - The Angular Material M3 component library. The project uses the `mat.theme()` API with the Azure and
   Violet palette, the M3 design tokens (`--mat-sys-*`), and pill-shaped active indicators in the
@@ -26,7 +24,6 @@
 - **Keyboard shortcuts.** `Ctrl+S` and `Cmd+S` save the active form. `?` and `Ctrl+/` open a
   contextual reference dialog of the shortcuts. The registration is a stack, thus a dialog overlay
   scopes the shortcuts automatically.
-- A responsive SCSS architecture.
 - Snackbar error notifications.
 - Form validation with error messages. The client applies the same password length rules as the
   server: the shared `MIN_PASSWORD_LENGTH` and `MAX_PASSWORD_LENGTH` (8 to 128 characters, in any
@@ -49,23 +46,6 @@
   a tab of the page), which the app filters by permission. The narrow rail opens the pages of a
   link in a panel on hover or keyboard focus; the wide rail and the drawer show the tree. The root route goes to the first available navigation link, or to `/profile` as the
   fallback, through `defaultRoute()`.
-- **A standard dialog system.** The `DialogSize` enum has the values `Confirm`, `Form` and `Wide`, and
-  the `dialogSizeConfig()` helper applies them. Each dialog uses the responsive Material Design 3
-  pattern `{ width: '90vw', maxWidth }`. The global `_dialogs.scss` file owns the title padding, the
-  correction for Angular Material bug #26352 (a clipped floating label), and the `::before` spacer
-  reset.
-
-  **Adaptive confirm dialogs.** `AdaptiveDialogService.openConfirm()` opens a confirm dialog as a
-  bottom sheet on a handset viewport, and as a standard dialog on a larger screen.
-
-## Legal documents
-
-- A public page `/legal/:jurisdiction/:kind` shows the terms, the privacy policy, the refund policy
-  and the contacts of the seller. There is one set for each jurisdiction: `ru` (YooKassa, 152-FZ)
-  and `intl` (Paddle, GDPR), each in English and Russian. The texts are JSON files in
-  `client/src/assets/legal/`, and the page renders them as text.
-- The app footer, the registration card and the pricing page link the documents. A signed-in user
-  follows the billing region, and an anonymous visitor follows the UI language.
-- `LEGAL_DOCUMENTS` (`shared/src/constants`) holds the version and the status of each document. A
-  production build shows only a `published` version, so the current drafts show only in a
-  development build.
+- **Admin panel.** The sections of `/admin` (users, roles, resources, feature flags,
+  subscriptions, audit log, error logs) are pages under "Admin panel" in the sidenav.
+- **Sticky header.** The toolbar stays at the top while the user scrolls through a long list.

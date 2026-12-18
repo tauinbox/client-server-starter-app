@@ -49,36 +49,8 @@
   that window. Thus the server rejects a token lifetime that the client cannot schedule against, and
   it does this at boot instead of turning each open tab into a refresh loop.
 - The JWT interceptor handles a 401 and retries the request.
-- **A reactive permission refresh on a 403.** `errorInterceptor` finds a 403 in the middle of a
-  session. It reads `/api/v1/auth/permissions` again silently, updates `AuthStore.ability`, and
-  retries the request. `RequirePermissionsDirective` reacts through an Angular `effect()` and needs no
-  page reload.
-- **Real-time notifications through SSE.** `GET /api/v1/notifications/stream` is JWT-protected. The
-  events and the client connection are in [API Documentation](../api.md), "Notifications".
-- **Role-Based Access Control (RBAC).** The resources and the actions are dynamic, and
-  `@RegisterResource` discovers them automatically. The `isSuper` flag on a role replaces a hardcoded
-  administrator bypass.
-
-  On the server, `@Authorize(['action', 'Subject'])` takes a typed tuple. On the client there are
-  `permissionGuard(action, subject)`, `AuthStore.hasPermissions({ action, subject, instance? })` and
-  the `*appRequirePermissions="{ action, subject, instance? }"` directive. The `/api/v1/rbac/`
-  endpoints manage the resources and the actions.
-
-  `PermissionsGuard` attaches the `AppAbility` object to the request. A downstream instance-level
-  check reads it with `@CurrentAbility()`. A script generates the valid CASL subject names from the
-  `@RegisterResource` decorators into `shared/src/generated/casl-subjects.ts`.
-- `GET /api/v1/auth/permissions` returns the packed CASL rules. The client hydrates them into
-  `AppAbility` at bootstrap, before the route activation.
 - The profile page manages the OAuth accounts. A user can link a provider and unlink a provider.
   Each direction is a credential change, so each one asks for a fresh factor first: the current
   password, a code from the authenticator, or a provider round trip for an account that holds
   neither.
 - Cron jobs on the server clean up the tokens.
-- **Audit logging.** The server records a security-sensitive operation in the `audit_logs` table.
-  Examples are a login, a registration, a password change, user and role management, and an OAuth
-  event. A nightly cleanup removes an entry that is older than `AUDIT_LOG_RETENTION_DAYS` days. The
-  default is 90.
-- **Feature flags.** This subsystem hides functionality that is in development. It also rolls
-  functionality out progressively to a specific user, a role, a percentage, an attribute or an
-  environment. The evaluation, the administrator API and the client surface are in
-  [API Documentation](../api.md), "Feature Flags".
