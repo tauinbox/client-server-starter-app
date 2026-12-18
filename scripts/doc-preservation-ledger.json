@@ -1876,7 +1876,7 @@
   },
   {
     "sentence": "The suite runs a test once and CI retries once, so a spec that fails in a few percent of its runs passes it and can reach `master`.",
-    "kept": "A test that fails and then passes on its retry fails the step, so a flaky test cannot reach `master` without a red run.",
+    "kept": "A flaky test that passes at its first attempt is not seen, so it can still reach `master`; its first red run is the signal.",
     "file": "docs/design/architecture.md"
   },
   {
