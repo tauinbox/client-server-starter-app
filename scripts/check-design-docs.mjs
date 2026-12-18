@@ -1,7 +1,6 @@
 /**
- * Refuses a private note in a public doc of `docs/`: a backlog ID, a path into
- * the private folder of the tooling, the name of a lookup tool or a work
- * session, or an ID that only a private record defines (a resource, threat,
+ * Refuses a private note in a public doc of `docs/`: a backlog ID, the name of
+ * a lookup tool or a work session, or an ID that only a private record defines (a resource, threat,
  * assumption or inventory ID such as `R11`, a task or review check ID such as
  * `GEN-19`). A code span is not prose and is not read. An incident story is a
  * review check, because no pattern tells it from the reason of a design decision.
@@ -17,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DOCS = 'docs/*.md';
-const PRIVATE_NOTE = /\bBKL-\d+|\.claude\/|\bcontext7\b|\bthis session\b/i;
+const PRIVATE_NOTE = /\bBKL-\d+|\bcontext7\b|\bthis session\b/i;
 // Public IDs of the same shape: the multi-region rules and the standards.
 const PRIVATE_ID =
   /(?<![\w-])(?:[RTAIX]\d{1,2}|(?!(?:MR|SHA|AES|ISO|CVE|UTF|RFC|TLS|HMAC)-)[A-Z]{2,5}-\d{1,3})(?![\w-])/;
@@ -50,7 +49,7 @@ function run() {
 
   if (notes.length > 0)
     console.error(
-      'check-design-docs: a public doc names a backlog ID, the private tooling folder, a lookup tool or an ID of a private record. Remove the note, or state its meaning.'
+      'check-design-docs: a public doc names a backlog ID, a lookup tool or an ID of a private record. Remove the note, or state its meaning.'
     );
 
   console.log(
@@ -61,11 +60,8 @@ function run() {
 }
 
 function selfTest() {
-  // Joined, so that the planted path is not a path of this tracked file.
-  const C = ['.cl', 'aude/'].join('');
   const cases = [
     ['a backlog ID fails', 'Fixed in BKL-123.', 1],
-    ['a path into the tooling folder fails', `See ${C}designs/x.md.`, 1],
     ['a lookup tool fails', 'Verified with context7.', 1],
     ['a work session fails', 'Verified in this session.', 1],
     ['a design statement passes', 'The ledger keeps one row per id.', 0],

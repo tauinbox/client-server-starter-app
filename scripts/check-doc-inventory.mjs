@@ -26,8 +26,7 @@
  *     The next paragraph names, as `**name/**` or `name/` in backticks, every
  *     child directory of `dir`.
  *
- * The check reads every tracked Markdown file, and `.claude/CLAUDE.md`, which
- * git does not track, when it exists. `REQUIRED` names the
+ * The check reads every tracked Markdown file. `REQUIRED` names the
  * markers that must stay, so a deleted marker or a deleted doc fails too.
  *
  * `--self-test` runs the check on planted docs and fails if it stays silent.
@@ -35,7 +34,7 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -43,7 +42,6 @@ import { fenceStates } from './check-doc-preservation.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const MARKER = /^<!-- doc-inventory: (tree|table|block|list)\b(.*?)-->\s*$/;
-const LOCAL_DOCS = ['.claude/CLAUDE.md'];
 const ENV_SCHEMA = 'server/src/modules/core/config-validation.schema.ts';
 const CI_WORKFLOW = '.github/workflows/ci.yml';
 const AUDIT_ACTION_ENUM = 'shared/src/enums/audit-action.enum.ts';
@@ -550,10 +548,6 @@ function requiredErrors(found) {
   );
 }
 
-function localDocs() {
-  return LOCAL_DOCS.filter((file) => existsSync(join(ROOT, file)));
-}
-
 function run() {
   const files = execFileSync('git', ['-C', ROOT, 'ls-files'], {
     encoding: 'utf8'
@@ -561,10 +555,7 @@ function run() {
     .split(/\r?\n/)
     .filter(Boolean);
   const repo = makeRepo(files);
-  const docs = [
-    ...files.filter((file) => file.endsWith('.md')),
-    ...localDocs()
-  ];
+  const docs = files.filter((file) => file.endsWith('.md'));
   const found = new Map();
   const errors = [];
 

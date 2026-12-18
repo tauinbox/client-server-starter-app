@@ -331,7 +331,12 @@
   },
   {
     "sentence": "A page of `docs/design/` names no backlog ID, no private tooling path and no lookup tool.",
-    "kept": "A page of `docs/` names no backlog ID, no private tooling path and no lookup tool.",
+    "kept": "A page of `docs/` names no backlog ID and no lookup tool.",
+    "file": "CONTRIBUTING.md"
+  },
+  {
+    "sentence": "A page of `docs/` names no backlog ID, no private tooling path and no lookup tool.",
+    "kept": "A page of `docs/` names no backlog ID and no lookup tool.",
     "file": "CONTRIBUTING.md"
   },
   {
