@@ -2,9 +2,10 @@
  * Refuses a text diagram of a public doc that the docs site shows broken.
  *
  * - A frame (a box corner, a tee of a frame or an arrow head such as `┌`,
- *   `┬` or `▼`) in a code block that is not `mermaid`. The right edge of a
- *   frame moves with each edit of a line. Draw the diagram as a Mermaid block,
- *   or write the content as a list.
+ *   `┬` or `▼`, or an ASCII corner such as `+--` or `--+`) in a code block
+ *   that is not `mermaid`. The right edge of a frame moves with each edit of
+ *   a line. Draw the diagram as a Mermaid block, or write the content as a
+ *   list.
  * - A tree line that is not connected. In a code block that holds `├──` or
  *   `└──`, the character above each `├`, `└` and `│` must be `│`, `├` or the
  *   first character of a parent label, and the character below each `├` and
@@ -25,7 +26,7 @@ import { fileURLToPath } from 'node:url';
 import { docsOfTree, fenceStates } from './check-doc-preservation.mjs';
 
 const SKIPPED = new Set(['mermaid']);
-const FRAME = /[┌┐┘┬┴┼╭╮╯╰╔╗╚╝═║▼▲►◄]/u;
+const FRAME = /[┌┐┘┬┴┼╭╮╯╰╔╗╚╝═║▼▲►◄]|\+[-=]{2,}|[-=]{2,}\+/u;
 
 /** A code block that holds a branch is a text tree; the docs site config reads it too. */
 export const TREE_BRANCH = /[├└]──/u;
@@ -130,6 +131,19 @@ function selfTest() {
     ['a frame corner fails', block('┌──┐', '│ a│', '└──┘'), 3],
     ['a rounded frame corner fails', block('╭──╮', '│ a│', '╰──╯'), 2],
     ['an arrow head fails', block('a', '│', '▼', 'b'), 1],
+    ['an ASCII frame fails', block('+----+', '| a  |', '+----+'), 2],
+    [
+      'an ASCII frame with a title fails',
+      block('+- Plan --+', '| a       |'),
+      1
+    ],
+    ['an ASCII double rule fails', block('+====+', '| a  |'), 1],
+    ['a plus in code passes', block('a + b', 'i++', 'x += 1', 'a -> b'), 0],
+    [
+      'an ASCII frame in a mermaid block passes',
+      doc('```mermaid\n+--+\n```'),
+      0
+    ],
     ['a frame in a mermaid block passes', doc('```mermaid\n┌─┐\n```'), 0],
     ['a frame outside a code block passes', doc('A ┌ in prose.'), 0],
     ['a gap in a branch fails', block('src/', '├── a', '', '└── c'), 2],
