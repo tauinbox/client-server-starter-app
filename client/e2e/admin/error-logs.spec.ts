@@ -79,7 +79,7 @@ function event(
   };
 }
 
-test.describe('Error logs', () => {
+test.describe('Error tracking', () => {
   test('opens an issue, reads its event and resolves it', async ({
     _mockServer,
     page

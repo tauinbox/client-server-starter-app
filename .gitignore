@@ -18,6 +18,9 @@
 # Local Playwright report of client/
 .playwright-report/
 
+# Playwright results of a run started from the repository root
+/test-results/
+
 # Interactive dependency graph pages (server: npm run graph -- --html)
 /architecture/html/
 

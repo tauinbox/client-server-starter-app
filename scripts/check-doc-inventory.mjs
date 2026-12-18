@@ -26,7 +26,7 @@
  *
  * The check reads every tracked Markdown file, and `.claude/CLAUDE.md`, which
  * git does not track, when it exists. `REQUIRED` names the
- * markers that must stay, so a deleted marker fails too.
+ * markers that must stay, so a deleted marker or a deleted doc fails too.
  *
  * `--self-test` runs the check on planted docs and fails if it stays silent.
  * Exit code 1 if an inventory differs.
@@ -45,8 +45,15 @@ const LOCAL_DOCS = ['.claude/CLAUDE.md'];
 const ENV_SCHEMA = 'server/src/modules/core/config-validation.schema.ts';
 const CI_WORKFLOW = '.github/workflows/ci.yml';
 const AUDIT_ACTION_ENUM = 'shared/src/enums/audit-action.enum.ts';
+const FEATURE_ROOTS = ['server/src/modules', 'client/src/app/features'];
+const ADMIN_SECTIONS_FILE =
+  'client/src/app/features/auth/casl/admin-panel-checks.ts';
+const CLIENT_LABELS = 'client/src/assets/i18n/en.json';
+const FEATURE_DOCS = 'docs/features/';
 
 const REQUIRED = [
+  { file: 'docs/features/index.md', kind: 'table', source: 'feature-areas' },
+  { file: 'docs/features/index.md', kind: 'table', source: 'admin-sections' },
   { file: 'CONTRIBUTING.md', kind: 'table' },
   { file: 'docs/design/architecture.md', kind: 'block', source: 'ci-jobs' },
   {
@@ -137,6 +144,64 @@ function auditActionNames(repo) {
   };
 }
 
+/** Each child directory of a feature root: a server module or a client feature. */
+function featureAreas(repo) {
+  return {
+    keys: new Set(
+      FEATURE_ROOTS.flatMap((root) =>
+        [...repo.children(root)]
+          .filter(([, isDir]) => isDir)
+          .map(([name]) => `${root}/${name}`)
+      )
+    ),
+    errors: []
+  };
+}
+
+/**
+ * The English menu label of each admin section. A feature page names the
+ * section as `"<label>" section`, and each such name in a feature page is a
+ * label of the menu, so a rename of the menu or of the docs fails until the
+ * other follows.
+ */
+function adminSectionLabels(repo) {
+  const labels = JSON.parse(repo.read(CLIENT_LABELS));
+  const keys = new Set();
+  const errors = [];
+
+  for (const [, labelKey] of repo
+    .read(ADMIN_SECTIONS_FILE)
+    .matchAll(/labelKey: '([\w.]+)'/g)) {
+    const label = labelKey
+      .split('.')
+      .reduce((node, part) => node?.[part], labels);
+
+    if (typeof label === 'string') keys.add(label);
+    else errors.push(`${CLIENT_LABELS} has no text for ${labelKey}`);
+  }
+
+  const named = new Map();
+
+  for (const file of repo.tracked)
+    if (file.startsWith(FEATURE_DOCS) && file.endsWith('.md'))
+      for (const [, name] of repo.read(file).matchAll(/"([^"\n]+)" section/g))
+        named.set(name, file);
+
+  for (const label of keys)
+    if (!named.has(label))
+      errors.push(
+        `no page of ${FEATURE_DOCS} names the admin section "${label}" as \`"${label}" section\``
+      );
+
+  for (const [name, file] of named)
+    if (!keys.has(name))
+      errors.push(
+        `${file} names the section "${name}", which no admin menu label holds`
+      );
+
+  return { keys, errors };
+}
+
 /**
  * The source of each inventory, the pattern of a key in the first column of
  * a table, and the pattern of a key on a line of a fenced block.
@@ -149,7 +214,12 @@ const SOURCES = {
     line: /^[│ ]*[├└]── (.+?)(?: {2,}|$)/
   },
   'server-modules': { read: serverModuleNames, line: /^([A-Z]\w*Module)\b/ },
-  'audit-actions': { read: auditActionNames, words: /\b([A-Z][A-Z0-9_]+)\b/g }
+  'audit-actions': { read: auditActionNames, words: /\b([A-Z][A-Z0-9_]+)\b/g },
+  'feature-areas': {
+    read: featureAreas,
+    key: /`((?:server\/src\/modules|client\/src\/app\/features)\/[\w-]+)`/g
+  },
+  'admin-sections': { read: adminSectionLabels, key: /\*\*([^*]+)\*\*/g }
 };
 
 function parseAttrs(text) {
@@ -434,12 +504,13 @@ const markerOf = ({ kind, source }) =>
 function requiredErrors(found) {
   return REQUIRED.filter(
     (req) =>
-      found.has(req.file) &&
       !found
         .get(req.file)
-        .some((k) => k === markerOf(req) || k.startsWith(`${markerOf(req)} `))
-  ).map(
-    (req) => `${req.file}: the ${markerOf(req)} inventory marker is missing`
+        ?.some((k) => k === markerOf(req) || k.startsWith(`${markerOf(req)} `))
+  ).map((req) =>
+    found.has(req.file)
+      ? `${req.file}: the ${markerOf(req)} inventory marker is missing`
+      : `${req.file}: the doc of the ${markerOf(req)} inventory is missing`
   );
 }
 
@@ -487,10 +558,23 @@ function selfTest() {
       'server/src/modules/users/users.module.ts',
       '.github/workflows/ci.yml',
       '.github/workflows/deploy.yml',
-      '.github/workflows/deploy-pool.yml'
+      '.github/workflows/deploy-pool.yml',
+      ADMIN_SECTIONS_FILE,
+      CLIENT_LABELS,
+      'client/src/app/features/legal/legal.routes.ts',
+      'docs/features/users.md',
+      'docs/features/error-tracking.md'
     ]),
     read: (path) =>
       ({
+        [ADMIN_SECTIONS_FILE]:
+          "  { labelKey: 'sidenav.admin.users' },\n  { labelKey: 'sidenav.admin.errorLogs' }\n",
+        [CLIENT_LABELS]: JSON.stringify({
+          sidenav: { admin: { users: 'Users', errorLogs: 'Error tracking' } }
+        }),
+        'docs/features/users.md': 'The "Users" section is at `/admin/users`.',
+        'docs/features/error-tracking.md':
+          'The "Error tracking" section is at `/admin/error-logs`.',
         'server/.env.example': 'DB_HOST=localhost\n# REDIS_URL=\n',
         [ENV_SCHEMA]: '  DB_HOST: Joi.string(),\n  JWT_SECRET: Joi.string(),\n',
         'server/src/modules/auth/auth.module.ts':
@@ -572,7 +656,79 @@ function selfTest() {
       ...rows,
       '```'
     ].join('\n');
+  const areas = (rows) =>
+    [
+      '<!-- doc-inventory: table source=feature-areas -->',
+      '| Area | Feature page |',
+      '|---|---|',
+      ...rows
+    ].join('\n');
+  const sections = (rows) =>
+    [
+      '<!-- doc-inventory: table source=admin-sections -->',
+      '| Section | Feature page |',
+      '|---|---|',
+      ...rows
+    ].join('\n');
+  const staleDocRepo = {
+    ...repo,
+    read: (path) =>
+      path === 'docs/features/error-tracking.md'
+        ? 'The "Error logs" section is at `/admin/error-logs`.'
+        : repo.read(path)
+  };
   const cases = [
+    {
+      name: 'a complete feature map passes',
+      text: areas([
+        '| `server/src/modules/auth` | [Auth](auth.md) |',
+        '| `server/src/modules/users` | [Users](users.md) |',
+        '| `client/src/app/features/auth` | [Auth](auth.md) |',
+        '| `client/src/app/features/legal` | [Legal](legal.md) |'
+      ]),
+      expect: []
+    },
+    {
+      name: 'a feature map that misses or adds an area fails',
+      text: areas([
+        '| `server/src/modules/auth` | [Auth](auth.md) |',
+        '| `server/src/modules/roles` | [Roles](roles.md) |',
+        '| `client/src/app/features/auth` | [Auth](auth.md) |',
+        '| `client/src/app/features/legal` | [Legal](legal.md) |'
+      ]),
+      expect: [
+        'table misses server/src/modules/users',
+        'table lists server/src/modules/roles'
+      ]
+    },
+    {
+      name: 'a complete section table passes',
+      text: sections([
+        '| **Users** | [Users](users.md) |',
+        '| **Error tracking** | [Error tracking](error-tracking.md) |'
+      ]),
+      expect: []
+    },
+    {
+      name: 'a section table with an old menu label fails',
+      text: sections([
+        '| **Users** | [Users](users.md) |',
+        '| **Error logs** | [Error tracking](error-tracking.md) |'
+      ]),
+      expect: ['table misses Error tracking', 'table lists Error logs']
+    },
+    {
+      name: 'a feature page with an old section name fails',
+      repo: staleDocRepo,
+      text: sections([
+        '| **Users** | [Users](users.md) |',
+        '| **Error tracking** | [Error tracking](error-tracking.md) |'
+      ]),
+      expect: [
+        'names the admin section "Error tracking"',
+        'names the section "Error logs", which no admin menu label holds'
+      ]
+    },
     {
       name: 'a complete module tree passes',
       text: modules([
@@ -689,8 +845,8 @@ function selfTest() {
   ];
   let failed = false;
 
-  for (const { name, text, expect } of cases) {
-    const { errors } = checkDoc({ file: 'T.md', text, repo });
+  for (const { name, text, expect, repo: caseRepo = repo } of cases) {
+    const { errors } = checkDoc({ file: 'T.md', text, repo: caseRepo });
     const ok =
       expect.length === 0
         ? errors.length === 0
@@ -717,9 +873,22 @@ function selfTest() {
     );
   }
 
+  if (
+    !missing.some((e) =>
+      e.includes(
+        'docs/features/index.md: the doc of the table source=feature-areas inventory is missing'
+      )
+    )
+  ) {
+    failed = true;
+    console.error(
+      'ERROR: check-doc-inventory self-test: a deleted required doc was not reported.'
+    );
+  }
+
   const oneSource = requiredErrors(
     new Map([['docs/design/architecture.md', ['block source=ci-jobs']]])
-  );
+  ).filter((e) => e.startsWith('docs/design/architecture.md:'));
 
   if (
     oneSource.length !== 1 ||

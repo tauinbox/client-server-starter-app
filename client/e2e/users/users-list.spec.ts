@@ -22,14 +22,11 @@ test.describe('User List page', () => {
     await expectForbiddenRedirect(page, _mockServer.url, '/users');
   });
 
-  test('should display "User management" heading', async ({
-    _mockServer,
-    page
-  }) => {
+  test('should display "Users" heading', async ({ _mockServer, page }) => {
     await loginViaApi(page, _mockServer.url, { roles: ['admin'] });
     await page.goto('/users');
 
-    await expect(page.getByText('User management')).toBeVisible();
+    await expect(page.locator('mat-card-title').first()).toHaveText('Users');
   });
 
   test('should display users table with correct columns', async ({

@@ -35,7 +35,7 @@
       "featureFlags": "Feature flags",
       "billing": "Subscriptions",
       "auditLog": "Audit log",
-      "errorLogs": "Error logs"
+      "errorLogs": "Error tracking"
     },
     "billing": "Billing",
     "billingPlans": "Plans",

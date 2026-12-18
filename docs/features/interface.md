@@ -47,5 +47,6 @@
   link in a panel on hover or keyboard focus; the wide rail and the drawer show the tree. The root route goes to the first available navigation link, or to `/profile` as the
   fallback, through `defaultRoute()`.
 - **Admin panel.** The sections of `/admin` (users, roles, resources, feature flags,
-  subscriptions, audit log, error logs) are pages under "Admin panel" in the sidenav.
+  subscriptions, audit log, error tracking) are pages under "Admin panel" in the sidenav. Refer to
+  [Feature map](index.md#admin-panel-sections).
 - **Sticky header.** The toolbar stays at the top while the user scrolls through a long list.

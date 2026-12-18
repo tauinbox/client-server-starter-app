@@ -23,10 +23,11 @@
 
 ## In the admin panel
 
-- **Role management.** The role list has create, edit and delete dialogs.
+- **Role management.** The "Roles" section is at `/admin/roles` and needs `read:Role`. The role list
+  has create, edit and delete dialogs.
   `RolePermissionsDialogComponent` assigns the permissions to a role with optional CASL conditions:
   ownership, fieldMatch, userAttr and custom.
-- **Resource management.** The resources section is at `/admin/resources` and needs
+- **Resource management.** The "Resources" section is at `/admin/resources` and needs
   `read:Permission`. The Resources table edits the display name, the description and the offered
   actions of each resource (`allowedActionNames`). An admin can offer fewer actions than the code
   checks, but never an action that the code does not check: the server answers 422

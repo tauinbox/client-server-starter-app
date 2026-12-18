@@ -28,7 +28,7 @@
     "errorLoadFailed": "Failed to load the audit log"
   },
   "errorLogs": {
-    "title": "Error logs",
+    "title": "Error tracking",
     "subtitle": "Events are kept 30 days and grouped by the error signature.",
     "empty": "No errors yet.",
     "searchLabel": "Type, message or file",
@@ -244,7 +244,7 @@
     "errorOpUnsupported": "This operator cannot match this field. Select a different operator."
   },
   "roles": {
-    "title": "Roles management",
+    "title": "Roles",
     "empty": "No roles yet.",
     "create": "New role",
     "tableHeaderName": "Name",
