@@ -26,7 +26,7 @@
  *
  * The check reads every tracked Markdown file, and `.claude/CLAUDE.md`, which
  * git does not track, when it exists. `REQUIRED` names the
- * markers that must stay, so a deleted marker fails too.
+ * markers that must stay, so a deleted marker or a deleted doc fails too.
  *
  * `--self-test` runs the check on planted docs and fails if it stays silent.
  * Exit code 1 if an inventory differs.
@@ -504,12 +504,13 @@ const markerOf = ({ kind, source }) =>
 function requiredErrors(found) {
   return REQUIRED.filter(
     (req) =>
-      found.has(req.file) &&
       !found
         .get(req.file)
-        .some((k) => k === markerOf(req) || k.startsWith(`${markerOf(req)} `))
-  ).map(
-    (req) => `${req.file}: the ${markerOf(req)} inventory marker is missing`
+        ?.some((k) => k === markerOf(req) || k.startsWith(`${markerOf(req)} `))
+  ).map((req) =>
+    found.has(req.file)
+      ? `${req.file}: the ${markerOf(req)} inventory marker is missing`
+      : `${req.file}: the doc of the ${markerOf(req)} inventory is missing`
   );
 }
 
@@ -872,9 +873,22 @@ function selfTest() {
     );
   }
 
+  if (
+    !missing.some((e) =>
+      e.includes(
+        'docs/features/index.md: the doc of the table source=feature-areas inventory is missing'
+      )
+    )
+  ) {
+    failed = true;
+    console.error(
+      'ERROR: check-doc-inventory self-test: a deleted required doc was not reported.'
+    );
+  }
+
   const oneSource = requiredErrors(
     new Map([['docs/design/architecture.md', ['block source=ci-jobs']]])
-  );
+  ).filter((e) => e.startsWith('docs/design/architecture.md:'));
 
   if (
     oneSource.length !== 1 ||
