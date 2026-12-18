@@ -6,18 +6,32 @@
  * `GEN-19`). A code span is not prose and is not read. An incident story is a
  * review check, because no pattern tells it from the reason of a design decision.
  *
+ * It also refuses the name of the private tooling folder, or of its instruction
+ * file, in any tracked file: no tracked file depends on that folder or names it.
+ * The name is joined from parts, so that this file does not hold it.
+ *
  * `--self-test` runs the check on planted lines and fails if it stays silent.
- * Exit code 1 if a doc of `docs/` holds a private note.
+ * Exit code 1 if a doc of `docs/` holds a private note, or a tracked file names
+ * the private tooling folder.
  */
 
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DOCS = 'docs/*.md';
-const PRIVATE_NOTE = /\bBKL-\d+|\.claude\/|\bcontext7\b|\bthis session\b/i;
+const TOOLING = ['cl', 'aude'].join('');
+const LOOKUP_TOOL = ['con', 'text7'].join('');
+const TOOLING_NAME = new RegExp(
+  String.raw`\.${TOOLING}(?![\w-])|\b${TOOLING}\.md\b`,
+  'i'
+);
+const PRIVATE_NOTE = new RegExp(
+  String.raw`\bBKL-\d+|\b${LOOKUP_TOOL}\b|\bthis session\b`,
+  'i'
+);
 // Public IDs of the same shape: the multi-region rules and the standards.
 const PRIVATE_ID =
   /(?<![\w-])(?:[RTAIX]\d{1,2}|(?!(?:MR|SHA|AES|ISO|CVE|UTF|RFC|TLS|HMAC)-)[A-Z]{2,5}-\d{1,3})(?![\w-])/;
@@ -30,43 +44,75 @@ function privateNoteLines(text) {
     .map((line, i) => ({ line: i + 1, text: line }))
     .filter(
       ({ text: line }) =>
-        PRIVATE_NOTE.test(line) || PRIVATE_ID.test(withoutCode(line))
+        TOOLING_NAME.test(line) ||
+        PRIVATE_NOTE.test(line) ||
+        PRIVATE_ID.test(withoutCode(line))
     );
 }
 
-function run() {
-  const files = execFileSync('git', ['-C', ROOT, 'ls-files', DOCS], {
-    encoding: 'utf8'
+function toolingNameLines(text) {
+  if (text.includes('\0')) return [];
+
+  return text
+    .split(/\r?\n/)
+    .map((line, i) => ({ line: i + 1, text: line }))
+    .filter(({ text: line }) => TOOLING_NAME.test(line));
+}
+
+function trackedFiles(pattern) {
+  return execFileSync('git', ['-C', ROOT, 'ls-files', ...pattern], {
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024
   })
     .split(/\r?\n/)
     .filter(Boolean);
-  const notes = files.flatMap((file) =>
-    privateNoteLines(readFileSync(join(ROOT, file), 'utf8')).map(
-      ({ line, text }) => `${file}:${line}: ${text.trim().slice(0, 120)}`
-    )
+}
+
+function located(file, found) {
+  return found.map(
+    ({ line, text }) => `${file}:${line}: ${text.trim().slice(0, 120)}`
+  );
+}
+
+function run() {
+  const docs = trackedFiles([DOCS]);
+  const notes = docs.flatMap((file) =>
+    located(file, privateNoteLines(readFileSync(join(ROOT, file), 'utf8')))
+  );
+  const tracked = trackedFiles([]).filter((file) =>
+    existsSync(join(ROOT, file))
+  );
+  const names = tracked.flatMap((file) =>
+    located(file, toolingNameLines(readFileSync(join(ROOT, file), 'utf8')))
   );
 
-  for (const note of notes) console.error(note);
+  for (const note of [...notes, ...names]) console.error(note);
 
   if (notes.length > 0)
     console.error(
       'check-design-docs: a public doc names a backlog ID, the private tooling folder, a lookup tool or an ID of a private record. Remove the note, or state its meaning.'
     );
 
+  if (names.length > 0)
+    console.error(
+      'check-design-docs: a tracked file names the private tooling folder or its instruction file. Remove the name; pass a local path through an environment variable.'
+    );
+
   console.log(
-    `check-design-docs: ${files.length} docs, ${notes.length} private note(s).`
+    `check-design-docs: ${docs.length} docs, ${notes.length} private note(s); ${tracked.length} tracked files, ${names.length} tooling name(s).`
   );
 
-  if (notes.length > 0) process.exit(1);
+  if (notes.length > 0 || names.length > 0) process.exit(1);
 }
 
 function selfTest() {
-  // Joined, so that the planted path is not a path of this tracked file.
-  const C = ['.cl', 'aude/'].join('');
+  // Joined, so that the planted names are not names in this tracked file.
+  const C = `.${TOOLING}/`;
+  const M = `${TOOLING.toUpperCase()}.md`;
   const cases = [
     ['a backlog ID fails', 'Fixed in BKL-123.', 1],
     ['a path into the tooling folder fails', `See ${C}designs/x.md.`, 1],
-    ['a lookup tool fails', 'Verified with context7.', 1],
+    ['a lookup tool fails', `Verified with ${LOOKUP_TOOL}.`, 1],
     ['a work session fails', 'Verified in this session.', 1],
     ['a design statement passes', 'The ledger keeps one row per id.', 0],
     ['a resource ID of a private record fails', 'One lock (MR-25, R11).', 1],
@@ -79,16 +125,30 @@ function selfTest() {
     ['a word that contains an ID prefix passes', 'The xBKL-1 key.', 0],
     ['a task-like ID with a longer prefix fails', 'The BKLX-1 key.', 1]
   ];
-  const failed = cases.filter(
-    ([, text, want]) => privateNoteLines(text).length !== want
-  );
+  const trackedCases = [
+    ['a tooling path in a script fails', `const DOCS = ['${C}x.md'];`, 1],
+    ['the bare tooling folder fails', `ls .${TOOLING}`, 1],
+    ['the instruction file fails', `Read ${M} first.`, 1],
+    ['a longer folder name passes', `.${TOOLING}-cache/x`, 0],
+    ['a word that contains the name passes', `the ${TOOLING}ia key`, 0],
+    ['a binary file passes', `\0.${TOOLING}/x`, 0],
+    ['a plain line passes', 'const ROOT = resolve(here);', 0]
+  ];
+  const failed = [
+    ...cases.filter(([, text, want]) => privateNoteLines(text).length !== want),
+    ...trackedCases.filter(
+      ([, text, want]) => toolingNameLines(text).length !== want
+    )
+  ];
 
   for (const [name] of failed)
     console.error(`check-design-docs self-test FAILED: ${name}`);
 
   if (failed.length > 0) process.exit(1);
 
-  console.log(`check-design-docs: self-test OK - ${cases.length} cases.`);
+  console.log(
+    `check-design-docs: self-test OK - ${cases.length + trackedCases.length} cases.`
+  );
 }
 
 if (process.argv.includes('--self-test')) selfTest();

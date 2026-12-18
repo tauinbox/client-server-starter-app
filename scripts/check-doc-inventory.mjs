@@ -26,8 +26,9 @@
  *     The next paragraph names, as `**name/**` or `name/` in backticks, every
  *     child directory of `dir`.
  *
- * The check reads every tracked Markdown file, and `.claude/CLAUDE.md`, which
- * git does not track, when it exists. `REQUIRED` names the
+ * The check reads every tracked Markdown file, and each local doc that git does
+ * not track and that `DOC_INVENTORY_LOCAL_DOCS` names (paths from the root,
+ * separated by commas); a named doc that is missing fails. `REQUIRED` names the
  * markers that must stay, so a deleted marker or a deleted doc fails too.
  *
  * `--self-test` runs the check on planted docs and fails if it stays silent.
@@ -43,7 +44,7 @@ import { fenceStates } from './check-doc-preservation.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const MARKER = /^<!-- doc-inventory: (tree|table|block|list)\b(.*?)-->\s*$/;
-const LOCAL_DOCS = ['.claude/CLAUDE.md'];
+const LOCAL_DOCS_ENV = 'DOC_INVENTORY_LOCAL_DOCS';
 const ENV_SCHEMA = 'server/src/modules/core/config-validation.schema.ts';
 const CI_WORKFLOW = '.github/workflows/ci.yml';
 const AUDIT_ACTION_ENUM = 'shared/src/enums/audit-action.enum.ts';
@@ -550,8 +551,22 @@ function requiredErrors(found) {
   );
 }
 
-function localDocs() {
-  return LOCAL_DOCS.filter((file) => existsSync(join(ROOT, file)));
+function localDocs(value = '', exists = existsSync) {
+  const named = value
+    .split(',')
+    .map((file) => file.trim())
+    .filter(Boolean);
+  const present = (file) => exists(join(ROOT, file));
+
+  return {
+    docs: named.filter(present),
+    errors: named
+      .filter((file) => !present(file))
+      .map(
+        (file) =>
+          `${file}: the local doc that ${LOCAL_DOCS_ENV} names is missing`
+      )
+  };
 }
 
 function run() {
@@ -561,12 +576,10 @@ function run() {
     .split(/\r?\n/)
     .filter(Boolean);
   const repo = makeRepo(files);
-  const docs = [
-    ...files.filter((file) => file.endsWith('.md')),
-    ...localDocs()
-  ];
+  const local = localDocs(process.env[LOCAL_DOCS_ENV]);
+  const docs = [...files.filter((file) => file.endsWith('.md')), ...local.docs];
   const found = new Map();
-  const errors = [];
+  const errors = [...local.errors];
 
   for (const file of docs) {
     const result = checkDoc({ file, text: repo.read(file), repo });
@@ -972,6 +985,26 @@ function selfTest() {
     failed = true;
     console.error(
       `ERROR: check-doc-inventory self-test: a deleted marker of one source was not reported alone: ${JSON.stringify(oneSource)}`
+    );
+  }
+
+  const local = localDocs(' a.md, ,b/c.md ', (path) => path.endsWith('a.md'));
+
+  if (
+    JSON.stringify(local.docs) !== '["a.md"]' ||
+    local.errors.length !== 1 ||
+    !local.errors[0].startsWith('b/c.md: the local doc')
+  ) {
+    failed = true;
+    console.error(
+      `ERROR: check-doc-inventory self-test: the local docs were not read, or a missing one was not reported: ${JSON.stringify(local)}`
+    );
+  }
+
+  if (localDocs(undefined).docs.length !== 0) {
+    failed = true;
+    console.error(
+      'ERROR: check-doc-inventory self-test: an unset local docs variable named a doc.'
     );
   }
 
