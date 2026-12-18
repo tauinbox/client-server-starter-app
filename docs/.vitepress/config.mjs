@@ -65,9 +65,15 @@ export default withMermaid({
         text: 'Features',
         items: [
           { text: 'Authentication', link: '/features/authentication' },
-          { text: 'Administration', link: '/features/administration' },
+          { text: 'Access control', link: '/features/access-control' },
+          { text: 'User management', link: '/features/users' },
+          { text: 'Audit log', link: '/features/audit-log' },
+          { text: 'Error tracking', link: '/features/error-tracking' },
+          { text: 'Feature flags', link: '/features/feature-flags' },
+          { text: 'Notifications', link: '/features/notifications' },
           { text: 'Billing', link: '/features/billing' },
-          { text: 'UI, UX and legal documents', link: '/features/ui' }
+          { text: 'Interface', link: '/features/interface' },
+          { text: 'Legal documents', link: '/features/legal' }
         ]
       },
       { text: 'API', items: [{ text: 'API documentation', link: '/api' }] },

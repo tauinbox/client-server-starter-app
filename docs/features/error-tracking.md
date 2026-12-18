@@ -1,0 +1,30 @@
+# Error tracking
+
+- **Sources.** The server records a failed request (`server_http`) and each log line at the `error`
+  or `fatal` level (`server_background`). The browser reports its uncaught errors, its unhandled
+  rejections and its failed network calls (`client`). A 4xx refusal is a `warning` event with no
+  stack.
+- **Source maps.** The server maps each frame of a browser stack to the TypeScript source. It uses
+  the hidden source maps of the client build.
+- **Issues.** A fingerprint groups the events of one error into one issue. An issue shows the count
+  of its events and the time of its last event.
+- **Regressions.** A new event of a resolved issue sets the issue to `unresolved` again and records
+  the regression. The "Regressions only" filter shows such issues.
+- **Retention.** A nightly cleanup deletes an event that is older than `ERROR_LOG_RETENTION_DAYS`
+  days. The default is 30. The newest 200 events of each issue stay longer.
+- **Each data region keeps its own log.** The issues and the events of a pool belong to its region
+  only.
+
+## In the admin panel
+
+- **Error logs.** The "Error logs" section is at `/admin/error-logs` and needs `search:ErrorLog`.
+  It lists the error issues of the pool and opens on the unresolved errors. The filters are a
+  search, the status, the level, the source and "Regressions only".
+  The page of an issue shows the event that `?event=` selects, the newest by default. Its tabs show
+  the stack, the actions before the error, the context and all events. Each request of the actions
+  links to the audit log search for its request id.
+  Resolve, ignore and reopen need `update:ErrorLog`. "Copy as Markdown" copies the issue and the
+  shown event as text for an analysis.
+
+The routes are in [API Documentation](../api.md), "Error log". The server module is in
+[Server modules](../server/modules.md), "error-log".
