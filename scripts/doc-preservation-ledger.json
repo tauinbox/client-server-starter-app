@@ -1498,5 +1498,10 @@
     "sentence": "Each `mat-select` panel stops 16px before the right edge of the viewport (`MAT_SELECT_CONFIG` in `app.config.ts`, class `app-select-overlay` in `client/src/styles/material/_select.scss`).",
     "kept": "Each `mat-select` panel stops 16px before the right edge of the viewport (the overlay pane that holds a `.mat-mdc-select-panel`, in `client/src/styles/material/_select.scss`).",
     "file": "docs/client/state.md"
+  },
+  {
+    "sentence": "A report holds the class, the message and the parsed frames (`error-stack-parser`).",
+    "kept": "A report holds the class, the message and the parsed frames (`error-stack-parser-es`).",
+    "file": "docs/design/architecture.md"
   }
 ]
