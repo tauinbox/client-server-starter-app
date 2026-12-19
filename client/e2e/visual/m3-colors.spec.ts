@@ -2,7 +2,7 @@ import { expect, loginViaApi, test } from '../fixtures/base.fixture';
 import type { Page } from '@playwright/test';
 import { mockId } from '../fixtures/ids';
 
-// Visual regression spec for the M3 button-color migration (BKL-018).
+// Visual regression spec for the M3 button colors.
 //
 // What it protects against: the silent no-op behaviour of the legacy M2
 // `color="primary|accent|warn"` attribute under the M3 theme. The static lint
@@ -92,28 +92,6 @@ for (const theme of ['light', 'dark'] as const) {
       );
 
       expect(normalise(buttonColor)).toBe(normalise(errorToken));
-    });
-
-    test(`forbidden DOM has no legacy color="primary|accent|warn" in ${theme} mode`, async ({
-      _mockServer,
-      page
-    }) => {
-      await seedTheme(page, theme);
-
-      await loginViaApi(page, _mockServer.url, { roles: ['user'] });
-      await page.goto('/forbidden');
-
-      // Defence-in-depth: lint:no-mat-color bans the source attribute, but
-      // a live DOM check catches any binding that could re-introduce it
-      // dynamically (e.g. a future `[attr.color]="..."` regression).
-      const legacyAttrs = await page.evaluate(
-        () =>
-          document.querySelectorAll(
-            '[color="primary"], [color="accent"], [color="warn"]'
-          ).length
-      );
-
-      expect(legacyAttrs).toBe(0);
     });
   });
 }

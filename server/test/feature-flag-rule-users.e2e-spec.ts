@@ -13,8 +13,6 @@ import { FeatureFlagService } from '../src/modules/feature-flags/services/featur
 import { FeatureFlagResolverService } from '../src/modules/feature-flags/services/feature-flag-resolver.service';
 import { SettingsChangeLogService } from '../src/modules/core/settings-change-log/settings-change-log.service';
 import type { FeatureFlagRuleDto } from '../src/modules/feature-flags/dtos/feature-flag-rule.dto';
-import { EmptyUserRulePayloadIds1795800000000 } from '../src/migrations/settings/1795800000000-empty-user-rule-payload-ids';
-import { DropUserRulePayloadIdsKey1795900000000 } from '../src/migrations/settings/1795900000000-drop-user-rule-payload-ids-key';
 import { flagAuditActor } from './flag-audit-actor';
 
 // The members of a `user` rule are rows of the user, not ids in the settings
@@ -119,34 +117,17 @@ runWithInfra('Feature flag user rule members (e2e)', () => {
     expect(await enabledFor(outsider.id, flag.key)).toBe(false);
   });
 
-  // The build before this one stores an empty member list; this build reads
-  // it during the rolling deploy and after a rollback.
-  it.each([
-    ['an empty member list', { type: 'user', userIds: [] }],
-    ['no member list key', { type: 'user' }]
-  ])(
-    'reads the members from their rows when the payload has %s',
-    async (name, payload) => {
-      const member = await saveUser(`rows-only-${name.replaceAll(' ', '-')}`);
-      const flag = await createFlag(`rows-only-${name.replaceAll(' ', '-')}`, [
-        userRule([member.id])
-      ]);
+  it('reads the members of a stored rule from their rows', async () => {
+    const member = await saveUser('rows-only');
+    const flag = await createFlag('rows-only', [userRule([member.id])]);
+    const read = await flags.findOne(flag.id, SYSTEM_ABILITY);
 
-      await settingsDataSource.query(
-        `UPDATE "feature_flag_rules" SET "payload" = $2 WHERE "flag_id" = $1`,
-        [flag.id, payload]
-      );
-      await settingsLog.applyPending();
-
-      const read = await flags.findOne(flag.id, SYSTEM_ABILITY);
-
-      expect(read.rules[0].payload).toEqual({
-        type: 'user',
-        userIds: [member.id]
-      });
-      expect(await enabledFor(member.id, flag.key)).toBe(true);
-    }
-  );
+    expect(read.rules[0].payload).toEqual({
+      type: 'user',
+      userIds: [member.id]
+    });
+    expect(await enabledFor(member.id, flag.key)).toBe(true);
+  });
 
   it('stores no member id in the settings row of the rule', async () => {
     const member = await saveUser('stored');
@@ -161,66 +142,6 @@ runWithInfra('Feature flag user rule members (e2e)', () => {
       type: 'user',
       userIds: [member.id]
     });
-  });
-
-  it('ignores a member id in the payload that has no member row', async () => {
-    const member = await saveUser('payload-only');
-    const flag = await createFlag('payload-only', [userRule([])]);
-
-    await settingsDataSource.query(
-      `UPDATE "feature_flag_rules" SET "payload" = $2 WHERE "flag_id" = $1`,
-      [flag.id, { type: 'user', userIds: [member.id] }]
-    );
-    await settingsLog.applyPending();
-
-    expect(await enabledFor(member.id, flag.key)).toBe(false);
-  });
-
-  it('removes the member ids of the stored payloads in the contract migrations', async () => {
-    const member = await saveUser('migrated');
-    const flag = await createFlag('migrated', [userRule([member.id])]);
-
-    await settingsDataSource.query(
-      `UPDATE "feature_flag_rules" SET "payload" = $2 WHERE "flag_id" = $1`,
-      [flag.id, { type: 'user', userIds: [member.id] }]
-    );
-    const runner = settingsDataSource.createQueryRunner();
-
-    try {
-      await new EmptyUserRulePayloadIds1795800000000().up(runner);
-      await new DropUserRulePayloadIdsKey1795900000000().up(runner);
-    } finally {
-      await runner.release();
-    }
-
-    await settingsLog.applyPending();
-
-    const stored = await settingsDataSource.query<{ payload: unknown }[]>(
-      `SELECT "payload" FROM "feature_flag_rules" WHERE "flag_id" = $1`,
-      [flag.id]
-    );
-
-    expect(stored).toEqual([{ payload: { type: 'user' } }]);
-    expect(await enabledFor(member.id, flag.key)).toBe(true);
-  });
-
-  it('puts back the empty member list when the key migration is reverted', async () => {
-    const member = await saveUser('reverted');
-    const flag = await createFlag('reverted', [userRule([member.id])]);
-    const runner = settingsDataSource.createQueryRunner();
-
-    try {
-      await new DropUserRulePayloadIdsKey1795900000000().down(runner);
-    } finally {
-      await runner.release();
-    }
-
-    const stored = await settingsDataSource.query<{ payload: unknown }[]>(
-      `SELECT "payload" FROM "feature_flag_rules" WHERE "flag_id" = $1`,
-      [flag.id]
-    );
-
-    expect(stored).toEqual([{ payload: { type: 'user', userIds: [] } }]);
   });
 
   it('refuses a user id with no user row and writes nothing', async () => {

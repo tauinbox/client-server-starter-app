@@ -34,24 +34,26 @@ describe('postgresConfig', () => {
     ).toEqual([]);
   });
 
-  it('loads the classes that the former glob strings loaded', async () => {
+  it('loads each class that the TypeORM directory loader finds', async () => {
     const { entities, migrations } = postgresConfig();
-    const viaGlob = (...patterns: string[]) =>
+    const viaLoader = (...patterns: string[]) =>
       importClassesFromDirectories(
         silentLogger,
         patterns.map((pattern) => join(__dirname, pattern))
       );
 
-    const [globEntities, globMigrations] = await Promise.all([
-      viaGlob('modules/**/*.entity{.ts,.js}'),
-      viaGlob('migrations/regional/*{ts,.js}')
+    const [loaderEntities, loaderMigrations] = await Promise.all([
+      viaLoader('modules/**/*.entity{.ts,.js}'),
+      viaLoader('migrations/regional/*{ts,.js}')
     ]);
 
-    expect(classNames(entities as unknown[])).toEqual(classNames(globEntities));
-    expect(classNames(migrations as unknown[])).toEqual(
-      classNames(globMigrations)
+    expect(classNames(entities as unknown[])).toEqual(
+      classNames(loaderEntities)
     );
-    expect(globMigrations.length).toBeGreaterThan(0);
+    expect(classNames(migrations as unknown[])).toEqual(
+      classNames(loaderMigrations)
+    );
+    expect(loaderMigrations.length).toBeGreaterThan(0);
   });
 
   it('starts each set with its baseline', () => {
