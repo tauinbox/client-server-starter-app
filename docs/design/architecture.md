@@ -362,6 +362,8 @@ The **Database** section shows the connection-pool size by state, with an alarm 
 
 The **Audit** section shows the audit rows lost in 15 minutes by action, and the count of rows lost over 1 h.
 
+The **Error Tracking** section shows the errors that error tracking captured in 15 minutes by source and level. It also shows the count of errors of level `error` over 1 h.
+
 The stack provisions the dashboard from `monitoring/grafana/provisioning/dashboards/nexus.json`. The UI shows it as read-only. To change it, edit the JSON file.
 
 The `uid` value is `nexus`, thus the URL is `/d/nexus`. Note that this value was `nestjs-app` before. The file provider runs with `disableDeletion: true`. Thus Grafana does not remove the old `nestjs-app` dashboard, and a person must delete it one time in the Grafana UI after the deploy.
