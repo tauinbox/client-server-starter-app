@@ -19,9 +19,15 @@
  *   { "sentence": "<the old sentence>", "kept": "<the new text>",
  *     "file": "<the public doc that holds the new text>" }
  *
- * An entry whose `kept` text is not in its `file` fails. An entry that matches
- * no removed sentence is reported and does not fail, so a merged change does
- * not make the next branch red.
+ * An entry that the change adds (it is not in the ledger of the base) fails
+ * when its `kept` text is not in its `file`, and when it matches no removed
+ * sentence: its sentence is wrong or no longer removed. An entry of the base
+ * ledger served the change that added it and never fails, so a later rewrite
+ * of its `kept` text passes; it still covers its sentence while its `kept`
+ * text is in its `file`. A change that edits the ledger drops the entries of
+ * the base (`--prune` writes the file without them), so the ledger holds only
+ * the entries of the last change that touched it. A sentence that comes back
+ * and leaves again gets a new entry.
  *
  * The base is the merge base of HEAD with `--base <ref>` (default
  * `origin/master`). When the clone is too shallow for a merge base and HEAD
@@ -34,7 +40,7 @@
  */
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -204,7 +210,7 @@ function proseIndex(docs) {
   };
 }
 
-function ledgerErrors(ledger, index) {
+function ledgerErrors(ledger, { index, isOld }) {
   if (!Array.isArray(ledger)) return [`${LEDGER_FILE} is not an array`];
 
   return ledger.flatMap((entry, i) => {
@@ -213,6 +219,8 @@ function ledgerErrors(ledger, index) {
 
     if ([sentence, kept, file].some((v) => typeof v !== 'string'))
       return [`${where}: "sentence", "kept" and "file" must be strings`];
+
+    if (isOld(sentence)) return [];
 
     if (wordCount(normalize(kept)) < MIN_WORDS)
       return [`${where}: "kept" has fewer than ${MIN_WORDS} words`];
@@ -228,13 +236,29 @@ function ledgerErrors(ledger, index) {
 
 /**
  * The sentences of `base` that no doc of `head` holds and no valid ledger
- * entry covers, the ledger errors, and the entries that cover nothing.
+ * entry covers, the ledger errors, and the entries that the change adds to
+ * `baseLedger` and that cover nothing.
  */
-export function findLosses({ base, head, ledger }) {
+export function findLosses({ base, head, ledger, baseLedger = [] }) {
   const index = proseIndex(head);
-  const errors = ledgerErrors(ledger, index);
+  const old = new Set(
+    (Array.isArray(baseLedger) ? baseLedger : []).map(({ sentence }) =>
+      normalize(String(sentence))
+    )
+  );
+  const isOld = (sentence) => old.has(normalize(sentence));
+  const errors = ledgerErrors(ledger, { index, isOld });
+  // An entry of the base ledger is never an error, but it still covers its
+  // sentence while its kept text is in its doc: a sentence can come back.
   const covered = new Set(
-    errors.length > 0 ? [] : ledger.map(({ sentence }) => normalize(sentence))
+    errors.length > 0
+      ? []
+      : ledger
+          .filter(
+            ({ sentence, kept, file }) =>
+              !isOld(sentence) || index.fileHas(file, normalize(kept))
+          )
+          .map(({ sentence }) => normalize(sentence))
   );
   const lost = [];
   const used = new Set();
@@ -258,9 +282,30 @@ export function findLosses({ base, head, ledger }) {
   const unused =
     errors.length > 0
       ? []
-      : ledger.filter(({ sentence }) => !used.has(normalize(sentence)));
+      : ledger.filter(
+          ({ sentence }) => !isOld(sentence) && !used.has(normalize(sentence))
+        );
 
   return { lost, errors, unused };
+}
+
+const entryKey = ({ sentence, kept, file } = {}) =>
+  JSON.stringify([sentence, kept, file]);
+
+/**
+ * The entries of `ledger` that `baseLedger` holds unchanged, when the change
+ * touches the ledger; none when it does not. A change that adds its own
+ * entries drops these, so the ledger holds only the entries of the last
+ * change that touched it.
+ */
+export function staleEntries(ledger, baseLedger) {
+  if (!Array.isArray(ledger) || !Array.isArray(baseLedger)) return [];
+
+  if (JSON.stringify(ledger) === JSON.stringify(baseLedger)) return [];
+
+  const old = new Set(baseLedger.map(entryKey));
+
+  return ledger.filter((entry) => old.has(entryKey(entry)));
 }
 
 function git(args) {
@@ -314,6 +359,15 @@ export function docsAt(commit) {
   );
 }
 
+/** The ledger of a commit; empty when the commit has no ledger file. */
+function ledgerAt(commit) {
+  try {
+    return JSON.parse(git(['show', `${commit}:${LEDGER_FILE}`]));
+  } catch {
+    return [];
+  }
+}
+
 /** The public docs of the working tree. */
 export function docsOfTree() {
   // A doc deleted from the tree and not from the index is absent from HEAD.
@@ -323,12 +377,33 @@ export function docsOfTree() {
   );
 }
 
-function run(ref) {
+function run(ref, { prune }) {
   const commit = resolveBase(ref);
   const base = docsAt(commit);
   const head = docsOfTree();
-  const ledger = JSON.parse(readFileSync(join(ROOT, LEDGER_FILE), 'utf8'));
-  const { lost, errors, unused } = findLosses({ base, head, ledger });
+  const baseLedger = ledgerAt(commit);
+  let ledger = JSON.parse(readFileSync(join(ROOT, LEDGER_FILE), 'utf8'));
+
+  if (prune) {
+    const old = new Set(baseLedger.map(entryKey));
+
+    ledger = ledger.filter((entry) => !old.has(entryKey(entry)));
+    writeFileSync(
+      join(ROOT, LEDGER_FILE),
+      `${JSON.stringify(ledger, null, 2)}\n`
+    );
+    console.log(
+      `check-doc-preservation: ${LEDGER_FILE} keeps ${ledger.length} entr(ies) of this change.`
+    );
+  }
+
+  const stale = staleEntries(ledger, baseLedger);
+  const { lost, errors, unused } = findLosses({
+    base,
+    head,
+    ledger,
+    baseLedger
+  });
   const fences = [...head].flatMap(([file, text]) =>
     fenceProblems(text).map((p) => ({ file, ...p }))
   );
@@ -346,15 +421,26 @@ function run(ref) {
     );
 
   for (const { sentence } of unused)
-    console.log(
-      `NOTE: ${LEDGER_FILE} covers no removed sentence: "${sentence}"`
+    console.error(
+      `ERROR: a new entry of ${LEDGER_FILE} covers no removed sentence: "${sentence}". Copy the sentence of the base doc exactly, or remove the entry.`
+    );
+
+  if (stale.length > 0)
+    console.error(
+      `ERROR: this change edits ${LEDGER_FILE} and keeps ${stale.length} entr(ies) of the base, which served merged changes. Run: node scripts/check-doc-preservation.mjs --prune`
     );
 
   console.log(
-    `check-doc-preservation: base ${commit.slice(0, 9)}, ${base.size} docs against ${head.size}, ${lost.length} lost sentence(s), ${errors.length} ledger error(s), ${fences.length} fence problem(s).`
+    `check-doc-preservation: base ${commit.slice(0, 9)}, ${base.size} docs against ${head.size}, ${lost.length} lost sentence(s), ${errors.length} ledger error(s), ${unused.length} unused new entr(ies), ${stale.length} stale entr(ies), ${fences.length} fence problem(s).`
   );
 
-  if (lost.length > 0 || errors.length > 0 || fences.length > 0)
+  if (
+    lost.length > 0 ||
+    errors.length > 0 ||
+    unused.length > 0 ||
+    stale.length > 0 ||
+    fences.length > 0
+  )
     process.exit(1);
 }
 
@@ -460,12 +546,40 @@ function selfTest() {
       errors: 1
     },
     {
-      name: 'a ledger entry that covers nothing is only reported',
+      name: 'a new ledger entry that covers nothing fails',
       head: base,
       ledger: ledgerFor('A sign-out removes the session at once.'),
       lost: 0,
       errors: 0,
       unused: 1
+    },
+    {
+      name: 'an entry of the base ledger that covers nothing is silent',
+      head: base,
+      ledger: ledgerFor('A sign-out removes the session at once.'),
+      baseLedger: ledgerFor('A sign-out removes the session at once.'),
+      lost: 0,
+      errors: 0
+    },
+    {
+      name: 'an entry of the base ledger still covers a sentence that came back and left again',
+      head: docs(rewrite),
+      ledger: ledgerFor(
+        'Redis holds each session of the server for seven days.'
+      ),
+      baseLedger: ledgerFor(
+        'Redis holds each session of the server for seven days.'
+      ),
+      lost: 0,
+      errors: 0
+    },
+    {
+      name: 'an entry of the base ledger whose kept text left its doc is silent',
+      head: base,
+      ledger: ledgerFor('Redis holds each session for thirty days.'),
+      baseLedger: ledgerFor('Redis holds each session for thirty days.'),
+      lost: 0,
+      errors: 0
     }
   ];
   let failed = false;
@@ -474,8 +588,13 @@ function selfTest() {
     console.error(`ERROR: check-doc-preservation self-test ${message}`);
   };
 
-  for (const { name, head, ledger = [], ...expect } of cases) {
-    const { lost, errors, unused } = findLosses({ base, head, ledger });
+  for (const { name, head, ledger = [], baseLedger, ...expect } of cases) {
+    const { lost, errors, unused } = findLosses({
+      base,
+      head,
+      ledger,
+      baseLedger
+    });
     const got = {
       lost: lost.length,
       errors: errors.length,
@@ -578,6 +697,29 @@ function selfTest() {
 
   if (failed) process.exit(1);
 
+  const oldEntry = ledgerFor('Redis holds each session for thirty days.');
+  const newEntry = ledgerFor(
+    'Redis holds each session of the server for seven days.'
+  );
+  const staleCases = [
+    ['an unchanged ledger keeps the base entries', oldEntry, oldEntry, 0],
+    [
+      'an edited ledger with a base entry fails',
+      [...oldEntry, ...newEntry],
+      oldEntry,
+      1
+    ],
+    ['an edited ledger with its own entries only passes', newEntry, oldEntry, 0]
+  ];
+
+  for (const [name, ledger, baseLedger, want] of staleCases) {
+    const got = staleEntries(ledger, baseLedger).length;
+
+    if (got !== want) fail(`"${name}": expected ${want}, got ${got}`);
+  }
+
+  if (failed) process.exit(1);
+
   console.log('check-doc-preservation: self-test OK.');
 }
 
@@ -587,4 +729,7 @@ const isEntry =
   resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url);
 
 if (isEntry && args.includes('--self-test')) selfTest();
-else if (isEntry) run(baseAt === -1 ? 'origin/master' : args[baseAt + 1]);
+else if (isEntry)
+  run(baseAt === -1 ? 'origin/master' : args[baseAt + 1], {
+    prune: args.includes('--prune')
+  });
