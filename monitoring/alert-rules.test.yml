@@ -265,6 +265,33 @@ tests:
         alertname: nexus-server-errors
         exp_alerts: []
 
+  - name: background errors fire on the first background error
+    interval: 1m
+    input_series:
+      - series: 'app_errors_captured_total{source="server_background", level="error", instance="10.0.0.2:3000"}'
+        values: '0 0 1 1 1 1'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: nexus-background-errors
+        exp_alerts:
+          - exp_labels: {}
+
+  - name: background errors stay quiet on 5xx answers, browser reports and warnings
+    interval: 1m
+    input_series:
+      - series: 'app_errors_captured_total{source="server_background", level="error", instance="10.0.0.2:3000"}'
+        values: '0x10'
+      - series: 'app_errors_captured_total{source="server_background", level="warning", instance="10.0.0.2:3000"}'
+        values: '0 1 2 3 4 5 6 7 8 9 10'
+      - series: 'app_errors_captured_total{source="server_http", level="error", instance="10.0.0.2:3000"}'
+        values: '0 1 2 3 4 5 6 7 8 9 10'
+      - series: 'app_errors_captured_total{source="client", level="error", instance="10.0.0.2:3000"}'
+        values: '0 1 2 3 4 5 6 7 8 9 10'
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: nexus-background-errors
+        exp_alerts: []
+
   - name: crash loop fires on 4 starts in 15 min
     interval: 1m
     input_series:

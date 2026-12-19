@@ -170,5 +170,8 @@ It has a Mail Queue section, with the BullMQ depth by state and the counts of th
 completed jobs over 1 hour. It has a Database section, with the connection-pool size by state and an
 alarm for the waiting connections.
 
+It has an Error Tracking section, with the errors that error tracking captured in 15 minutes by
+source and level. The section also shows the count of errors of level `error` over 1 hour.
+
 Use the dedicated RBAC dashboard (`monitoring/grafana/dashboards/rbac.json`) beside it for a deeper security
 investigation.

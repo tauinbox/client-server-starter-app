@@ -1014,7 +1014,7 @@
     {
       "collapsed": false,
       "gridPos": { "h": 1, "w": 24, "x": 0, "y": 96 },
-      "id": 10,
+      "id": 102,
       "title": "Audit",
       "type": "row"
     },
@@ -1075,6 +1075,72 @@
       ],
       "description": "Audit rows lost in the last hour, all actions. Any value above 0 means some actions have no audit record.",
       "title": "Audit Rows Lost (1h)",
+      "type": "stat"
+    },
+    {
+      "collapsed": false,
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 105 },
+      "id": 110,
+      "title": "Error Tracking",
+      "type": "row"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" },
+          "custom": { "lineWidth": 2, "fillOpacity": 10 },
+          "unit": "short",
+          "min": 0
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 16, "x": 0, "y": 106 },
+      "id": 111,
+      "options": { "legend": { "displayMode": "list", "placement": "bottom" } },
+      "targets": [
+        {
+          "expr": "sum by (source, level) (increase(app_errors_captured_total[15m]))",
+          "legendFormat": "{{source}} {{level}}",
+          "refId": "A"
+        }
+      ],
+      "description": "Errors that error tracking captured in a 15-min window, by source and level. Level error is a fault (a 5xx answer, a background error, a browser error); level warning is a 4xx refusal. The Error tracking page of the admin panel shows the issues.",
+      "title": "Errors Captured by Source",
+      "type": "timeseries"
+    },
+    {
+      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "thresholds" },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "green", "value": null },
+              { "color": "red", "value": 1 }
+            ]
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 106 },
+      "id": 112,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "area",
+        "reduceOptions": { "calcs": ["lastNotNull"], "fields": "", "values": false }
+      },
+      "targets": [
+        {
+          "expr": "sum(increase(app_errors_captured_total{level=\"error\"}[1h]))",
+          "legendFormat": "errors (1h)",
+          "refId": "A"
+        }
+      ],
+      "description": "Errors of level error that error tracking captured in the last hour, all sources. Any value above 0 is a fault to read on the Error tracking page.",
+      "title": "Errors Captured (1h)",
       "type": "stat"
     }
   ],

@@ -28,6 +28,7 @@ const PROMQL_KEYWORDS = new Set([
 ]);
 
 interface DashboardPanel {
+  id: number;
   title?: string;
   targets?: { expr?: string }[];
 }
@@ -42,11 +43,17 @@ const DASHBOARDS = [
   path.join('dashboards', 'rbac.json')
 ];
 
+function dashboardPanels(file: string): DashboardPanel[] {
+  const { panels } = JSON.parse(
+    readFileSync(path.join(MONITORING, file), 'utf8')
+  ) as { panels: DashboardPanel[] };
+
+  return panels;
+}
+
 function dashboardExprs(): { source: string; expr: string }[] {
   return DASHBOARDS.flatMap((file) => {
-    const { panels } = JSON.parse(
-      readFileSync(path.join(MONITORING, file), 'utf8')
-    ) as { panels: DashboardPanel[] };
+    const panels = dashboardPanels(file);
 
     return panels.flatMap(({ title, targets }) =>
       (targets ?? []).flatMap(({ expr }) =>
@@ -141,6 +148,20 @@ describe('Grafana queries name only metrics that the server exports', () => {
     expect(
       exprs.filter(({ source }) => source.startsWith('alert'))
     ).not.toEqual([]);
+  });
+
+  // Grafana renumbers a repeated id when it loads the dashboard, so a
+  // viewPanel link or a panel link opens another panel.
+  it('gives each panel of a dashboard its own id', () => {
+    const repeated = DASHBOARDS.flatMap((file) => {
+      const ids = dashboardPanels(file).map(({ id }) => id);
+
+      return ids
+        .filter((id, index) => ids.indexOf(id) !== index)
+        .map((id) => `${file}: ${id}`);
+    });
+
+    expect(repeated).toEqual([]);
   });
 
   it('names no metric that the server does not register', () => {

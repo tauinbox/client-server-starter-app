@@ -518,6 +518,51 @@ groups:
                     params:
                       - 0
 
+      # A fault of the background work of the server. nexus-server-errors holds
+      # the 5xx answers; a caller with no session can send a browser report, so
+      # the client source stays on the dashboard only.
+      - uid: nexus-background-errors
+        title: Background errors
+        condition: B
+        for: 0m
+        annotations:
+          summary: 'Error tracking captured an error of the background work of the server'
+          description: 'Error tracking of this pool captured one or more errors of level error from the background work of the server (a job, a listener, a log line at level error) in the last 15 minutes. Open the Error tracking page of the admin panel, select the source server_background and sort by the last event. Production has no real users yet, so each error is worth a look.'
+        labels:
+          severity: warning
+        # Each series of the counter starts at 0, so no data means no server,
+        # which nexus-server-down reports.
+        noDataState: OK
+        execErrState: Error
+        isPaused: false
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 900
+              to: 0
+            datasourceUid: prometheus
+            model:
+              refId: A
+              expr: sum(increase(app_errors_captured_total{level="error", source="server_background"}[15m]))
+              instant: true
+          - refId: B
+            relativeTimeRange:
+              from: 900
+              to: 0
+            datasourceUid: __expr__
+            model:
+              refId: B
+              type: threshold
+              expression: A
+              datasource:
+                type: __expr__
+                uid: __expr__
+              conditions:
+                - evaluator:
+                    type: gt
+                    params:
+                      - 0
+
       # A process that the kernel kills (OOM) or that V8 stops (heap) comes
       # back at once, so a short crash can pass between two evaluations of the
       # memory rules and of nexus-server-down. The restarts stay in the count.

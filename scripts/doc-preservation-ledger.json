@@ -1,1 +1,7 @@
-[]
+[
+  {
+    "sentence": "There are fifteen rules, and `npm run check:alert-rules` tests each one with promtool (a firing case and a quiet case in `monitoring/alert-rules.test.yml`, and a reversed comparison that must fail them).",
+    "kept": "`npm run check:alert-rules` tests each one with promtool (a firing case and a quiet case in `monitoring/alert-rules.test.yml`, and a reversed comparison that must fail them).",
+    "file": "docs/design/architecture.md"
+  }
+]
