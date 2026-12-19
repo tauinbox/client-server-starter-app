@@ -19,9 +19,12 @@
  *   { "sentence": "<the old sentence>", "kept": "<the new text>",
  *     "file": "<the public doc that holds the new text>" }
  *
- * An entry whose `kept` text is not in its `file` fails. An entry that matches
- * no removed sentence is reported and does not fail, so a merged change does
- * not make the next branch red.
+ * An entry whose `kept` text is not in its `file` fails. An entry that the
+ * change adds (it is not in the ledger of the base) and that matches no
+ * removed sentence fails too: its sentence is wrong or no longer removed. An
+ * entry of the base ledger covers the change that added it; after its merge
+ * it matches nothing, and the check does not report it. Remove such entries
+ * when the ledger gets long.
  *
  * The base is the merge base of HEAD with `--base <ref>` (default
  * `origin/master`). When the clone is too shallow for a merge base and HEAD
@@ -228,9 +231,10 @@ function ledgerErrors(ledger, index) {
 
 /**
  * The sentences of `base` that no doc of `head` holds and no valid ledger
- * entry covers, the ledger errors, and the entries that cover nothing.
+ * entry covers, the ledger errors, and the entries that the change adds to
+ * `baseLedger` and that cover nothing.
  */
-export function findLosses({ base, head, ledger }) {
+export function findLosses({ base, head, ledger, baseLedger = [] }) {
   const index = proseIndex(head);
   const errors = ledgerErrors(ledger, index);
   const covered = new Set(
@@ -255,10 +259,15 @@ export function findLosses({ base, head, ledger }) {
     }
   }
 
+  const old = new Set(baseLedger.map(({ sentence }) => normalize(sentence)));
   const unused =
     errors.length > 0
       ? []
-      : ledger.filter(({ sentence }) => !used.has(normalize(sentence)));
+      : ledger.filter(({ sentence }) => {
+          const norm = normalize(sentence);
+
+          return !used.has(norm) && !old.has(norm);
+        });
 
   return { lost, errors, unused };
 }
@@ -314,6 +323,15 @@ export function docsAt(commit) {
   );
 }
 
+/** The ledger of a commit; empty when the commit has no ledger file. */
+function ledgerAt(commit) {
+  try {
+    return JSON.parse(git(['show', `${commit}:${LEDGER_FILE}`]));
+  } catch {
+    return [];
+  }
+}
+
 /** The public docs of the working tree. */
 export function docsOfTree() {
   // A doc deleted from the tree and not from the index is absent from HEAD.
@@ -328,7 +346,12 @@ function run(ref) {
   const base = docsAt(commit);
   const head = docsOfTree();
   const ledger = JSON.parse(readFileSync(join(ROOT, LEDGER_FILE), 'utf8'));
-  const { lost, errors, unused } = findLosses({ base, head, ledger });
+  const { lost, errors, unused } = findLosses({
+    base,
+    head,
+    ledger,
+    baseLedger: ledgerAt(commit)
+  });
   const fences = [...head].flatMap(([file, text]) =>
     fenceProblems(text).map((p) => ({ file, ...p }))
   );
@@ -346,15 +369,20 @@ function run(ref) {
     );
 
   for (const { sentence } of unused)
-    console.log(
-      `NOTE: ${LEDGER_FILE} covers no removed sentence: "${sentence}"`
+    console.error(
+      `ERROR: a new entry of ${LEDGER_FILE} covers no removed sentence: "${sentence}". Copy the sentence of the base doc exactly, or remove the entry.`
     );
 
   console.log(
-    `check-doc-preservation: base ${commit.slice(0, 9)}, ${base.size} docs against ${head.size}, ${lost.length} lost sentence(s), ${errors.length} ledger error(s), ${fences.length} fence problem(s).`
+    `check-doc-preservation: base ${commit.slice(0, 9)}, ${base.size} docs against ${head.size}, ${lost.length} lost sentence(s), ${errors.length} ledger error(s), ${unused.length} unused new entr(ies), ${fences.length} fence problem(s).`
   );
 
-  if (lost.length > 0 || errors.length > 0 || fences.length > 0)
+  if (
+    lost.length > 0 ||
+    errors.length > 0 ||
+    unused.length > 0 ||
+    fences.length > 0
+  )
     process.exit(1);
 }
 
@@ -460,12 +488,20 @@ function selfTest() {
       errors: 1
     },
     {
-      name: 'a ledger entry that covers nothing is only reported',
+      name: 'a new ledger entry that covers nothing fails',
       head: base,
       ledger: ledgerFor('A sign-out removes the session at once.'),
       lost: 0,
       errors: 0,
       unused: 1
+    },
+    {
+      name: 'an entry of the base ledger that covers nothing is silent',
+      head: base,
+      ledger: ledgerFor('A sign-out removes the session at once.'),
+      baseLedger: ledgerFor('A sign-out removes the session at once.'),
+      lost: 0,
+      errors: 0
     }
   ];
   let failed = false;
@@ -474,8 +510,13 @@ function selfTest() {
     console.error(`ERROR: check-doc-preservation self-test ${message}`);
   };
 
-  for (const { name, head, ledger = [], ...expect } of cases) {
-    const { lost, errors, unused } = findLosses({ base, head, ledger });
+  for (const { name, head, ledger = [], baseLedger, ...expect } of cases) {
+    const { lost, errors, unused } = findLosses({
+      base,
+      head,
+      ledger,
+      baseLedger
+    });
     const got = {
       lost: lost.length,
       errors: errors.length,
