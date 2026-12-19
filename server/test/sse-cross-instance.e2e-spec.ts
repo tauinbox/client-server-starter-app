@@ -287,8 +287,15 @@ runWithRedis('server pushes across instances (e2e)', () => {
         )
       );
 
+      // The push reads the registry after the emit returns, so a sentinel sent
+      // now can reach the streams first.
+      await waitUntil('the viewer on the second instance gets the push', () =>
+        Promise.resolve(
+          viewerOnSecond().some(({ type }) => type === 'permissions_updated') ||
+            null
+        )
+      );
       await settle();
-      expect(viewerOnSecond()).toContainEqual({ type: 'permissions_updated' });
       // One message names the holder, and only the holder. A `user_list_stale`
       // of another suite also names the viewer once this grant gives it
       // `search:User`, so it is not counted.

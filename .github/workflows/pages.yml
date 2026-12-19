@@ -34,8 +34,10 @@ jobs:
     name: Build the documentation site
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    # A job "defaults: run:" replaces the top block, so it sets the shell too.
     defaults:
       run:
+        shell: bash
         working-directory: server
 
     steps:
