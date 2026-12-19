@@ -19,12 +19,12 @@
  *   { "sentence": "<the old sentence>", "kept": "<the new text>",
  *     "file": "<the public doc that holds the new text>" }
  *
- * The check reads only the entries that the change adds (they are not in the
- * ledger of the base). Such an entry fails when its `kept` text is not in its
- * `file`, and when it matches no removed sentence: its sentence is wrong or
- * no longer removed. An entry of the base ledger served the change that added
- * it; the check ignores it, so a later rewrite of its `kept` text passes.
- * Remove such entries when the ledger gets long.
+ * An entry that the change adds (it is not in the ledger of the base) fails
+ * when its `kept` text is not in its `file`, and when it matches no removed
+ * sentence: its sentence is wrong or no longer removed. An entry of the base
+ * ledger served the change that added it and never fails, so a later rewrite
+ * of its `kept` text passes; it still covers its sentence while its `kept`
+ * text is in its `file`. Remove such entries when the ledger gets long.
  *
  * The base is the merge base of HEAD with `--base <ref>` (default
  * `origin/master`). When the clone is too shallow for a merge base and HEAD
@@ -245,11 +245,16 @@ export function findLosses({ base, head, ledger, baseLedger = [] }) {
   );
   const isOld = (sentence) => old.has(normalize(sentence));
   const errors = ledgerErrors(ledger, { index, isOld });
+  // An entry of the base ledger is never an error, but it still covers its
+  // sentence while its kept text is in its doc: a sentence can come back.
   const covered = new Set(
     errors.length > 0
       ? []
       : ledger
-          .filter(({ sentence }) => !isOld(sentence))
+          .filter(
+            ({ sentence, kept, file }) =>
+              !isOld(sentence) || index.fileHas(file, normalize(kept))
+          )
           .map(({ sentence }) => normalize(sentence))
   );
   const lost = [];
@@ -509,6 +514,18 @@ function selfTest() {
       head: base,
       ledger: ledgerFor('A sign-out removes the session at once.'),
       baseLedger: ledgerFor('A sign-out removes the session at once.'),
+      lost: 0,
+      errors: 0
+    },
+    {
+      name: 'an entry of the base ledger still covers a sentence that came back and left again',
+      head: docs(rewrite),
+      ledger: ledgerFor(
+        'Redis holds each session of the server for seven days.'
+      ),
+      baseLedger: ledgerFor(
+        'Redis holds each session of the server for seven days.'
+      ),
       lost: 0,
       errors: 0
     },
