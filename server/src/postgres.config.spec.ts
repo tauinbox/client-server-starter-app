@@ -1,8 +1,20 @@
+import { join } from 'node:path';
+import type { Logger } from 'typeorm';
+import { importClassesFromDirectories } from 'typeorm/util/DirectoryExportedClassesLoader.js';
 import {
   postgresConfig,
   settingsConnection,
   settingsMigrations
 } from './postgres.config';
+
+const silentLogger: Logger = {
+  logQuery: () => undefined,
+  logQueryError: () => undefined,
+  logQuerySlow: () => undefined,
+  logSchemaBuild: () => undefined,
+  logMigration: () => undefined,
+  log: () => undefined
+};
 
 const classNames = (classes: readonly unknown[]): string[] =>
   classes
@@ -20,6 +32,28 @@ describe('postgresConfig', () => {
         (value) => typeof value !== 'function'
       )
     ).toEqual([]);
+  });
+
+  it('loads each class that the TypeORM directory loader finds', async () => {
+    const { entities, migrations } = postgresConfig();
+    const viaLoader = (...patterns: string[]) =>
+      importClassesFromDirectories(
+        silentLogger,
+        patterns.map((pattern) => join(__dirname, pattern))
+      );
+
+    const [loaderEntities, loaderMigrations] = await Promise.all([
+      viaLoader('modules/**/*.entity{.ts,.js}'),
+      viaLoader('migrations/regional/*{ts,.js}')
+    ]);
+
+    expect(classNames(entities as unknown[])).toEqual(
+      classNames(loaderEntities)
+    );
+    expect(classNames(migrations as unknown[])).toEqual(
+      classNames(loaderMigrations)
+    );
+    expect(loaderMigrations.length).toBeGreaterThan(0);
   });
 
   it('starts each set with its baseline', () => {

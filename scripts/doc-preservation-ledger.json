@@ -1,7 +1,1 @@
-[
-  {
-    "sentence": "`postgres.config.spec.ts` asserts that the config holds no string, and that it loads the same classes as the former glob strings.",
-    "kept": "`postgres.config.spec.ts` asserts that the config holds no string.",
-    "file": "docs/design/architecture.md"
-  }
-]
+[]

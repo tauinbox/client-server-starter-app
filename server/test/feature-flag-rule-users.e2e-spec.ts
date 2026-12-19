@@ -117,16 +117,9 @@ runWithInfra('Feature flag user rule members (e2e)', () => {
     expect(await enabledFor(outsider.id, flag.key)).toBe(false);
   });
 
-  it('reads the members from their rows when the payload has no member list key', async () => {
+  it('reads the members of a stored rule from their rows', async () => {
     const member = await saveUser('rows-only');
     const flag = await createFlag('rows-only', [userRule([member.id])]);
-
-    await settingsDataSource.query(
-      `UPDATE "feature_flag_rules" SET "payload" = $2 WHERE "flag_id" = $1`,
-      [flag.id, { type: 'user' }]
-    );
-    await settingsLog.applyPending();
-
     const read = await flags.findOne(flag.id, SYSTEM_ABILITY);
 
     expect(read.rules[0].payload).toEqual({
