@@ -19,12 +19,12 @@
  *   { "sentence": "<the old sentence>", "kept": "<the new text>",
  *     "file": "<the public doc that holds the new text>" }
  *
- * An entry whose `kept` text is not in its `file` fails. An entry that the
- * change adds (it is not in the ledger of the base) and that matches no
- * removed sentence fails too: its sentence is wrong or no longer removed. An
- * entry of the base ledger covers the change that added it; after its merge
- * it matches nothing, and the check does not report it. Remove such entries
- * when the ledger gets long.
+ * The check reads only the entries that the change adds (they are not in the
+ * ledger of the base). Such an entry fails when its `kept` text is not in its
+ * `file`, and when it matches no removed sentence: its sentence is wrong or
+ * no longer removed. An entry of the base ledger served the change that added
+ * it; the check ignores it, so a later rewrite of its `kept` text passes.
+ * Remove such entries when the ledger gets long.
  *
  * The base is the merge base of HEAD with `--base <ref>` (default
  * `origin/master`). When the clone is too shallow for a merge base and HEAD
@@ -207,7 +207,7 @@ function proseIndex(docs) {
   };
 }
 
-function ledgerErrors(ledger, index) {
+function ledgerErrors(ledger, { index, isOld }) {
   if (!Array.isArray(ledger)) return [`${LEDGER_FILE} is not an array`];
 
   return ledger.flatMap((entry, i) => {
@@ -216,6 +216,8 @@ function ledgerErrors(ledger, index) {
 
     if ([sentence, kept, file].some((v) => typeof v !== 'string'))
       return [`${where}: "sentence", "kept" and "file" must be strings`];
+
+    if (isOld(sentence)) return [];
 
     if (wordCount(normalize(kept)) < MIN_WORDS)
       return [`${where}: "kept" has fewer than ${MIN_WORDS} words`];
@@ -236,9 +238,19 @@ function ledgerErrors(ledger, index) {
  */
 export function findLosses({ base, head, ledger, baseLedger = [] }) {
   const index = proseIndex(head);
-  const errors = ledgerErrors(ledger, index);
+  const old = new Set(
+    (Array.isArray(baseLedger) ? baseLedger : []).map(({ sentence }) =>
+      normalize(String(sentence))
+    )
+  );
+  const isOld = (sentence) => old.has(normalize(sentence));
+  const errors = ledgerErrors(ledger, { index, isOld });
   const covered = new Set(
-    errors.length > 0 ? [] : ledger.map(({ sentence }) => normalize(sentence))
+    errors.length > 0
+      ? []
+      : ledger
+          .filter(({ sentence }) => !isOld(sentence))
+          .map(({ sentence }) => normalize(sentence))
   );
   const lost = [];
   const used = new Set();
@@ -259,15 +271,12 @@ export function findLosses({ base, head, ledger, baseLedger = [] }) {
     }
   }
 
-  const old = new Set(baseLedger.map(({ sentence }) => normalize(sentence)));
   const unused =
     errors.length > 0
       ? []
-      : ledger.filter(({ sentence }) => {
-          const norm = normalize(sentence);
-
-          return !used.has(norm) && !old.has(norm);
-        });
+      : ledger.filter(
+          ({ sentence }) => !isOld(sentence) && !used.has(normalize(sentence))
+        );
 
   return { lost, errors, unused };
 }
@@ -500,6 +509,14 @@ function selfTest() {
       head: base,
       ledger: ledgerFor('A sign-out removes the session at once.'),
       baseLedger: ledgerFor('A sign-out removes the session at once.'),
+      lost: 0,
+      errors: 0
+    },
+    {
+      name: 'an entry of the base ledger whose kept text left its doc is silent',
+      head: base,
+      ledger: ledgerFor('Redis holds each session for thirty days.'),
+      baseLedger: ledgerFor('Redis holds each session for thirty days.'),
       lost: 0,
       errors: 0
     }
