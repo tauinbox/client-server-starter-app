@@ -318,6 +318,13 @@ export default defineConfig(
               message:
                 'Use repositoryToken(entity) from src/common/testing/repository-token. It picks the data source of the entity.'
             }
+          ],
+          patterns: [
+            {
+              regex: String.raw`migrations/(settings|regional)/(?!1795600000000-)`,
+              message:
+                'A test does not run a one-off migration: it checks a state that the project left. Only the two baselines are imported in a test.'
+            }
           ]
         }
       ]
