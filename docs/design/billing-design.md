@@ -423,17 +423,16 @@ this change keeps its old `limits` row until an operator changes it.
 
 ## 7. Subscription lifecycle
 
-```
-            checkout ok            renewal ok
-incomplete ---------->  trialing ---------->  active --+
-     |                     | trial converts    ^       | charge fails
-     | checkout fails      +-------------------+       v
-     v                                              past_due --> canceled
-  canceled                                              |    (dunning
-                                                        |    exhausted /
-                                                        |    cancel)
-                                                        | retry ok
-                                                        +--------------> active
+```mermaid
+stateDiagram-v2
+  direction LR
+  incomplete --> trialing : checkout ok
+  incomplete --> canceled : checkout fails
+  trialing --> active : renewal ok
+  trialing --> active : trial converts
+  active --> past_due : charge fails
+  past_due --> active : retry ok
+  past_due --> canceled : dunning exhausted / cancel
 ```
 
 The customer keeps the full entitlements through the `past_due` grace window. The entitlements drop
@@ -1898,28 +1897,22 @@ The distinctiveness comes from the composition and the clarity, and not from a n
   `aria-current`. The focus-visible ring comes from the theme. The plan cards have one restrained
   staggered reveal at load. Add no other motion.
 
-The wireframes below assume a desktop of approximately 1200 px. The ASCII art shows the intent of the
-layout. It is not the final styling.
+The wireframes below assume a desktop of approximately 1200 px. Each list gives the blocks of a
+screen from top to bottom and the sample values. It shows the intent of the layout. It is not the
+final styling.
 
 <a id="section-21-1"></a>
 
 ### 21.1 Pricing page
-```
-+-----------------------------------------------------------------------+
-| Plans                                       Region: [ Auto . Russia v ]|
-| Pick what fits - switch anytime.                                       |
-|                                                                        |
-|                Paid plans       [ Subscription | Pay as you go ]       |
-| +----------+   +--------------+   +-----------+                        |
-| | FREE     |   | PRO *popular |   | BUSINESS  |   <- Pro lifted+accent |
-| | 0 RUB    |   | 990 RUB / mo |   | 2 900/mo  |                        |
-| | + base   |   | + reports    |   | + all Pro |                        |
-| |          |   | + API access |   | + priority|                        |
-| |          |   | + data export|   | + limits  |                        |
-| | [Current]|   | [ Choose  -> ]|  | [Choose ->]|                       |
-| +----------+   +--------------+   +-----------+                        |
-+-----------------------------------------------------------------------+
-```
+
+- Header: the title "Plans" and the subtitle "Pick what fits - switch anytime". At the right, the
+  region select "Region: Auto . Russia".
+- Paid block header: "Paid plans" and the toggle "Subscription | Pay as you go".
+- Plan cards, in one row from left to right:
+  - FREE: 0 RUB, "+ base", the button "Current".
+  - PRO, with the "popular" badge: 990 RUB / mo, "+ reports", "+ API access", "+ data export",
+    the button "Choose". This card is lifted and has the accent color.
+  - BUSINESS: 2 900 / mo, "+ all Pro", "+ priority", "+ limits", the button "Choose".
 
 The wireframe shows a Free user on the subscription tiers. With "Pay as you go" the paid block
 shows the pay-as-you-go card and a "How pay as you go works" panel (2026-11-13, [section 22.5](#section-22-5)). The
@@ -1948,21 +1941,16 @@ and the donation form stay disabled until the buyer checks it ([section 23](#sec
 <a id="section-21-2"></a>
 
 ### 21.2 Billing settings (with credits)
-```
-+-----------------------------------------------------------------------+
-| Billing                                                                |
-| +- Current plan ---------------------------+  +- Credits ----------+   |
-| | PRO . 990 RUB/mo . renews 12 Jul 2026     |  | 1 240 units        |   |
-| | [ Change plan ]      [ Cancel ]           |  | [ Buy credits ]    |   |
-| +-------------------------------------------+  +--------------------+   |
-| +- Payment method --------------------------+                          |
-| | .... 4242 . exp 04/27        [ Update ]    |                          |
-| +--------------------------------------------+                         |
-| Invoices                                                               |
-| | 12 Jun 2026 . Pro     . 990 RUB . Paid  [PDF]     |                   |
-| | 03 May 2026 . Credits . 500 RUB . Paid  [receipt] |                   |
-+-----------------------------------------------------------------------+
-```
+
+- Title: "Billing".
+- First row, two cards:
+  - "Current plan": "PRO . 990 RUB/mo . renews 12 Jul 2026", the buttons "Change plan" and
+    "Cancel".
+  - "Credits": "1 240 units", the button "Buy credits".
+- "Payment method" card: ".... 4242 . exp 04/27", the button "Update".
+- "Invoices" list, one row for each invoice:
+  - "12 Jun 2026 . Pro . 990 RUB . Paid", the link "PDF".
+  - "03 May 2026 . Credits . 500 RUB . Paid", the link "receipt".
 
 Pay as you go (2026-11-13, [section 22.5](#section-22-5)): the credits card states the pay-as-you-go status from the
 balance: on (above 0, no entitled subscription), off (0 or below), or waiting (a subscriber's
@@ -1974,17 +1962,15 @@ month.
 <a id="section-21-3"></a>
 
 ### 21.3 Change-plan dialog with a proration preview
-```
-+------------ Change plan --------------+
-| PRO  ->  BUSINESS                     |
-| Billing (o) Subscription ( ) Pay as you go|
-| - Proration (today) ----------------- |
-|   Unused Pro credit        - 430 RUB  |
-|   Business until 12 Jul    + 1 290 RUB|
-|   Due now                  = 860 RUB  |  <- bold
-|            [ Cancel ]  [ Confirm -> ] |
-+---------------------------------------+
-```
+
+- Dialog title: "Change plan".
+- The switch: "PRO -> BUSINESS".
+- "Billing" radio group: "Subscription" (selected) and "Pay as you go".
+- "Proration (today)" block:
+  - "Unused Pro credit": - 430 RUB.
+  - "Business until 12 Jul": + 1 290 RUB.
+  - "Due now": = 860 RUB, in bold.
+- Actions: "Cancel" and "Confirm".
 
 The dialog shows no usage note since 2026-11-13: no subscription is on the `usage` plan, thus a
 switch closes no metered window ([section 22.4](#section-22-4)). The cancel dialog shows one text for every plan.
@@ -1992,28 +1978,28 @@ switch closes no metered window ([section 22.4](#section-22-4)). The cancel dial
 <a id="section-21-4"></a>
 
 ### 21.4 One-time: a donation (custom) and credit packs
-```
-+-------- Support us (donation) --------+   +-------- Buy credits --------+
-| ( ) 300 RUB ( ) 500 RUB (o) Custom    |   | ( ) 500    500 RUB          |
-| Amount [ 1500 RUB ] (50-50 000 RUB)   |   | (o) 1000   900 RUB *best    |
-| Note (optional) [______________]      |   | ( ) 5000   4 000 RUB        |
-|          [ Pay 1 500 RUB -> ]         |   |        [ Buy 1000 -> ]      |
-+---------------------------------------+   +-----------------------------+
-  (custom: grant=null, no usage)              (credits: +balance, spent as
-                                               usage)
-```
+
+Two cards in one row:
+
+- "Support us (donation)". The purchase is `custom`: `grant=null`, no usage.
+  - Radio group: "300 RUB", "500 RUB" and "Custom" (selected).
+  - "Amount": 1500 RUB, with the range 50 to 50 000 RUB.
+  - "Note (optional)": a text field.
+  - The button "Pay 1 500 RUB".
+- "Buy credits". The purchase is `credits`: it adds to the balance, and usage spends it.
+  - Radio group: "500" for 500 RUB, "1000" for 900 RUB with the "best" badge (selected), "5000"
+    for 4 000 RUB.
+  - The button "Buy 1000".
 
 <a id="section-21-5"></a>
 
 ### 21.5 Administrator subscriptions
-```
-+-----------------------------------------------------------------------+
-| Billing . Subscriptions      [ search ____ ]   [ status v ]            |
-| | user@x.com | Pro      | *active   | Paddle   | 12 Jul | : |          |
-| | ivan@y.ru  | Business | *past_due | YooKassa | 05 Jul | : |          |
-|   : -> View . Cancel . Refund                                          |
-+-----------------------------------------------------------------------+
-```
+
+- Header: "Billing . Subscriptions", a search field and a status select.
+- Table columns: user, plan, status, provider, next date, row menu. Sample rows:
+  - user@x.com, Pro, active, Paddle, 12 Jul.
+  - ivan@y.ru, Business, past_due, YooKassa, 05 Jul.
+- Row menu: "View", "Cancel" and "Refund".
 
 <a id="section-21-6"></a>
 
