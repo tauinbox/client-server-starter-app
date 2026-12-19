@@ -518,16 +518,16 @@ groups:
                     params:
                       - 0
 
-      # A fault that error tracking captured outside a 5xx answer: a background
-      # error of the server or a browser error. nexus-server-errors holds the
-      # 5xx answers, so server_http stays out and one answer gives one alert.
-      - uid: nexus-errors-captured
-        title: Errors captured
+      # A fault of the background work of the server. nexus-server-errors holds
+      # the 5xx answers; a caller with no session can send a browser report, so
+      # the client source stays on the dashboard only.
+      - uid: nexus-background-errors
+        title: Background errors
         condition: B
         for: 0m
         annotations:
-          summary: 'Error tracking captured a background or browser error'
-          description: 'Error tracking of this pool captured one or more errors of level error from the background work of the server or from the browser in the last 15 minutes. Open the Error tracking page of the admin panel and sort by the last event. The Errors Captured by Source panel shows the source. Production has no real users yet, so each error is worth a look.'
+          summary: 'Error tracking captured an error of the background work of the server'
+          description: 'Error tracking of this pool captured one or more errors of level error from the background work of the server (a job, a listener, a log line at level error) in the last 15 minutes. Open the Error tracking page of the admin panel, select the source server_background and sort by the last event. Production has no real users yet, so each error is worth a look.'
         labels:
           severity: warning
         # Each series of the counter starts at 0, so no data means no server,
@@ -543,7 +543,7 @@ groups:
             datasourceUid: prometheus
             model:
               refId: A
-              expr: sum by (source) (increase(app_errors_captured_total{level="error", source!="server_http"}[15m]))
+              expr: sum(increase(app_errors_captured_total{level="error", source="server_background"}[15m]))
               instant: true
           - refId: B
             relativeTimeRange:
