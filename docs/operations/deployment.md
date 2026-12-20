@@ -265,6 +265,8 @@ The `resolve` job of `rollback.yml` does not check out the repository. Thus it w
 `.github/dependabot.yml` keeps the `@sha256` base-image digests in `server/Dockerfile` and
 `client/Dockerfile` current. It uses the docker ecosystem each week, and it ignores a major bump of
 `node` and of `nginx`. Thus a build is reproducible and still gets reviewed upstream base updates.
+One pull request changes an image in both files, because the client build stage of
+`server/Dockerfile` must equal the builder stage of `client/Dockerfile`.
 
 The two deploy paths refresh the checkout on the host with `git_authed_retry pull --ff-only`. Then
 they check out `docker-compose.yml` at the commit of the images that they deploy. Thus a merge that
