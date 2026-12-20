@@ -14,7 +14,7 @@ RUN cd client && COMMIT_HASH=$COMMIT_HASH BUILD_DATE=$BUILD_DATE NODE_OPTIONS="-
     mkdir -p /app/client-maps && mv dist/client/browser/*.map /app/client-maps/
 
 # Stage 2: runtime
-FROM nginx:1.31-alpine@sha256:8b1e78743a03dbb2c95171cc58639fef29abc8816598e27fb910ed2e621e589a AS runner
+FROM nginx:1.31-alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8 AS runner
 RUN apk upgrade --no-cache && \
     mkdir -p /var/cache/nginx /tmp/nginx && \
     chown -R nginx:nginx /var/cache/nginx /tmp/nginx /usr/share/nginx/html && \
