@@ -391,7 +391,7 @@ runWithDb('Error tracking captures the failed requests (e2e)', () => {
     const [issue] = await issuesOf(`${PREFIX}/boom`);
 
     await dataSource.query(
-      `UPDATE "error_issues" SET "status" = 'ignored', "regressed_at" = NULL WHERE "id" = $1`,
+      `UPDATE "error_issues" SET "status" = 'ignored', "regressed_at" = NULL, "regressed_release" = NULL WHERE "id" = $1`,
       [issue.id]
     );
 

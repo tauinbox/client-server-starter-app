@@ -64,6 +64,13 @@ export class ErrorIssueResponseDto {
     description: 'The last time that an event reopened a resolved issue'
   })
   regressedAt: Date | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'The release of the event that last reopened a resolved issue'
+  })
+  regressedRelease: string | null;
 }
 
 export class ErrorEventResponseDto {

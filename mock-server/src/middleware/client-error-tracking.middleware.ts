@@ -198,6 +198,7 @@ function storeReport(report: ClientErrorReport, userId: string | null): void {
     if (issue.status === 'resolved') {
       issue.status = 'unresolved';
       issue.regressedAt = now;
+      issue.regressedRelease = report.release;
     }
   } else {
     issue = {
@@ -213,7 +214,8 @@ function storeReport(report: ClientErrorReport, userId: string | null): void {
       createdAt: now,
       lastSeen: now,
       lastRelease: report.release,
-      regressedAt: null
+      regressedAt: null,
+      regressedRelease: null
     };
     state.errorIssues.set(issue.id, issue);
   }

@@ -9,7 +9,8 @@
 - **Issues.** A fingerprint groups the events of one error into one issue. An issue shows the count
   of its events and the time of its last event.
 - **Regressions.** A new event of a resolved issue sets the issue to `unresolved` again and records
-  the regression. The "Regressions only" filter shows such issues.
+  the regression with the release of that event. The issue page names that release. The
+  "Regressions only" filter shows such issues.
 - **Retention.** A nightly cleanup deletes an event that is older than `ERROR_TRACKING_RETENTION_DAYS`
   days. The default is 30. The newest 200 events of each issue stay longer.
 - **Each data region keeps its own log.** The issues and the events of a pool belong to its region

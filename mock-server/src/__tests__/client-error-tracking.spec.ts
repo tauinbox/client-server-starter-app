@@ -88,6 +88,26 @@ async function tokenFor(email: string): Promise<string> {
 }
 
 describe('POST /api/v1/error-tracking/client', () => {
+  it('keeps the release of the event that reopened a resolved issue', async () => {
+    const inRelease = (release: string): ClientErrorReport => ({
+      ...report('regressed failure'),
+      release
+    });
+
+    await post({ reports: [inRelease('rel-a')] });
+    const [issue] = [...getState().errorIssues.values()];
+
+    issue.status = 'resolved';
+    await post({ reports: [inRelease('rel-b'), inRelease('rel-c')] });
+    await post({ reports: [inRelease('rel-d')] });
+
+    expect(getState().errorIssues.get(issue.id)).toMatchObject({
+      status: 'unresolved',
+      lastRelease: 'rel-d',
+      regressedRelease: 'rel-b'
+    });
+  });
+
   it('stores the report of a browser with no session as a client issue', async () => {
     const res = await post({ reports: [report('anonymous failure')] });
 

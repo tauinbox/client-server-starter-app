@@ -31,7 +31,7 @@ export function issueMarkdown(
     '',
     `- Level: ${issue.level}; status: ${issue.status}; source: ${issue.source}`,
     `- Events: ${issue.eventCount}; first seen: ${issue.createdAt}; last seen: ${issue.lastSeen}`,
-    `- Last release: ${issue.lastRelease ?? '-'}; regressed at: ${issue.regressedAt ?? '-'}`,
+    `- Last release: ${issue.lastRelease ?? '-'}; regressed at: ${issue.regressedAt ?? '-'} in release ${issue.regressedRelease ?? '-'}`,
     `- Culprit: ${issue.culprit ?? '-'}`,
     `- Issue ID: ${issue.id}`
   ];

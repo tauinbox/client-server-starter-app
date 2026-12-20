@@ -948,7 +948,7 @@ Database errors are automatically mapped to user-friendly responses:
 
 #### `GET /api/v1/admin/error-tracking/issues`
 - **Query:** `cursor`, `limit`, `sortBy` (`createdAt`, `lastSeen` or `eventCount`), `sortOrder` (default `desc`), and the filters of `ERROR_ISSUE_LIST_QUERY`. `q` is a substring of `type`, `message` or `culprit`. `status`, `level` and `source` each take one value of their list, and another value is a 400. `regressed=true` keeps the issues that a new event reopened (`regressedAt` is set), `regressed=false` the others; another value is a 400.
-- **Response (200):** `CursorPaginatedResponse<ErrorIssueResponse>`: `id`, `fingerprint`, `source`, `level`, `type`, `message`, `culprit`, `status`, `eventCount` (a number), `createdAt` (the first event), `lastSeen`, `lastRelease`, `regressedAt`.
+- **Response (200):** `CursorPaginatedResponse<ErrorIssueResponse>`: `id`, `fingerprint`, `source`, `level`, `type`, `message`, `culprit`, `status`, `eventCount` (a number), `createdAt` (the first event), `lastSeen`, `lastRelease`, `regressedAt`, `regressedRelease`. `regressedRelease` is the release of the event that reopened the issue.
 
 #### `GET /api/v1/admin/error-tracking/issues/:id`
 - **Response (200):** `ErrorIssueResponse`. An unknown id answers 404 `errors.errorTracking.issueNotFound`, and an id that is not a UUID answers 400.

@@ -54,7 +54,8 @@ beforeEach(() => {
       createdAt: at(issue.minutes),
       lastSeen: at(issue.seen),
       lastRelease: '1.0.0',
-      regressedAt: index === 0 ? at(5) : null
+      regressedAt: index === 0 ? at(5) : null,
+      regressedRelease: index === 0 ? '1.0.0' : null
     });
   }
 
@@ -238,7 +239,8 @@ describe('GET /issues/:id', () => {
       createdAt: '2026-12-01T10:01:00.000Z',
       lastSeen: '2026-12-01T10:03:00.000Z',
       lastRelease: '1.0.0',
-      regressedAt: null
+      regressedAt: null,
+      regressedRelease: null
     } satisfies ErrorIssueResponse);
   });
 
