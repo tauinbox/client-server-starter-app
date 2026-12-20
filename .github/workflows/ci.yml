@@ -139,6 +139,10 @@ jobs:
       # reads the GHA cache has a step bound. It reads the workflow files only.
       - run: npm run check:workflow-timeouts -- --self-test
       - run: npm run check:workflow-timeouts
+      # A check script that names a YAML file reads it with the yaml parser,
+      # so a flow form, a quoted value or a block scalar does not hide a key.
+      - run: node ../scripts/check-yaml-reads.mjs --self-test
+      - run: node ../scripts/check-yaml-reads.mjs
       # Each marked doc inventory (a tree, the environment table, a list of
       # modules) equals its source in the repository. It reads tracked files
       # only: the docs that git does not track are checked where they exist.

@@ -1,0 +1,196 @@
+/**
+ * Refuses a check script that names a YAML file and does not load the `yaml`
+ * parser. A read of YAML structure with regexes or line splits does not see
+ * the flow form (`with: { file: x }`), a quoted value, a comment after a key
+ * or a `|-` block scalar, so the check passes a file that it must refuse.
+ *
+ * The scripts are the files of `scripts/*.mjs` and `server/scripts/*.ts`. A
+ * script names a YAML file when its code, with no comment, holds `.yml`,
+ * `.yaml`, `.github/workflows` or `dependabot`. It loads the parser when it
+ * imports `yaml` or requires it (`createRequire(...)('yaml')`). A script that
+ * reads YAML as text only (a search for a command, a write of a generated
+ * file) goes into `KEPT` with its reason, and an entry that no script needs
+ * fails too. This file holds the patterns as planted text, so it is skipped.
+ *
+ * `--self-test` runs the check on planted scripts and fails if it gives a
+ * wrong answer. Exit code 1 if a script reads YAML without the parser.
+ */
+
+import { readdirSync, readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const DIRS = [
+  { dir: 'scripts', ext: '.mjs' },
+  { dir: 'server/scripts', ext: '.ts' }
+];
+
+export const KEPT = {
+  'scripts/accepted-risks.mjs':
+    'it writes .trivyignore.yaml from the registry and reads no YAML',
+  'scripts/check-server-roll.mjs':
+    'it searches each line of the .github files for a refused command, a text search'
+};
+const SELF = 'scripts/check-yaml-reads.mjs';
+
+const NAMES_YAML = /\.ya?ml\b|\.github\/workflows|dependabot/;
+const LOADS_PARSER = /\(\s*['"]yaml['"]\s*\)|\bfrom\s+['"]yaml['"]/;
+
+/** The code of a script with no block comment and no line comment. */
+export function withoutComments(text) {
+  return text
+    .replaceAll(/\/\*[\s\S]*?\*\//g, '')
+    .replaceAll(/(^|[^:\\'"`])\/\/.*$/gm, '$1');
+}
+
+/** The problems of the scripts, each a message. */
+export function yamlReadErrors(scripts, kept) {
+  const readers = scripts
+    .map(({ name, text }) => ({ name, text: withoutComments(text) }))
+    .filter(({ text }) => NAMES_YAML.test(text));
+  const errors = readers
+    .filter(({ name, text }) => !LOADS_PARSER.test(text) && !(name in kept))
+    .map(
+      ({ name }) =>
+        `${name} names a YAML file and does not load the yaml parser: read the structure with parse() of the yaml package of server/, or add the file to KEPT with its reason`
+    );
+
+  for (const name of Object.keys(kept)) {
+    const reader = readers.find((script) => script.name === name);
+
+    if (!reader) errors.push(`KEPT names ${name}, which names no YAML file`);
+    else if (LOADS_PARSER.test(reader.text))
+      errors.push(`KEPT names ${name}, which loads the yaml parser`);
+  }
+
+  return errors;
+}
+
+function repoScripts() {
+  return DIRS.flatMap(({ dir, ext }) =>
+    readdirSync(join(ROOT, dir))
+      .filter((file) => file.endsWith(ext))
+      .map((file) => `${dir}/${file}`)
+      .filter((name) => name !== SELF)
+      .map((name) => ({ name, text: readFileSync(join(ROOT, name), 'utf8') }))
+  );
+}
+
+function selfTest() {
+  const script = (name, text) => ({ name, text });
+  const lineRead =
+    "const lines = readFileSync('.github/workflows/ci.yml', 'utf8').split('\\n');";
+  const cases = [
+    {
+      name: 'a line-based read of a workflow fails',
+      scripts: [script('a.mjs', lineRead)],
+      kept: {},
+      expect: ['a.mjs']
+    },
+    {
+      name: 'a read through createRequire passes',
+      scripts: [
+        script(
+          'a.mjs',
+          `const { parse } = createRequire(PKG)('yaml');\n${lineRead}`
+        )
+      ],
+      kept: {},
+      expect: []
+    },
+    {
+      name: 'an import of the parser passes',
+      scripts: [
+        script(
+          'a.ts',
+          "import { parse } from 'yaml';\nconst F = 'docker-compose.yml';"
+        )
+      ],
+      kept: {},
+      expect: []
+    },
+    {
+      name: 'a parser load in a comment only fails',
+      scripts: [
+        script('a.mjs', `// import { parse } from 'yaml';\n${lineRead}`)
+      ],
+      kept: {},
+      expect: ['a.mjs']
+    },
+    {
+      name: 'a Dependabot path without the parser fails',
+      scripts: [script('a.mjs', "const F = '.github/dependabot.yml';")],
+      kept: {},
+      expect: ['a.mjs']
+    },
+    {
+      name: 'a name in a comment only passes',
+      scripts: [
+        script(
+          'a.mjs',
+          "/** Run by .github/workflows/x.yml. */\nconst url = 'https://x.y'; // deploy.yml\n"
+        )
+      ],
+      kept: {},
+      expect: []
+    },
+    {
+      name: 'a kept text search passes',
+      scripts: [script('a.mjs', lineRead)],
+      kept: { 'a.mjs': 'a text search' },
+      expect: []
+    },
+    {
+      name: 'a kept entry that names no YAML file fails',
+      scripts: [script('a.mjs', 'const x = 1;')],
+      kept: { 'a.mjs': 'a text search', 'gone.mjs': 'deleted' },
+      expect: ['KEPT names a.mjs', 'KEPT names gone.mjs']
+    },
+    {
+      name: 'a kept entry that loads the parser fails',
+      scripts: [script('a.mjs', `import { parse } from 'yaml';\n${lineRead}`)],
+      kept: { 'a.mjs': 'a text search' },
+      expect: ['KEPT names a.mjs']
+    }
+  ];
+  const failures = [];
+
+  for (const { name, scripts, kept, expect } of cases) {
+    const errors = yamlReadErrors(scripts, kept);
+    const matched =
+      errors.length === expect.length &&
+      expect.every((start, i) => errors[i].startsWith(start));
+
+    if (!matched)
+      failures.push(
+        `${name}: expected [${expect.join(', ')}], got [${errors.join(', ')}]`
+      );
+  }
+
+  if (failures.length > 0) {
+    console.error(
+      `ERROR: check-yaml-reads self-test failed:\n  ${failures.join('\n  ')}`
+    );
+    process.exit(1);
+  }
+
+  console.log(`check-yaml-reads: self-test OK (${cases.length} cases).`);
+}
+
+function main() {
+  const scripts = repoScripts();
+  const errors = yamlReadErrors(scripts, KEPT);
+
+  if (errors.length > 0) {
+    console.error(`ERROR: ${errors.join('\nERROR: ')}`);
+    process.exit(1);
+  }
+
+  console.log(
+    `check-yaml-reads: ${scripts.length} scripts, each one that names a YAML file loads the yaml parser or is in KEPT.`
+  );
+}
+
+if (process.argv.includes('--self-test')) selfTest();
+else main();

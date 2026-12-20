@@ -19,46 +19,31 @@
  */
 
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const { parse } = createRequire(join(ROOT, 'server', 'package.json'))('yaml');
 const COMPOSE = 'docker-compose.yml';
 const WORKFLOW = '.github/workflows/deploy-pool.yml';
 
+/** The repository path of a short (`./a:/b`) or long (`source:`) volume. */
+const mountSource = (volume) =>
+  typeof volume === 'string' ? volume.split(':')[0] : volume?.source;
+
 function repoMounts(compose) {
-  const mounts = [];
-  let inServices = false;
-  let service = null;
+  const services = Object.entries(parse(compose)?.services ?? {});
 
-  for (const line of compose.split(/\r?\n/)) {
-    const topKey = /^([A-Za-z_][\w-]*):/.exec(line);
-
-    if (topKey) {
-      inServices = topKey[1] === 'services';
-      service = null;
-      continue;
-    }
-
-    if (!inServices) continue;
-
-    const serviceKey = /^ {2}([\w-]+):\s*$/.exec(line);
-
-    if (serviceKey) {
-      [, service] = serviceKey;
-      continue;
-    }
-
-    const mount =
-      /^\s+-\s+['"]?\.\/([^:'"]+):/.exec(line) ??
-      /^\s+source:\s+['"]?\.\/([^'"\s]+)/.exec(line);
-
-    if (service && mount) {
-      mounts.push({ service, path: mount[1].replace(/\/+$/, '') });
-    }
-  }
-
-  return mounts;
+  return services.flatMap(([service, spec]) =>
+    (spec?.volumes ?? [])
+      .map(mountSource)
+      .filter((source) => typeof source === 'string' && source.startsWith('./'))
+      .map((source) => ({
+        service,
+        path: source.slice(2).replace(/\/+$/, '')
+      }))
+  );
 }
 
 function restartBlocks(workflow) {
@@ -123,9 +108,8 @@ function selfTest() {
     '      - type: bind',
     '        source: ./monitoring/grafana/provisioning',
     '        target: /etc/grafana/provisioning',
-    '  caddy:',
-    '    volumes:',
-    "      - './deploy/caddy/cell.caddy:/etc/caddy/cell.caddy'",
+    '  caddy: # a comment and the flow form hide a line-based read',
+    "    volumes: ['./deploy/caddy/cell.caddy:/etc/caddy/cell.caddy']",
     'networks:',
     '  mail:',
     '    volumes:',
