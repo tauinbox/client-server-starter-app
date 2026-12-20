@@ -240,9 +240,12 @@ runWithDb('Error tracking takes the reports of the browser (e2e)', () => {
       `UPDATE "error_issues" SET "status" = 'resolved' WHERE "message" = $1`,
       [`${message} ${TOKEN}`]
     );
-    await post({ reports: [inRelease('rel-b')] }).expect(204);
+    // Two releases in one flush: the first event of the batch reopens the issue.
+    await post({ reports: [inRelease('rel-b'), inRelease('rel-c')] }).expect(
+      204
+    );
     await app.get(ErrorCaptureService).drain();
-    await post({ reports: [inRelease('rel-c')] }).expect(204);
+    await post({ reports: [inRelease('rel-d')] }).expect(204);
     await app.get(ErrorCaptureService).drain();
 
     const [issue] = await dataSource.query<
@@ -255,7 +258,7 @@ runWithDb('Error tracking takes the reports of the browser (e2e)', () => {
 
     expect(issue).toEqual({
       status: 'unresolved',
-      last_release: 'rel-c',
+      last_release: 'rel-d',
       regressed_release: 'rel-b'
     });
   });

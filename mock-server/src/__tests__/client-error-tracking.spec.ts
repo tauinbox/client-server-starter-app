@@ -98,12 +98,12 @@ describe('POST /api/v1/error-tracking/client', () => {
     const [issue] = [...getState().errorIssues.values()];
 
     issue.status = 'resolved';
-    await post({ reports: [inRelease('rel-b')] });
-    await post({ reports: [inRelease('rel-c')] });
+    await post({ reports: [inRelease('rel-b'), inRelease('rel-c')] });
+    await post({ reports: [inRelease('rel-d')] });
 
     expect(getState().errorIssues.get(issue.id)).toMatchObject({
       status: 'unresolved',
-      lastRelease: 'rel-c',
+      lastRelease: 'rel-d',
       regressedRelease: 'rel-b'
     });
   });

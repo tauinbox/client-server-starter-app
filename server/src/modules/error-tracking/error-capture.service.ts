@@ -57,8 +57,8 @@ interface BufferedEvent {
   at: Date;
 }
 
-// A new event of a resolved issue reopens it and records the regression; an
-// ignored issue stays ignored.
+// A new event of a resolved issue reopens it and records the regression with
+// the release of the first event of the batch ($11); an ignored issue stays ignored.
 const UPSERT_ISSUE = `
   INSERT INTO "error_issues" AS t
     ("fingerprint", "source", "level", "type", "message", "culprit",
@@ -73,7 +73,7 @@ const UPSERT_ISSUE = `
     "regressed_at" = CASE WHEN t."status" = 'resolved'
       THEN EXCLUDED."last_seen" ELSE t."regressed_at" END,
     "regressed_release" = CASE WHEN t."status" = 'resolved'
-      THEN EXCLUDED."last_release" ELSE t."regressed_release" END,
+      THEN $11::varchar ELSE t."regressed_release" END,
     "status" = CASE WHEN t."status" = 'resolved'
       THEN 'unresolved' ELSE t."status" END
   RETURNING "id"`;
@@ -398,6 +398,7 @@ export class ErrorCaptureService
     const events: Partial<ErrorEvent>[] = [];
 
     for (const [fingerprint, group] of groups) {
+      const [first] = group;
       const latest = group.at(-1)!;
       const { error } = latest;
       const [{ id }] = await manager.query<Array<{ id: string }>>(
@@ -410,9 +411,10 @@ export class ErrorCaptureService
           error.message,
           latest.culprit,
           group.length,
-          group[0].at,
+          first.at,
           latest.at,
-          error.release ?? this.#release
+          error.release ?? this.#release,
+          first.error.release ?? this.#release
         ]
       );
 
