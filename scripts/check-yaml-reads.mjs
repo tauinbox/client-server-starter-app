@@ -4,7 +4,7 @@
  * the flow form (`with: { file: x }`), a quoted value, a comment after a key
  * or a `|-` block scalar, so the check passes a file that it must refuse.
  *
- * The scripts are the files of `scripts/*.mjs` and `server/scripts/*.ts`. A
+ * The scripts are the code files under `scripts/` and `server/scripts/`. A
  * script names a YAML file when its code, with no comment, holds `.yml`,
  * `.yaml`, `.github/workflows` or `dependabot`. It loads the parser when it
  * imports `yaml` or requires it (`createRequire(...)('yaml')`). A script that
@@ -21,10 +21,8 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const DIRS = [
-  { dir: 'scripts', ext: '.mjs' },
-  { dir: 'server/scripts', ext: '.ts' }
-];
+const DIRS = ['scripts', 'server/scripts'];
+const CODE = /\.(?:[cm]?js|ts)$/;
 
 export const KEPT = {
   'scripts/accepted-risks.mjs':
@@ -37,11 +35,18 @@ const SELF = 'scripts/check-yaml-reads.mjs';
 const NAMES_YAML = /\.ya?ml\b|\.github\/workflows|dependabot/;
 const LOADS_PARSER = /\(\s*['"]yaml['"]\s*\)|\bfrom\s+['"]yaml['"]/;
 
+// A comment starts a line or follows a space or a separator, so the `/*` of a
+// glob string (`'deploy/*.yml'`) or the `//` of a URL does not open one.
+const COMMENT_LEAD = String.raw`(^|[\s;,(){}[\]])`;
+const BLOCK_COMMENT = new RegExp(
+  String.raw`${COMMENT_LEAD}\/\*[\s\S]*?\*\/`,
+  'gm'
+);
+const LINE_COMMENT = new RegExp(String.raw`${COMMENT_LEAD}\/\/.*$`, 'gm');
+
 /** The code of a script with no block comment and no line comment. */
 export function withoutComments(text) {
-  return text
-    .replaceAll(/\/\*[\s\S]*?\*\//g, '')
-    .replaceAll(/(^|[^:\\'"`])\/\/.*$/gm, '$1');
+  return text.replaceAll(BLOCK_COMMENT, '$1').replaceAll(LINE_COMMENT, '$1');
 }
 
 /** The problems of the scripts, each a message. */
@@ -68,10 +73,10 @@ export function yamlReadErrors(scripts, kept) {
 }
 
 function repoScripts() {
-  return DIRS.flatMap(({ dir, ext }) =>
-    readdirSync(join(ROOT, dir))
-      .filter((file) => file.endsWith(ext))
-      .map((file) => `${dir}/${file}`)
+  return DIRS.flatMap((dir) =>
+    readdirSync(join(ROOT, dir), { recursive: true })
+      .filter((file) => CODE.test(file))
+      .map((file) => `${dir}/${file.replaceAll('\\', '/')}`)
       .filter((name) => name !== SELF)
       .map((name) => ({ name, text: readFileSync(join(ROOT, name), 'utf8') }))
   );
@@ -109,6 +114,17 @@ function selfTest() {
       ],
       kept: {},
       expect: []
+    },
+    {
+      name: 'a glob string does not open a comment that hides a line read',
+      scripts: [
+        script(
+          'a.mjs',
+          "const files = globSync('deploy/*.yml');\nconst lines = readFileSync(files[0], 'utf8').split('\\n');\n/** The end. */\nexport const x = 1;\n"
+        )
+      ],
+      kept: {},
+      expect: ['a.mjs']
     },
     {
       name: 'a parser load in a comment only fails',

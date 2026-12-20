@@ -132,7 +132,8 @@ jobs:
       - run: npm run check:jsdoc-placement -- --self-test
       - run: npm run check:jsdoc-placement
       # The deploy restarts each service when its bind-mounted repository
-      # path changes. It reads two tracked files only: no install needed.
+      # path changes. It reads two tracked files with the yaml parser of the
+      # server install.
       - run: npm run check:deploy-mounts -- --self-test
       - run: npm run check:deploy-mounts
       # Each workflow job on a runner has a bound, and each image build that

@@ -33,7 +33,10 @@ const mountSource = (volume) =>
   typeof volume === 'string' ? volume.split(':')[0] : volume?.source;
 
 function repoMounts(compose) {
-  const services = Object.entries(parse(compose)?.services ?? {});
+  // Compose applies `<<: *anchor` merge keys, which YAML 1.2 leaves as a key.
+  const services = Object.entries(
+    parse(compose, { merge: true })?.services ?? {}
+  );
 
   return services.flatMap(([service, spec]) =>
     (spec?.volumes ?? [])
@@ -46,9 +49,26 @@ function repoMounts(compose) {
   );
 }
 
+/** Each shell text of a workflow: the string values of `run` and `script`. */
+function shellScripts(node) {
+  if (Array.isArray(node)) return node.flatMap(shellScripts);
+
+  if (typeof node !== 'object' || node === null) return [];
+
+  return Object.entries(node).flatMap(([key, value]) =>
+    ['run', 'script'].includes(key) && typeof value === 'string'
+      ? [value]
+      : shellScripts(value)
+  );
+}
+
 function restartBlocks(workflow) {
+  return shellScripts(parse(workflow)).flatMap(scriptBlocks);
+}
+
+function scriptBlocks(script) {
   const blocks = [];
-  const lines = workflow.split(/\r?\n/);
+  const lines = script.split(/\r?\n/);
 
   lines.forEach((line, index) => {
     const diff =
@@ -124,10 +144,18 @@ function selfTest() {
       '            fi'
     ].join('\n');
 
+  const ssh = (script) =>
+    `jobs:\n  deploy:\n    steps:\n      - uses: appleboy/ssh-action@v1\n        with:\n          script: |\n${script}`;
+  const allBlocks = [
+    block('monitoring/grafana/provisioning', 'grafana'),
+    block('monitoring/prometheus.yml', 'prometheus'),
+    block('deploy/caddy/', 'caddy')
+  ].join('\n');
+
   const cases = [
     {
       name: 'no block applies any mount',
-      workflow: 'echo deploy',
+      workflow: ssh('            echo deploy'),
       expected: [
         'prometheus monitoring/prometheus.yml',
         'grafana monitoring/grafana/provisioning',
@@ -136,47 +164,63 @@ function selfTest() {
     },
     {
       name: 'a folder block covers a mount below it',
-      workflow: [
-        block('monitoring/grafana/provisioning', 'grafana'),
-        block('monitoring/prometheus.yml', 'prometheus'),
-        block('deploy/caddy/', 'caddy')
-      ].join('\n'),
+      workflow: ssh(allBlocks),
       expected: []
     },
     {
+      name: 'blocks in a quoted script of the flow form count',
+      workflow: `jobs:\n  deploy:\n    steps:\n      - with: { script: ${JSON.stringify(allBlocks.replaceAll(/^ {12}/gm, ''))} }\n`,
+      expected: []
+    },
+    {
+      name: 'a mount of a merge key needs a block',
+      compose: `x-config: &config\n  volumes: ['./monitoring/loki.yml:/etc/loki.yml']\n${compose.replace(
+        'networks:',
+        '  loki:\n    <<: *config\nnetworks:'
+      )}`,
+      workflow: ssh(allBlocks),
+      expected: ['loki monitoring/loki.yml']
+    },
+    {
       name: 'a block that restarts another service does not count',
-      workflow: [
-        block('monitoring', 'grafana'),
-        block('deploy/caddy', 'caddy')
-      ].join('\n'),
+      workflow: ssh(
+        [block('monitoring', 'grafana'), block('deploy/caddy', 'caddy')].join(
+          '\n'
+        )
+      ),
       expected: ['prometheus monitoring/prometheus.yml']
     },
     {
       name: 'a restart after the fi of the block does not count',
-      workflow: [
-        block('monitoring', 'grafana'),
-        block('deploy/caddy', 'caddy'),
-        '            docker compose restart prometheus'
-      ].join('\n'),
+      workflow: ssh(
+        [
+          block('monitoring', 'grafana'),
+          block('deploy/caddy', 'caddy'),
+          '            docker compose restart prometheus'
+        ].join('\n')
+      ),
       expected: ['prometheus monitoring/prometheus.yml']
     },
     {
       name: 'a path prefix that is not a folder does not count',
-      workflow: [
-        block('monitoring/prom', 'prometheus'),
-        block('monitoring/grafana', 'grafana'),
-        block('deploy/caddy', 'caddy')
-      ].join('\n'),
+      workflow: ssh(
+        [
+          block('monitoring/prom', 'prometheus'),
+          block('monitoring/grafana', 'grafana'),
+          block('deploy/caddy', 'caddy')
+        ].join('\n')
+      ),
       expected: ['prometheus monitoring/prometheus.yml']
     }
   ];
 
   const failures = [];
 
-  for (const { name, workflow, expected } of cases) {
-    const found = unappliedMounts({ compose, workflow }).map(
-      ({ service, path }) => `${service} ${path}`
-    );
+  for (const { name, workflow, expected, ...rest } of cases) {
+    const found = unappliedMounts({
+      compose: rest.compose ?? compose,
+      workflow
+    }).map(({ service, path }) => `${service} ${path}`);
 
     if (found.join(',') !== expected.join(',')) {
       failures.push(
