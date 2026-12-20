@@ -1,12 +1,12 @@
 # Stage 1: install production dependencies
-FROM node:24-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS deps
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS deps
 RUN apk upgrade --no-cache && apk add --no-cache python3 make g++
 WORKDIR /app
 COPY server/package*.json ./server/
 RUN cd server && npm ci --omit=dev
 
 # Stage 2: build
-FROM node:24-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS builder
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS builder
 RUN apk upgrade --no-cache && apk add --no-cache python3 make g++
 WORKDIR /app
 COPY server/package*.json ./server/
@@ -19,7 +19,7 @@ RUN cd server && npm run build
 # (scripts/check-client-build-stage.mjs). With the same COMMIT_HASH and
 # BUILD_DATE it gives the same files as the client image, so the error log
 # maps the frames of that image with these hidden source maps.
-FROM node:24-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS client-builder
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS client-builder
 WORKDIR /app
 COPY client/package*.json ./client/
 RUN cd client && npm ci --ignore-scripts
@@ -35,7 +35,7 @@ RUN cd client && COMMIT_HASH=$COMMIT_HASH BUILD_DATE=$BUILD_DATE NODE_OPTIONS="-
 # A release appears early in each month, so the previous month is the fallback.
 # A failed download leaves the directory empty: the server then shows no
 # session location, and a third-party outage cannot block a deploy.
-FROM node:24-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS geoip
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS geoip
 WORKDIR /geoip
 RUN set -o pipefail; \
     this_month=$(date -u +%Y-%m); \
@@ -50,7 +50,7 @@ RUN set -o pipefail; \
     echo "WARNING: GeoIP database not downloaded; session locations are disabled"
 
 # Stage 5: runtime
-FROM node:24-alpine@sha256:0b019592717d952c939500c73f855a8441f7b6d0b9ad4b4cdcaf086c7de477c4 AS runner
+FROM node:24-alpine@sha256:deb5d6677935319519001805859a80efb24b45a7e9e291f574809f3b938eba6f AS runner
 RUN apk upgrade --no-cache && \
     rm -rf /usr/local/lib/node_modules/npm \
            /usr/local/bin/npm \

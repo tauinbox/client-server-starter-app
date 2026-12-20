@@ -2993,7 +2993,7 @@ Instead, the body of each PR starts with a necessary first action: close the pul
 
 The two paths also rewrite the body of a PR that is already open, with `gh pr edit --body`. The two force-push to a branch with a fixed name. Without the rewrite, a PR that stays open from an earlier run keeps a body with no instruction.
 
-**Base-image digest pinning:** `server/Dockerfile` and `client/Dockerfile` pin every base `FROM` to a `@sha256` digest (`node:24-alpine`, `nginx:1.31-alpine`) for reproducible builds. `.github/dependabot.yml` (docker ecosystem, `/server` + `/client`, weekly) maintains those digests via reviewed PRs; major `node`/`nginx` bumps are ignored. The weekly `no-cache` rebuild still refreshes OS packages within the pinned base.
+**Base-image digest pinning:** `server/Dockerfile` and `client/Dockerfile` pin every base `FROM` to a `@sha256` digest (`node:24-alpine`, `nginx:1.31-alpine`) for reproducible builds. `.github/dependabot.yml` (docker ecosystem, `/server` + `/client`, weekly) maintains those digests via reviewed PRs; major `node`/`nginx` bumps are ignored. One PR changes an image in both directories, because the two client build stages must be equal. The weekly `no-cache` rebuild still refreshes OS packages within the pinned base.
 
 ### GitHub Actions Workflow (`.github/workflows/edge-patch-cleanup.yml`)
 

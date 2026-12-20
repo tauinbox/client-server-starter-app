@@ -1,20 +1,20 @@
 version: 2
 updates:
   # Maintain pinned base-image digests in the Dockerfiles. Tags stay pinned to a
-  # major (node 24, nginx 1.28); Dependabot bumps the @sha256 digest (and patch
+  # major (node 24, nginx 1.31); Dependabot bumps the @sha256 digest (and patch
   # tags) so builds stay reproducible while still receiving upstream base fixes.
   # Major bumps are ignored to avoid noisy node/nginx upgrade PRs.
+  # One pull request bumps an image in both directories: the client build stage of
+  # server/Dockerfile must equal that of client/Dockerfile (check-client-build-stage).
   - package-ecosystem: docker
-    directory: /server
+    directories:
+      - /server
+      - /client
     schedule:
       interval: weekly
-    ignore:
-      - dependency-name: node
-        update-types: ["version-update:semver-major"]
-  - package-ecosystem: docker
-    directory: /client
-    schedule:
-      interval: weekly
+    groups:
+      base-images:
+        group-by: dependency-name
     ignore:
       - dependency-name: node
         update-types: ["version-update:semver-major"]
