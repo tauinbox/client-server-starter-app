@@ -14,8 +14,12 @@
  *    build of the two Dockerfiles the same `build-args`, and they set
  *    `BUILD_DATE`: the client build writes the time into its main chunk, so a
  *    build with no fixed time gives another main chunk.
+ * 3. A docker entry of `.github/dependabot.yml` that lists one of the two
+ *    Dockerfile directories lists both and groups by `dependency-name`:
+ *    otherwise each directory gets its own pull request, and each one breaks
+ *    rule 1.
  *
- * `--self-test` runs both rules on planted files and fails if they report
+ * `--self-test` runs the rules on planted files and fails if they report
  * another set. Exit code 1 if violations are found.
  */
 
@@ -148,9 +152,47 @@ export function workflowErrors(name, workflow) {
   return errors;
 }
 
+const IMAGE_DIRS = IMAGE_FILES.map((file) => `/${dirname(file)}`);
+
+/** The docker entries of a Dependabot config that split the two Dockerfiles. */
+export function dependabotErrors(name, config) {
+  const entries = config
+    .replaceAll('\r\n', '\n')
+    .split(/\n(?=\s*- package-ecosystem:)/)
+    .filter((entry) =>
+      /^\s*- package-ecosystem:\s*["']?docker["']?\s*$/m.test(entry)
+    );
+  const errors = [];
+
+  for (const entry of entries) {
+    const dirs = [
+      ...entry.matchAll(/^\s*(?:directory:|-)\s*["']?(\/[^"'\s]*)["']?\s*$/gm)
+    ].map(([, dir]) => dir);
+
+    if (!IMAGE_DIRS.some((dir) => dirs.includes(dir))) continue;
+
+    const missing = IMAGE_DIRS.filter((dir) => !dirs.includes(dir));
+
+    if (missing.length > 0) {
+      errors.push(
+        `${name}: a docker entry lists ${dirs.join(', ')} but not ${missing.join(', ')}; one entry must list ${IMAGE_DIRS.join(' and ')}`
+      );
+    } else if (!/^\s*group-by:\s*["']?dependency-name["']?\s*$/m.test(entry)) {
+      errors.push(
+        `${name}: the docker entry of ${IMAGE_DIRS.join(' and ')} has no group with "group-by: dependency-name"`
+      );
+    }
+  }
+
+  return errors;
+}
+
 function check() {
   const read = (path) => readFileSync(join(ROOT, path), 'utf8');
   const errors = stageErrors(read(CLIENT.file), read(SERVER.file));
+  const dependabot = '.github/dependabot.yml';
+
+  errors.push(...dependabotErrors(dependabot, read(dependabot)));
   const dir = '.github/workflows';
 
   for (const name of readdirSync(join(ROOT, dir)).filter((file) =>
@@ -174,6 +216,12 @@ const BUILD = (file, args) => `      - name: Build
         with:
           file: ${file}
 ${args}`;
+
+const DEPENDABOT = (body) =>
+  `version: 2\nupdates:\n  - package-ecosystem: docker\n${body}    schedule:\n      interval: weekly\n`;
+
+const GROUPED =
+  '    directories:\n      - /server\n      - /client\n    groups:\n      base-images:\n        group-by: dependency-name\n';
 
 function selfTest() {
   const cases = [
@@ -235,7 +283,37 @@ function selfTest() {
       ),
       2
     ],
-    ['one image only', workflowErrors('w', BUILD('server/Dockerfile', '')), 0]
+    ['one image only', workflowErrors('w', BUILD('server/Dockerfile', '')), 0],
+    [
+      'one grouped docker entry for both directories',
+      dependabotErrors('d', DEPENDABOT(GROUPED)),
+      0
+    ],
+    [
+      'one docker entry for each directory',
+      dependabotErrors(
+        'd',
+        DEPENDABOT('    directory: /server\n') +
+          DEPENDABOT('    directory: /client\n').replace(
+            'version: 2\nupdates:\n',
+            ''
+          )
+      ),
+      2
+    ],
+    [
+      'both directories with no group',
+      dependabotErrors(
+        'd',
+        DEPENDABOT('    directories:\n      - /server\n      - /client\n')
+      ),
+      1
+    ],
+    [
+      'a docker entry of another directory',
+      dependabotErrors('d', DEPENDABOT('    directory: /mock-server\n')),
+      0
+    ]
   ];
   const failed = cases.filter(([, errors, count]) => errors.length !== count);
 
