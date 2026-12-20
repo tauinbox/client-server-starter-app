@@ -35,12 +35,16 @@
 
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { fenceStates } from './check-doc-preservation.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const { parse: parseYaml } = createRequire(
+  join(ROOT, 'server', 'package.json')
+)('yaml');
 const MARKER = /^<!-- doc-inventory: (tree|table|block|list)\b(.*?)-->\s*$/;
 const ENV_SCHEMA = 'server/src/modules/core/config-validation.schema.ts';
 const CI_WORKFLOW = '.github/workflows/ci.yml';
@@ -95,28 +99,14 @@ function serverEnvKeys(repo) {
 
 const dash = (name) => name.replaceAll('–', '-').trim();
 
-/**
- * The `name` of each job of `ci.yml` (its id when it has no `name`), with an
- * ASCII dash. `name` may follow other keys of the job.
- */
+/** The `name` of each job of `ci.yml` (its id when it has no `name`), with an ASCII dash. */
 function ciJobNames(repo) {
-  const lines = repo.read(CI_WORKFLOW).split(/\r?\n/);
-  const names = new Map();
-  let job = null;
+  const jobs = Object.entries(parseYaml(repo.read(CI_WORKFLOW))?.jobs ?? {});
 
-  for (const line of lines.slice(lines.indexOf('jobs:') + 1)) {
-    if (/^\S/.test(line)) break;
-
-    const id = line.match(/^ {2}([\w-]+):\s*$/);
-    const name = line.match(/^ {4}name: (.+)$/);
-
-    if (id) {
-      [, job] = id;
-      names.set(job, job);
-    } else if (name && job) names.set(job, name[1]);
-  }
-
-  return { keys: new Set([...names.values()].map(dash)), errors: [] };
+  return {
+    keys: new Set(jobs.map(([id, job]) => dash(String(job?.name ?? id)))),
+    errors: []
+  };
 }
 
 /** The class of each tracked `*.module.ts` file of `server/src`. */
@@ -616,14 +606,13 @@ function selfTest() {
           'name: CI',
           'jobs:',
           '  repo-checks:',
-          '    name: Repo – Checks',
+          '    name: "Repo – Checks"',
           '    steps:',
           '      - name: Not a job',
-          '  client:',
+          '  client: # a comment and the flow form hide a line-based read',
           '    needs: [repo-checks]',
           '    name: Client',
-          '  docker-images:',
-          '    runs-on: ubuntu-latest',
+          '  docker-images: { runs-on: ubuntu-latest }',
           ''
         ].join('\n')
       })[path]

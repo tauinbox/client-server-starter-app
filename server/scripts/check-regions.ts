@@ -32,6 +32,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import * as ts from 'typescript';
+import { parse } from 'yaml';
 import { DATA_REGIONS, HOME_DATA_REGION, REGIONS } from '@app/shared/constants';
 
 const REPO = path.resolve(__dirname, '../..');
@@ -255,31 +256,36 @@ function poolRegion(pool: unknown): unknown {
     : pool;
 }
 
+/** Each string value of a `script` key, at any depth, in document order. */
+function scriptValues(node: unknown): string[] {
+  if (Array.isArray(node)) return node.flatMap(scriptValues);
+
+  if (typeof node !== 'object' || node === null) return [];
+
+  return Object.entries(node).flatMap(([key, value]) =>
+    key === 'script' && typeof value === 'string'
+      ? [value]
+      : scriptValues(value)
+  );
+}
+
 /** The SSH scripts of a workflow that compose before they load the pool env. */
 function scriptsWithoutPoolEnv(workflow: string): string[] {
-  return workflow
-    .split(/^ *script: \|\n/m)
-    .slice(1)
-    .flatMap((rest, index) => {
-      const indent = /^ */.exec(rest)?.[0] ?? '';
-      const lines = rest.split('\n');
-      const end = lines.findIndex(
-        (line) => line.trim() !== '' && !line.startsWith(indent)
-      );
-      const commands = lines
-        .slice(0, end === -1 ? undefined : end)
-        .filter((line) => !line.trim().startsWith('#'));
-      const load = commands.findIndex((line) =>
-        line.includes('scripts/cell.sh env "$POOL_REGION"')
-      );
-      const compose = commands.findIndex((line) =>
-        line.includes('docker compose')
-      );
+  return scriptValues(parse(workflow)).flatMap((script, index) => {
+    const commands = script
+      .split('\n')
+      .filter((line) => !line.trim().startsWith('#'));
+    const load = commands.findIndex((line) =>
+      line.includes('scripts/cell.sh env "$POOL_REGION"')
+    );
+    const compose = commands.findIndex((line) =>
+      line.includes('docker compose')
+    );
 
-      return compose !== -1 && (load === -1 || load > compose)
-        ? [`script ${index + 1}`]
-        : [];
-    });
+    return compose !== -1 && (load === -1 || load > compose)
+      ? [`script ${index + 1}`]
+      : [];
+  });
 }
 
 function selfTest(): void {
@@ -417,27 +423,55 @@ function selfTest(): void {
         );
     }
 
-    const script = (...lines: string[]) =>
+    const step = (header: string, ...lines: string[]) =>
       [
-        '          script: |',
+        '      - uses: appleboy/ssh-action@v1',
+        '        with:',
+        `          script: ${header}`,
         ...lines.map((line) => `            ${line}`),
         '        env:',
         '          X: docker compose'
       ].join('\n');
+    const script = (...lines: string[]) => step('|', ...lines);
+    const deployJob = (...steps: string[]) =>
+      ['jobs:', '  deploy:', '    steps:', ...steps].join('\n');
     const load = 'POOL_ENV=$(bash scripts/cell.sh env "$POOL_REGION")';
     const scriptCases: { workflow: string; expected: string }[] = [
-      { workflow: script(load, 'docker compose pull'), expected: '' },
-      { workflow: script('docker compose pull'), expected: 'script 1' },
-      { workflow: script('docker compose pull', load), expected: 'script 1' },
       {
-        workflow: script(`# ${load}`, 'docker compose pull'),
+        workflow: deployJob(script(load, 'docker compose pull')),
+        expected: ''
+      },
+      {
+        workflow: deployJob(script('docker compose pull')),
         expected: 'script 1'
       },
       {
-        workflow: `${script(load, 'docker compose pull')}\n${script('docker compose pull')}`,
+        workflow: deployJob(script('docker compose pull', load)),
+        expected: 'script 1'
+      },
+      {
+        workflow: deployJob(script(`# ${load}`, 'docker compose pull')),
+        expected: 'script 1'
+      },
+      {
+        workflow: deployJob(
+          script(load, 'docker compose pull'),
+          script('docker compose pull')
+        ),
         expected: 'script 2'
       },
-      { workflow: script('cat .deployed-sha'), expected: '' }
+      { workflow: deployJob(script('cat .deployed-sha')), expected: '' },
+      {
+        workflow: deployJob(step('|-', 'docker compose pull')),
+        expected: 'script 1'
+      },
+      {
+        workflow: deployJob(
+          '      - uses: appleboy/ssh-action@v1',
+          "        with: { script: 'docker compose pull' }"
+        ),
+        expected: 'script 1'
+      }
     ];
 
     for (const { workflow, expected } of scriptCases) {

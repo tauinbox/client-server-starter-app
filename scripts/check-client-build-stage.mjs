@@ -25,7 +25,7 @@
 
 import { readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -85,48 +85,25 @@ export function stageErrors(clientDockerfile, serverDockerfile) {
   return errors;
 }
 
-/** The value of `key:` in a step, a block scalar joined by new lines. */
-function stepValue(lines, key) {
-  const index = lines.findIndex((line) =>
-    new RegExp(`^\\s*${key}:`).test(line)
-  );
-
-  if (index === -1) return null;
-
-  const [, indent, value] = new RegExp(`^(\\s*)${key}:\\s*(.*)$`).exec(
-    lines[index]
-  );
-
-  if (!/^[|>]/.test(value)) return value.trim();
-
-  const block = [];
-
-  for (const line of lines.slice(index + 1)) {
-    if (line.trim() !== '' && line.search(/\S/) <= indent.length) break;
-
-    if (line.trim() !== '') block.push(line.trim());
-  }
-
-  return block.join('\n');
-}
+/** The lines of an input value with no indent and no empty line. */
+const inputLines = (value) =>
+  String(value ?? '')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .join('\n');
 
 /** The `build-args` of each image build of a workflow, by Dockerfile. */
 export function imageBuilds(workflow) {
-  const steps = workflow
-    .replaceAll('\r\n', '\n')
-    .split(/\n(?=\s*- (?:name|uses|run|id):)/);
-  const builds = [];
+  const jobs = Object.values(parseYaml(workflow)?.jobs ?? {});
 
-  for (const step of steps) {
-    const lines = step.split('\n');
-    const file = stepValue(lines, 'file');
-
-    if (IMAGE_FILES.includes(file)) {
-      builds.push({ file, args: stepValue(lines, 'build-args') ?? '' });
-    }
-  }
-
-  return builds;
+  return jobs
+    .flatMap((job) => job?.steps ?? [])
+    .map((step) => ({
+      file: posix.normalize(String(step?.with?.file ?? '')),
+      args: inputLines(step?.with?.['build-args'])
+    }))
+    .filter(({ file }) => IMAGE_FILES.includes(file));
 }
 
 /** The workflow builds of both images with other or no fixed build args. */
@@ -224,6 +201,12 @@ const BUILD = (file, args) => `      - name: Build
           file: ${file}
 ${args}`;
 
+const builds = (...steps) =>
+  workflowErrors(
+    'w',
+    `jobs:\n  images:\n    runs-on: ubuntu-latest\n    steps:\n${steps.join('')}`
+  );
+
 const DEPENDABOT = (body) =>
   `version: 2\nupdates:\n  - package-ecosystem: docker\n${body}    schedule:\n      interval: weekly\n`;
 
@@ -256,41 +239,46 @@ function selfTest() {
     ['no server stage', stageErrors(STAGE, STAGE), 1],
     [
       'equal block args',
-      workflowErrors(
-        'w',
+      builds(
         BUILD(
           'server/Dockerfile',
           '          build-args: |\n            COMMIT_HASH=1\n            BUILD_DATE=2\n'
-        ) +
-          BUILD(
-            'client/Dockerfile',
-            '          build-args: |\n            COMMIT_HASH=1\n            BUILD_DATE=2\n'
-          )
+        ),
+        BUILD(
+          './client/Dockerfile',
+          '          build-args: |-\n            COMMIT_HASH=1\n\n            BUILD_DATE=2\n'
+        )
       ),
       0
     ],
     [
       'no args on the server build',
-      workflowErrors(
-        'w',
-        BUILD('server/Dockerfile', '          no-cache: true\n') +
-          BUILD(
-            'client/Dockerfile',
-            '          build-args: |\n            BUILD_DATE=2\n'
-          )
+      builds(
+        BUILD('server/Dockerfile', '          no-cache: true\n'),
+        BUILD(
+          'client/Dockerfile',
+          '          build-args: |\n            BUILD_DATE=2\n'
+        )
+      ),
+      2
+    ],
+    [
+      'no args on a server build in the flow form, a quoted client file',
+      builds(
+        '      - name: Build server\n        uses: docker/build-push-action@v7\n        with: { file: server/Dockerfile }\n',
+        BUILD('"client/Dockerfile"', '          build-args: BUILD_DATE=2\n')
       ),
       2
     ],
     [
       'no BUILD_DATE on both builds',
-      workflowErrors(
-        'w',
-        BUILD('server/Dockerfile', '          build-args: COMMIT_HASH=1\n') +
-          BUILD('client/Dockerfile', '          build-args: COMMIT_HASH=1\n')
+      builds(
+        BUILD('server/Dockerfile', '          build-args: COMMIT_HASH=1\n'),
+        BUILD('client/Dockerfile', '          build-args: COMMIT_HASH=1\n')
       ),
       2
     ],
-    ['one image only', workflowErrors('w', BUILD('server/Dockerfile', '')), 0],
+    ['one image only', builds(BUILD('server/Dockerfile', '')), 0],
     [
       'one grouped docker entry for both directories',
       dependabotErrors('d', DEPENDABOT(GROUPED)),

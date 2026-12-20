@@ -202,6 +202,13 @@ Each image build that reads the GitHub Actions cache has a bound of 8 minutes, i
 in the Deploy workflow. The import of the cache manifest can stall with no build step.
 `npm run check:workflow-timeouts` (from `server/`) fails on a job or such a step with no bound.
 
+A check script in `scripts/` or `server/scripts/` that reads a YAML file reads it with the `yaml`
+package of `server/`. A read with regular expressions or split lines does not see a flow form, a
+quoted value or a block scalar. `node scripts/check-yaml-reads.mjs` fails on a script that names a
+YAML file and does not load the parser. A script names the file through a path in its code or
+through a path constant that another script exports. A script that only searches the text has an entry in `KEPT`
+with its reason.
+
 The `audit (high)` step in `Repo - Checks`, `Mock Server` and `Client` runs `npm run audit:ci`. That script runs
 `npm audit --json --omit=dev` in `scripts/audit-ci.mjs` and fails on a high or critical advisory.
 An advisory with no fixed release can pass only through an entry of `security/accepted-risks.json`:
