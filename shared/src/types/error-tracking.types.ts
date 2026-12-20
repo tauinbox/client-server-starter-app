@@ -80,6 +80,8 @@ export interface ErrorIssueResponse {
   lastRelease: string | null;
   /** The last time that an event reopened a resolved issue. */
   regressedAt: string | null;
+  /** The release of the event that last reopened a resolved issue. */
+  regressedRelease: string | null;
 }
 
 /** One occurrence of an issue, with the context of its source. */

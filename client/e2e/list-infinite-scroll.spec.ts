@@ -44,7 +44,8 @@ const errorIssue = (id: string, i: number): MockErrorIssue => ({
   createdAt: minuteOf(i),
   lastSeen: minuteOf(i),
   lastRelease: null,
-  regressedAt: null
+  regressedAt: null,
+  regressedRelease: null
 });
 
 const seededIds = (prefix: string): string[] =>

@@ -693,7 +693,8 @@ const STATES: Record<StateFixture, (ctx: Context) => Promise<void>> = {
       createdAt: now,
       lastSeen: now,
       lastRelease: null,
-      regressedAt: null
+      regressedAt: null,
+      regressedRelease: null
     });
     getState().errorEvents.set(eventId, {
       id: eventId,

@@ -358,7 +358,8 @@ runWithInfra('Error tracking admin API (e2e)', () => {
         createdAt: '2026-12-01T10:01:00.000Z',
         lastSeen: '2026-12-01T10:03:00.000Z',
         lastRelease: '1.0.0',
-        regressedAt: null
+        regressedAt: null,
+        regressedRelease: null
       } satisfies Omit<ErrorIssueResponse, 'fingerprint'>);
     });
 

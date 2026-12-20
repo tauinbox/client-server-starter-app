@@ -72,6 +72,8 @@ const UPSERT_ISSUE = `
     "last_release" = COALESCE(EXCLUDED."last_release", t."last_release"),
     "regressed_at" = CASE WHEN t."status" = 'resolved'
       THEN EXCLUDED."last_seen" ELSE t."regressed_at" END,
+    "regressed_release" = CASE WHEN t."status" = 'resolved'
+      THEN EXCLUDED."last_release" ELSE t."regressed_release" END,
     "status" = CASE WHEN t."status" = 'resolved'
       THEN 'unresolved' ELSE t."status" END
   RETURNING "id"`;

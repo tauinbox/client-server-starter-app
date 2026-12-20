@@ -227,6 +227,39 @@ runWithDb('Error tracking takes the reports of the browser (e2e)', () => {
     expect(await eventsOf('forged failure')).toEqual([]);
   });
 
+  it('keeps the release of the event that reopened a resolved issue', async () => {
+    const message = 'regressed failure';
+    const inRelease = (release: string): ClientErrorReport => ({
+      ...report(message),
+      release
+    });
+
+    await post({ reports: [inRelease('rel-a')] }).expect(204);
+    await app.get(ErrorCaptureService).drain();
+    await dataSource.query(
+      `UPDATE "error_issues" SET "status" = 'resolved' WHERE "message" = $1`,
+      [`${message} ${TOKEN}`]
+    );
+    await post({ reports: [inRelease('rel-b')] }).expect(204);
+    await app.get(ErrorCaptureService).drain();
+    await post({ reports: [inRelease('rel-c')] }).expect(204);
+    await app.get(ErrorCaptureService).drain();
+
+    const [issue] = await dataSource.query<
+      Array<{ status: string; last_release: string; regressed_release: string }>
+    >(
+      `SELECT "status", "last_release", "regressed_release"
+       FROM "error_issues" WHERE "message" = $1`,
+      [`${message} ${TOKEN}`]
+    );
+
+    expect(issue).toEqual({
+      status: 'unresolved',
+      last_release: 'rel-c',
+      regressed_release: 'rel-b'
+    });
+  });
+
   it('refuses a body over the limit of the route', async () => {
     const big = report('oversized failure');
 

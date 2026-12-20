@@ -24,7 +24,8 @@ const ISSUE: ErrorIssueResponse = {
   createdAt: '2026-12-09T14:05:00.000Z',
   lastSeen: '2026-12-15T10:27:41.000Z',
   lastRelease: '7ed4e7a',
-  regressedAt: null
+  regressedAt: null,
+  regressedRelease: null
 };
 
 function event(id: string): ErrorEventResponse {

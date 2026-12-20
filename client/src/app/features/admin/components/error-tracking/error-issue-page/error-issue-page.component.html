@@ -25,9 +25,9 @@
             }}</span>
             @if (issue.status === 'unresolved' && issue.regressedAt) {
               <span class="issue-tag regressed">{{
-                issue.lastRelease
+                issue.regressedRelease
                   ? t('admin.errorTracking.issue.regressedInRelease', {
-                      release: issue.lastRelease
+                      release: issue.regressedRelease
                     })
                   : t('admin.errorTracking.tagRegressed')
               }}</span>

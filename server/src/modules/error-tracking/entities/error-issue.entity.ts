@@ -56,4 +56,12 @@ export class ErrorIssue {
 
   @Column({ name: 'regressed_at', type: 'timestamptz', nullable: true })
   regressedAt: Date | null;
+
+  @Column({
+    name: 'regressed_release',
+    type: 'varchar',
+    length: 64,
+    nullable: true
+  })
+  regressedRelease: string | null;
 }

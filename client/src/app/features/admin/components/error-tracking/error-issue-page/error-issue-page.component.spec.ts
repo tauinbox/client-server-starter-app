@@ -27,7 +27,8 @@ const ISSUE: ErrorIssueResponse = {
   createdAt: '2026-12-09T14:05:00.000Z',
   lastSeen: '2026-12-15T10:27:41.000Z',
   lastRelease: '7ed4e7a',
-  regressedAt: null
+  regressedAt: null,
+  regressedRelease: null
 };
 
 const EVENT: ErrorEventResponse = {
@@ -82,5 +83,26 @@ describe('ErrorIssuePageComponent', () => {
     expect(element.querySelector('.event-id')?.textContent?.trim()).toBe(
       'event 0f3a...f4a6'
     );
+  });
+
+  it('names the release of the regression, not the last release', async () => {
+    service.getIssue.mockReturnValue(
+      of({
+        ...ISSUE,
+        lastRelease: 'rel-c',
+        regressedAt: '2026-12-15T10:00:00.000Z',
+        regressedRelease: 'rel-b'
+      } satisfies ErrorIssueResponse)
+    );
+    const fixture = TestBed.createComponent(ErrorIssuePageComponent);
+
+    fixture.componentRef.setInput('id', ISSUE.id);
+    await fixture.whenStable();
+
+    const element: HTMLElement = fixture.nativeElement;
+
+    expect(
+      element.querySelector('.issue-tag.regressed')?.textContent?.trim()
+    ).toBe('Regression: came back in release rel-b');
   });
 });
