@@ -5,7 +5,7 @@
  * The server image builds the client a second time to keep its hidden source
  * maps (the stage `client-builder` of `server/Dockerfile`). A map names the
  * file that it maps by the content hash of the file, so the error log maps a
- * frame only when both builds give the same files. Two rules:
+ * frame only when both builds give the same files. Three rules:
  *
  * 1. The stage `client-builder` of `server/Dockerfile` has the instructions of
  *    the stage `builder` of `client/Dockerfile` (comments and the stage name
@@ -24,10 +24,14 @@
  */
 
 import { readdirSync, readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const { parse: parseYaml } = createRequire(
+  join(ROOT, 'server', 'package.json')
+)('yaml');
 const CLIENT = { file: 'client/Dockerfile', stage: 'builder' };
 const SERVER = { file: 'server/Dockerfile', stage: 'client-builder' };
 const IMAGE_FILES = [CLIENT.file, SERVER.file];
@@ -154,20 +158,23 @@ export function workflowErrors(name, workflow) {
 
 const IMAGE_DIRS = IMAGE_FILES.map((file) => `/${dirname(file)}`);
 
+/** A group that takes every dependency of its entry by dependency name. */
+const groupsAll = (group) =>
+  group?.['group-by'] === 'dependency-name' &&
+  !group['exclude-patterns']?.length &&
+  (!group.patterns || group.patterns.includes('*'));
+
 /** The docker entries of a Dependabot config that split the two Dockerfiles. */
 export function dependabotErrors(name, config) {
-  const entries = config
-    .replaceAll('\r\n', '\n')
-    .split(/\n(?=\s*- package-ecosystem:)/)
-    .filter((entry) =>
-      /^\s*- package-ecosystem:\s*["']?docker["']?\s*$/m.test(entry)
-    );
+  const updates = parseYaml(config)?.updates ?? [];
   const errors = [];
 
-  for (const entry of entries) {
-    const dirs = [
-      ...entry.matchAll(/^\s*(?:directory:|-)\s*["']?(\/[^"'\s]*)["']?\s*$/gm)
-    ].map(([, dir]) => dir);
+  for (const entry of updates.filter(
+    (u) => u?.['package-ecosystem'] === 'docker'
+  )) {
+    const dirs = [entry.directory, ...(entry.directories ?? [])].filter(
+      Boolean
+    );
 
     if (!IMAGE_DIRS.some((dir) => dirs.includes(dir))) continue;
 
@@ -177,9 +184,9 @@ export function dependabotErrors(name, config) {
       errors.push(
         `${name}: a docker entry lists ${dirs.join(', ')} but not ${missing.join(', ')}; one entry must list ${IMAGE_DIRS.join(' and ')}`
       );
-    } else if (!/^\s*group-by:\s*["']?dependency-name["']?\s*$/m.test(entry)) {
+    } else if (!Object.values(entry.groups ?? {}).some(groupsAll)) {
       errors.push(
-        `${name}: the docker entry of ${IMAGE_DIRS.join(' and ')} has no group with "group-by: dependency-name"`
+        `${name}: the docker entry of ${IMAGE_DIRS.join(' and ')} has no group with "group-by: dependency-name" that takes every image`
       );
     }
   }
@@ -313,6 +320,31 @@ function selfTest() {
       'a docker entry of another directory',
       dependabotErrors('d', DEPENDABOT('    directory: /mock-server\n')),
       0
+    ],
+    [
+      'split entries in the flow form, a comment and another key order',
+      dependabotErrors(
+        'd',
+        'updates:\n  - directories: ["/server"]\n    package-ecosystem: docker # images\n' +
+          '  - { package-ecosystem: "docker", directory: "/client" }\n'
+      ),
+      2
+    ],
+    [
+      'a group that takes only nginx',
+      dependabotErrors(
+        'd',
+        DEPENDABOT(`${GROUPED}        patterns: ["nginx"]\n`)
+      ),
+      1
+    ],
+    [
+      'a group that excludes node',
+      dependabotErrors(
+        'd',
+        DEPENDABOT(`${GROUPED}        exclude-patterns: ["node"]\n`)
+      ),
+      1
     ]
   ];
   const failed = cases.filter(([, errors, count]) => errors.length !== count);
