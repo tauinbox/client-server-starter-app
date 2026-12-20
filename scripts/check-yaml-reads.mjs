@@ -6,7 +6,8 @@
  *
  * The scripts are the code files under `scripts/` and `server/scripts/`. A
  * script names a YAML file when its code, with no comment, holds `.yml`,
- * `.yaml`, `.github/workflows` or `dependabot`. It loads the parser when it
+ * `.yaml`, `.github/workflows` or `dependabot`, or names a constant that a
+ * script exports with such a path as its value. It loads the parser when it
  * imports `yaml` or requires it (`createRequire(...)('yaml')`). A script that
  * reads YAML as text only (a search for a command, a write of a generated
  * file) goes into `KEPT` with its reason, and an entry that no script needs
@@ -27,6 +28,8 @@ const CODE = /\.(?:[cm]?js|ts)$/;
 export const KEPT = {
   'scripts/accepted-risks.mjs':
     'it writes .trivyignore.yaml from the registry and reads no YAML',
+  'scripts/check-accepted-risks.mjs':
+    'it compares the whole text of the generated .trivyignore.yaml with the expected text, no structure read',
   'scripts/check-server-roll.mjs':
     'it searches each line of the .github files for a refused command, a text search'
 };
@@ -34,6 +37,8 @@ const SELF = 'scripts/check-yaml-reads.mjs';
 
 const NAMES_YAML = /\.ya?ml\b|\.github\/workflows|dependabot/;
 const LOADS_PARSER = /\(\s*['"]yaml['"]\s*\)|\bfrom\s+['"]yaml['"]/;
+const YAML_CONSTANT =
+  /\bexport\s+const\s+(\w+)\s*=\s*['"`][^'"`]*(?:\.ya?ml|\.github\/workflows|dependabot)[^'"`]*['"`]/g;
 
 // A comment starts a line or follows a space or a separator, so the `/*` of a
 // glob string (`'deploy/*.yml'`) or the `//` of a URL does not open one.
@@ -51,9 +56,22 @@ export function withoutComments(text) {
 
 /** The problems of the scripts, each a message. */
 export function yamlReadErrors(scripts, kept) {
-  const readers = scripts
-    .map(({ name, text }) => ({ name, text: withoutComments(text) }))
-    .filter(({ text }) => NAMES_YAML.test(text));
+  const code = scripts.map(({ name, text }) => ({
+    name,
+    text: withoutComments(text)
+  }));
+  // A script that names a YAML path only through a constant that another
+  // script exports (`TRIVYIGNORE_FILE`) reads that file too.
+  const constants = code.flatMap(({ text }) =>
+    [...text.matchAll(YAML_CONSTANT)].map(([, constant]) => constant)
+  );
+  const readers = code.filter(
+    ({ text }) =>
+      NAMES_YAML.test(text) ||
+      constants.some((constant) =>
+        new RegExp(String.raw`\b${constant}\b`).test(text)
+      )
+  );
   const errors = readers
     .filter(({ name, text }) => !LOADS_PARSER.test(text) && !(name in kept))
     .map(
@@ -124,6 +142,18 @@ function selfTest() {
         )
       ],
       kept: {},
+      expect: ['a.mjs']
+    },
+    {
+      name: 'a YAML path through an exported constant of another script fails',
+      scripts: [
+        script('paths.mjs', "export const RULES_FILE = 'rules.yaml';"),
+        script(
+          'a.mjs',
+          "import { RULES_FILE } from './paths.mjs';\nconst lines = readFileSync(RULES_FILE, 'utf8').split('\\n');"
+        )
+      ],
+      kept: { 'paths.mjs': 'it only names the path' },
       expect: ['a.mjs']
     },
     {
