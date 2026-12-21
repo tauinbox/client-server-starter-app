@@ -54,7 +54,7 @@ const EVENT: ErrorEventResponse = {
         requestId: 'req-0'
       }
     ],
-    url: '/admin/users/1/permissions'
+    page: '/admin/users/1/permissions'
   }
 };
 
@@ -90,7 +90,13 @@ describe('issueMarkdown', () => {
       '- 2026-12-15T10:27:40.000Z http: GET /api/v1/users/1 -> 200 (request req-0)'
     );
     expect(markdown).toContain(
-      '## Context: request\n\n- url: /admin/users/1/permissions'
+      [
+        '## Context: page',
+        '',
+        '- page: /admin/users/1/permissions',
+        '- lastCall: GET /api/v1/users/1 · 200',
+        '- requestId: req-0'
+      ].join('\n')
     );
     expect(markdown).toContain('- Request ID: req-1; user ID: -');
   });
