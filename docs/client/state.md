@@ -243,7 +243,8 @@ first-page load clears the mark.
 
 The filters and the sort live in the URL (`users.q`, `users.sortBy`, ...). The component calls
 `bindListToUrl(store)`: the filter bar and the table sort write the URL, and the binding calls
-`setFilters()`, `setSorting()` and `load()` once for each URL change.
+`setFilters()`, `setSorting()` and `load()` once for each URL change. A search waits for a
+navigation in progress, so it does not cancel a link that the user presses right after typing.
 
 The list renders its filters with `<nxs-list-filters>`: the search, the selects Role, Status,
 Email, Two-factor, Lock and Sign-in, and the Include deleted checkbox. Each change applies at once

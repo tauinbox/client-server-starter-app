@@ -57,9 +57,13 @@ class TestHostComponent {
   readonly changes: TestQuery[] = [];
   readonly filters = viewChild.required(NxsListFiltersComponent<TestQuery>);
 
+  /** False while the page has not applied the emitted value yet. */
+  echo = true;
+
   onChange(next: TestQuery): void {
     this.changes.push(next);
-    this.value.set(next);
+
+    if (this.echo) this.value.set(next);
   }
 }
 
@@ -168,6 +172,27 @@ describe('NxsListFiltersComponent', () => {
       fixture.detectChanges();
 
       expect(host.filters().searchModel()).toEqual({ q: 'beta-2' });
+    });
+
+    it('emits a cleared term while the value does not hold the last one yet', async () => {
+      await render();
+      host.echo = false;
+
+      await search('beta');
+      await search('');
+
+      expect(host.changes).toEqual([{ q: 'beta' }, { q: undefined }]);
+    });
+
+    it('keeps the emitted term when another filter reaches the value first', async () => {
+      await render();
+      host.echo = false;
+      await search('beta');
+
+      host.value.set({ enabled: true });
+      fixture.detectChanges();
+
+      expect(host.filters().searchModel()).toEqual({ q: 'beta' });
     });
 
     it('does not send a term longer than the cap the API validates', async () => {
