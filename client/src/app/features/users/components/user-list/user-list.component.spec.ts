@@ -312,6 +312,7 @@ describe('UserListComponent', () => {
 
     it('replaces the history entry when only the search changes', () => {
       component.applyFilters({ q: 'alice' });
+      fixture.detectChanges();
 
       expect(lastNavigation().replaceUrl).toBe(true);
     });

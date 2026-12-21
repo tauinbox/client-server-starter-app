@@ -96,8 +96,6 @@ test.describe('Error tracking', () => {
     await expect(page).toHaveURL(/errors\.status=unresolved/);
     // The seed holds other issues, some of them newer than this one.
     await page.getByLabel('Type, message or file').fill('buildMatrix');
-    // The search writes the URL after a pause; a click before it is undone.
-    await expect(page).toHaveURL(/errors\.q=buildMatrix/);
     await page.getByRole('link', { name: /reading 'roles'/ }).click();
 
     await expect(page).toHaveURL(

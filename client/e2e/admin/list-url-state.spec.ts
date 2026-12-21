@@ -4,6 +4,7 @@ import {
   listResponse,
   loginViaApi,
   openAdminSection,
+  pauseClockSoon,
   test
 } from '../fixtures/base.fixture';
 
@@ -133,6 +134,56 @@ test.describe('List state in the URL', () => {
     await unfiltered;
     await expect(page).toHaveURL(/\/admin\/feature-flags$/);
   });
+
+  for (const { list, path, search, link } of [
+    {
+      list: 'error tracking',
+      path: '/admin/error-tracking',
+      search: 'Type, message or file',
+      link: 'a.issue-link'
+    },
+    {
+      list: 'users',
+      path: '/admin/users',
+      search: 'Search',
+      link: 'button[aria-label^="View details"]'
+    }
+  ]) {
+    test(`a link pressed within the search pause opens its page (${list})`, async ({
+      page
+    }) => {
+      await page.clock.install();
+      await page.goto(path);
+      const target = page.locator(link).first();
+
+      await expect(target).toBeVisible();
+      const listUrl = page.url();
+
+      // The page of the link loads only after the search pause has passed.
+      const chunksHeld = Promise.withResolvers<void>();
+      const chunkRequested = page.waitForRequest('**/*.js');
+
+      await page.route('**/*.js', async (route) => {
+        await chunksHeld.promise;
+        await route.fallback();
+      });
+      await pauseClockSoon(page);
+
+      await page.getByLabel(search).fill('no such row');
+      await target.click();
+      await chunkRequested;
+      await page.clock.runFor(1000);
+      chunksHeld.resolve();
+      await page.clock.resume();
+
+      await expect(page).toHaveURL(new RegExp(`${path}/[0-9a-f-]{36}`));
+
+      await page.goBack();
+      await expect(page).toHaveURL(listUrl);
+      await expect(page.getByLabel(search)).toHaveValue('');
+      await expect(target).toBeVisible();
+    });
+  }
 
   test('the list params come back after a sign-in through returnUrl', async ({
     page,

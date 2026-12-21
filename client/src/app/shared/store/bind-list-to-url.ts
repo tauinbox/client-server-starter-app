@@ -1,5 +1,5 @@
 import type { Signal } from '@angular/core';
-import { computed, inject } from '@angular/core';
+import { computed, effect, inject, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import type { SortDirection } from '@angular/material/sort';
@@ -58,6 +58,10 @@ function onlySearchChanged(
  * from the first page, once, and only when it differs from what the store
  * last loaded. A user change only navigates, so there is one path and no
  * loop. The page never calls `load()` for the first page itself.
+ *
+ * A search waits for a navigation in progress, because it comes from a timer:
+ * written at once, it would cancel the link that the user pressed after the
+ * last key. When that link opens another page, the search ends with the list.
  */
 export function bindListToUrl<S extends ListQuerySpec>(
   store: ListUrlStore<S>
@@ -86,6 +90,27 @@ export function bindListToUrl<S extends ListQuerySpec>(
     });
   }
 
+  const pendingSearch = signal<{ q: string | undefined } | null>(null);
+
+  effect(() => {
+    const search = pendingSearch();
+
+    if (!search || router.currentNavigation()) return;
+
+    pendingSearch.set(null);
+    untracked(() =>
+      navigate(
+        {
+          filters: { ...store.filters(), ...search },
+          sortBy: store.sortBy(),
+          sortOrder: store.sortOrder()
+        },
+        // A pause in typing is not a step that Back should undo.
+        true
+      )
+    );
+  });
+
   route.queryParamMap.pipe(takeUntilDestroyed()).subscribe((params) => {
     const state = readListUrl(params, key, spec);
     const canonical = listUrlParams(key, spec, state);
@@ -106,10 +131,15 @@ export function bindListToUrl<S extends ListQuerySpec>(
 
   return {
     setFilters(filters) {
+      if (onlySearchChanged(store.filters(), filters)) {
+        pendingSearch.set({ q: filters.q });
+
+        return;
+      }
+
       navigate(
         { filters, sortBy: store.sortBy(), sortOrder: store.sortOrder() },
-        // A pause in typing is not a step that Back should undo.
-        onlySearchChanged(store.filters(), filters)
+        false
       );
     },
 
