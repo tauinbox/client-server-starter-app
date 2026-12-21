@@ -156,19 +156,19 @@ const SERVER_ROUTES = [
 const SERVER_JOBS = [
   {
     logger: 'MailProcessor',
-    logMessage: 'Mail job failed',
+    logMessage: 'Mail job 412 to j***e@example.com failed (attempt 3)',
     fn: 'MailProcessor.process',
     file: 'modules/mail/mail.processor'
   },
   {
     logger: 'RenewalService',
-    logMessage: 'Renewal charge failed',
+    logMessage: `Renewal processing failed for subscription ${mockId('error-subscription')}`,
     fn: 'RenewalService.processSubscription',
     file: 'modules/billing/renewals/renewal.service'
   },
   {
     logger: 'BillingWebhookProcessor',
-    logMessage: 'Webhook event failed',
+    logMessage: 'Billing webhook job 97 (reduce) failed (attempt 5)',
     fn: 'BillingWebhookProcessor.process',
     file: 'modules/billing/webhooks/billing-webhook.processor'
   },
@@ -201,7 +201,7 @@ const REFUSALS = [
   },
   {
     key: ErrorKeys.FEATURE_FLAGS.VERSION_CONFLICT,
-    message: 'Feature flag was modified by another request - reload and retry',
+    message: 'Feature flag was modified by another request — reload and retry',
     method: 'PATCH',
     route: '/api/v1/admin/feature-flags/:id'
   },
@@ -209,7 +209,7 @@ const REFUSALS = [
     key: ErrorKeys.BILLING.INSUFFICIENT_CREDITS,
     message: 'There are not enough credits for this use. Top up credits.',
     method: 'POST',
-    route: '/api/v1/billing/usage'
+    route: '/api/v1/admin/billing/usage'
   },
   {
     key: ErrorKeys.AUTH.PASSWORD_BREACHED,
@@ -220,7 +220,7 @@ const REFUSALS = [
   },
   {
     key: ErrorKeys.USERS.NOT_FOUND,
-    message: 'User not found',
+    message: `User with ID ${mockId('/api/v1/users/:id')} not found`,
     method: 'GET',
     route: '/api/v1/users/:id'
   },
@@ -516,13 +516,13 @@ export function generateErrorTracking(
       (_, k) =>
         new Date(
           Math.round(
-            lastSeen - ((lastSeen - oldest) * k) / Math.max(kept - 1, 1)
+            lastSeen - ((lastSeen - oldest) * k) / Math.max(stored - 1, 1)
           )
         )
     );
     // The newest event but one reopened the issue.
     const reopenedAt =
-      status === 'unresolved' && index % 4 === 0 ? times[1] : undefined;
+      status === 'unresolved' && index % 3 === 0 ? times[1] : undefined;
 
     issues.push({
       id,

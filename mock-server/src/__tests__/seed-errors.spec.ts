@@ -27,7 +27,19 @@ describe('error tracking seed', () => {
     expect(new Set(issues.map(({ level }) => level)).size).toBe(
       ERROR_LEVELS.length
     );
-    expect(issues.some(({ regressedAt }) => regressedAt !== null)).toBe(true);
+  });
+
+  it('has regressions of new issues and of issues from an earlier release', () => {
+    const releasesOf = Map.groupBy(events, ({ issueId }) => issueId);
+    const sameRelease = issues
+      .filter(({ regressedAt }) => regressedAt !== null)
+      .map(({ id, regressedRelease }) =>
+        (releasesOf.get(id) ?? []).every(
+          ({ release }) => release === regressedRelease
+        )
+      );
+
+    expect(new Set(sameRelease)).toEqual(new Set([true, false]));
   });
 
   it('keeps the events of each issue in agreement with the issue', () => {
@@ -41,11 +53,10 @@ describe('error tracking seed', () => {
       expect(own.length).toBeLessThanOrEqual(issue.eventCount);
       expect(times.at(-1)).toBe(issue.lastSeen);
       expect(times[0] >= issue.createdAt).toBe(true);
-
       // Only an issue that lost no event still has its first one.
-      if (own.length === issue.eventCount) {
-        expect(times[0]).toBe(issue.createdAt);
-      }
+      expect(times[0] === issue.createdAt).toBe(
+        own.length === issue.eventCount
+      );
 
       if (issue.regressedAt) expect(times).toContain(issue.regressedAt);
     }
