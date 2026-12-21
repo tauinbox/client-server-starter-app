@@ -117,7 +117,7 @@ export const ERROR_ISSUE_LIST_QUERY = {
     regressed: { kind: 'isSet', field: 'regressedAt' }
   },
   params: {
-    /** Issues with a stored event of this exact request id (a join). */
+    /** Issues with an event of this exact request id, or an action of it (a join). */
     requestId: { kind: 'equals' }
   },
   sort: ALLOWED_ERROR_ISSUE_SORT_COLUMNS

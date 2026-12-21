@@ -63,6 +63,20 @@ function findIssue(res: Response, id: string): ErrorIssueResponse | null {
   return issue;
 }
 
+/** The event is of the request, or one of its browser actions is the request. */
+function namesRequest(
+  { requestId, payload: { breadcrumbs } }: ErrorEventResponse,
+  wanted: string
+): boolean {
+  return (
+    requestId === wanted ||
+    (Array.isArray(breadcrumbs) &&
+      breadcrumbs.some(
+        (crumb: { requestId?: unknown }) => crumb.requestId === wanted
+      ))
+  );
+}
+
 // GET /api/v1/admin/error-tracking/issues - mirrors ErrorTrackingAdminService.listIssues
 router.get(
   '/issues',
@@ -79,7 +93,7 @@ router.get(
       ({ id }) =>
         !requestId ||
         events.some(
-          (event) => event.issueId === id && event.requestId === requestId
+          (event) => event.issueId === id && namesRequest(event, requestId)
         )
     );
 

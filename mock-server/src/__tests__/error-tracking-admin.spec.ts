@@ -228,6 +228,34 @@ describe('GET /issues', () => {
     ).toBe(400);
   });
 
+  it('lists the issue of a browser event whose actions name the request id', async () => {
+    const token = await tokenFor('admin@example.com');
+
+    getState().errorEvents.set(unknownId, {
+      id: unknownId,
+      issueId: issueIds[2],
+      createdAt: at(0),
+      release: '1.0.0',
+      requestId: null,
+      userId: null,
+      payload: {
+        breadcrumbs: [
+          { kind: 'click', message: 'button' },
+          {
+            kind: 'http',
+            message: 'GET /api/v1/users',
+            requestId: `${stamp}-action`
+          }
+        ]
+      }
+    });
+
+    expect(
+      (await issuePages(token, `requestId=${stamp}-action`)).map(({ id }) => id)
+    ).toEqual([issueIds[2]]);
+    expect(await issuePages(token, `requestId=${stamp}-act`)).toEqual([]);
+  });
+
   it('refuses a level outside the error levels', async () => {
     const res = await get(
       await tokenFor('admin@example.com'),

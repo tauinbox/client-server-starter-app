@@ -177,8 +177,12 @@ test.describe('Error tracking', () => {
   test('finds the issue of a request id', async ({ _mockServer, page }) => {
     await loginViaApi(page, _mockServer.url, { roles: ['admin'] });
     await _mockServer.seedErrorIssues([issue]);
+    // A browser event has no request id of its own, only its actions do.
     await _mockServer.seedErrorEvents([
-      event(NEW_EVENT_ID, '2026-12-15T10:27:41.000Z', 'req-new')
+      {
+        ...event(NEW_EVENT_ID, '2026-12-15T10:27:41.000Z', 'req-new'),
+        requestId: null
+      }
     ]);
 
     await page.goto('/admin/error-tracking');
