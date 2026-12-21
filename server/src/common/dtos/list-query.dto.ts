@@ -77,6 +77,8 @@ const FILTER_DECORATORS: Record<
     ),
   contains: (name) =>
     textParam(`Filter by ${name} (case-insensitive partial match)`),
+  equals: (name) =>
+    textParam(`Filter by ${name} (exact, case-sensitive match)`),
   uuidList: () =>
     applyDecorators(
       Transform(toIdList),

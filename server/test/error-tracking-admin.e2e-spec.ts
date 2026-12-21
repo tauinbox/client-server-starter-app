@@ -335,6 +335,52 @@ runWithInfra('Error tracking admin API (e2e)', () => {
       ).toEqual([issueIds[2], issueIds[1]]);
       await get(token, '/issues', 'regressed=yes').expect(400);
     });
+
+    it('lists only the issue that holds an event of the request id', async () => {
+      const token = await tokenFor(superEmail);
+
+      expect(
+        (await issuePages(token, `requestId=${stamp}-request-1`)).map(
+          ({ id }) => id
+        )
+      ).toEqual([issueIds[0]]);
+      // The match is exact: a part of a request id finds nothing.
+      expect(await issuePages(token, `requestId=${stamp}-request`)).toEqual([]);
+      expect(
+        await issuePages(token, `requestId=${stamp}-request-1&level=warning`)
+      ).toEqual([]);
+      expect(await issuePages(token, 'requestId=')).toHaveLength(seeded.length);
+      await get(token, '/issues', `requestId=${'x'.repeat(256)}`).expect(400);
+    });
+
+    it('lists the issue of a browser event whose actions name the request id', async () => {
+      const token = await tokenFor(superEmail);
+
+      await dataSource.getRepository(ErrorEvent).save({
+        issueId: issueIds[2],
+        createdAt: new Date(base),
+        release: '1.0.0',
+        requestId: null,
+        userId: null,
+        payload: {
+          breadcrumbs: [
+            { kind: 'click', message: 'button' },
+            {
+              kind: 'http',
+              message: 'GET /api/v1/users',
+              requestId: `${stamp}-action`
+            }
+          ]
+        }
+      });
+
+      expect(
+        (await issuePages(token, `requestId=${stamp}-action`)).map(
+          ({ id }) => id
+        )
+      ).toEqual([issueIds[2]]);
+      expect(await issuePages(token, `requestId=${stamp}-act`)).toEqual([]);
+    });
   });
 
   describe('GET /issues/:id', () => {

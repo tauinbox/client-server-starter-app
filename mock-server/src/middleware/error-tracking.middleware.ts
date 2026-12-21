@@ -16,6 +16,7 @@ import { sendError } from '../helpers/error-envelope.helpers';
 import {
   listPage,
   listQueryErrors,
+  parseListQuery,
   rejectInvalidCursor
 } from '../helpers/list-query.helpers';
 import {
@@ -62,6 +63,20 @@ function findIssue(res: Response, id: string): ErrorIssueResponse | null {
   return issue;
 }
 
+/** The event is of the request, or one of its browser actions is the request. */
+function namesRequest(
+  { requestId, payload: { breadcrumbs } }: ErrorEventResponse,
+  wanted: string
+): boolean {
+  return (
+    requestId === wanted ||
+    (Array.isArray(breadcrumbs) &&
+      breadcrumbs.some(
+        (crumb: { requestId?: unknown }) => crumb.requestId === wanted
+      ))
+  );
+}
+
 // GET /api/v1/admin/error-tracking/issues - mirrors ErrorTrackingAdminService.listIssues
 router.get(
   '/issues',
@@ -71,7 +86,16 @@ router.get(
 
     if (!query || rejectInvalidCursor(res, query)) return;
 
-    const issues = [...getState().errorIssues.values()];
+    const { requestId } = parseListQuery(query, ERROR_ISSUE_LIST_QUERY);
+    const { errorIssues, errorEvents } = getState();
+    const events = [...errorEvents.values()];
+    const issues = [...errorIssues.values()].filter(
+      ({ id }) =>
+        !requestId ||
+        events.some(
+          (event) => event.issueId === id && namesRequest(event, requestId)
+        )
+    );
 
     res.json(listPage(issues, ERROR_ISSUE_LIST_QUERY, query));
   }

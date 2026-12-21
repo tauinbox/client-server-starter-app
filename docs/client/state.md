@@ -252,6 +252,10 @@ Email, Two-factor, Lock and Sign-in, and the Include deleted checkbox. Each chan
 limit of 255 characters (`MAX_LIST_FILTER_LENGTH`). The search endpoint answers a longer filter with
 a 400, thus the bar does not send it and the field shows the error.
 
+A `text` control is a field beside the search, with the same idle time and the same limit. The issue
+list of the error tracking uses it for the request id. The page names its key in the `typed` option
+of `bindListToUrl`, so the URL treats the filter like the search.
+
 A select option can name a `group`: adjacent options of one group show under one `mat-optgroup`
 heading. A select with `fitOptions` sizes its panel by the longest option, not by the field, and
 takes two grid tracks, as the search does. A literal option can break after each `_` (`<wbr>`).

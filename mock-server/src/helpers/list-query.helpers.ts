@@ -59,6 +59,11 @@ function textErrors(name: string, value: unknown): string[] {
   ];
 }
 
+/** An empty text param reads as unset. */
+function textValue(value: unknown): string | undefined {
+  return value === '' ? undefined : String(value);
+}
+
 /** Postgres `ILIKE '%x%'`: a NULL column never matches. */
 function containsText(fieldValue: unknown, wanted: string): boolean {
   if (fieldValue === null || fieldValue === undefined) return false;
@@ -120,8 +125,13 @@ const FILTER_KINDS: { [K in ListFilterKind]: FilterKindHandler<K> } = {
   },
   contains: {
     errors: textErrors,
-    parse: (value) => (value === '' ? undefined : String(value)),
+    parse: textValue,
     matches: containsText
+  },
+  equals: {
+    errors: textErrors,
+    parse: textValue,
+    matches: (fieldValue, wanted) => fieldValue === wanted
   },
   uuidList: {
     errors: (name, value) => {

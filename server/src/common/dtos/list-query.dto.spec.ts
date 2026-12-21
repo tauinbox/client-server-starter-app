@@ -11,6 +11,7 @@ import {
 } from '../../modules/billing/dtos/billing-cursor-query.dto';
 import { SearchUsersCursorQueryDto } from '../../modules/users/dtos/search-users-cursor-query.dto';
 import { AuditLogCursorQueryDto } from '../../modules/audit/dtos/audit-log-cursor-query.dto';
+import { ErrorIssueCursorQueryDto } from '../../modules/error-tracking/dtos/error-tracking-cursor-query.dto';
 import { AuditAction } from '@app/shared/enums/audit-action.enum';
 
 // The pipe options mirror main.ts. Every case goes through IntersectionType, so
@@ -163,6 +164,16 @@ describe('list query DTOs', () => {
     ).resolves.toEqual([
       'sortBy must be one of the following values: createdAt, name'
     ]);
+  });
+
+  it.each([
+    [SearchUsersCursorQueryDto, 'email', 'case-insensitive partial match'],
+    [SearchUsersCursorQueryDto, 'role', 'exact, case-sensitive match'],
+    [ErrorIssueCursorQueryDto, 'requestId', 'exact, case-sensitive match']
+  ])('documents how %p matches %s', ({ prototype }, param, match) => {
+    expect(
+      Reflect.getMetadata('swagger/apiModelProperties', prototype, param)
+    ).toMatchObject({ description: `Filter by ${param} (${match})` });
   });
 
   it('has no q for a list with no search fields', async () => {

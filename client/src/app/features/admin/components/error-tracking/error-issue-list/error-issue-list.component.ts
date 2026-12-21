@@ -32,7 +32,7 @@ import {
   ERROR_ISSUE_STATUSES,
   ERROR_LEVELS,
   ERROR_SOURCES,
-  type ErrorIssueListQuery
+  type ErrorIssueListFilters
 } from '@app/shared/constants';
 import type { ErrorIssueResponse } from '@app/shared/types';
 import { LocalizedDatePipe } from '@shared/pipes/localized-date.pipe';
@@ -105,46 +105,52 @@ export class ErrorIssueListComponent {
     () => this.#store.loading() || this.#store.isLoadingMore()
   );
 
-  readonly filterControls: readonly ListFilterControl<ErrorIssueListQuery>[] = [
-    {
-      kind: 'select',
-      key: 'status',
-      label: 'admin.errorTracking.filterStatus',
-      allLabel: 'common.all',
-      options: ERROR_ISSUE_STATUSES.map((value) => ({
-        value,
-        label: `admin.errorTracking.status.${value}`
-      }))
-    },
-    {
-      kind: 'select',
-      key: 'level',
-      label: 'admin.errorTracking.filterLevel',
-      allLabel: 'common.all',
-      options: ERROR_LEVELS.map((value) => ({
-        value,
-        label: `admin.errorTracking.level.${value}`
-      }))
-    },
-    {
-      kind: 'select',
-      key: 'source',
-      label: 'admin.errorTracking.filterSource',
-      allLabel: 'common.all',
-      options: ERROR_SOURCES.map((value) => ({
-        value,
-        label: `admin.errorTracking.source.${value}`
-      })),
-      fitOptions: true
-    },
-    {
-      kind: 'checkbox',
-      key: 'regressed',
-      label: 'admin.errorTracking.filterRegressed'
-    }
-  ];
+  readonly filterControls: readonly ListFilterControl<ErrorIssueListFilters>[] =
+    [
+      {
+        kind: 'text',
+        key: 'requestId',
+        label: 'admin.errorTracking.filterRequestId'
+      },
+      {
+        kind: 'select',
+        key: 'status',
+        label: 'admin.errorTracking.filterStatus',
+        allLabel: 'common.all',
+        options: ERROR_ISSUE_STATUSES.map((value) => ({
+          value,
+          label: `admin.errorTracking.status.${value}`
+        }))
+      },
+      {
+        kind: 'select',
+        key: 'level',
+        label: 'admin.errorTracking.filterLevel',
+        allLabel: 'common.all',
+        options: ERROR_LEVELS.map((value) => ({
+          value,
+          label: `admin.errorTracking.level.${value}`
+        }))
+      },
+      {
+        kind: 'select',
+        key: 'source',
+        label: 'admin.errorTracking.filterSource',
+        allLabel: 'common.all',
+        options: ERROR_SOURCES.map((value) => ({
+          value,
+          label: `admin.errorTracking.source.${value}`
+        })),
+        fitOptions: true
+      },
+      {
+        kind: 'checkbox',
+        key: 'regressed',
+        label: 'admin.errorTracking.filterRegressed'
+      }
+    ];
 
-  readonly #list = bindListToUrl(this.#store);
+  readonly #list = bindListToUrl(this.#store, { typed: ['requestId'] });
   readonly sortView = this.#list.sortView;
 
   readonly skeletonCells: readonly ListSkeletonCell[] = [
@@ -171,7 +177,7 @@ export class ErrorIssueListComponent {
     return issueTags(issue, Date.now());
   }
 
-  applyFilters(filters: ErrorIssueListQuery): void {
+  applyFilters(filters: ErrorIssueListFilters): void {
     this.#list.setFilters(filters);
   }
 

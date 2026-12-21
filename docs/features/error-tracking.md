@@ -23,6 +23,9 @@
   needs `search:ErrorTracking`.
   It lists the error issues of the pool and opens on the unresolved errors. The filters are a
   search, the status, the level, the source and "Regressions only".
+  The "Request ID" field finds the issues that hold a stored event of that exact request id.
+  A browser error matches when one of its actions is that request.
+  The request then came before the error, and it is not always the cause.
   The page of an issue shows the event that `?event=` selects, the newest by default. Its tabs show
   the stack, the actions before the error, the context and all events. Each request of the actions
   links to the audit log search for its request id. The actions tab states how many actions an event

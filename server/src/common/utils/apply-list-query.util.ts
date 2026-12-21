@@ -36,6 +36,10 @@ const FILTER_CONDITIONS: { [K in ListFilterKind]: FilterCondition<K> } = {
     `${column} ILIKE :${param}`,
     { [param]: `%${escapeLikePattern(value)}%` }
   ],
+  equals: (column, param, value) => [
+    `${column} = :${param}`,
+    { [param]: value }
+  ],
   uuidList: (column, param, value) => [
     `${column} IN (:...${param})`,
     { [param]: value }

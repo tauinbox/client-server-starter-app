@@ -173,4 +173,31 @@ test.describe('Error tracking', () => {
       page.getByRole('link', { name: /came back after the fix/ })
     ).toBeVisible();
   });
+
+  test('finds the issue of a request id', async ({ _mockServer, page }) => {
+    await loginViaApi(page, _mockServer.url, { roles: ['admin'] });
+    await _mockServer.seedErrorIssues([issue]);
+    // A browser event has no request id of its own, only its actions do.
+    await _mockServer.seedErrorEvents([
+      {
+        ...event(NEW_EVENT_ID, '2026-12-15T10:27:41.000Z', 'req-new'),
+        requestId: null
+      }
+    ]);
+
+    await page.goto('/admin/error-tracking');
+    await page.getByLabel('Request ID').fill('req-new');
+
+    await expect(page).toHaveURL(/errors\.requestId=req-new/);
+    await expect(page.getByRole('row')).toHaveCount(2);
+    await expect(
+      page.getByRole('link', { name: /reading 'roles'/ })
+    ).toBeVisible();
+
+    await page.getByLabel('Request ID').fill('req-none');
+    await expect(page.getByRole('row')).toHaveCount(0);
+
+    await page.reload();
+    await expect(page.getByLabel('Request ID')).toHaveValue('req-none');
+  });
 });

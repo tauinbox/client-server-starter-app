@@ -32,6 +32,7 @@
     "subtitle": "События хранятся 30 дней и сгруппированы по сигнатуре ошибки.",
     "empty": "Пока нет ошибок.",
     "searchLabel": "Тип, сообщение или файл",
+    "filterRequestId": "ID запроса",
     "filterStatus": "Статус",
     "filterLevel": "Уровень",
     "filterSource": "Источник",

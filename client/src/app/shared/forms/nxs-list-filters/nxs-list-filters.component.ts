@@ -5,12 +5,11 @@ import {
   effect,
   input,
   output,
-  signal,
-  untracked
+  signal
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
-import { form, maxLength } from '@angular/forms/signals';
-import { debounceTime, distinctUntilChanged, filter, map } from 'rxjs';
+import { applyEach, form, maxLength } from '@angular/forms/signals';
+import { debounceTime, filter } from 'rxjs';
 import { MatFormField, MatLabel } from '@angular/material/form-field';
 import { MatOptgroup, MatOption, MatSelect } from '@angular/material/select';
 import { MatCheckbox } from '@angular/material/checkbox';
@@ -60,13 +59,27 @@ export type ListFilterCheckbox<F> = {
     : never;
 }[FilterKey<F>];
 
-export type ListFilterControl<F> = ListFilterSelect<F> | ListFilterCheckbox<F>;
+/**
+ * A text field beside the search box. Name its key in the `typed` option of
+ * `bindListToUrl`, so the URL treats it like the search.
+ */
+export type ListFilterText<F> = {
+  [K in FilterKey<F>]: NonNullable<F[K]> extends string
+    ? { kind: 'text'; key: K; label: string }
+    : never;
+}[FilterKey<F>];
+
+export type ListFilterControl<F> =
+  ListFilterSelect<F> | ListFilterCheckbox<F> | ListFilterText<F>;
+
+type TextValues = Readonly<Record<string, string>>;
 
 /**
  * The search box and the filter controls of a list page. It holds no filter
  * state of its own: it renders `value` and emits the next value on each
- * change, the search after `LIST_SEARCH_DEBOUNCE_MS` of idle time and a
- * control at once. The page passes the value to its store and reloads.
+ * change, the text fields after `LIST_SEARCH_DEBOUNCE_MS` of idle time and
+ * the other controls at once. The page passes the value to its store and
+ * reloads.
  */
 @Component({
   selector: 'nxs-list-filters',
@@ -95,10 +108,19 @@ export class NxsListFiltersComponent<F extends { q?: string }> {
 
   readonly valueChange = output<F>();
 
-  readonly searchModel = signal({ q: '' });
+  /** The text of the search box (`q`) and of each `text` control, by its key. */
+  readonly searchModel = signal<TextValues>({ q: '' });
   readonly searchForm = form(this.searchModel, (path) => {
-    maxLength(path.q, MAX_LIST_FILTER_LENGTH);
+    applyEach(path, (text) => {
+      maxLength(text, MAX_LIST_FILTER_LENGTH);
+    });
   });
+
+  readonly texts = computed(() =>
+    this.controls().filter(
+      (control): control is ListFilterText<F> => control.kind === 'text'
+    )
+  );
 
   readonly selects = computed(() =>
     this.controls()
@@ -114,40 +136,62 @@ export class NxsListFiltersComponent<F extends { q?: string }> {
     )
   );
 
-  /** The search term this field last emitted or last took from `value`. */
-  #searchTerm: string | null = null;
+  /** The terms the text fields last emitted or last took from `value`. */
+  #terms: TextValues = {};
+
+  /** The terms that `value` last held. */
+  #valueTerms: TextValues = {};
 
   constructor() {
-    // `value` changes after each emit and also on its own (Back, a link). The
-    // field takes the term only in the second case, so it never overwrites
-    // what the user is typing.
-    const valueTerm = computed(() => this.value().q ?? '');
-
+    // `value` changes after each emit and also on its own (Back, a link). A
+    // field takes its term only in the second case, never over the typed text.
     effect(() => {
-      const q = valueTerm();
+      const next = this.#termsOf(this.value());
+      const taken = Object.fromEntries(
+        Object.entries(next).filter(
+          ([key, term]) =>
+            term !== this.#valueTerms[key] && term !== this.#terms[key]
+        )
+      );
 
-      if (q === untracked(() => this.#searchTerm)) return;
+      this.#valueTerms = next;
 
-      this.#searchTerm = q;
-      this.searchModel.set({ q });
+      if (Object.keys(taken).length === 0) return;
+
+      this.#terms = { ...this.#terms, ...taken };
+      this.searchModel.update((model) => ({ ...model, ...taken }));
     });
 
     toObservable(this.searchModel)
       .pipe(
-        map((model) => model.q.trim()),
         debounceTime(LIST_SEARCH_DEBOUNCE_MS),
-        distinctUntilChanged(),
         // An over-long term is a 400 on the server; the field shows the error.
         filter(() => this.searchForm().valid()),
         takeUntilDestroyed()
       )
-      .subscribe((q) => {
-        // Not compared with `value`, which can still lack the last emitted term.
-        if (q === this.#searchTerm) return;
+      .subscribe((model) => {
+        const terms = Object.entries(model).map(
+          ([key, text]) => [key, text.trim()] as const
+        );
 
-        this.#searchTerm = q;
-        this.valueChange.emit({ ...this.value(), q: q || undefined });
+        // Not compared with `value`, which can still lack the last emitted term.
+        if (terms.every(([key, term]) => term === this.#terms[key])) return;
+
+        this.#terms = Object.fromEntries(terms);
+        this.valueChange.emit({
+          ...this.value(),
+          ...Object.fromEntries(
+            terms.map(([key, term]) => [key, term || undefined])
+          )
+        });
       });
+  }
+
+  #termsOf(value: F): TextValues {
+    return Object.fromEntries([
+      ['q', value.q ?? ''],
+      ...this.texts().map(({ key }) => [key, value[key] ?? ''])
+    ]);
   }
 
   /** The select works on option positions, so any option value type fits it. */

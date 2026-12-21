@@ -72,8 +72,19 @@ export class ErrorTrackingAdminService {
   listIssues(
     query: ErrorIssueCursorQueryDto
   ): Promise<CursorPaginatedResponseDto<ErrorIssue>> {
+    const qb = this.issues.createQueryBuilder('issue');
+
+    if (query.requestId) {
+      // A browser event names its requests only in the actions of its payload.
+      qb.andWhere(
+        `EXISTS (SELECT 1 FROM error_events ev WHERE ev.issue_id = issue.id AND (ev.request_id = :requestId
+          OR ev.payload @> jsonb_build_object('breadcrumbs', jsonb_build_array(jsonb_build_object('requestId', CAST(:requestId AS text))))))`,
+        { requestId: query.requestId }
+      );
+    }
+
     return applyList(
-      this.issues.createQueryBuilder('issue'),
+      qb,
       { spec: ERROR_ISSUE_LIST_QUERY, columns: ISSUE_LIST_COLUMNS },
       query
     );

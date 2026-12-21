@@ -1,10 +1,17 @@
 <div *transloco="let t">
   <div class="filter-fields">
     <nxs-form-field
-      [field]="searchForm.q"
+      [field]="searchForm['q']"
       [label]="searchLabel()"
       prefixIcon="search"
     />
+
+    @for (control of texts(); track control.key) {
+      <nxs-form-field
+        [field]="searchForm[control.key]"
+        [label]="control.label"
+      />
+    }
 
     @for (select of selects(); track select.control.key) {
       @let control = select.control;

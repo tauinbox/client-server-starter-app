@@ -8,6 +8,8 @@ export type ListFilterValueMap = {
   boolean: boolean;
   /** `?email=ali` - a case-insensitive substring match on a text column. */
   contains: string;
+  /** `?role=admin` - a case-sensitive match of the whole text. */
+  equals: string;
   /** `?ids=<uuid>,<uuid>` - the row id is one of the listed ids. */
   uuidList: string[];
   /**

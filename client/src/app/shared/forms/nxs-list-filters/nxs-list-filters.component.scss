@@ -7,7 +7,7 @@
 
 // The number of filters differs per list, so the tracks are not counted:
 // auto-fill makes as many as the width holds and the selects wrap onto the
-// next row. The search box and a select with long options take two tracks.
+// next row. A text field and a select with long options take two tracks.
 .filter-fields {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(func.rem(180), 1fr));
