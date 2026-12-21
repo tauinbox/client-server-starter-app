@@ -16,6 +16,7 @@ import { sendError } from '../helpers/error-envelope.helpers';
 import {
   listPage,
   listQueryErrors,
+  parseListQuery,
   rejectInvalidCursor
 } from '../helpers/list-query.helpers';
 import {
@@ -71,7 +72,16 @@ router.get(
 
     if (!query || rejectInvalidCursor(res, query)) return;
 
-    const issues = [...getState().errorIssues.values()];
+    const { requestId } = parseListQuery(query, ERROR_ISSUE_LIST_QUERY);
+    const { errorIssues, errorEvents } = getState();
+    const events = [...errorEvents.values()];
+    const issues = [...errorIssues.values()].filter(
+      ({ id }) =>
+        !requestId ||
+        events.some(
+          (event) => event.issueId === id && event.requestId === requestId
+        )
+    );
 
     res.json(listPage(issues, ERROR_ISSUE_LIST_QUERY, query));
   }

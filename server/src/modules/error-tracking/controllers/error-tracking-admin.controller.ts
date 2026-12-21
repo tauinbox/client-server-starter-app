@@ -60,7 +60,7 @@ export class ErrorTrackingAdminController {
   @ApiOperation({
     summary: 'List the error issues (cursor-paginated).',
     description:
-      'The issues of the region of the pool, cursor paginated (`ERROR_ISSUE_LIST_QUERY`). Filters: `q` (type, message or culprit), `status`, `level`, `source`, `regressed` (`true`: a new event reopened the resolved issue). Sort: `createdAt` (the first event), `lastSeen`, `eventCount`. No role has the grant by default, so only a super role sees it'
+      'The issues of the region of the pool, cursor paginated (`ERROR_ISSUE_LIST_QUERY`). Filters: `q` (type, message or culprit), `status`, `level`, `source`, `regressed` (`true`: a new event reopened the resolved issue). `requestId` keeps the issues that hold a stored event of that exact request id. Sort: `createdAt` (the first event), `lastSeen`, `eventCount`. No role has the grant by default, so only a super role sees it'
   })
   @ApiOkResponse({ description: 'Cursor-paginated list of error issues' })
   listIssues(@Query() query: ErrorIssueCursorQueryDto) {

@@ -212,6 +212,67 @@ describe('NxsListFiltersComponent', () => {
     });
   });
 
+  describe('text controls', () => {
+    const TEXT_CONTROLS: readonly ListFilterControl<TestQuery>[] = [
+      { kind: 'text', key: 'tag', label: 'common.name' }
+    ];
+
+    async function type(texts: Record<string, string>): Promise<void> {
+      host.filters().searchModel.update((model) => ({ ...model, ...texts }));
+      fixture.detectChanges();
+      await vi.advanceTimersByTimeAsync(LIST_SEARCH_DEBOUNCE_MS);
+      await vi.runAllTimersAsync();
+      await fixture.whenStable();
+    }
+
+    it('renders the value of the filter and emits the trimmed text', async () => {
+      await render({ q: 'beta', tag: 'one' }, TEXT_CONTROLS);
+      const element = fixture.nativeElement as HTMLElement;
+
+      expect(
+        [...element.querySelectorAll('input')].map(({ value }) => value)
+      ).toEqual(['beta', 'one']);
+
+      await type({ tag: ' two ' });
+      await type({ tag: '' });
+
+      expect(host.changes).toEqual([
+        { q: 'beta', tag: 'two' },
+        { q: 'beta', tag: undefined }
+      ]);
+    });
+
+    it('sends both texts when the value does not hold the first one yet', async () => {
+      await render({}, TEXT_CONTROLS);
+      host.echo = false;
+
+      await type({ q: 'beta' });
+      await type({ tag: 'one' });
+
+      expect(host.changes.at(-1)).toEqual({ q: 'beta', tag: 'one' });
+    });
+
+    it('keeps a typed text when the value takes another text first', async () => {
+      await render({}, TEXT_CONTROLS);
+      host.echo = false;
+      await type({ q: 'beta' });
+      await type({ tag: 'one' });
+
+      host.value.set({ q: 'beta' });
+      fixture.detectChanges();
+
+      expect(host.filters().searchModel()).toEqual({ q: 'beta', tag: 'one' });
+    });
+
+    it('does not send a text longer than the cap the API validates', async () => {
+      await render({}, TEXT_CONTROLS);
+
+      await type({ tag: 'x'.repeat(MAX_LIST_FILTER_LENGTH + 1) });
+
+      expect(host.changes).toEqual([]);
+    });
+  });
+
   function selectControls() {
     return host
       .filters()

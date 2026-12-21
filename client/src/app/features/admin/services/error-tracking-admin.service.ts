@@ -3,7 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import type { Observable } from 'rxjs';
 import type {
   ErrorEventListQuery,
-  ErrorIssueListQuery,
+  ErrorIssueListFilters,
   ErrorIssueStatus
 } from '@app/shared/constants';
 import type {
@@ -31,7 +31,7 @@ export class ErrorTrackingAdminService {
 
   listIssues(
     request: CursorPageRequest,
-    query: ErrorIssueListQuery = {}
+    query: ErrorIssueListFilters = {}
   ): Observable<CursorPaginatedResponse<ErrorIssueResponse>> {
     return this.#http.get<CursorPaginatedResponse<ErrorIssueResponse>>(
       ADMIN_ERROR_ISSUES_API_V1,

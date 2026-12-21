@@ -335,6 +335,23 @@ runWithInfra('Error tracking admin API (e2e)', () => {
       ).toEqual([issueIds[2], issueIds[1]]);
       await get(token, '/issues', 'regressed=yes').expect(400);
     });
+
+    it('lists only the issue that holds an event of the request id', async () => {
+      const token = await tokenFor(superEmail);
+
+      expect(
+        (await issuePages(token, `requestId=${stamp}-request-1`)).map(
+          ({ id }) => id
+        )
+      ).toEqual([issueIds[0]]);
+      // The match is exact: a part of a request id finds nothing.
+      expect(await issuePages(token, `requestId=${stamp}-request`)).toEqual([]);
+      expect(
+        await issuePages(token, `requestId=${stamp}-request-1&level=warning`)
+      ).toEqual([]);
+      expect(await issuePages(token, 'requestId=')).toHaveLength(seeded.length);
+      await get(token, '/issues', `requestId=${'x'.repeat(256)}`).expect(400);
+    });
   });
 
   describe('GET /issues/:id', () => {

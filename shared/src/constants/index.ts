@@ -68,7 +68,7 @@ export {
   ERROR_ISSUE_LIST_QUERY,
   ERROR_EVENT_LIST_QUERY,
   type AuditLogListQuery,
-  type ErrorIssueListQuery,
+  type ErrorIssueListFilters,
   type ErrorEventListQuery,
   type UserListQuery,
   type UserListFilters,

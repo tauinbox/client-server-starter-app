@@ -227,6 +227,7 @@ client/src/app/
 │   │   │   │         # and a regressions checkbox, a mat-table on a desktop
 │   │   │   │         # and a card list on a handset or a tablet. The route
 │   │   │   │         # opens on the unresolved errors (listUrlDefaultsGuard).
+│   │   │   │         # A text field finds the issues of a request id.
 │   │   │   │         # ErrorIssuePageComponent opens one issue: its facts,
 │   │   │   │         # the resolve, ignore and reopen actions, a copy as
 │   │   │   │         # Markdown, and the event that ?event= selects (the
@@ -557,7 +558,8 @@ client/src/app/
     │                       # renders a search field and one select or checkbox
     │                       # per ListFilterControl, and emits the next filters:
     │                       # the search after LIST_SEARCH_DEBOUNCE_MS (350 ms),
-    │                       # a control at once.
+    │                       # a control at once. A text control follows the
+    │                       # search.
     │                       # This directory has no barrel. Import each module
     │                       # directly. Refer to "Import hygiene and barrels" in
     │                       # CONTRIBUTING.md.

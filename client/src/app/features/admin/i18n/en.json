@@ -32,6 +32,7 @@
     "subtitle": "Events are kept 30 days and grouped by the error signature.",
     "empty": "No errors yet.",
     "searchLabel": "Type, message or file",
+    "filterRequestId": "Request ID",
     "filterStatus": "Status",
     "filterLevel": "Level",
     "filterSource": "Source",

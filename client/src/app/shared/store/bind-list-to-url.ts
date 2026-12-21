@@ -37,15 +37,21 @@ export type ListUrlBinding<S extends ListQuerySpec> = {
   readonly sortView: Signal<ListSortView>;
 };
 
-function onlySearchChanged(
-  previous: Readonly<Record<string, unknown>>,
-  next: Readonly<Record<string, unknown>>
+export type ListUrlOptions<S extends ListQuerySpec> = {
+  /** The filters that the user types, beside `q`: the `text` controls. */
+  typed?: readonly (keyof ListFilters<S> & string)[];
+};
+
+type FilterValues = Readonly<Record<string, unknown>>;
+
+function sameFilters(
+  previous: FilterValues,
+  next: FilterValues,
+  { except }: { except: ReadonlySet<string> }
 ): boolean {
-  const names = new Set([...Object.keys(previous), ...Object.keys(next)]);
-
-  names.delete('q');
-
-  return [...names].every((name) => previous[name] === next[name]);
+  return [...Object.keys(previous), ...Object.keys(next)].every(
+    (name) => except.has(name) || previous[name] === next[name]
+  );
 }
 
 /**
@@ -62,10 +68,13 @@ function onlySearchChanged(
  * A search waits for a navigation in progress, because it comes from a timer:
  * written at once, it would cancel the link that the user pressed after the
  * last key. When that link opens another page, the search ends with the list.
+ * The filters of `typed` follow the same rule.
  */
 export function bindListToUrl<S extends ListQuerySpec>(
-  store: ListUrlStore<S>
+  store: ListUrlStore<S>,
+  { typed = [] }: ListUrlOptions<S> = {}
 ): ListUrlBinding<S> {
+  const typedNames: ReadonlySet<string> = new Set(['q', ...typed]);
   const router = inject(Router);
   const route = inject(ActivatedRoute);
   const key = store.listUrlKey;
@@ -90,7 +99,7 @@ export function bindListToUrl<S extends ListQuerySpec>(
     });
   }
 
-  const pendingSearch = signal<{ q: string | undefined } | null>(null);
+  const pendingSearch = signal<FilterValues | null>(null);
 
   effect(() => {
     const search = pendingSearch();
@@ -131,8 +140,14 @@ export function bindListToUrl<S extends ListQuerySpec>(
 
   return {
     setFilters(filters) {
-      if (onlySearchChanged(store.filters(), filters)) {
-        pendingSearch.set({ q: filters.q });
+      if (sameFilters(store.filters(), filters, { except: typedNames })) {
+        const values: FilterValues = filters;
+
+        pendingSearch.set(
+          Object.fromEntries(
+            [...typedNames].map((name) => [name, values[name]])
+          )
+        );
 
         return;
       }

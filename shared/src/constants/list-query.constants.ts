@@ -116,6 +116,10 @@ export const ERROR_ISSUE_LIST_QUERY = {
     /** A new event reopened the resolved issue. */
     regressed: { kind: 'isSet', field: 'regressedAt' }
   },
+  params: {
+    /** Issues with a stored event of this exact request id (a join). */
+    requestId: { kind: 'contains' }
+  },
   sort: ALLOWED_ERROR_ISSUE_SORT_COLUMNS
 } as const satisfies ListQuerySpec;
 
@@ -135,5 +139,5 @@ export type FeatureFlagListQuery = ListQuery<typeof FEATURE_FLAG_LIST_QUERY>;
 export type RoleListQuery = ListQuery<typeof ROLE_LIST_QUERY>;
 export type ResourceListQuery = ListQuery<typeof RESOURCE_LIST_QUERY>;
 export type AuditLogListQuery = ListQuery<typeof AUDIT_LOG_LIST_QUERY>;
-export type ErrorIssueListQuery = ListQuery<typeof ERROR_ISSUE_LIST_QUERY>;
+export type ErrorIssueListFilters = ListFilters<typeof ERROR_ISSUE_LIST_QUERY>;
 export type ErrorEventListQuery = ListQuery<typeof ERROR_EVENT_LIST_QUERY>;

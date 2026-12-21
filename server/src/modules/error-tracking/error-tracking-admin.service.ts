@@ -72,8 +72,17 @@ export class ErrorTrackingAdminService {
   listIssues(
     query: ErrorIssueCursorQueryDto
   ): Promise<CursorPaginatedResponseDto<ErrorIssue>> {
+    const qb = this.issues.createQueryBuilder('issue');
+
+    if (query.requestId) {
+      qb.andWhere(
+        'EXISTS (SELECT 1 FROM error_events ev WHERE ev.issue_id = issue.id AND ev.request_id = :requestId)',
+        { requestId: query.requestId }
+      );
+    }
+
     return applyList(
-      this.issues.createQueryBuilder('issue'),
+      qb,
       { spec: ERROR_ISSUE_LIST_QUERY, columns: ISSUE_LIST_COLUMNS },
       query
     );
