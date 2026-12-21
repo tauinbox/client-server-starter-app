@@ -16,6 +16,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import type { Server } from 'http';
 import { DataSource } from 'typeorm';
+import { CLIENT_ERROR_LIMITS } from '@app/shared/constants';
 import { configureRouting } from '../src/openapi';
 import { ApiValidationPipe } from '../src/common/pipes/api-validation.pipe';
 import { CoreModule } from '../src/modules/core/core.module';
@@ -353,6 +354,40 @@ runWithDb('Error tracking captures the failed requests (e2e)', () => {
 
     expect(dirty).toBeDefined();
     expect(Number(after.event_count)).toBe(Number(before.event_count) + 1);
+  });
+
+  it('stores a release that the column refuses, and the others of its flush', async () => {
+    const inRelease = (release: string) => ({
+      type: 'TypeError',
+      message: `release ${TOKEN}`,
+      frames: [],
+      breadcrumbs: [],
+      page: '/',
+      release
+    });
+
+    await capture.captureClient(
+      [
+        inRelease('valid'),
+        inRelease('rel\u0000-x'),
+        inRelease('r'.repeat(CLIENT_ERROR_LIMITS.release + 1))
+      ],
+      null
+    );
+    await drain();
+
+    expect(
+      await dataSource.query<Array<{ release: string }>>(
+        `SELECT e."release" FROM "error_events" e
+         JOIN "error_issues" i ON i."id" = e."issue_id"
+         WHERE i."message" = $1 ORDER BY e."release"`,
+        [`release ${TOKEN}`]
+      )
+    ).toEqual([
+      { release: 'rel-x' },
+      { release: 'r'.repeat(CLIENT_ERROR_LIMITS.release) },
+      { release: 'valid' }
+    ]);
   });
 
   it('adds the events of two flushes into one issue', async () => {

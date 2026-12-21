@@ -220,7 +220,7 @@ describe('POST /api/v1/error-tracking/client', () => {
     ],
     [
       { reports: [{}] },
-      'reports.0.type must be shorter than or equal to 200 characters. reports.0.type must be a string. reports.0.message must be shorter than or equal to 2000 characters. reports.0.message must be a string. reports.0.frames must contain no more than 50 elements. reports.0.frames must be an array. reports.0.breadcrumbs must contain no more than 30 elements. reports.0.breadcrumbs must be an array. reports.0.page must be shorter than or equal to 500 characters. reports.0.page must be a string. reports.0.release must be shorter than or equal to 100 characters. reports.0.release must be a string'
+      'reports.0.type must be shorter than or equal to 200 characters. reports.0.type must be a string. reports.0.message must be shorter than or equal to 2000 characters. reports.0.message must be a string. reports.0.frames must contain no more than 50 elements. reports.0.frames must be an array. reports.0.breadcrumbs must contain no more than 30 elements. reports.0.breadcrumbs must be an array. reports.0.page must be shorter than or equal to 500 characters. reports.0.page must be a string. reports.0.release must be shorter than or equal to 64 characters. reports.0.release must be a string'
     ],
     [
       {

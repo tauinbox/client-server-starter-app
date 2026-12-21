@@ -10,6 +10,7 @@ import { ConfigService } from '@nestjs/config';
 import { Interval } from '@nestjs/schedule';
 import type { Request } from 'express';
 import { DataSource, type EntityManager } from 'typeorm';
+import { CLIENT_ERROR_LIMITS } from '@app/shared/constants';
 import type { ClientErrorReport } from '@app/shared/types';
 import { maskEmailsInText } from '@app/shared/utils/email';
 import {
@@ -204,6 +205,10 @@ export class ErrorCaptureService
         type: truncate(error.type, MAX_TYPE),
         message: truncate(maskEmailsInText(error.message), MAX_MESSAGE),
         stack,
+        release:
+          error.release === undefined
+            ? undefined
+            : truncate(error.release, CLIENT_ERROR_LIMITS.release),
         context: storableValue(error.context) as Record<string, unknown>
       };
       const culprit =
