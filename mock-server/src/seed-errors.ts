@@ -61,13 +61,13 @@ const CLIENT_FAILURES = [
     code: 'return this.#format.format(new Date(value));'
   },
   {
-    type: 'UnhandledRejection',
+    type: 'TypeError',
     message: 'Failed to fetch dynamically imported module',
     code: 'const module = await import(path);'
   },
   {
     type: 'NetworkError',
-    message: 'Http failure response: 0 Unknown Error',
+    message: 'got no answer',
     code: 'return firstValueFrom(this.http.get(url));'
   },
   {
@@ -282,11 +282,15 @@ function pairAt<A, B>(
 }
 
 function clientSample(n: number): ErrorSample {
-  const [{ type, message, code }, { page, fn, file, api }] = pairAt(
+  const [failure, { page, fn, file, api }] = pairAt(
     CLIENT_FAILURES,
     CLIENT_PLACES,
     n
   );
+  const { type, code } = failure;
+  const noAnswer = type === 'NetworkError';
+  // The browser names the call in the message of a call with no answer.
+  const message = noAnswer ? `${api} ${failure.message}` : failure.message;
   const line = 40 + n * 7;
   const frames: ErrorStackFrame[] = [
     {
@@ -323,8 +327,7 @@ function clientSample(n: number): ErrorSample {
           kind: 'http',
           at: before(11),
           message: api,
-          status: type === 'NetworkError' ? 0 : 200,
-          requestId
+          ...(noAnswer ? { status: 0 } : { status: 200, requestId })
         },
         { kind: 'click', at: before(1), message: 'button' }
       ];
@@ -505,7 +508,9 @@ export function generateErrorTracking(
         ? lastSeen
         : lastSeen - AGE_CYCLE[index % AGE_CYCLE.length];
     const oldest = Math.max(firstSeen, now - OLDEST_EVENT_MS);
-    const kept = Math.min(eventCount, EVENTS_PER_ISSUE);
+    // The retention removed at least the first event of an older issue.
+    const stored = firstSeen < oldest ? eventCount - 1 : eventCount;
+    const kept = Math.min(stored, EVENTS_PER_ISSUE);
     const times = Array.from(
       { length: kept },
       (_, k) =>

@@ -42,6 +42,11 @@ describe('error tracking seed', () => {
       expect(times.at(-1)).toBe(issue.lastSeen);
       expect(times[0] >= issue.createdAt).toBe(true);
 
+      // Only an issue that lost no event still has its first one.
+      if (own.length === issue.eventCount) {
+        expect(times[0]).toBe(issue.createdAt);
+      }
+
       if (issue.regressedAt) expect(times).toContain(issue.regressedAt);
     }
   });
