@@ -10,6 +10,12 @@
   padding: vars.$spacing-md 0;
 }
 
+.actions-note {
+  margin: 0 0 vars.$spacing-sm;
+  font-size: vars.$font-size-sm;
+  color: var(--mat-sys-on-surface-variant);
+}
+
 .timeline {
   display: flex;
   flex-direction: column;

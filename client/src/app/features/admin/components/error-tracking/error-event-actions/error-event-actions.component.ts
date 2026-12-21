@@ -8,7 +8,10 @@ import { RouterLink } from '@angular/router';
 import { MatIcon } from '@angular/material/icon';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { TranslocoDirective } from '@jsverse/transloco';
-import type { ErrorBreadcrumbKind } from '@app/shared/constants';
+import {
+  CLIENT_ERROR_LIMITS,
+  type ErrorBreadcrumbKind
+} from '@app/shared/constants';
 import { LocalizedDatePipe } from '@shared/pipes/localized-date.pipe';
 import { ListEmptyComponent } from '@shared/components/list-empty/list-empty.component';
 import { ErrorIssueStore } from '../../../store/error-issue.store';
@@ -46,6 +49,7 @@ export class ErrorEventActionsComponent {
     return event ? readEventPayload(event.payload).breadcrumbs : [];
   });
 
+  protected readonly maxActions = CLIENT_ERROR_LIMITS.breadcrumbs;
   protected readonly kindIcons = KIND_ICONS;
   protected readonly auditLogLink = auditLogLink;
 }

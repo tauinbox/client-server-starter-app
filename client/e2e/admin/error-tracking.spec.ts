@@ -76,7 +76,7 @@ function event(
           requestId
         }
       ],
-      url: '/admin/users/1/permissions'
+      page: '/admin/users/1/permissions'
     }
   };
 }
@@ -130,7 +130,11 @@ test.describe('Error tracking', () => {
     ).toBeVisible();
 
     await page.getByRole('tab', { name: 'Context' }).click();
+    await expect(
+      page.getByRole('heading', { name: 'Page and request' })
+    ).toBeVisible();
     await expect(page.getByText('/admin/users/1/permissions')).toBeVisible();
+    await expect(page.getByText('GET /api/v1/users/1 · 500')).toBeVisible();
 
     await page.getByRole('button', { name: 'Resolve' }).click();
     await expect(page.getByRole('button', { name: 'Reopen' })).toBeVisible();
