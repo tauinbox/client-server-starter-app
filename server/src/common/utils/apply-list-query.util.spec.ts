@@ -8,6 +8,7 @@ const SPEC = {
   filters: {
     active: { kind: 'boolean' },
     email: { kind: 'contains' },
+    code: { kind: 'equals' },
     ids: { kind: 'uuidList', field: 'id' },
     region: { kind: 'scopeIncludes', field: 'regions', values: ['eu', 'us'] },
     status: { kind: 'oneOf', values: ['open', 'closed'] },
@@ -22,6 +23,7 @@ const COLUMNS: ListQueryColumns<typeof SPEC> = {
   filters: {
     active: 'item.active',
     email: 'item.email',
+    code: 'item.code',
     ids: 'item.id',
     region: 'item.regions',
     status: 'item.status',
@@ -125,6 +127,19 @@ describe('applyListQuery', () => {
       'item.tenant = :tenant AND (cardinality(item.regions) = 0 OR :listFilter_region = ANY(item.regions))'
     );
     expect(params['listFilter_region']).toBe('eu');
+  });
+
+  it('matches the whole text of an equals filter, a wildcard included', () => {
+    const qb = builder();
+
+    applyListQuery(qb, { spec: SPEC, columns: COLUMNS }, { code: 'A%' });
+
+    const { where, params } = render(qb);
+
+    expect(where).toBe(
+      'item.tenant = :tenant AND item.code = :listFilter_code'
+    );
+    expect(params['listFilter_code']).toBe('A%');
   });
 
   it('matches a closed-list column that equals the value', () => {

@@ -44,7 +44,7 @@ export const USER_LIST_QUERY = {
   },
   params: {
     /** Users that have a role with this exact name (a join). */
-    role: { kind: 'contains' },
+    role: { kind: 'equals' },
     /** Soft-deleted users are listed too (a scope switch). */
     includeDeleted: { kind: 'boolean' }
   },
@@ -118,7 +118,7 @@ export const ERROR_ISSUE_LIST_QUERY = {
   },
   params: {
     /** Issues with a stored event of this exact request id (a join). */
-    requestId: { kind: 'contains' }
+    requestId: { kind: 'equals' }
   },
   sort: ALLOWED_ERROR_ISSUE_SORT_COLUMNS
 } as const satisfies ListQuerySpec;

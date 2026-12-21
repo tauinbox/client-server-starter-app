@@ -45,6 +45,7 @@ const PARAM_PARSERS: { [K in ListFilterKind]: ParamParser<K> } = {
   isSet: parseBoolean,
   inFuture: parseBoolean,
   contains: parseText,
+  equals: parseText,
   scopeIncludes: parseValueOf,
   oneOf: parseValueOf,
   uuidList: (raw) => {
