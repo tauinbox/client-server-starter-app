@@ -72,6 +72,13 @@ export class ErrorEventStackComponent {
     );
   });
 
+  /** The release of the event when a source map gave its frames, else null. */
+  readonly sourceMapRelease = computed(() =>
+    this.frames().some(({ source }) => source)
+      ? (this.#store.event()?.release ?? null)
+      : null
+  );
+
   readonly mode = signal<StackMode>('app');
 
   /** The frames whose source lines are open; the first application frame starts open. */

@@ -9,6 +9,9 @@
       [message]="t('admin.errorTracking.issue.noActions')"
     />
   } @else {
+    <p class="actions-note">
+      {{ t('admin.errorTracking.issue.actionsNote', { count: maxActions }) }}
+    </p>
     <ol class="timeline">
       @for (crumb of breadcrumbs(); track $index) {
         <li class="step">

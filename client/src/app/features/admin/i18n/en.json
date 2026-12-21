@@ -101,7 +101,9 @@
       "appCode": "application code",
       "showSource": "Show the source",
       "hideSource": "Hide the source",
+      "sourceMapNote": "The frames are restored from the source map of release {{release}}.",
       "noActions": "No actions are recorded for this event.",
+      "actionsNote": "{count, plural, one {The last action} other {The last # actions}} before the error. Button texts and field values are not recorded.",
       "requestInAudit": "Request {{id}} in the audit log",
       "actionKind": {
         "navigation": "Navigation",
@@ -110,6 +112,7 @@
       },
       "contextGroup": {
         "event": "Event",
+        "page": "Page and request",
         "request": "Request",
         "headers": "Headers",
         "server": "Server",

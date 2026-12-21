@@ -46,7 +46,17 @@
         <dl>
           @for (field of group.fields; track field.name) {
             <dt class="mono">{{ field.name }}</dt>
-            <dd class="mono">{{ field.value }}</dd>
+            <dd class="mono">
+              @if (field.link; as link) {
+                <a
+                  [routerLink]="link.commands"
+                  [queryParams]="link.queryParams"
+                  >{{ field.value }}</a
+                >
+              } @else {
+                {{ field.value }}
+              }
+            </dd>
           }
         </dl>
       </section>

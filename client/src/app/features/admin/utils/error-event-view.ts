@@ -5,6 +5,7 @@ import type {
   ErrorIssueResponse,
   ErrorStackFrame
 } from '@app/shared/types';
+import { auditLogLink } from './audit-log-link';
 
 /** A frame of the application, or a run of library frames shown folded. */
 export type ErrorFrameGroup =
@@ -36,16 +37,24 @@ export function issueTags(
   };
 }
 
+/** One field of the Context tab; `link` opens the page that explains the value. */
+export type ErrorContextField = {
+  name: string;
+  value: string;
+  link?: ReturnType<typeof auditLogLink>;
+};
+
 /** One group of the Context tab; each value is text. */
 export type ErrorContextGroup = {
-  key: 'request' | 'headers' | 'server' | 'other';
-  fields: { name: string; value: string }[];
+  key: 'page' | 'request' | 'headers' | 'server' | 'other';
+  fields: ErrorContextField[];
 };
 
 // The payload keys that a tab other than Context shows.
 const SHOWN_ELSEWHERE = new Set(['message', 'stack', 'frames', 'breadcrumbs']);
 
 const GROUP_FIELDS = {
+  page: ['page'],
   request: ['method', 'route', 'url', 'status', 'errorKey'],
   server: ['node', 'logger', 'logMessage']
 } as const;
@@ -199,7 +208,31 @@ function text(value: unknown): string {
   return typeof value === 'string' ? value : JSON.stringify(value);
 }
 
-/** The payload fields that the Stack and Actions tabs do not show, in groups. */
+/** The last HTTP call before a client error, as fields of the page group. */
+function lastCallFields(payload: Record<string, unknown>): ErrorContextField[] {
+  const call = readEventPayload(payload).breadcrumbs.findLast(
+    ({ kind }) => kind === 'http'
+  );
+
+  if (!call) return [];
+
+  const { message, status, requestId } = call;
+
+  return [
+    {
+      name: 'lastCall',
+      value: status === undefined ? message : `${message} · ${status}`
+    },
+    ...(requestId
+      ? [{ name: 'requestId', value: requestId, link: auditLogLink(requestId) }]
+      : [])
+  ];
+}
+
+/**
+ * The payload fields that the Stack and Actions tabs do not show, in groups,
+ * with the last HTTP call of a client event beside its page.
+ */
 export function contextGroups(
   payload: Record<string, unknown>
 ): ErrorContextGroup[] {
@@ -224,6 +257,10 @@ export function contextGroups(
   rest.delete('headers');
 
   const groups: ErrorContextGroup[] = [
+    {
+      key: 'page',
+      fields: [...take(GROUP_FIELDS.page), ...lastCallFields(payload)]
+    },
     { key: 'request', fields: take(GROUP_FIELDS.request) },
     {
       key: 'headers',

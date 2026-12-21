@@ -131,6 +131,13 @@
   border-radius: vars.$border-radius-sm;
 }
 
+.source-map-note {
+  margin: vars.$spacing-sm 0 0;
+  font-size: vars.$font-size-sm;
+  color: var(--mat-sys-on-surface-variant);
+  overflow-wrap: anywhere;
+}
+
 .source-line {
   display: block;
   padding-inline-end: vars.$spacing-sm;

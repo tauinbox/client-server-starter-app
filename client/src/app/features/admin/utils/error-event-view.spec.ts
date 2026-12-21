@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ErrorStackFrame } from '@app/shared/types';
+import { auditLogLink } from './audit-log-link';
 import {
   contextGroups,
   foldFrames,
@@ -207,6 +208,59 @@ describe('contextGroups', () => {
       {
         key: 'other',
         fields: [{ name: 'browser', value: '{"name":"Chrome"}' }]
+      }
+    ]);
+  });
+
+  it('shows the page and the last HTTP call of a client event first', () => {
+    const at = '2026-12-15T10:27:40.000Z';
+
+    expect(
+      contextGroups({
+        message: 'boom',
+        page: '/admin/users',
+        node: 'node-1',
+        breadcrumbs: [
+          { kind: 'http', at, message: 'GET /api/v1/users', status: 500 },
+          {
+            kind: 'http',
+            at,
+            message: 'GET /api/v1/auth/permissions',
+            status: 200,
+            requestId: 'req-2'
+          },
+          { kind: 'click', at, message: 'button' }
+        ]
+      })
+    ).toEqual([
+      {
+        key: 'page',
+        fields: [
+          { name: 'page', value: '/admin/users' },
+          { name: 'lastCall', value: 'GET /api/v1/auth/permissions · 200' },
+          { name: 'requestId', value: 'req-2', link: auditLogLink('req-2') }
+        ]
+      },
+      { key: 'server', fields: [{ name: 'node', value: 'node-1' }] }
+    ]);
+  });
+
+  it('shows a last call that got no request id with no link', () => {
+    expect(
+      contextGroups({
+        breadcrumbs: [
+          {
+            kind: 'http',
+            at: '2026-12-15T10:27:40.000Z',
+            message: 'GET /api/v1/users',
+            status: 0
+          }
+        ]
+      })
+    ).toEqual([
+      {
+        key: 'page',
+        fields: [{ name: 'lastCall', value: 'GET /api/v1/users · 0' }]
       }
     ]);
   });

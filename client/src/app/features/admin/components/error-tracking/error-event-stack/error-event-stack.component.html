@@ -65,6 +65,12 @@
       </ol>
     }
 
+    @if (sourceMapRelease(); as release) {
+      <p class="source-map-note">
+        {{ t('admin.errorTracking.issue.sourceMapNote', { release }) }}
+      </p>
+    }
+
     <ng-template #frameRow let-frame>
       @let index = indexOf(frame);
       @let open = frame.source && isOpen(index);
