@@ -10,6 +10,7 @@ import {
   seedRoles,
   seedPermissions,
   seedRolePermissions,
+  seedErrorTracking,
   seedFeatureFlags,
   seedFeatureFlagRules,
   seedPlans,
@@ -94,8 +95,12 @@ export function freshState(): State {
     billingConsents: [],
     legalTermsOverrides: {},
     userNotifications: new Map(),
-    errorIssues: new Map(),
-    errorEvents: new Map()
+    errorIssues: new Map(
+      seedErrorTracking.issues.map((issue) => [issue.id, { ...issue }])
+    ),
+    errorEvents: new Map(
+      seedErrorTracking.events.map((event) => [event.id, { ...event }])
+    )
   };
 }
 

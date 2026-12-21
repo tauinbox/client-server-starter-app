@@ -94,7 +94,11 @@ test.describe('Error tracking', () => {
 
     await page.goto('/admin/error-tracking');
     await expect(page).toHaveURL(/errors\.status=unresolved/);
-    await page.getByRole('link', { name: /Cannot read properties/ }).click();
+    // The seed holds other issues, some of them newer than this one.
+    await page.getByLabel('Type, message or file').fill('buildMatrix');
+    // The search writes the URL after a pause; a click before it is undone.
+    await expect(page).toHaveURL(/errors\.q=buildMatrix/);
+    await page.getByRole('link', { name: /reading 'roles'/ }).click();
 
     await expect(page).toHaveURL(
       new RegExp(`/admin/error-tracking/${ISSUE_ID}/stack`)
@@ -155,6 +159,7 @@ test.describe('Error tracking', () => {
     ]);
 
     await page.goto('/admin/error-tracking');
+    await page.getByLabel('Type, message or file').fill('buildMatrix');
     await expect(page.getByRole('row')).toHaveCount(3);
 
     await page.getByRole('checkbox', { name: 'Regressions only' }).check();

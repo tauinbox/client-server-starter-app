@@ -6,6 +6,7 @@ import {
   OAUTH_PROVIDER_FLAGS
 } from '@app/shared/constants';
 import { createMockUser, createOAuthAccount } from './factories';
+import { generateErrorTracking } from './seed-errors';
 import { mockId } from './utils/mock-id';
 import type {
   MockUser,
@@ -474,6 +475,10 @@ export const seedPermissions: MockPermission[] = generatePermissions(
 );
 export const seedRolePermissions: MockRolePermission[] =
   generateRolePermissions(seedRoles, seedPermissions, seedResources);
+export const seedErrorTracking = generateErrorTracking(seedUsers.length, {
+  userIds: seedUsers.map(({ id }) => id),
+  now: Date.now()
+});
 
 function generateFeatureFlags(): MockFeatureFlag[] {
   const now = '2025-01-01T00:00:00.000Z';

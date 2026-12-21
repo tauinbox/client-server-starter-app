@@ -11,10 +11,16 @@ async function capturedErrors(
   mockServer: MockServerApi
 ): Promise<{ issues: MockErrorIssue[]; events: MockErrorEvent[] }> {
   const { errorIssues, errorEvents } = await mockServer.getState();
+  // The seed holds other issues.
+  const issues = (errorIssues as MockErrorIssue[]).filter(
+    ({ message }) => message === MESSAGE
+  );
 
   return {
-    issues: errorIssues as MockErrorIssue[],
-    events: errorEvents as MockErrorEvent[]
+    issues,
+    events: (errorEvents as MockErrorEvent[]).filter(({ issueId }) =>
+      issues.some(({ id }) => id === issueId)
+    )
   };
 }
 

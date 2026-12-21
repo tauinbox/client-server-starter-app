@@ -517,7 +517,7 @@ export interface State {
   // Stored notices, keyed by id, mirroring `user_notifications`.
   userNotifications: Map<string, MockUserNotification>;
   // The error issues and events, keyed by id, mirroring `error_issues` and `error_events`.
-  // The mock captures no error, so only a test adds a row.
+  // The mock captures only the browser reports; the other rows come from the seed or a test.
   errorIssues: Map<string, MockErrorIssue>;
   errorEvents: Map<string, MockErrorEvent>;
   // The terms versions that replace LEGAL_DOCUMENTS. Default: none. Tests set

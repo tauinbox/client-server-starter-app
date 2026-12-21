@@ -56,7 +56,7 @@ const minuteOf = (i: number): string =>
 
 async function stateRows(
   mock: MockServerApi,
-  key: 'users' | 'roles' | 'resources' | 'featureFlags'
+  key: 'users' | 'roles' | 'resources' | 'featureFlags' | 'errorIssues'
 ): Promise<unknown[]> {
   const rows = (await mock.getState())[key];
 
@@ -231,7 +231,7 @@ const cases: Record<ListUrlKey, ListCase> = {
     },
     rows: (page) => page.locator('tbody tr:not(.audit-detail-row)')
   },
-  // The page opens on the open errors, so each row is one.
+  // The page opens on the open errors, so only those rows count.
   errors: {
     url: '/admin/error-tracking',
     api: '/api/v1/admin/error-tracking/issues',
@@ -240,7 +240,11 @@ const cases: Record<ListUrlKey, ListCase> = {
         Array.from({ length: SEEDED }, (_, i) => errorIssue(uuidOf(i), i))
       );
 
-      return SEEDED;
+      const issues = (await stateRows(mock, 'errorIssues')) as MockErrorIssue[];
+
+      return issues.filter(
+        ({ status, level }) => status === 'unresolved' && level === 'error'
+      ).length;
     },
     rows: tableRows()
   },
