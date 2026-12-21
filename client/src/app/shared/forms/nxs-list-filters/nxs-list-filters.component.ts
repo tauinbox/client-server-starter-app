@@ -121,8 +121,10 @@ export class NxsListFiltersComponent<F extends { q?: string }> {
     // `value` changes after each emit and also on its own (Back, a link). The
     // field takes the term only in the second case, so it never overwrites
     // what the user is typing.
+    const valueTerm = computed(() => this.value().q ?? '');
+
     effect(() => {
-      const q = this.value().q ?? '';
+      const q = valueTerm();
 
       if (q === untracked(() => this.#searchTerm)) return;
 
@@ -140,8 +142,11 @@ export class NxsListFiltersComponent<F extends { q?: string }> {
         takeUntilDestroyed()
       )
       .subscribe((q) => {
+        // Not compared with `value`, which can still lack the last emitted term.
+        if (q === this.#searchTerm) return;
+
         this.#searchTerm = q;
-        this.#emit('q', q || undefined);
+        this.valueChange.emit({ ...this.value(), q: q || undefined });
       });
   }
 
