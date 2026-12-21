@@ -28,6 +28,10 @@ own configuration, so one flag turns the two-factor requirement on for both. The
 encrypted secret, thus it has no equivalent of `MFA_ENCRYPTION_KEY` and the flag is its whole
 condition.
 
+The seed fills the users list and the error tracking list with the same number of rows. The error
+issues have different sources, levels, statuses and ages, and their times count back from the start
+of the mock.
+
 The mock has no payment provider, so it serves its own hosted checkout page at
 `/api/__mock-checkout/<sessionRef>`. A plan checkout, a one-time purchase and a payment-method
 update go there. "Pay" settles the payment and returns to the client, thus these flows complete

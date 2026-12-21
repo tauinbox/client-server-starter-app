@@ -61,6 +61,9 @@ afterAll((done) => {
 
 beforeEach(() => {
   resetState();
+  // Each test reads the whole store, so it starts with no seeded issue.
+  getState().errorIssues.clear();
+  getState().errorEvents.clear();
 });
 
 function post(body: unknown, token?: string): Promise<Response> {
