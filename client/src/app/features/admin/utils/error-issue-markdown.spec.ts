@@ -14,6 +14,7 @@ const ISSUE: ErrorIssueResponse = {
   eventCount: 214,
   createdAt: '2026-12-09T14:05:00.000Z',
   lastSeen: '2026-12-15T10:27:41.000Z',
+  firstRelease: 'b41c9d0',
   lastRelease: '7ed4e7a',
   regressedAt: null,
   regressedRelease: null
@@ -65,7 +66,7 @@ describe('issueMarkdown', () => {
         '',
         '- Level: error; status: unresolved; source: client',
         '- Events: 214; first seen: 2026-12-09T14:05:00.000Z; last seen: 2026-12-15T10:27:41.000Z',
-        '- Last release: 7ed4e7a; regressed at: - in release -',
+        '- First release: b41c9d0; last release: 7ed4e7a; regressed at: - in release -',
         '- Culprit: user-permissions.component.ts in buildMatrix',
         `- Issue ID: ${ISSUE.id}`
       ].join('\n')

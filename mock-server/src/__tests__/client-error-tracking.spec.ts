@@ -91,6 +91,19 @@ async function tokenFor(email: string): Promise<string> {
 }
 
 describe('POST /api/v1/error-tracking/client', () => {
+  it('keeps the release of the first event of an issue', async () => {
+    const inRelease = (release: string): ClientErrorReport => ({
+      ...report('first release failure'),
+      release
+    });
+
+    await post({ reports: [inRelease('rel-a'), inRelease('rel-b')] });
+
+    expect([...getState().errorIssues.values()]).toMatchObject([
+      { firstRelease: 'rel-a', lastRelease: 'rel-b' }
+    ]);
+  });
+
   it('keeps the release of the event that reopened a resolved issue', async () => {
     const inRelease = (release: string): ClientErrorReport => ({
       ...report('regressed failure'),

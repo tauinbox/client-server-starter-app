@@ -20,6 +20,7 @@ const issue: MockErrorIssue = {
   eventCount: 2,
   createdAt: '2026-12-09T14:05:00.000Z',
   lastSeen: '2026-12-15T10:27:41.000Z',
+  firstRelease: 'b41c9d0',
   lastRelease: '7ed4e7a',
   regressedAt: null,
   regressedRelease: null

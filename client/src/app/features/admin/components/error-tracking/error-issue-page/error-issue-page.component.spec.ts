@@ -26,6 +26,7 @@ const ISSUE: ErrorIssueResponse = {
   eventCount: 3,
   createdAt: '2026-12-09T14:05:00.000Z',
   lastSeen: '2026-12-15T10:27:41.000Z',
+  firstRelease: 'b41c9d0',
   lastRelease: '7ed4e7a',
   regressedAt: null,
   regressedRelease: null
@@ -83,6 +84,21 @@ describe('ErrorIssuePageComponent', () => {
     expect(element.querySelector('.event-id')?.textContent?.trim()).toBe(
       'event 0f3a...f4a6'
     );
+  });
+
+  it('shows the release of the first and of the last event', async () => {
+    const fixture = TestBed.createComponent(ErrorIssuePageComponent);
+
+    fixture.componentRef.setInput('id', ISSUE.id);
+    await fixture.whenStable();
+
+    const element: HTMLElement = fixture.nativeElement;
+    const [, firstSeen, lastSeen] = [
+      ...element.querySelectorAll('.issue-facts dd')
+    ].map((fact) => fact.textContent);
+
+    expect(firstSeen).toContain('release b41c9d0');
+    expect(lastSeen).toContain('release 7ed4e7a');
   });
 
   it('names the release of the regression, not the last release', async () => {

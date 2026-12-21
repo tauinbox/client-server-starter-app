@@ -130,6 +130,14 @@
               <dt>{{ t('admin.errorTracking.columnFirstSeen') }}</dt>
               <dd [matTooltip]="issue.createdAt | localizedDate: 'medium'">
                 {{ issue.createdAt | localizedDate: 'short' }}
+                @if (issue.firstRelease) {
+                  ·
+                  {{
+                    t('admin.errorTracking.issue.release', {
+                      release: issue.firstRelease
+                    })
+                  }}
+                }
               </dd>
             </div>
             <div>

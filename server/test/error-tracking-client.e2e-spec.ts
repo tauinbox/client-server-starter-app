@@ -227,6 +227,35 @@ runWithDb('Error tracking takes the reports of the browser (e2e)', () => {
     expect(await eventsOf('forged failure')).toEqual([]);
   });
 
+  it('keeps the release of the first event of an issue', async () => {
+    const message = 'first release failure';
+    const inRelease = (release: string): ClientErrorReport => ({
+      ...report(message),
+      release
+    });
+    const releases = () =>
+      dataSource.query<Array<{ first_release: string; last_release: string }>>(
+        `SELECT "first_release", "last_release"
+         FROM "error_issues" WHERE "message" = $1`,
+        [`${message} ${TOKEN}`]
+      );
+
+    // Two releases in one flush: the first event of the batch creates the issue.
+    await post({ reports: [inRelease('rel-a'), inRelease('rel-b')] }).expect(
+      204
+    );
+    await app.get(ErrorCaptureService).drain();
+    expect(await releases()).toEqual([
+      { first_release: 'rel-a', last_release: 'rel-b' }
+    ]);
+
+    await post({ reports: [inRelease('rel-c')] }).expect(204);
+    await app.get(ErrorCaptureService).drain();
+    expect(await releases()).toEqual([
+      { first_release: 'rel-a', last_release: 'rel-c' }
+    ]);
+  });
+
   it('keeps the release of the event that reopened a resolved issue', async () => {
     const message = 'regressed failure';
     const inRelease = (release: string): ClientErrorReport => ({

@@ -43,6 +43,7 @@ const errorIssue = (id: string, i: number): MockErrorIssue => ({
   eventCount: 1,
   createdAt: minuteOf(i),
   lastSeen: minuteOf(i),
+  firstRelease: null,
   lastRelease: null,
   regressedAt: null,
   regressedRelease: null

@@ -55,6 +55,13 @@ export class ErrorIssueResponseDto {
   @ApiProperty({ example: '2026-12-15T10:00:00.000Z' })
   lastSeen: Date;
 
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'The release of the first event, or null when it is not known'
+  })
+  firstRelease: string | null;
+
   @ApiProperty({ type: String, nullable: true })
   lastRelease: string | null;
 
