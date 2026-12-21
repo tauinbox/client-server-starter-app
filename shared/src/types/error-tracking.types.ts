@@ -77,6 +77,8 @@ export interface ErrorIssueResponse {
   /** The time of the first event. */
   createdAt: string;
   lastSeen: string;
+  /** The release of the first event; null when it is not known. */
+  firstRelease: string | null;
   lastRelease: string | null;
   /** The last time that an event reopened a resolved issue. */
   regressedAt: string | null;

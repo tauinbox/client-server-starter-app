@@ -51,6 +51,14 @@ export class ErrorIssue {
   @Column({ name: 'last_seen', type: 'timestamptz', precision: 3 })
   lastSeen: Date;
 
+  @Column({
+    name: 'first_release',
+    type: 'varchar',
+    length: 64,
+    nullable: true
+  })
+  firstRelease: string | null;
+
   @Column({ name: 'last_release', type: 'varchar', length: 64, nullable: true })
   lastRelease: string | null;
 

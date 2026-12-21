@@ -7,7 +7,8 @@
 - **Source maps.** The server maps each frame of a browser stack to the TypeScript source. It uses
   the hidden source maps of the client build.
 - **Issues.** A fingerprint groups the events of one error into one issue. An issue shows the count
-  of its events and the time of its last event.
+  of its events and the time of its last event. The issue page also shows the time of the first
+  event, and the release of the first and of the last event.
 - **Regressions.** A new event of a resolved issue sets the issue to `unresolved` again and records
   the regression with the release of that event. The issue page names that release. The
   "Regressions only" filter shows such issues.

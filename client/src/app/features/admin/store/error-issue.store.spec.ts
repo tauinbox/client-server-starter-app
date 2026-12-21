@@ -23,6 +23,7 @@ const ISSUE: ErrorIssueResponse = {
   eventCount: 3,
   createdAt: '2026-12-09T14:05:00.000Z',
   lastSeen: '2026-12-15T10:27:41.000Z',
+  firstRelease: '7ed4e7a',
   lastRelease: '7ed4e7a',
   regressedAt: null,
   regressedRelease: null

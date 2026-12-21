@@ -538,6 +538,7 @@ export function generateErrorTracking(
       eventCount,
       createdAt: new Date(firstSeen).toISOString(),
       lastSeen: new Date(lastSeen).toISOString(),
+      firstRelease: releaseAt(new Date(firstSeen), now),
       lastRelease: releaseAt(new Date(lastSeen), now),
       regressedAt: reopenedAt?.toISOString() ?? null,
       regressedRelease: reopenedAt ? releaseAt(reopenedAt, now) : null

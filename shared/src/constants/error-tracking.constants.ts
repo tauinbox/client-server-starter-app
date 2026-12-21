@@ -30,7 +30,8 @@ export const CLIENT_ERROR_LIMITS = {
   message: 2000,
   /** A file, a function, a page path, a breadcrumb message. */
   text: 500,
-  release: 100,
+  /** The length of the release columns of the server. */
+  release: 64,
   requestId: 100,
   /** The line or the column of a frame. */
   position: 10_000_000,

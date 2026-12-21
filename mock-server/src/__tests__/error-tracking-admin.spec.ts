@@ -53,6 +53,7 @@ beforeEach(() => {
       eventCount: issue.count,
       createdAt: at(issue.minutes),
       lastSeen: at(issue.seen),
+      firstRelease: '0.9.0',
       lastRelease: '1.0.0',
       regressedAt: index === 0 ? at(5) : null,
       regressedRelease: index === 0 ? '1.0.0' : null
@@ -238,6 +239,7 @@ describe('GET /issues/:id', () => {
       eventCount: 10,
       createdAt: '2026-12-01T10:01:00.000Z',
       lastSeen: '2026-12-01T10:03:00.000Z',
+      firstRelease: '0.9.0',
       lastRelease: '1.0.0',
       regressedAt: null,
       regressedRelease: null

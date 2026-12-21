@@ -213,6 +213,7 @@ function storeReport(report: ClientErrorReport, userId: string | null): void {
       eventCount: 1,
       createdAt: now,
       lastSeen: now,
+      firstRelease: report.release,
       lastRelease: report.release,
       regressedAt: null,
       regressedRelease: null

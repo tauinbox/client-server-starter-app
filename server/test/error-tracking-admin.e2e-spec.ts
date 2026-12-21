@@ -128,6 +128,7 @@ runWithInfra('Error tracking admin API (e2e)', () => {
         eventCount: issue.count,
         createdAt: new Date(base + issue.minutes * 60_000),
         lastSeen: new Date(base + issue.seen * 60_000),
+        firstRelease: '0.9.0',
         lastRelease: '1.0.0',
         regressedAt: index === 0 ? new Date(base + 5 * 60_000) : null
       });
@@ -357,6 +358,7 @@ runWithInfra('Error tracking admin API (e2e)', () => {
         eventCount: 10,
         createdAt: '2026-12-01T10:01:00.000Z',
         lastSeen: '2026-12-01T10:03:00.000Z',
+        firstRelease: '0.9.0',
         lastRelease: '1.0.0',
         regressedAt: null,
         regressedRelease: null

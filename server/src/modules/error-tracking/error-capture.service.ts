@@ -10,6 +10,7 @@ import { ConfigService } from '@nestjs/config';
 import { Interval } from '@nestjs/schedule';
 import type { Request } from 'express';
 import { DataSource, type EntityManager } from 'typeorm';
+import { CLIENT_ERROR_LIMITS } from '@app/shared/constants';
 import type { ClientErrorReport } from '@app/shared/types';
 import { maskEmailsInText } from '@app/shared/utils/email';
 import {
@@ -57,13 +58,13 @@ interface BufferedEvent {
   at: Date;
 }
 
-// A new event of a resolved issue reopens it and records the regression with
-// the release of the first event of the batch ($11); an ignored issue stays ignored.
+// The first event of the batch ($11) gives the release of a new issue, and of the
+// regression when it reopens a resolved one; an ignored issue stays ignored.
 const UPSERT_ISSUE = `
   INSERT INTO "error_issues" AS t
     ("fingerprint", "source", "level", "type", "message", "culprit",
-     "event_count", "first_seen", "last_seen", "last_release")
-  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+     "event_count", "first_seen", "last_seen", "last_release", "first_release")
+  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
   ON CONFLICT ("fingerprint") DO UPDATE SET
     "event_count" = t."event_count" + EXCLUDED."event_count",
     "last_seen" = GREATEST(t."last_seen", EXCLUDED."last_seen"),
@@ -204,6 +205,10 @@ export class ErrorCaptureService
         type: truncate(error.type, MAX_TYPE),
         message: truncate(maskEmailsInText(error.message), MAX_MESSAGE),
         stack,
+        release:
+          error.release === undefined
+            ? undefined
+            : truncate(error.release, CLIENT_ERROR_LIMITS.release),
         context: storableValue(error.context) as Record<string, unknown>
       };
       const culprit =

@@ -692,6 +692,7 @@ const STATES: Record<StateFixture, (ctx: Context) => Promise<void>> = {
       eventCount: 1,
       createdAt: now,
       lastSeen: now,
+      firstRelease: null,
       lastRelease: null,
       regressedAt: null,
       regressedRelease: null

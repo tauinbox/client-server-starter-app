@@ -91,6 +91,19 @@ async function tokenFor(email: string): Promise<string> {
 }
 
 describe('POST /api/v1/error-tracking/client', () => {
+  it('keeps the release of the first event of an issue', async () => {
+    const inRelease = (release: string): ClientErrorReport => ({
+      ...report('first release failure'),
+      release
+    });
+
+    await post({ reports: [inRelease('rel-a'), inRelease('rel-b')] });
+
+    expect([...getState().errorIssues.values()]).toMatchObject([
+      { firstRelease: 'rel-a', lastRelease: 'rel-b' }
+    ]);
+  });
+
   it('keeps the release of the event that reopened a resolved issue', async () => {
     const inRelease = (release: string): ClientErrorReport => ({
       ...report('regressed failure'),
@@ -207,7 +220,7 @@ describe('POST /api/v1/error-tracking/client', () => {
     ],
     [
       { reports: [{}] },
-      'reports.0.type must be shorter than or equal to 200 characters. reports.0.type must be a string. reports.0.message must be shorter than or equal to 2000 characters. reports.0.message must be a string. reports.0.frames must contain no more than 50 elements. reports.0.frames must be an array. reports.0.breadcrumbs must contain no more than 30 elements. reports.0.breadcrumbs must be an array. reports.0.page must be shorter than or equal to 500 characters. reports.0.page must be a string. reports.0.release must be shorter than or equal to 100 characters. reports.0.release must be a string'
+      'reports.0.type must be shorter than or equal to 200 characters. reports.0.type must be a string. reports.0.message must be shorter than or equal to 2000 characters. reports.0.message must be a string. reports.0.frames must contain no more than 50 elements. reports.0.frames must be an array. reports.0.breadcrumbs must contain no more than 30 elements. reports.0.breadcrumbs must be an array. reports.0.page must be shorter than or equal to 500 characters. reports.0.page must be a string. reports.0.release must be shorter than or equal to 64 characters. reports.0.release must be a string'
     ],
     [
       {
