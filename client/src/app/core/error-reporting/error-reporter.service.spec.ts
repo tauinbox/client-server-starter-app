@@ -52,6 +52,7 @@ describe('ErrorReporterService', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   it('sends the errors of one burst in one request, after the delay', () => {
@@ -72,6 +73,21 @@ describe('ErrorReporterService', () => {
       'first',
       'second'
     ]);
+  });
+
+  it('sends the window, the language, the network state and the time of the error', () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    vi.spyOn(navigator, 'language', 'get').mockReturnValue('ru-RU');
+    service.report(new Error('offline'));
+    vi.advanceTimersByTime(REPORT_FLUSH_DELAY_MS);
+
+    expect(bodies()[0].reports[0]).toMatchObject({
+      occurredAt: '2026-12-16T10:00:00.000Z',
+      windowWidth: window.innerWidth,
+      windowHeight: window.innerHeight,
+      language: 'ru-RU',
+      online: false
+    });
   });
 
   it('sends the access token of the session', () => {

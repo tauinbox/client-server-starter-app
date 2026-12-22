@@ -13,6 +13,7 @@ import { maskEmailsInText } from '@app/shared/utils/email';
 import {
   clientErrorCulprit,
   clientErrorGroupBy,
+  type ClientReporter,
   storedClientReport
 } from '@app/shared/utils/error-grouping';
 import { optionalAuthentication } from '../helpers/auth.helpers';
@@ -44,7 +45,12 @@ const REPORT_KEYS = [
   'frames',
   'breadcrumbs',
   'page',
-  'release'
+  'release',
+  'occurredAt',
+  'windowWidth',
+  'windowHeight',
+  'language',
+  'online'
 ] as const;
 
 // `@ValidateIf((_, value) => value !== null)` skips only a null.
@@ -58,6 +64,13 @@ function nullablePosition(field: string, value: unknown): string[] {
   return value === null
     ? []
     : intErrors(field, value, { min: 0, max: CLIENT_ERROR_LIMITS.position });
+}
+
+// Mirrors `@IsISO8601()` on a required field.
+function requiredIso8601Errors(field: string, value: unknown): string[] {
+  return value === undefined || value === null
+    ? [`${field} must be a valid ISO 8601 date string`]
+    : iso8601Errors(field, value);
 }
 
 // Mirrors `ClientErrorFrameDto`.
@@ -74,18 +87,14 @@ function frameErrors(path: string, frame: object): string[] {
   ].map((message) => `${path}.${message}`);
 }
 
-// Mirrors `ClientErrorBreadcrumbDto`; `@IsISO8601()` there is required.
+// Mirrors `ClientErrorBreadcrumbDto`.
 function breadcrumbErrors(path: string, breadcrumb: object): string[] {
   const b = breadcrumb as Record<string, unknown>;
-  const at =
-    b['at'] === undefined || b['at'] === null
-      ? ['at must be a valid ISO 8601 date string']
-      : iso8601Errors('at', b['at']);
 
   return [
     ...unknownPropertyErrors(b, BREADCRUMB_KEYS),
     ...oneOfErrors('kind', b['kind'], { values: ERROR_BREADCRUMB_KINDS }),
-    ...at,
+    ...requiredIso8601Errors('at', b['at']),
     ...stringErrors('message', b['message'], {
       max: CLIENT_ERROR_LIMITS.text
     }),
@@ -157,18 +166,32 @@ function reportErrors(path: string, report: object): string[] {
       validate: breadcrumbErrors
     }),
     ...own(stringErrors('page', r['page'], { max: CLIENT_ERROR_LIMITS.text })),
-    ...own(
-      stringErrors('release', r['release'], {
+    ...own([
+      ...stringErrors('release', r['release'], {
         max: CLIENT_ERROR_LIMITS.release
-      })
-    )
+      }),
+      ...requiredIso8601Errors('occurredAt', r['occurredAt']),
+      ...['windowWidth', 'windowHeight'].flatMap((field) =>
+        intErrors(field, r[field], {
+          min: 0,
+          max: CLIENT_ERROR_LIMITS.windowSize
+        })
+      ),
+      ...stringErrors('language', r['language'], {
+        max: CLIENT_ERROR_LIMITS.language
+      }),
+      ...booleanErrors('online', r['online'])
+    ])
   ];
 }
 
 /** Mirrors `ErrorCaptureService.captureClient` and its flush, at once. */
-function storeReport(report: ClientErrorReport, userId: string | null): void {
+function storeReport(
+  report: ClientErrorReport,
+  reporter: ClientReporter
+): void {
   const state = getState();
-  const stored = storedClientReport(report);
+  const stored = storedClientReport(report, reporter);
   const fingerprint = createHash('sha256')
     .update(
       [
@@ -227,7 +250,7 @@ function storeReport(report: ClientErrorReport, userId: string | null): void {
     createdAt: now,
     release: report.release,
     requestId: null,
-    userId,
+    userId: reporter.userId,
     payload: { message, stack: null, ...stored, node: 'mock' }
   };
 
@@ -254,10 +277,13 @@ router.post('/client', (req, res) => {
     return;
   }
 
-  const userId = optionalAuthentication(req)?.user.id ?? null;
+  const reporter: ClientReporter = {
+    userId: optionalAuthentication(req)?.user.id ?? null,
+    userAgent: req.headers['user-agent']
+  };
 
   for (const report of (body as { reports: ClientErrorReport[] }).reports) {
-    storeReport(report, userId);
+    storeReport(report, reporter);
   }
 
   res.status(204).end();

@@ -45,7 +45,7 @@ export class ErrorTrackingController {
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiOperation({
     summary: 'Report the errors of the browser.',
-    description: `Takes at most ${CLIENT_ERROR_LIMITS.reports} reports of uncaught errors, unhandled rejections and failed network calls, and stores each as an event of a \`client\` issue. A caller with no session may report. The user of an event is the user of a valid access token, never a field of the body. The body is at most ${CLIENT_ERROR_LIMITS.bodyBytes} bytes. When the capture buffer is half full, one report in ten is kept. The answer has no body`
+    description: `Takes at most ${CLIENT_ERROR_LIMITS.reports} reports of uncaught errors, unhandled rejections and failed network calls, and stores each as an event of a \`client\` issue. A caller with no session may report. The user of an event is the user of a valid access token, never a field of the body. The browser of an event comes from the \`User-Agent\` header. The body is at most ${CLIENT_ERROR_LIMITS.bodyBytes} bytes. When the capture buffer is half full, one report in ten is kept. The answer has no body`
   })
   @ApiBody({ type: ClientErrorReportRequestDto })
   @ApiNoContentResponse({ description: 'The reports were accepted' })
@@ -55,6 +55,9 @@ export class ErrorTrackingController {
     @Body() dto: ClientErrorReportRequestDto,
     @Req() req: OptionalUserRequest
   ): Promise<void> {
-    return this.capture.captureClient(dto.reports, req.user?.userId ?? null);
+    return this.capture.captureClient(dto.reports, {
+      userId: req.user?.userId ?? null,
+      userAgent: req.headers['user-agent']
+    });
   }
 }

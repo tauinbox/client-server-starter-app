@@ -30,7 +30,11 @@
   The page of an issue shows the event that `?event=` selects, the newest by default. Its tabs show
   the stack, the actions before the error, the context and all events. Each request of the actions
   links to the audit log search for its request id. The actions tab states how many actions an event
-  keeps. For a browser error, the context tab also shows the page and the last API call. The stack
+  keeps. For a browser error, the context tab also shows the page and the last API call.
+  Its "Browser and device" group shows the browser, the operating system and the window size. It also
+  shows the language, the network state and the browser time of the error. The operating system has no version,
+  because the browsers do not send the correct one. The list of all events has a "Browser" column. For
+  a failed request, that column reads the `User-Agent` header of the request. The stack
   tab names the release when a source map gave the frames.
   Resolve, ignore and reopen need `update:ErrorTracking`. "Copy as Markdown" copies the issue and the
   shown event as text for an analysis.

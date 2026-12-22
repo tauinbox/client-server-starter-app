@@ -55,6 +55,15 @@ export interface ClientErrorReport {
   page: string;
   /** The commit of the client build. */
   release: string;
+  /** The ISO time of the error, by the clock of the browser. */
+  occurredAt: string;
+  /** The inner size of the window, in CSS pixels. */
+  windowWidth: number;
+  windowHeight: number;
+  /** The first language of the browser: `ru-RU`. */
+  language: string;
+  /** False when the browser had no network. */
+  online: boolean;
 }
 
 /** The body of `POST /api/v1/error-tracking/client`. */

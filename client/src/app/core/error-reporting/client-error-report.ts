@@ -1,10 +1,6 @@
 import { parse, type StackFrame } from 'error-stack-parser-es';
 import { CLIENT_ERROR_LIMITS } from '@app/shared/constants';
-import type {
-  ClientErrorReport,
-  ErrorBreadcrumb,
-  ErrorStackFrame
-} from '@app/shared/types';
+import type { ClientErrorReport, ErrorStackFrame } from '@app/shared/types';
 import { withoutQuery } from '@app/shared/utils/error-grouping';
 
 /** The text with no query and no fragment, cut to `max` characters. */
@@ -58,13 +54,12 @@ function textOf(value: unknown): string {
   }
 }
 
-export type ReportContext = {
+export type ReportContext = Omit<
+  ClientErrorReport,
+  'type' | 'message' | 'frames'
+> & {
   /** The origin of the SPA; its scripts are the frames of the app. */
   origin: string;
-  /** The path of the page. */
-  page: string;
-  breadcrumbs: ErrorBreadcrumb[];
-  release: string;
 };
 
 /**
@@ -90,7 +85,12 @@ export function clientErrorReport(
     frames: isError ? framesOf(error, context.origin) : [],
     breadcrumbs: context.breadcrumbs.slice(-CLIENT_ERROR_LIMITS.breadcrumbs),
     page: pathOnly(context.page, CLIENT_ERROR_LIMITS.text),
-    release: context.release.slice(0, CLIENT_ERROR_LIMITS.release)
+    release: context.release.slice(0, CLIENT_ERROR_LIMITS.release),
+    occurredAt: context.occurredAt,
+    windowWidth: context.windowWidth,
+    windowHeight: context.windowHeight,
+    language: context.language.slice(0, CLIENT_ERROR_LIMITS.language),
+    online: context.online
   };
 }
 

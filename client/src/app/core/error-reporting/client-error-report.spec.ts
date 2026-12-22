@@ -24,7 +24,12 @@ const context = {
   origin: ORIGIN,
   page: '/admin/users?q=ann',
   breadcrumbs: [],
-  release: 'abc123'
+  release: 'abc123',
+  occurredAt: '2026-12-16T10:00:00.000Z',
+  windowWidth: 1440,
+  windowHeight: 900,
+  language: 'ru-RU',
+  online: true
 };
 
 function report(overrides: Partial<ClientErrorReport> = {}): ClientErrorReport {
@@ -54,7 +59,12 @@ describe('clientErrorReport', () => {
       ],
       breadcrumbs: [],
       page: '/admin/users',
-      release: 'abc123'
+      release: 'abc123',
+      occurredAt: '2026-12-16T10:00:00.000Z',
+      windowWidth: 1440,
+      windowHeight: 900,
+      language: 'ru-RU',
+      online: true
     });
   });
 

@@ -5,6 +5,8 @@ import type {
   ErrorIssueResponse,
   ErrorStackFrame
 } from '@app/shared/types';
+import { normalizeUserAgent } from '@app/shared/utils/user-agent';
+import { describeUserAgent } from '@shared/utils/user-agent.utils';
 import { auditLogLink } from './audit-log-link';
 
 /** A frame of the application, or a run of library frames shown folded. */
@@ -46,7 +48,7 @@ export type ErrorContextField = {
 
 /** One group of the Context tab; each value is text. */
 export type ErrorContextGroup = {
-  key: 'page' | 'request' | 'headers' | 'server' | 'other';
+  key: 'page' | 'browser' | 'request' | 'headers' | 'server' | 'other';
   fields: ErrorContextField[];
 };
 
@@ -55,6 +57,8 @@ const SHOWN_ELSEWHERE = new Set(['message', 'stack', 'frames', 'breadcrumbs']);
 
 const GROUP_FIELDS = {
   page: ['page'],
+  window: ['windowWidth', 'windowHeight'],
+  browser: ['language', 'online', 'occurredAt', 'userAgent'],
   request: ['method', 'route', 'url', 'status', 'errorKey'],
   server: ['node', 'logger', 'logMessage']
 } as const;
@@ -229,6 +233,50 @@ function lastCallFields(payload: Record<string, unknown>): ErrorContextField[] {
   ];
 }
 
+/** The browser with its major version and the system, or null for an unknown browser. */
+function deviceLabel(userAgent: string): string | null {
+  const { browser, browserVersion, os } = describeUserAgent(userAgent);
+
+  if (browser === null) return null;
+
+  const name = [browser, browserVersion].filter(Boolean).join(' ');
+
+  return [name, os].filter(Boolean).join(' · ');
+}
+
+/**
+ * The browser of an event: of the report of a client error, or of the request
+ * that failed on the server. An unknown one is the raw `User-Agent`.
+ */
+export function eventBrowser(payload: Record<string, unknown>): string | null {
+  const { userAgent, headers } = payload;
+  const value = userAgent ?? (isRecord(headers) ? headers['user-agent'] : null);
+  // The headers of a failed request are stored with no length limit.
+  const raw = typeof value === 'string' ? normalizeUserAgent(value) : null;
+
+  return raw === null ? null : (deviceLabel(raw) ?? raw);
+}
+
+/** The browser and the window of a client event, before its raw fields. */
+function deviceFields(
+  { userAgent }: Record<string, unknown>,
+  windowSize: readonly ErrorContextField[]
+): ErrorContextField[] {
+  const label = typeof userAgent === 'string' ? deviceLabel(userAgent) : null;
+
+  return [
+    ...(label === null ? [] : [{ name: 'browser', value: label }]),
+    ...(windowSize.length === 0
+      ? []
+      : [
+          {
+            name: 'window',
+            value: windowSize.map(({ value }) => value).join(' × ')
+          }
+        ])
+  ];
+}
+
 /**
  * The payload fields that the Stack and Actions tabs do not show, in groups,
  * with the last HTTP call of a client event beside its page.
@@ -260,6 +308,13 @@ export function contextGroups(
     {
       key: 'page',
       fields: [...take(GROUP_FIELDS.page), ...lastCallFields(payload)]
+    },
+    {
+      key: 'browser',
+      fields: [
+        ...deviceFields(payload, take(GROUP_FIELDS.window)),
+        ...take(GROUP_FIELDS.browser)
+      ]
     },
     { key: 'request', fields: take(GROUP_FIELDS.request) },
     {

@@ -6,6 +6,7 @@ import {
 } from '../core/logged-error-sink';
 import { ShutdownWaitService } from '../core/shutdown-wait.service';
 import type { ClientErrorReport } from '@app/shared/types';
+import { MAX_USER_AGENT_LENGTH } from '@app/shared/utils/user-agent';
 import {
   CLIENT_SAMPLE_EVERY,
   CLIENT_SAMPLE_FROM,
@@ -191,12 +192,38 @@ describe('ErrorCaptureService', () => {
         ],
         page: '/admin/users?q=ann@example.com',
         release: 'client-1',
+        occurredAt: '2026-12-16T10:00:01.000Z',
+        windowWidth: 1440,
+        windowHeight: 900,
+        language: 'ru-RU',
+        online: true,
         ...overrides
       };
     }
 
-    it('stores a client issue with the release, the user and the frames of the report', async () => {
-      await service.captureClient([report()], 'user-1');
+    const anonymous = { userId: null, userAgent: undefined };
+
+    it('masks an email address that the length limit of the browser cuts', async () => {
+      const start = 'B/1.0 '.padEnd(MAX_USER_AGENT_LENGTH - 15, 'x ');
+
+      await service.captureClient([report()], {
+        userId: null,
+        userAgent: `${start} ann.smith@example.com`
+      });
+      await service.flush();
+
+      const [[, [event]]] = insert.mock.calls as [[unknown, ErrorEvent[]]];
+      const { userAgent } = event.payload as { userAgent: string };
+
+      expect(userAgent).not.toContain('ann.smith');
+      expect(userAgent).toHaveLength(MAX_USER_AGENT_LENGTH);
+    });
+
+    it('stores a client issue with the release, the user, the browser and the frames of the report', async () => {
+      await service.captureClient([report()], {
+        userId: 'user-1',
+        userAgent: 'TestBrowser/1.0 (+bot; ann@example.com)'
+      });
       await service.flush();
 
       const [[, issue]] = query.mock.calls as [[string, unknown[]]];
@@ -214,7 +241,13 @@ describe('ErrorCaptureService', () => {
       expect(event.payload).toMatchObject({
         page: '/admin/users',
         frames: [{ file: 'https://app.example.com/main-4F2K7QXA.js' }],
-        breadcrumbs: [{ message: 'GET /api/v1/users', requestId: 'req-9' }]
+        breadcrumbs: [{ message: 'GET /api/v1/users', requestId: 'req-9' }],
+        occurredAt: '2026-12-16T10:00:01.000Z',
+        windowWidth: 1440,
+        windowHeight: 900,
+        language: 'ru-RU',
+        online: true,
+        userAgent: 'TestBrowser/1.0 (+bot; a***n@example.com)'
       });
     });
 
@@ -231,9 +264,9 @@ describe('ErrorCaptureService', () => {
           build('/main-ZZZZ9999.js'),
           build('https://app.example.com/main--A6Ui_hg.js')
         ],
-        null
+        anonymous
       );
-      await service.captureClient([report({ message: 'other' })], null);
+      await service.captureClient([report({ message: 'other' })], anonymous);
       await service.flush();
 
       expect(query).toHaveBeenCalledTimes(2);
@@ -255,7 +288,7 @@ describe('ErrorCaptureService', () => {
 
       await service.captureClient(
         [minified(['a', 'i.loadProfile']), minified(['b', 'k.loadProfile'])],
-        null
+        anonymous
       );
       await service.flush();
 
@@ -287,7 +320,7 @@ describe('ErrorCaptureService', () => {
       metrics.recordErrorCaptured.mockClear();
       await service.captureClient(
         Array.from({ length: CLIENT_SAMPLE_EVERY * 2 }, () => report()),
-        null
+        anonymous
       );
 
       // Each report counts as captured, the sampled ones too.

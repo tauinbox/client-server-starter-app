@@ -114,6 +114,7 @@
       "contextGroup": {
         "event": "Событие",
         "page": "Страница и запрос",
+        "browser": "Браузер и устройство",
         "request": "Запрос",
         "headers": "Заголовки",
         "server": "Сервер",
@@ -122,6 +123,7 @@
       "eventIdLabel": "ID события",
       "eventTime": "Время",
       "releaseLabel": "Релиз",
+      "browserLabel": "Браузер",
       "requestId": "ID запроса",
       "userId": "ID пользователя"
     }

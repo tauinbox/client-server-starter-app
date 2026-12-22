@@ -37,6 +37,10 @@ export const CLIENT_ERROR_LIMITS = {
   position: 10_000_000,
   /** The status of an HTTP breadcrumb. */
   status: 599,
+  /** The width or the height of the window. */
+  windowSize: 100_000,
+  /** A BCP 47 language tag. */
+  language: 35,
   /** The JSON body of one request, in bytes. */
   bodyBytes: 32 * 1024
 } as const;

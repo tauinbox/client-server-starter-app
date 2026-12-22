@@ -23,6 +23,21 @@
   overflow-wrap: anywhere;
 }
 
+// An unknown browser shows its raw User-Agent, which must not squeeze the other columns.
+.browser {
+  font-size: vars.$font-size-sm;
+  overflow-wrap: anywhere;
+}
+
+td.browser {
+  max-width: func.rem(320);
+}
+
+// A short commit stays on one line when the ids take the width.
+.mat-column-release {
+  min-width: func.rem(112);
+}
+
 .load-more-container {
   display: flex;
   justify-content: center;

@@ -33,6 +33,16 @@ const TOKEN = [...randomBytes(8)]
   .map((byte) => String.fromCodePoint(97 + (byte % 26)))
   .join('');
 
+const USER_AGENT = 'TestBrowser/131.0 (error-tracking-client)';
+
+const BROWSER_FIELDS = {
+  occurredAt: '2026-12-16T10:00:01.000Z',
+  windowWidth: 1440,
+  windowHeight: 900,
+  language: 'ru-RU',
+  online: false
+};
+
 interface StoredEvent {
   source: string;
   type: string;
@@ -77,7 +87,8 @@ runWithDb('Error tracking takes the reports of the browser (e2e)', () => {
         }
       ],
       page: '/admin/users',
-      release: 'client-release'
+      release: 'client-release',
+      ...BROWSER_FIELDS
     };
   }
 
@@ -85,6 +96,7 @@ runWithDb('Error tracking takes the reports of the browser (e2e)', () => {
     sent += 1;
     const call = request(app.getHttpServer() as Server)
       .post(CLIENT_ERROR_REPORT_PATH)
+      .set('User-Agent', USER_AGENT)
       .send(body as object);
 
     return token ? call.auth(token, { type: 'bearer' }) : call;
@@ -156,7 +168,9 @@ runWithDb('Error tracking takes the reports of the browser (e2e)', () => {
     expect(event.payload).toMatchObject({
       page: '/admin/users',
       frames: [{ file: '/main-4F2K7QXA.js', inApp: true }],
-      breadcrumbs: [{ kind: 'http', requestId: 'req-1' }]
+      breadcrumbs: [{ kind: 'http', requestId: 'req-1' }],
+      ...BROWSER_FIELDS,
+      userAgent: USER_AGENT
     });
   });
 

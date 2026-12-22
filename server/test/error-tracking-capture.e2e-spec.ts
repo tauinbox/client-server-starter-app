@@ -363,7 +363,12 @@ runWithDb('Error tracking captures the failed requests (e2e)', () => {
       frames: [],
       breadcrumbs: [],
       page: '/',
-      release
+      release,
+      occurredAt: '2026-12-16T10:00:00.000Z',
+      windowWidth: 1440,
+      windowHeight: 900,
+      language: 'en',
+      online: true
     });
 
     await capture.captureClient(
@@ -372,7 +377,7 @@ runWithDb('Error tracking captures the failed requests (e2e)', () => {
         inRelease('rel\u0000-x'),
         inRelease('r'.repeat(CLIENT_ERROR_LIMITS.release + 1))
       ],
-      null
+      { userId: null, userAgent: undefined }
     );
     await drain();
 

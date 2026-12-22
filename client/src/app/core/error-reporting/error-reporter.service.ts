@@ -107,14 +107,19 @@ export class ErrorReporterService {
       this.#reported.add(error);
     }
 
-    const location = this.#document.defaultView?.location;
+    const view = this.#document.defaultView;
 
     this.#enqueue(
       clientErrorReport(error, {
-        origin: location?.origin ?? '',
-        page: location?.pathname ?? '',
+        origin: view?.location.origin ?? '',
+        page: view?.location.pathname ?? '',
         breadcrumbs: [...this.#breadcrumbs],
-        release: BUILD_HASH
+        release: BUILD_HASH,
+        occurredAt: new Date().toISOString(),
+        windowWidth: view?.innerWidth ?? 0,
+        windowHeight: view?.innerHeight ?? 0,
+        language: view?.navigator.language ?? '',
+        online: view?.navigator.onLine ?? true
       })
     );
   }

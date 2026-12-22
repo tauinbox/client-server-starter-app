@@ -76,7 +76,14 @@ function event(
           requestId
         }
       ],
-      page: '/admin/users/1/permissions'
+      page: '/admin/users/1/permissions',
+      occurredAt: createdAt,
+      windowWidth: 1440,
+      windowHeight: 900,
+      language: 'ru-RU',
+      online: true,
+      userAgent:
+        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
     }
   };
 }
@@ -121,6 +128,9 @@ test.describe('Error tracking', () => {
     ).toBeVisible();
 
     await page.getByRole('tab', { name: 'All events' }).click();
+    await expect(
+      page.getByRole('cell', { name: 'Chrome 131 · Windows' })
+    ).toHaveCount(2);
     await page.getByRole('row').nth(2).getByRole('link').click();
     await expect(page).toHaveURL(new RegExp(`event=${OLD_EVENT_ID}`));
 
@@ -135,6 +145,11 @@ test.describe('Error tracking', () => {
     ).toBeVisible();
     await expect(page.getByText('/admin/users/1/permissions')).toBeVisible();
     await expect(page.getByText('GET /api/v1/users/1 · 500')).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Browser and device' })
+    ).toBeVisible();
+    await expect(page.getByText('Chrome 131 · Windows')).toBeVisible();
+    await expect(page.getByText('1440 × 900')).toBeVisible();
 
     await page.getByRole('button', { name: 'Resolve' }).click();
     await expect(page.getByRole('button', { name: 'Reopen' })).toBeVisible();
