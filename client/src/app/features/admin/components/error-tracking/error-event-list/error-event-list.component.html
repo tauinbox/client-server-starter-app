@@ -23,6 +23,9 @@
             {{ t('admin.errorTracking.issue.releaseLabel') }}:
             {{ row.release ?? t('common.emptyPlaceholder') }}
           </div>
+          @if (row.browser) {
+            <div class="browser">{{ row.browser }}</div>
+          }
           @if (row.requestId) {
             <div class="mono">{{ row.requestId }}</div>
           }
@@ -60,6 +63,15 @@
           </th>
           <td mat-cell *matCellDef="let row" class="mono">
             {{ row.release ?? t('common.emptyPlaceholder') }}
+          </td>
+        </ng-container>
+
+        <ng-container matColumnDef="browser">
+          <th mat-header-cell *matHeaderCellDef>
+            {{ t('admin.errorTracking.issue.browserLabel') }}
+          </th>
+          <td mat-cell *matCellDef="let row" class="browser">
+            {{ row.browser ?? t('common.emptyPlaceholder') }}
           </td>
         </ng-container>
 

@@ -31,6 +31,7 @@ import { ListEmptyComponent } from '@shared/components/list-empty/list-empty.com
 import { LayoutService } from '@core/services/layout.service';
 import { ErrorEventsStore } from '../../../store/error-events.store';
 import { ErrorIssueStore } from '../../../store/error-issue.store';
+import { eventBrowser } from '../../../utils/error-event-view';
 
 /** The All events tab: the stored events of the issue, newest first; a row opens it in the tabs. */
 @Component({
@@ -65,7 +66,12 @@ export class ErrorEventListComponent {
   readonly #issueStore = inject(ErrorIssueStore);
   protected readonly layout = inject(LayoutService);
 
-  readonly rows = this.#store.entities;
+  readonly rows = computed(() =>
+    this.#store
+      .entities()
+      .map((event) => ({ ...event, browser: eventBrowser(event.payload) }))
+  );
+
   readonly loading = this.#store.loading;
   readonly hasMore = this.#store.hasMore;
   readonly isLoadingMore = this.#store.isLoadingMore;
@@ -81,11 +87,18 @@ export class ErrorEventListComponent {
   readonly skeletonCells: readonly ListSkeletonCell[] = [
     'medium',
     'medium',
+    'medium',
     'wide',
     'wide'
   ];
 
-  readonly displayedColumns = ['createdAt', 'release', 'requestId', 'userId'];
+  readonly displayedColumns = [
+    'createdAt',
+    'release',
+    'browser',
+    'requestId',
+    'userId'
+  ];
 
   sortData(sort: Sort): void {
     this.#list.setSort(sort.active, sort.direction);

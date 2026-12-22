@@ -128,6 +128,34 @@ export class ClientErrorReportDto implements ClientErrorReport {
   @IsString()
   @MaxLength(CLIENT_ERROR_LIMITS.release)
   release: string;
+
+  @ApiProperty({
+    description: 'The time of the error, by the clock of the browser',
+    example: '2026-12-22T10:00:00.000Z'
+  })
+  @IsISO8601()
+  occurredAt: string;
+
+  @ApiProperty({ description: 'The inner width of the window', example: 1440 })
+  @IsInt()
+  @Min(0)
+  @Max(CLIENT_ERROR_LIMITS.windowSize)
+  windowWidth: number;
+
+  @ApiProperty({ description: 'The inner height of the window', example: 900 })
+  @IsInt()
+  @Min(0)
+  @Max(CLIENT_ERROR_LIMITS.windowSize)
+  windowHeight: number;
+
+  @ApiProperty({ example: 'ru-RU' })
+  @IsString()
+  @MaxLength(CLIENT_ERROR_LIMITS.language)
+  language: string;
+
+  @ApiProperty({ description: 'False when the browser had no network' })
+  @IsBoolean()
+  online: boolean;
 }
 
 export class ClientErrorReportRequestDto implements ClientErrorReportRequest {

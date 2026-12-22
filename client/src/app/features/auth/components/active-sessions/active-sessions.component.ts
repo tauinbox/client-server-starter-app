@@ -23,6 +23,7 @@ import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import type { HttpErrorResponse } from '@angular/common/http';
 import { finalize, type Observable, type Observer } from 'rxjs';
 import { submitRequest } from '@shared/utils/submit-request.utils';
+import { describeUserAgent } from '@shared/utils/user-agent.utils';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import type { ActiveSessionResponse, UserResponse } from '@app/shared/types';
 import { NxsFormFieldComponent } from '@shared/forms/nxs-form-field/nxs-form-field.component';
@@ -30,7 +31,6 @@ import { LocalizedDatePipe } from '@shared/pipes/localized-date.pipe';
 import { PasswordToggleComponent } from '@shared/components/password-toggle/password-toggle.component';
 import { NotifyService } from '@core/services/notify.service';
 import { AuthService } from '../../services/auth.service';
-import { describeUserAgent } from '../../utils/describe-user-agent';
 import { describeLocation } from '../../utils/describe-location';
 import {
   createStepUpFactorForm,

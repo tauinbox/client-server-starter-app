@@ -84,7 +84,12 @@
               }
             ],
             "page": "/login",
-            "release": "fe3fcf9d8"
+            "release": "fe3fcf9d8",
+            "occurredAt": "2026-12-16T10:00:01.000Z",
+            "windowWidth": 1440,
+            "windowHeight": 900,
+            "language": "en-US",
+            "online": true
           }
         ]
       },

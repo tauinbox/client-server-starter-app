@@ -3,6 +3,7 @@ import type { ErrorStackFrame } from '@app/shared/types';
 import { auditLogLink } from './audit-log-link';
 import {
   contextGroups,
+  eventBrowser,
   foldFrames,
   frameLocation,
   issueTags,
@@ -20,6 +21,9 @@ const NODE_STACK = [
   '    at RouterExplorer.handler (/app/server/node_modules/@nestjs/core/router/router-explorer.js:46:30)',
   '    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)'
 ].join('\n');
+
+const CHROME =
+  'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 
 function frame(overrides: Partial<ErrorStackFrame>): ErrorStackFrame {
   return {
@@ -265,8 +269,54 @@ describe('contextGroups', () => {
     ]);
   });
 
+  it('names the browser and the window of a client event', () => {
+    expect(
+      contextGroups({
+        userAgent: CHROME,
+        windowWidth: 1440,
+        windowHeight: 900,
+        language: 'ru-RU',
+        online: false,
+        occurredAt: '2026-12-15T10:27:41.000Z'
+      })
+    ).toEqual([
+      {
+        key: 'browser',
+        fields: [
+          { name: 'browser', value: 'Chrome 131 · Windows' },
+          { name: 'window', value: '1440 × 900' },
+          { name: 'language', value: 'ru-RU' },
+          { name: 'online', value: 'false' },
+          { name: 'occurredAt', value: '2026-12-15T10:27:41.000Z' },
+          { name: 'userAgent', value: CHROME }
+        ]
+      }
+    ]);
+  });
+
+  it('shows only the raw header of a browser that it does not know', () => {
+    expect(contextGroups({ userAgent: 'curl/8.9.1' })).toEqual([
+      { key: 'browser', fields: [{ name: 'userAgent', value: 'curl/8.9.1' }] }
+    ]);
+  });
+
   it('returns no group for an empty context', () => {
     expect(contextGroups({ message: 'x', stack: null })).toEqual([]);
+  });
+});
+
+describe('eventBrowser', () => {
+  it('reads the report of a client event and the headers of a request', () => {
+    expect(eventBrowser({ userAgent: CHROME })).toBe('Chrome 131 · Windows');
+    expect(eventBrowser({ headers: { 'user-agent': CHROME } })).toBe(
+      'Chrome 131 · Windows'
+    );
+  });
+
+  it('falls back to the raw header, and to null when there is none', () => {
+    expect(eventBrowser({ userAgent: 'curl/8.9.1' })).toBe('curl/8.9.1');
+    expect(eventBrowser({ userAgent: null })).toBeNull();
+    expect(eventBrowser({ headers: 'x' })).toBeNull();
   });
 });
 

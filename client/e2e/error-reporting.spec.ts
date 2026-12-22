@@ -75,7 +75,12 @@ test.describe('error reporting', () => {
         page: '/login',
         breadcrumbs: expect.arrayContaining([
           expect.objectContaining({ kind: 'navigation', message: '/login' })
-        ])
+        ]),
+        windowWidth: page.viewportSize()?.width,
+        windowHeight: page.viewportSize()?.height,
+        online: true,
+        userAgent: await page.evaluate(() => navigator.userAgent),
+        language: await page.evaluate(() => navigator.language)
       }
     });
     expect(posts).toHaveLength(1);

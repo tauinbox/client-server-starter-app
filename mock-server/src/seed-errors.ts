@@ -269,6 +269,30 @@ const REFUSALS = [
   }
 ] as const;
 
+const CLIENT_BROWSERS = [
+  {
+    userAgent:
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+    windowWidth: 1440,
+    windowHeight: 900,
+    language: 'ru-RU'
+  },
+  {
+    userAgent:
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1',
+    windowWidth: 393,
+    windowHeight: 852,
+    language: 'en-US'
+  },
+  {
+    userAgent:
+      'Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0',
+    windowWidth: 1920,
+    windowHeight: 1080,
+    language: 'de'
+  }
+] as const;
+
 /** The nth pair of two lists; no pair repeats before each one was used. */
 function pairAt<A, B>(
   first: readonly A[],
@@ -332,7 +356,16 @@ function clientSample(n: number): ErrorSample {
         { kind: 'click', at: before(1), message: 'button' }
       ];
 
-      return { stack: null, frames, breadcrumbs, page, node: 'mock' };
+      return {
+        stack: null,
+        frames,
+        breadcrumbs,
+        page,
+        occurredAt: before(0),
+        ...CLIENT_BROWSERS[n % CLIENT_BROWSERS.length],
+        online: !noAnswer,
+        node: 'mock'
+      };
     }
   };
 }
@@ -350,7 +383,7 @@ function requestContext(
     headers: {
       host: 'localhost:3000',
       'accept-language': 'en',
-      'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)'
+      'user-agent': CLIENT_BROWSERS[0].userAgent
     },
     node: 'mock'
   };

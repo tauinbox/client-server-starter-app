@@ -1,6 +1,5 @@
 import type {
   ClientErrorReport,
-  ErrorBreadcrumb,
   ErrorStackFrame
 } from '../types/error-tracking.types';
 import { CLIENT_ERROR_LIMITS } from '../constants/error-tracking.constants';
@@ -65,25 +64,39 @@ function storedText(text: string): string {
   return maskEmailsInText(withoutQuery(text));
 }
 
+/** The caller of a client report, as the request that carries it names it. */
+export interface ClientReporter {
+  /** The user of the verified session, never a field of the report. */
+  userId: string | null;
+  /** The `User-Agent` header, after `normalizeUserAgent`. */
+  userAgent: string | null;
+}
+
 /** The fields of a client report as error tracking stores them. */
-export interface StoredClientReport {
-  frames: ErrorStackFrame[];
-  breadcrumbs: ErrorBreadcrumb[];
-  page: string;
+export interface StoredClientReport extends Omit<
+  ClientErrorReport,
+  'type' | 'message' | 'release'
+> {
+  userAgent: string | null;
 }
 
 /**
- * The frames, the breadcrumbs and the page of a client report with no query
- * and no email address. Only the known fields of each item are kept.
+ * The context of a client report and the browser that sent it, with no query
+ * in a path and no email address. Only the known fields of each item are kept.
  */
-export function storedClientReport({
-  frames,
-  breadcrumbs,
-  page
-}: Pick<
-  ClientErrorReport,
-  'frames' | 'breadcrumbs' | 'page'
->): StoredClientReport {
+export function storedClientReport(
+  {
+    frames,
+    breadcrumbs,
+    page,
+    occurredAt,
+    windowWidth,
+    windowHeight,
+    language,
+    online
+  }: Omit<ClientErrorReport, 'type' | 'message' | 'release'>,
+  { userAgent }: Pick<ClientReporter, 'userAgent'>
+): StoredClientReport {
   return {
     frames: frames.map((frame) => ({
       function: frame.function,
@@ -103,7 +116,13 @@ export function storedClientReport({
         ...(requestId === undefined ? {} : { requestId })
       })
     ),
-    page: storedText(page)
+    page: storedText(page),
+    occurredAt,
+    windowWidth,
+    windowHeight,
+    language: maskEmailsInText(language),
+    online,
+    userAgent: userAgent === null ? null : maskEmailsInText(userAgent)
   };
 }
 

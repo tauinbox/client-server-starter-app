@@ -114,6 +114,7 @@
       "contextGroup": {
         "event": "Event",
         "page": "Page and request",
+        "browser": "Browser and device",
         "request": "Request",
         "headers": "Headers",
         "server": "Server",
@@ -122,6 +123,7 @@
       "eventIdLabel": "Event ID",
       "eventTime": "Time",
       "releaseLabel": "Release",
+      "browserLabel": "Browser",
       "requestId": "Request ID",
       "userId": "User ID"
     }

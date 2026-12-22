@@ -3,19 +3,17 @@ import type { ClientErrorReport } from '@app/shared/types';
 import {
   clientErrorCulprit,
   clientErrorGroupBy,
+  type ClientReporter,
   storedClientReport
 } from '@app/shared/utils/error-grouping';
 import type { CapturedError } from './error-tracking.types';
 
-/**
- * The captured error of one browser report. The user id is the one of the
- * verified session, never a field of the report.
- */
+/** The captured error of one browser report. */
 export function clientCapturedError(
   report: ClientErrorReport,
-  userId: string | null
+  reporter: ClientReporter
 ): CapturedError {
-  const stored = storedClientReport(report);
+  const stored = storedClientReport(report, reporter);
 
   return {
     source: 'client',
@@ -30,7 +28,7 @@ export function clientCapturedError(
     culprit: clientErrorCulprit(stored.frames),
     release: report.release,
     requestId: null,
-    userId,
+    userId: reporter.userId,
     context: { ...stored, node: hostname() }
   };
 }

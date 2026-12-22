@@ -13,6 +13,7 @@ import { DataSource, type EntityManager } from 'typeorm';
 import { CLIENT_ERROR_LIMITS } from '@app/shared/constants';
 import type { ClientErrorReport } from '@app/shared/types';
 import { maskEmailsInText } from '@app/shared/utils/email';
+import type { ClientReporter } from '@app/shared/utils/error-grouping';
 import {
   EXCEPTION_FILTER_LOG_CONTEXT,
   HTTP_LOG_CONTEXT,
@@ -315,7 +316,7 @@ export class ErrorCaptureService
    */
   async captureClient(
     reports: readonly ClientErrorReport[],
-    userId: string | null
+    reporter: ClientReporter
   ): Promise<void> {
     const kept = reports.filter(() => this.keepClientReport());
     const frames = await this.sourceMaps.symbolicate(
@@ -324,7 +325,7 @@ export class ErrorCaptureService
 
     kept.forEach((report, index) => {
       this.capture(
-        clientCapturedError({ ...report, frames: frames[index] }, userId)
+        clientCapturedError({ ...report, frames: frames[index] }, reporter)
       );
     });
   }

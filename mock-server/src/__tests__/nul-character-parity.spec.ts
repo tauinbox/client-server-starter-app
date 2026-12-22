@@ -131,7 +131,12 @@ describe('a NUL character in a request (server parity)', () => {
           frames: [],
           breadcrumbs: [],
           page: '/',
-          release: 'nul-character'
+          release: 'nul-character',
+          occurredAt: '2026-12-16T10:00:00.000Z',
+          windowWidth: 1440,
+          windowHeight: 900,
+          language: text,
+          online: true
         }
       ]
     });

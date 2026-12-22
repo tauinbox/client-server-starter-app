@@ -14,13 +14,22 @@ import { getState, resetState } from '../state';
 let server: Server;
 let baseUrl: string;
 
+const browserFields = {
+  occurredAt: '2026-12-16T10:00:01.000Z',
+  windowWidth: 1440,
+  windowHeight: 900,
+  language: 'ru-RU',
+  online: false
+};
+
 const valid = {
   type: 'T',
   message: 'm',
   frames: [],
   breadcrumbs: [],
   page: '/',
-  release: 'r'
+  release: 'r',
+  ...browserFields
 };
 
 function report(message: string): ClientErrorReport {
@@ -46,7 +55,8 @@ function report(message: string): ClientErrorReport {
       }
     ],
     page: '/admin/users?q=ann@example.com',
-    release: 'client-release'
+    release: 'client-release',
+    ...browserFields
   };
 }
 
@@ -71,6 +81,7 @@ function post(body: unknown, token?: string): Promise<Response> {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
+      'user-agent': 'TestBrowser/1.0 (ann@example.com)',
       ...(token ? { authorization: `Bearer ${token}` } : {})
     },
     body: JSON.stringify(body)
@@ -148,7 +159,9 @@ describe('POST /api/v1/error-tracking/client', () => {
       payload: {
         page: '/admin/users',
         frames: [{ file: '/main-4F2K7QXA.js', inApp: true }],
-        breadcrumbs: [{ message: 'GET /api/v1/users', requestId: 'req-1' }]
+        breadcrumbs: [{ message: 'GET /api/v1/users', requestId: 'req-1' }],
+        ...browserFields,
+        userAgent: 'TestBrowser/1.0 (a***n@example.com)'
       }
     });
   });
@@ -220,7 +233,7 @@ describe('POST /api/v1/error-tracking/client', () => {
     ],
     [
       { reports: [{}] },
-      'reports.0.type must be shorter than or equal to 200 characters. reports.0.type must be a string. reports.0.message must be shorter than or equal to 2000 characters. reports.0.message must be a string. reports.0.frames must contain no more than 50 elements. reports.0.frames must be an array. reports.0.breadcrumbs must contain no more than 30 elements. reports.0.breadcrumbs must be an array. reports.0.page must be shorter than or equal to 500 characters. reports.0.page must be a string. reports.0.release must be shorter than or equal to 64 characters. reports.0.release must be a string'
+      'reports.0.type must be shorter than or equal to 200 characters. reports.0.type must be a string. reports.0.message must be shorter than or equal to 2000 characters. reports.0.message must be a string. reports.0.frames must contain no more than 50 elements. reports.0.frames must be an array. reports.0.breadcrumbs must contain no more than 30 elements. reports.0.breadcrumbs must be an array. reports.0.page must be shorter than or equal to 500 characters. reports.0.page must be a string. reports.0.release must be shorter than or equal to 64 characters. reports.0.release must be a string. reports.0.occurredAt must be a valid ISO 8601 date string. reports.0.windowWidth must not be greater than 100000. reports.0.windowWidth must not be less than 0. reports.0.windowWidth must be an integer number. reports.0.windowHeight must not be greater than 100000. reports.0.windowHeight must not be less than 0. reports.0.windowHeight must be an integer number. reports.0.language must be shorter than or equal to 35 characters. reports.0.language must be a string. reports.0.online must be a boolean value'
     ],
     [
       {
@@ -249,11 +262,16 @@ describe('POST /api/v1/error-tracking/client', () => {
             ],
             page: '/',
             release: 'r',
+            occurredAt: 'nope',
+            windowWidth: -1,
+            windowHeight: 1.5,
+            language: 'x'.repeat(36),
+            online: 'yes',
             userId: 'u'
           }
         ]
       },
-      'reports.0.property userId should not exist. reports.0.type must be shorter than or equal to 200 characters. reports.0.type must be a string. reports.0.frames.0.property extra should not exist. reports.0.frames.0.file must be shorter than or equal to 500 characters. reports.0.frames.0.file must be a string. reports.0.frames.0.line must not be less than 0. reports.0.frames.0.column must not be greater than 10000000. reports.0.frames.0.column must not be less than 0. reports.0.frames.0.column must be an integer number. reports.0.frames.0.inApp must be a boolean value. reports.0.breadcrumbs.0.kind must be one of the following values: navigation, http, click. reports.0.breadcrumbs.0.at must be a valid ISO 8601 date string. reports.0.breadcrumbs.0.status must not be greater than 599. reports.0.breadcrumbs.0.requestId must be shorter than or equal to 100 characters. reports.0.breadcrumbs.0.requestId must be a string'
+      'reports.0.property userId should not exist. reports.0.type must be shorter than or equal to 200 characters. reports.0.type must be a string. reports.0.frames.0.property extra should not exist. reports.0.frames.0.file must be shorter than or equal to 500 characters. reports.0.frames.0.file must be a string. reports.0.frames.0.line must not be less than 0. reports.0.frames.0.column must not be greater than 10000000. reports.0.frames.0.column must not be less than 0. reports.0.frames.0.column must be an integer number. reports.0.frames.0.inApp must be a boolean value. reports.0.breadcrumbs.0.kind must be one of the following values: navigation, http, click. reports.0.breadcrumbs.0.at must be a valid ISO 8601 date string. reports.0.breadcrumbs.0.status must not be greater than 599. reports.0.breadcrumbs.0.requestId must be shorter than or equal to 100 characters. reports.0.breadcrumbs.0.requestId must be a string. reports.0.occurredAt must be a valid ISO 8601 date string. reports.0.windowWidth must not be less than 0. reports.0.windowHeight must be an integer number. reports.0.language must be shorter than or equal to 35 characters. reports.0.online must be a boolean value'
     ],
     [
       { reports: [{ ...valid, frames: 'x', breadcrumbs: [1] }], other: 1 },
