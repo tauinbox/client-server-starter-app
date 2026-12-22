@@ -79,18 +79,18 @@ nested output structure.
 
 | Technology | Version |
 |------------|---------|
-| NestJS | 12.1.2 |
+| NestJS | 12.7.4 |
 | TypeORM | 1.1.4 |
 | PostgreSQL | through `pg` 8.23.1 |
 | Passport | 0.7.0 |
 | bcrypt | 6.0.0 |
 | class-validator | 0.15.1 |
-| @nestjs/swagger | 12.0.2 |
-| @nestjs/schedule | 12.0.2 |
-| cache-manager | 7.2.9 |
+| @nestjs/swagger | 12.1.3 |
+| @nestjs/schedule | 12.0.4 |
+| cache-manager | 7.2.12 |
 | @keyv/redis | 5.1.6 |
-| ioredis | 6.1.1 |
+| ioredis | 6.2.0 |
 | TypeScript | 6.0.3 |
 | Jest | 30.5.2 |
-| ESLint | 10.15.0 |
-| Prettier | 3.9.10 |
+| ESLint | 10.17.0 |
+| Prettier | 3.10.3 |

@@ -1446,7 +1446,7 @@ See [Architecture section 8](./architecture.md#section-8) for the full versionin
 | RxJS | 7.8.x | Reactive programming |
 | jwt-decode | 4.x | JWT parsing |
 | Vitest | 5.x | Unit testing |
-| Playwright | 1.63.x | E2E testing (uses mock-server) |
+| Playwright | 1.66.x | E2E testing (uses mock-server) |
 | TypeScript | 6.0.x | Language |
 | SCSS | - | Styling |
 | ESLint | 10.x | Linting |
