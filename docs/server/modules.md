@@ -389,7 +389,8 @@ table. `log()` truncates `actorEmail`, `targetId`, `targetType`, `ipAddress` and
 `AUDIT_FIELD_MAX_LENGTH` (255) before the insert. The columns are unbounded `varchar`, and some of
 the values reach the row without a DTO: `POST /auth/login` takes no body DTO (`LocalStrategy`
 applies the address cap first, and this truncation is the second layer), and `req.ip` is resolved
-from a proxy header. The mock `logAudit` applies the same truncation.
+from a proxy header. The mock `logAudit` applies the same truncation. `newestOfTarget()` reads the
+newest rows of one action on one target. The status history of an error issue uses it.
 
 `audit-api.module.ts` holds `AuditApiModule`, the read API of the log: `AuditLogListService`
 (`applyList` over `AUDIT_LOG_LIST_QUERY`) and `server/src/modules/audit/controllers/audit-logs-admin.controller.ts`
