@@ -8,8 +8,16 @@ import { Server } from 'http';
 import { randomBytes } from 'crypto';
 import { DataSource, In, Like } from 'typeorm';
 import { settingsDataSourceOf } from './settings-data-source';
-import { ErrorKeys } from '@app/shared/constants';
-import type { ErrorEventResponse, ErrorIssueResponse } from '@app/shared/types';
+import {
+  ERROR_ISSUE_DISTRIBUTION_EVENTS,
+  ErrorKeys
+} from '@app/shared/constants';
+import type {
+  ErrorEventResponse,
+  ErrorIssueResponse,
+  ErrorIssueStatusDetails,
+  ErrorIssueSummaryResponse
+} from '@app/shared/types';
 import { AuditAction } from '@app/shared/enums/audit-action.enum';
 import { CoreModule } from '../src/modules/core/core.module';
 import {
@@ -487,6 +495,116 @@ runWithInfra('Error tracking admin API (e2e)', () => {
     });
   });
 
+  describe('GET /issues/:id/summary', () => {
+    const chrome =
+      'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+    const firefox =
+      'Mozilla/5.0 (X11; Linux x86_64; rv:130.0) Gecko/20100101 Firefox/130.0';
+    let id: string;
+
+    beforeAll(async () => {
+      ({ id } = await dataSource.getRepository(ErrorIssue).save({
+        fingerprint: randomBytes(32).toString('hex'),
+        source: 'client',
+        level: 'error',
+        type: 'TypeError',
+        // Without the stamp, so the list cases do not find it.
+        message: 'summary probe',
+        status: 'unresolved',
+        eventCount: ERROR_ISSUE_DISTRIBUTION_EVENTS + 1,
+        createdAt: new Date(base),
+        lastSeen: new Date(base),
+        firstRelease: '1.0.0',
+        lastRelease: '2.0.0'
+      }));
+
+      const users = [await userId(superEmail), await userId(readerEmail)];
+
+      // The oldest event is past the window, so nothing of it is counted.
+      await dataSource.getRepository(ErrorEvent).save(
+        Array.from({ length: ERROR_ISSUE_DISTRIBUTION_EVENTS + 1 }, (_, i) => ({
+          issueId: id,
+          createdAt: new Date(base + i * 1000),
+          release: i === 0 ? 'too-old' : i <= 50 ? '1.0.0' : '2.0.0',
+          requestId: null,
+          userId: i <= 20 ? null : users[i % 2],
+          payload:
+            i <= 50
+              ? { headers: { 'user-agent': firefox } }
+              : i <= 60
+                ? {}
+                : { userAgent: chrome }
+        }))
+      );
+    });
+
+    afterAll(async () => {
+      await dataSource.getRepository(AuditLog).delete({ targetId: id });
+      await dataSource.getRepository(ErrorIssue).delete({ id });
+    });
+
+    it('counts the newest events by release, browser and user', async () => {
+      const res = await get(
+        await tokenFor(readerEmail),
+        `/issues/${id}/summary`
+      ).expect(200);
+
+      expect(res.body).toEqual({
+        distribution: {
+          eventCount: ERROR_ISSUE_DISTRIBUTION_EVENTS,
+          userCount: 2,
+          releases: [
+            { value: '2.0.0', count: 150 },
+            { value: '1.0.0', count: 50 }
+          ],
+          browsers: [
+            { value: 'Chrome', count: 140 },
+            { value: 'Firefox', count: 50 },
+            { value: null, count: 10 }
+          ]
+        },
+        history: []
+      } satisfies ErrorIssueSummaryResponse);
+    });
+
+    it('lists the status changes, newest first', async () => {
+      const token = await tokenFor(superEmail);
+
+      await patch(token, id, { status: 'resolved' }).expect(200);
+      await patch(token, id, { status: 'unresolved' }).expect(200);
+
+      const res = await get(token, `/issues/${id}/summary`).expect(200);
+      const { history } = res.body as ErrorIssueSummaryResponse;
+
+      expect(history).toEqual(
+        ['unresolved', 'resolved'].map((status) => ({
+          at: expect.any(String) as string,
+          status,
+          regression: false,
+          actorEmail: superEmail,
+          release: '2.0.0'
+        }))
+      );
+    });
+
+    it('refuses an account whose roles do not grant search:ErrorTracking', async () => {
+      await get(await tokenFor(plainEmail), `/issues/${id}/summary`).expect(
+        403
+      );
+    });
+
+    it('answers errors.errorTracking.issueNotFound for an unknown issue', async () => {
+      const res = await get(
+        await tokenFor(superEmail),
+        '/issues/00000000-0000-4000-8000-000000000000/summary'
+      ).expect(404);
+
+      expect((res.body as { errorKey: string }).errorKey).toBe(
+        ErrorKeys.ERROR_TRACKING.ISSUE_NOT_FOUND
+      );
+    });
+  });
+
   describe('PATCH /issues/:id', () => {
     it('changes the status and writes one audit row; a repeat writes none', async () => {
       const token = await tokenFor(superEmail);
@@ -504,7 +622,12 @@ runWithInfra('Error tracking admin API (e2e)', () => {
         actorId: await userId(superEmail),
         actorEmail: superEmail,
         targetType: 'ErrorIssue',
-        details: { status: 'ignored', previousStatus: 'resolved' }
+        details: {
+          status: 'ignored',
+          previousStatus: 'resolved',
+          release: '1.0.0',
+          regression: false
+        } satisfies ErrorIssueStatusDetails
       });
       await expect(
         dataSource.getRepository(ErrorIssue).findOneByOrFail({ id })

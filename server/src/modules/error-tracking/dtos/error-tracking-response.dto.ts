@@ -10,6 +10,7 @@ import {
 import type {
   ErrorEventResponse,
   ErrorIssueResponse,
+  ErrorIssueSummaryResponse,
   StructuralDiff,
   WireType,
   _AssertNever
@@ -107,6 +108,93 @@ export class ErrorEventResponseDto {
   payload: Record<string, unknown>;
 }
 
+export class ErrorIssueShareDto {
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Null counts the events with no known value',
+    example: 'Chrome'
+  })
+  value: string | null;
+
+  @ApiProperty({ example: 128 })
+  count: number;
+}
+
+export class ErrorIssueDistributionDto {
+  @ApiProperty({
+    description: 'The newest stored events that the counts cover, at most 200',
+    example: 200
+  })
+  eventCount: number;
+
+  @ApiProperty({
+    description: 'The distinct signed-in users of these events',
+    example: 9
+  })
+  userCount: number;
+
+  @ApiProperty({
+    type: [ErrorIssueShareDto],
+    description: 'The most frequent releases, at most 5'
+  })
+  releases: ErrorIssueShareDto[];
+
+  @ApiProperty({
+    type: [ErrorIssueShareDto],
+    description: 'The most frequent browser families, at most 5'
+  })
+  browsers: ErrorIssueShareDto[];
+}
+
+export class ErrorIssueStatusChangeDto {
+  @ApiProperty({ example: '2026-12-15T10:00:00.000Z' })
+  at: Date;
+
+  @ApiProperty({ enum: ERROR_ISSUE_STATUSES })
+  status: ErrorIssueStatus;
+
+  @ApiProperty({
+    description: 'True when a new event reopened the resolved issue'
+  })
+  regression: boolean;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'The account that made the change; null for a regression'
+  })
+  actorEmail: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'The last release of the issue at that time, or the release of the event of a regression'
+  })
+  release: string | null;
+}
+
+export class ErrorIssueSummaryResponseDto {
+  @ApiProperty({ type: ErrorIssueDistributionDto })
+  distribution: ErrorIssueDistributionDto;
+
+  @ApiProperty({ type: [ErrorIssueStatusChangeDto] })
+  history: ErrorIssueStatusChangeDto[];
+}
+
+type _SummaryDtoMatchesShared = _AssertNever<
+  StructuralDiff<
+    WireType<ErrorIssueSummaryResponseDto>,
+    ErrorIssueSummaryResponse
+  >
+>;
+type _SharedMatchesSummaryDto = _AssertNever<
+  StructuralDiff<
+    ErrorIssueSummaryResponse,
+    WireType<ErrorIssueSummaryResponseDto>
+  >
+>;
 type _IssueDtoMatchesShared = _AssertNever<
   StructuralDiff<WireType<ErrorIssueResponseDto>, ErrorIssueResponse>
 >;

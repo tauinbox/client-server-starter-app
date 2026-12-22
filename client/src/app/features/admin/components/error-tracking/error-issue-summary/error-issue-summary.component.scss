@@ -1,0 +1,131 @@
+@use 'abstracts/variables' as vars;
+@use 'abstracts/functions' as func;
+
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: vars.$spacing-md;
+}
+
+.loading-container {
+  display: flex;
+  justify-content: center;
+  padding: vars.$spacing-lg 0;
+}
+
+.panel {
+  padding: vars.$spacing-md;
+  font-size: vars.$font-size-sm;
+  border: func.rem(1) solid var(--mat-sys-outline-variant);
+  border-radius: vars.$border-radius-md;
+}
+
+h3 {
+  margin: 0;
+  font-size: vars.$font-size-base;
+  font-weight: vars.$font-weight-bold;
+}
+
+h4 {
+  margin: vars.$spacing-md 0 vars.$spacing-xs;
+  font-size: vars.$font-size-xs;
+  font-weight: vars.$font-weight-medium;
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.note {
+  margin: 0;
+  font-size: vars.$font-size-xs;
+  color: var(--mat-sys-on-surface-variant);
+  overflow-wrap: anywhere;
+}
+
+.shares,
+.history {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.share {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) func.rem(40);
+  gap: vars.$spacing-sm;
+  align-items: center;
+}
+
+.share-name {
+  overflow-wrap: anywhere;
+}
+
+// A release id can be a full commit hash.
+.mono {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: monospace;
+  white-space: nowrap;
+}
+
+.bar {
+  height: func.rem(8);
+  overflow: hidden;
+  background: var(--mat-sys-surface-container-highest);
+  border-radius: vars.$border-radius-full;
+}
+
+.bar-fill {
+  display: block;
+  height: 100%;
+  background: var(--mat-sys-primary);
+}
+
+.share-percent {
+  font-variant-numeric: tabular-nums;
+  text-align: end;
+}
+
+.users {
+  display: flex;
+  justify-content: space-between;
+  padding-top: vars.$spacing-sm;
+  margin: vars.$spacing-md 0 0;
+  border-top: func.rem(1) solid var(--mat-sys-outline-variant);
+}
+
+.history {
+  display: flex;
+  flex-direction: column;
+  gap: vars.$spacing-sm;
+  margin-top: vars.$spacing-sm;
+}
+
+.entry {
+  position: relative;
+  padding-inline-start: vars.$spacing-md;
+  overflow-wrap: anywhere;
+
+  &::before {
+    position: absolute;
+    inset-block-start: func.rem(6);
+    inset-inline-start: 0;
+    width: func.rem(8);
+    height: func.rem(8);
+    content: '';
+    background: var(--mat-sys-outline);
+    border-radius: vars.$border-radius-full;
+  }
+
+  &.regression::before {
+    background: var(--mat-sys-error);
+  }
+
+  &.resolved::before {
+    background: var(--app-success);
+  }
+}
+
+.audit-link {
+  display: inline-block;
+  margin-top: vars.$spacing-sm;
+  color: var(--mat-sys-primary);
+}

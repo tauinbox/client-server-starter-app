@@ -133,6 +133,22 @@ describe('POST /api/v1/error-tracking/client', () => {
       lastRelease: 'rel-d',
       regressedRelease: 'rel-b'
     });
+    // The new issue and the event of the open issue write no row.
+    expect(getState().auditLogs).toEqual([
+      expect.objectContaining({
+        action: 'ERROR_ISSUE_STATUS_UPDATE',
+        actorId: null,
+        actorEmail: null,
+        targetId: issue.id,
+        targetType: 'ErrorIssue',
+        details: {
+          status: 'unresolved',
+          previousStatus: 'resolved',
+          release: 'rel-b',
+          regression: true
+        }
+      })
+    ]);
   });
 
   it('stores the report of a browser with no session as a client issue', async () => {

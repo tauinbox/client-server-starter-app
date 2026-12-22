@@ -37,6 +37,10 @@ describe('Error tracking requests through the error interceptor', () => {
       );
   }
 
+  function answerSummary(): void {
+    httpMock.expectOne(`${ISSUES_API}/${ISSUE_ID}/summary`).flush({});
+  }
+
   // The interceptor shows its message in a later macrotask.
   async function settle(): Promise<void> {
     await new Promise((resolve) => setTimeout(resolve));
@@ -78,6 +82,7 @@ describe('Error tracking requests through the error interceptor', () => {
 
   it('opens the event of the URL by its id', () => {
     TestBed.inject(ErrorIssueStore).open(ISSUE_ID, EVENT_ID);
+    answerSummary();
 
     httpMock.expectOne(`${ISSUES_API}/${ISSUE_ID}`).flush({});
     const events = httpMock.expectOne(
@@ -91,6 +96,7 @@ describe('Error tracking requests through the error interceptor', () => {
 
   it('lists the events of the open issue', async () => {
     TestBed.inject(ErrorIssueStore).open(ISSUE_ID, null);
+    answerSummary();
     httpMock.expectOne(`${ISSUES_API}/${ISSUE_ID}`).flush({});
     httpMock
       .expectOne(
@@ -113,6 +119,7 @@ describe('Error tracking requests through the error interceptor', () => {
     const issue = TestBed.inject(ErrorIssueStore);
 
     issue.open(ISSUE_ID, null);
+    answerSummary();
     httpMock
       .expectOne(`${ISSUES_API}/${ISSUE_ID}`)
       .flush({ id: ISSUE_ID, status: 'unresolved' });

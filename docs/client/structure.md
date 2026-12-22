@@ -234,7 +234,9 @@ client/src/app/
 │   │   │   │         # newest by default) in four tab routes: stack (the
 │   │   │   │         # application frames open, the library frames folded),
 │   │   │   │         # actions (the breadcrumbs, each request linked to the
-│   │   │   │         # audit log), context and all events.
+│   │   │   │         # audit log), context and all events. Beside the event,
+│   │   │   │         # ErrorIssueSummaryComponent shows the distribution by
+│   │   │   │         # release, browser and user, and the status history.
 │   │   │   └── billing/
 │   │   │       └── billing-admin-list.component.ts
 │   │   │             # BillingAdminListComponent shows read-only Subscriptions
@@ -273,7 +275,7 @@ client/src/app/
 │   │                       # withList, urlKey 'audit').
 │   │                       # ErrorIssuesStore (the issue list: withList,
 │   │                       # urlKey 'errors'). ErrorIssueStore (one issue,
-│   │                       # its shown event and its status) and
+│   │                       # its shown event, its status and its summary) and
 │   │                       # ErrorEventsStore (its events: withList, urlKey
 │   │                       # 'events') at the route level of
 │   │                       # /admin/error-tracking/:id.

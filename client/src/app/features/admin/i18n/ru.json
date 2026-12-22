@@ -125,7 +125,22 @@
       "releaseLabel": "Релиз",
       "browserLabel": "Браузер",
       "requestId": "ID запроса",
-      "userId": "ID пользователя"
+      "userId": "ID пользователя",
+      "distribution": "Распределение",
+      "distributionOf": "{count, plural, one {по последнему # событию} few {по последним # событиям} many {по последним # событиям} other {по последним # события}}",
+      "distinctUsers": "Разных пользователей",
+      "unknownValue": "Неизвестно",
+      "otherValues": "Другие",
+      "errorSummaryFailed": "Не удалось загрузить распределение и историю",
+      "history": "История",
+      "historyKind": {
+        "first": "Первое событие",
+        "regression": "Регрессия",
+        "resolved": "Решена",
+        "ignored": "Игнорируется",
+        "unresolved": "Открыта снова"
+      },
+      "historyInAudit": "Открыть в журнале аудита"
     }
   },
   "featureFlags": {

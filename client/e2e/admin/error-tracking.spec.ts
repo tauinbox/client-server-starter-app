@@ -151,9 +151,23 @@ test.describe('Error tracking', () => {
     await expect(page.getByText('Chrome 131 · Windows')).toBeVisible();
     await expect(page.getByText('1440 × 900')).toBeVisible();
 
+    const summary = page.getByRole('complementary');
+
+    await expect(summary.getByText('over the last 2 events')).toBeVisible();
+    await expect(
+      summary.getByRole('listitem').filter({ hasText: 'Chrome' })
+    ).toContainText('100%');
+
     await page.getByRole('button', { name: 'Resolve' }).click();
     await expect(page.getByRole('button', { name: 'Reopen' })).toBeVisible();
     await expect(page.getByText('Status changed')).toBeVisible();
+    // The history takes the change with no reload of the page.
+    await expect(
+      summary.getByRole('listitem').filter({ hasText: 'Resolved' })
+    ).toContainText('release 7ed4e7a');
+    await expect(
+      summary.getByRole('listitem').filter({ hasText: 'First event' })
+    ).toContainText('release b41c9d0');
 
     await page.reload();
     await expect(page.getByRole('button', { name: 'Reopen' })).toBeVisible();

@@ -5,8 +5,11 @@ import type {
   ErrorIssueResponse,
   ErrorStackFrame
 } from '@app/shared/types';
-import { normalizeUserAgent } from '@app/shared/utils/user-agent';
-import { describeUserAgent } from '@shared/utils/user-agent.utils';
+import { eventUserAgent } from '@app/shared/utils/error-issue-summary';
+import {
+  describeUserAgent,
+  normalizeUserAgent
+} from '@app/shared/utils/user-agent';
 import { auditLogLink } from './audit-log-link';
 
 /** A frame of the application, or a run of library frames shown folded. */
@@ -244,15 +247,10 @@ function deviceLabel(userAgent: string): string | null {
   return [name, os].filter(Boolean).join(' · ');
 }
 
-/**
- * The browser of an event: of the report of a client error, or of the request
- * that failed on the server. An unknown one is the raw `User-Agent`.
- */
+/** The browser of an event; an unknown one is the raw `User-Agent`. */
 export function eventBrowser(payload: Record<string, unknown>): string | null {
-  const { userAgent, headers } = payload;
-  const value = userAgent ?? (isRecord(headers) ? headers['user-agent'] : null);
   // The headers of a failed request are stored with no length limit.
-  const raw = typeof value === 'string' ? normalizeUserAgent(value) : null;
+  const raw = normalizeUserAgent(eventUserAgent(payload) ?? undefined);
 
   return raw === null ? null : (deviceLabel(raw) ?? raw);
 }

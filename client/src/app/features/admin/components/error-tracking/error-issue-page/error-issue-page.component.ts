@@ -23,6 +23,7 @@ import { RequirePermissionsDirective } from '@features/auth/directives/require-p
 import { ErrorIssueStore } from '../../../store/error-issue.store';
 import { issueMarkdown } from '../../../utils/error-issue-markdown';
 import { shortId } from '../../../utils/error-event-view';
+import { ErrorIssueSummaryComponent } from '../error-issue-summary/error-issue-summary.component';
 
 /** The tabs of the issue page, each a child route. */
 export const ERROR_ISSUE_TABS = [
@@ -54,7 +55,8 @@ export const ERROR_ISSUE_TABS = [
     MatTabNavPanel,
     MatTooltip,
     RequirePermissionsDirective,
-    TranslocoDirective
+    TranslocoDirective,
+    ErrorIssueSummaryComponent
   ],
   templateUrl: './error-issue-page.component.html',
   styleUrl: './error-issue-page.component.scss',

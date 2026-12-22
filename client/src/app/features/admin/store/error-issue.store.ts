@@ -5,7 +5,11 @@ import { tapResponse } from '@ngrx/operators';
 import { patchState, signalStore, withMethods, withState } from '@ngrx/signals';
 import { rxMethod } from '@ngrx/signals/rxjs-interop';
 import type { ErrorIssueStatus } from '@app/shared/constants';
-import type { ErrorEventResponse, ErrorIssueResponse } from '@app/shared/types';
+import type {
+  ErrorEventResponse,
+  ErrorIssueResponse,
+  ErrorIssueSummaryResponse
+} from '@app/shared/types';
 import { NotifyService } from '@core/services/notify.service';
 import { ErrorTrackingAdminService } from '../services/error-tracking-admin.service';
 
@@ -19,6 +23,9 @@ type ErrorIssueState = {
   /** The event that the tabs show: `?event=`, or the latest one. */
   event: ErrorEventResponse | null;
   eventLoading: boolean;
+  /** The distribution of the events and the status history. */
+  summary: ErrorIssueSummaryResponse | null;
+  summaryFailed: boolean;
   /** The status that a request in progress sets. */
   pendingStatus: ErrorIssueStatus | null;
 };
@@ -30,6 +37,8 @@ const initialState: ErrorIssueState = {
   issueError: null,
   event: null,
   eventLoading: false,
+  summary: null,
+  summaryFailed: false,
   pendingStatus: null
 };
 
@@ -81,6 +90,21 @@ export const ErrorIssueStore = signalStore(
       )
     );
 
+    const loadSummary = rxMethod<string>(
+      pipe(
+        switchMap((issueId) =>
+          service.getSummary(issueId).pipe(
+            tapResponse({
+              next: (summary) =>
+                patchState(store, { summary, summaryFailed: false }),
+              error: () =>
+                patchState(store, { summary: null, summaryFailed: true })
+            })
+          )
+        )
+      )
+    );
+
     return {
       /** Opens an issue; the tabs show `eventId`, or its latest event. */
       open(issueId: string, eventId: string | null): void {
@@ -91,6 +115,7 @@ export const ErrorIssueStore = signalStore(
             issueLoading: true
           });
           loadIssue(issueId);
+          loadSummary(issueId);
         } else if (eventId !== null && store.event()?.id === eventId) {
           return;
         }
@@ -118,6 +143,7 @@ export const ErrorIssueStore = signalStore(
         service.setStatus(issue.id, status).subscribe({
           next: (updated) => {
             patchState(store, { issue: updated, pendingStatus: null });
+            loadSummary(store.issueId());
             notify.success('admin.errorTracking.issue.successStatusChanged');
           },
           error: (error: HttpErrorResponse) => {

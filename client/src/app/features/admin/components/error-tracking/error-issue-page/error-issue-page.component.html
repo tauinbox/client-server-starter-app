@@ -163,55 +163,61 @@
           </dl>
         </section>
 
-        <section class="event-panel">
-          <div class="event-line">
-            @if (shownEvent(); as event) {
-              <div>
-                <div class="event-title">
-                  {{
-                    t('admin.errorTracking.issue.eventAt', {
-                      time: event.createdAt | localizedDate: 'medium'
-                    })
-                  }}
-                </div>
-                @if (showsLatest()) {
-                  <div class="event-note">
-                    {{ t('admin.errorTracking.issue.latestEvent') }}
+        <div class="issue-columns">
+          <section class="event-panel">
+            <div class="event-line">
+              @if (shownEvent(); as event) {
+                <div>
+                  <div class="event-title">
+                    {{
+                      t('admin.errorTracking.issue.eventAt', {
+                        time: event.createdAt | localizedDate: 'medium'
+                      })
+                    }}
                   </div>
-                }
-              </div>
-              <span class="mono event-id" [matTooltip]="event.id">{{
-                t('admin.errorTracking.issue.eventId', {
-                  id: shortId(event.id)
-                })
-              }}</span>
-            } @else if (!eventLoading()) {
-              <div class="event-note">
-                {{ t('admin.errorTracking.issue.noEvent') }}
-              </div>
-            }
-          </div>
+                  @if (showsLatest()) {
+                    <div class="event-note">
+                      {{ t('admin.errorTracking.issue.latestEvent') }}
+                    </div>
+                  }
+                </div>
+                <span class="mono event-id" [matTooltip]="event.id">{{
+                  t('admin.errorTracking.issue.eventId', {
+                    id: shortId(event.id)
+                  })
+                }}</span>
+              } @else if (!eventLoading()) {
+                <div class="event-note">
+                  {{ t('admin.errorTracking.issue.noEvent') }}
+                </div>
+              }
+            </div>
 
-          <nav mat-tab-nav-bar [tabPanel]="tabPanel">
-            @for (tab of tabs; track tab.path) {
-              <a
-                mat-tab-link
-                [routerLink]="tab.path"
-                queryParamsHandling="preserve"
-                routerLinkActive
-                #rla="routerLinkActive"
-                [active]="rla.isActive"
-                >{{ t(tab.label) }}</a
-              >
-            }
-          </nav>
-          <mat-tab-nav-panel #tabPanel class="tab-panel">
-            <!-- A new issue id creates the tabs again, so each list reloads. -->
-            @for (key of [issue.id]; track key) {
-              <router-outlet />
-            }
-          </mat-tab-nav-panel>
-        </section>
+            <nav mat-tab-nav-bar [tabPanel]="tabPanel">
+              @for (tab of tabs; track tab.path) {
+                <a
+                  mat-tab-link
+                  [routerLink]="tab.path"
+                  queryParamsHandling="preserve"
+                  routerLinkActive
+                  #rla="routerLinkActive"
+                  [active]="rla.isActive"
+                  >{{ t(tab.label) }}</a
+                >
+              }
+            </nav>
+            <mat-tab-nav-panel #tabPanel class="tab-panel">
+              <!-- A new issue id creates the tabs again, so each list reloads. -->
+              @for (key of [issue.id]; track key) {
+                <router-outlet />
+              }
+            </mat-tab-nav-panel>
+          </section>
+
+          <aside class="issue-summary">
+            <nxs-error-issue-summary />
+          </aside>
+        </div>
       } @else if (loadFailure() === 'notFound') {
         <p class="page-message">
           {{ t('admin.errorTracking.issue.notFound') }}

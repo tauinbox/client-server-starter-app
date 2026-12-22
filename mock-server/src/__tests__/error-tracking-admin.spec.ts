@@ -2,8 +2,15 @@
 // same order, the same filters, refusals and audit rows.
 
 import type { Server } from 'http';
-import { ErrorKeys } from '@app/shared/constants';
-import type { ErrorEventResponse, ErrorIssueResponse } from '@app/shared/types';
+import {
+  ERROR_ISSUE_DISTRIBUTION_EVENTS,
+  ErrorKeys
+} from '@app/shared/constants';
+import type {
+  ErrorEventResponse,
+  ErrorIssueResponse,
+  ErrorIssueSummaryResponse
+} from '@app/shared/types';
 import { createApp } from '../app';
 import { baseUrlOf, listenOnUnblockedPort } from '../utils/listen';
 import { getState, resetState } from '../state';
@@ -379,6 +386,101 @@ describe('GET /issues/:id/events', () => {
   });
 });
 
+describe('GET /issues/:id/summary', () => {
+  const chrome =
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+  const firefox =
+    'Mozilla/5.0 (X11; Linux x86_64; rv:130.0) Gecko/20100101 Firefox/130.0';
+  const [, id] = issueIds;
+
+  it('counts the newest events by release, browser and user', async () => {
+    const { errorEvents } = getState();
+
+    // The oldest event is past the window, so nothing of it is counted.
+    for (let i = 0; i <= ERROR_ISSUE_DISTRIBUTION_EVENTS; i++) {
+      const eventId = crypto.randomUUID();
+
+      errorEvents.set(eventId, {
+        id: eventId,
+        issueId: id,
+        createdAt: at(i),
+        release: i === 0 ? 'too-old' : i <= 50 ? '1.0.0' : '2.0.0',
+        requestId: null,
+        userId: i <= 20 ? null : `user-${i % 2}`,
+        payload:
+          i <= 50
+            ? { headers: { 'user-agent': firefox } }
+            : i <= 60
+              ? {}
+              : { userAgent: chrome }
+      });
+    }
+
+    const res = await get(
+      await tokenFor('admin@example.com'),
+      `/issues/${id}/summary`
+    );
+
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({
+      distribution: {
+        eventCount: ERROR_ISSUE_DISTRIBUTION_EVENTS,
+        userCount: 2,
+        releases: [
+          { value: '2.0.0', count: 150 },
+          { value: '1.0.0', count: 50 }
+        ],
+        browsers: [
+          { value: 'Chrome', count: 140 },
+          { value: 'Firefox', count: 50 },
+          { value: null, count: 10 }
+        ]
+      },
+      history: []
+    } satisfies ErrorIssueSummaryResponse);
+  });
+
+  it('lists the status changes, newest first', async () => {
+    const token = await tokenFor('admin@example.com');
+
+    await patch(token, id, { status: 'resolved' });
+    await patch(token, id, { status: 'unresolved' });
+
+    const res = await get(token, `/issues/${id}/summary`);
+
+    expect(((await res.json()) as ErrorIssueSummaryResponse).history).toEqual(
+      ['unresolved', 'resolved'].map((status) => ({
+        at: expect.any(String),
+        status,
+        regression: false,
+        actorEmail: 'admin@example.com',
+        release: '1.0.0'
+      }))
+    );
+  });
+
+  it('refuses an account whose roles do not grant search:ErrorTracking', async () => {
+    const res = await get(
+      await tokenFor('user@example.com'),
+      `/issues/${id}/summary`
+    );
+
+    expect(res.status).toBe(403);
+  });
+
+  it('answers errors.errorTracking.issueNotFound for an unknown issue', async () => {
+    const res = await get(
+      await tokenFor('admin@example.com'),
+      `/issues/${unknownId}/summary`
+    );
+
+    expect(res.status).toBe(404);
+    expect(await errorKeyOf(res)).toBe(
+      ErrorKeys.ERROR_TRACKING.ISSUE_NOT_FOUND
+    );
+  });
+});
+
 describe('PATCH /issues/:id', () => {
   function auditRowsOf(issueId: string) {
     return getState().auditLogs.filter(
@@ -400,7 +502,12 @@ describe('PATCH /issues/:id', () => {
       expect.objectContaining({
         actorEmail: 'admin@example.com',
         targetType: 'ErrorIssue',
-        details: { status: 'ignored', previousStatus: 'resolved' },
+        details: {
+          status: 'ignored',
+          previousStatus: 'resolved',
+          release: '1.0.0',
+          regression: false
+        },
         requestId: res.headers.get('x-request-id'),
         ipAddress: expect.any(String)
       })

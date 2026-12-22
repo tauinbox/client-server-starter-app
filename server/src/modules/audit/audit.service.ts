@@ -62,6 +62,18 @@ export class AuditService {
     await repository.save(repository.create(auditFields(params)));
   }
 
+  /** The newest rows of one action on one target. */
+  newestOfTarget(
+    targetId: string,
+    { action, limit }: { action: AuditAction; limit: number }
+  ): Promise<AuditLog[]> {
+    return this.auditLogRepository.find({
+      where: { targetId, action },
+      order: { createdAt: 'DESC', id: 'DESC' },
+      take: limit
+    });
+  }
+
   /**
    * Commits the row of a settings write before the write starts, so no
    * settings change exists without its row. Returns the id that the write

@@ -125,7 +125,22 @@
       "releaseLabel": "Release",
       "browserLabel": "Browser",
       "requestId": "Request ID",
-      "userId": "User ID"
+      "userId": "User ID",
+      "distribution": "Distribution",
+      "distributionOf": "{count, plural, one {over the last event} other {over the last # events}}",
+      "distinctUsers": "Distinct users",
+      "unknownValue": "Unknown",
+      "otherValues": "Other",
+      "errorSummaryFailed": "Failed to load the distribution and the history",
+      "history": "History",
+      "historyKind": {
+        "first": "First event",
+        "regression": "Regression",
+        "resolved": "Resolved",
+        "ignored": "Ignored",
+        "unresolved": "Reopened"
+      },
+      "historyInAudit": "Open in the audit log"
     }
   },
   "featureFlags": {

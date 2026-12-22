@@ -10,7 +10,11 @@ import {
   CLIENT_ERROR_LIMITS,
   CLIENT_ERROR_REPORT_PATH
 } from '@app/shared/constants';
-import type { ClientErrorReport } from '@app/shared/types';
+import { AuditAction } from '@app/shared/enums/audit-action.enum';
+import type {
+  ClientErrorReport,
+  ErrorIssueStatusDetails
+} from '@app/shared/types';
 import { configureRouting } from '../src/openapi';
 import { ApiValidationPipe } from '../src/common/pipes/api-validation.pipe';
 import { CoreModule } from '../src/modules/core/core.module';
@@ -21,6 +25,7 @@ import {
 import { AuthService } from '../src/modules/auth/services/auth.service';
 import { UsersService } from '../src/modules/users/services/users.service';
 import { SYSTEM_ABILITY } from '../src/modules/auth/casl/app-ability';
+import { AuditLog } from '../src/modules/audit/entities/audit-log.entity';
 import { User } from '../src/modules/users/entities/user.entity';
 import { ErrorCaptureService } from '../src/modules/error-tracking/error-capture.service';
 import { ClientSourceMapsService } from '../src/modules/error-tracking/client-source-maps.service';
@@ -143,6 +148,11 @@ runWithDb('Error tracking takes the reports of the browser (e2e)', () => {
   });
 
   afterAll(async () => {
+    await dataSource?.query(
+      `DELETE FROM "audit_logs" WHERE "target_id" IN (
+         SELECT "id"::text FROM "error_issues" WHERE "message" LIKE $1)`,
+      [`% ${TOKEN}`]
+    );
     await dataSource?.query(
       `DELETE FROM "error_issues" WHERE "message" LIKE $1`,
       [`% ${TOKEN}`]
@@ -291,10 +301,15 @@ runWithDb('Error tracking takes the reports of the browser (e2e)', () => {
     await post({ reports: [inRelease('rel-d')] }).expect(204);
     await app.get(ErrorCaptureService).drain();
 
-    const [issue] = await dataSource.query<
-      Array<{ status: string; last_release: string; regressed_release: string }>
+    const [{ id, ...issue }] = await dataSource.query<
+      Array<{
+        id: string;
+        status: string;
+        last_release: string;
+        regressed_release: string;
+      }>
     >(
-      `SELECT "status", "last_release", "regressed_release"
+      `SELECT "id", "status", "last_release", "regressed_release"
        FROM "error_issues" WHERE "message" = $1`,
       [`${message} ${TOKEN}`]
     );
@@ -303,6 +318,25 @@ runWithDb('Error tracking takes the reports of the browser (e2e)', () => {
       status: 'unresolved',
       last_release: 'rel-d',
       regressed_release: 'rel-b'
+    });
+
+    // The new issue and the event of the open issue write no row.
+    const rows = await dataSource
+      .getRepository(AuditLog)
+      .findBy({ targetId: id });
+
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      action: AuditAction.ERROR_ISSUE_STATUS_UPDATE,
+      actorId: null,
+      actorEmail: null,
+      targetType: 'ErrorIssue',
+      details: {
+        status: 'unresolved',
+        previousStatus: 'resolved',
+        release: 'rel-b',
+        regression: true
+      } satisfies ErrorIssueStatusDetails
     });
   });
 
