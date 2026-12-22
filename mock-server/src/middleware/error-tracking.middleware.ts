@@ -9,12 +9,14 @@ import {
   type ErrorIssueStatus
 } from '@app/shared/constants';
 import type {
+  ErrorEventNeighborsResponse,
   ErrorEventResponse,
   ErrorIssueResponse,
   ErrorIssueStatusDetails,
   ErrorIssueSummaryResponse,
   ListQuerySpec
 } from '@app/shared/types';
+import { encodeCursor } from '@app/shared/utils/cursor';
 import {
   errorIssueDistribution,
   errorIssueStatusChange,
@@ -28,6 +30,7 @@ import {
   parseListQuery,
   rejectInvalidCursor
 } from '../helpers/list-query.helpers';
+import { cursorPaginate } from '../helpers/pagination.helpers';
 import {
   requireUuid,
   sendValidationError
@@ -183,6 +186,49 @@ router.get(
     ].filter((event) => event.issueId === issue.id);
 
     res.json(listPage(events, ERROR_EVENT_LIST_QUERY, query));
+  }
+);
+
+// GET /api/v1/admin/error-tracking/issues/:id/events/:eventId/neighbors - mirrors ErrorTrackingAdminService.findEventNeighbors
+router.get(
+  '/issues/:id/events/:eventId/neighbors',
+  permissionGuard('search', 'ErrorTracking'),
+  requireUuid('id', 'eventId'),
+  (req, res) => {
+    const issue = findIssue(res, String(req.params['id']));
+
+    if (!issue) return;
+
+    const { errorEvents } = getState();
+    const event = errorEvents.get(String(req.params['eventId']));
+
+    if (event?.issueId !== issue.id) {
+      sendError(
+        res,
+        ErrorKeys.ERROR_TRACKING.EVENT_NOT_FOUND,
+        'Error event not found'
+      );
+
+      return;
+    }
+
+    const events = [...errorEvents.values()].filter(
+      ({ issueId }) => issueId === issue.id
+    );
+    const cursor = encodeCursor({ sortValue: event.createdAt, id: event.id });
+    const nearest = (sortOrder: 'asc' | 'desc') =>
+      cursorPaginate(events, {
+        cursor,
+        limit: 1,
+        sortBy: 'createdAt',
+        sortOrder
+      }).data.at(0)?.id ?? null;
+    const neighbors: ErrorEventNeighborsResponse = {
+      previousId: nearest('desc'),
+      nextId: nearest('asc')
+    };
+
+    res.json(neighbors);
   }
 );
 

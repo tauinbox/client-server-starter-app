@@ -13,6 +13,7 @@ import {
   ErrorKeys
 } from '@app/shared/constants';
 import type {
+  ErrorEventNeighborsResponse,
   ErrorEventResponse,
   ErrorIssueResponse,
   ErrorIssueStatusDetails,
@@ -492,6 +493,98 @@ runWithInfra('Error tracking admin API (e2e)', () => {
       expect((res.body as { errorKey: string }).errorKey).toBe(
         ErrorKeys.ERROR_TRACKING.ISSUE_NOT_FOUND
       );
+    });
+  });
+
+  describe('GET /issues/:id/events/:eventId/neighbors', () => {
+    // Two of the four events share their time, so the id orders them.
+    const ids = [1, 2, 3, 4].map(
+      (n) => `${randomBytes(4).toString('hex')}-0000-4000-8000-00000000000${n}`
+    );
+    const twins = [ids[1], ids[2]].toSorted();
+    const ordered = [ids[0], ...twins, ids[3]];
+    let id: string;
+
+    beforeAll(async () => {
+      ({ id } = await dataSource.getRepository(ErrorIssue).save({
+        fingerprint: randomBytes(32).toString('hex'),
+        source: 'client',
+        level: 'error',
+        type: 'TypeError',
+        // Without the stamp, so the list cases do not find it.
+        message: 'neighbors probe',
+        status: 'unresolved',
+        eventCount: ids.length,
+        createdAt: new Date(base),
+        lastSeen: new Date(base)
+      }));
+      await dataSource.getRepository(ErrorEvent).insert(
+        [0, 1, 1, 2].map((ms, index) => ({
+          id: ids[index],
+          issueId: id,
+          createdAt: new Date(base + ms),
+          release: null,
+          requestId: null,
+          userId: null,
+          payload: {}
+        }))
+      );
+    });
+
+    afterAll(async () => {
+      await dataSource.getRepository(ErrorIssue).delete({ id });
+    });
+
+    it('answers the older and the newer event, also for events of one time', async () => {
+      const token = await tokenFor(readerEmail);
+
+      for (const [index, eventId] of ordered.entries()) {
+        const res = await get(
+          token,
+          `/issues/${id}/events/${eventId}/neighbors`
+        ).expect(200);
+
+        expect(res.body).toEqual({
+          previousId: ordered[index - 1] ?? null,
+          nextId: ordered[index + 1] ?? null
+        } satisfies ErrorEventNeighborsResponse);
+      }
+    });
+
+    it('refuses an account whose roles do not grant search:ErrorTracking', async () => {
+      await get(
+        await tokenFor(plainEmail),
+        `/issues/${id}/events/${ids[0]}/neighbors`
+      ).expect(403);
+    });
+
+    it('answers errors.errorTracking.eventNotFound for an event of another issue', async () => {
+      const res = await get(
+        await tokenFor(superEmail),
+        `/issues/${id}/events/${eventIds[0]}/neighbors`
+      ).expect(404);
+
+      expect((res.body as { errorKey: string }).errorKey).toBe(
+        ErrorKeys.ERROR_TRACKING.EVENT_NOT_FOUND
+      );
+    });
+
+    it('answers errors.errorTracking.issueNotFound for an unknown issue', async () => {
+      const res = await get(
+        await tokenFor(superEmail),
+        `/issues/00000000-0000-4000-8000-000000000000/events/${ids[0]}/neighbors`
+      ).expect(404);
+
+      expect((res.body as { errorKey: string }).errorKey).toBe(
+        ErrorKeys.ERROR_TRACKING.ISSUE_NOT_FOUND
+      );
+    });
+
+    it('refuses an event id that is not a UUID', async () => {
+      await get(
+        await tokenFor(superEmail),
+        `/issues/${id}/events/not-a-uuid/neighbors`
+      ).expect(400);
     });
   });
 

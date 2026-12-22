@@ -1,17 +1,12 @@
 [
   {
-    "sentence": "The three reads need `search:ErrorTracking`, and the status change needs `update:ErrorTracking`.",
-    "kept": "The four reads need `search:ErrorTracking`, and the status change needs `update:ErrorTracking`.",
+    "sentence": "The four reads need `search:ErrorTracking`, and the status change needs `update:ErrorTracking`.",
+    "kept": "The five reads need `search:ErrorTracking`, and the status change needs `update:ErrorTracking`.",
     "file": "docs/design/project-spec.md"
   },
   {
-    "sentence": "- **Audit:** one `ERROR_ISSUE_STATUS_UPDATE` row with `details: { status, previousStatus }`, in the transaction of the change.",
-    "kept": "- **Audit:** one `ERROR_ISSUE_STATUS_UPDATE` row with `details: { status, previousStatus, release, regression }`, in the transaction of the change.",
-    "file": "docs/design/project-spec.md"
-  },
-  {
-    "sentence": "`server/src/modules/error-tracking/controllers/error-tracking-admin.controller.ts` holds the four routes of `/admin/error-tracking`.",
-    "kept": "`server/src/modules/error-tracking/controllers/error-tracking-admin.controller.ts` holds the five routes of `/admin/error-tracking`.",
+    "sentence": "`server/src/modules/error-tracking/controllers/error-tracking-admin.controller.ts` holds the five routes of `/admin/error-tracking`.",
+    "kept": "`server/src/modules/error-tracking/controllers/error-tracking-admin.controller.ts` holds the six routes of `/admin/error-tracking`.",
     "file": "docs/server/modules.md"
   }
 ]

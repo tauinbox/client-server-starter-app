@@ -945,7 +945,7 @@ Database errors are automatically mapped to user-friendly responses:
 
 ### 3.8.1 Error Tracking API (`/api/v1/admin/error-tracking`)
 
-- **Auth:** the resource `error-tracking` with the subject `ErrorTracking`, and no conditional action. The four reads need `search:ErrorTracking`, and the status change needs `update:ErrorTracking`. No role has them by default. No session answers 401, and an account with no grant answers 403 `errors.general.insufficientPermissions`.
+- **Auth:** the resource `error-tracking` with the subject `ErrorTracking`, and no conditional action. The five reads need `search:ErrorTracking`, and the status change needs `update:ErrorTracking`. No role has them by default. No session answers 401, and an account with no grant answers 403 `errors.general.insufficientPermissions`.
 - **Scope:** the issues of the region of the pool ([MR-05](./architecture.md#mr-05)). An issue id of another pool answers 404 `errors.errorTracking.issueNotFound`.
 
 #### `GET /api/v1/admin/error-tracking/issues`
@@ -963,6 +963,10 @@ Database errors are automatically mapped to user-friendly responses:
 #### `GET /api/v1/admin/error-tracking/issues/:id/events`
 - **Query:** `cursor`, `limit`, `sortBy` (`createdAt`), `sortOrder` (default `desc`) and `ids`. `ids` is a comma-separated list of at most 100 event UUIDs, and another value is a 400. The issue page opens one event by its id.
 - **Response (200):** `CursorPaginatedResponse<ErrorEventResponse>`: `id`, `issueId`, `createdAt`, `release`, `requestId`, `userId`, `payload` (the stack and the context of the source). An unknown issue answers 404 `errors.errorTracking.issueNotFound`.
+
+#### `GET /api/v1/admin/error-tracking/issues/:id/events/:eventId/neighbors`
+- **Response (200):** `ErrorEventNeighborsResponse`: `previousId` and `nextId`. `previousId` is the next older stored event of the issue, and `nextId` is the next newer one. Each is null at its end of the list. The order is `createdAt`, then `id`, as in the event list.
+- **Refusals:** an unknown issue answers 404 `errors.errorTracking.issueNotFound`. An event that the issue does not hold answers 404 `errors.errorTracking.eventNotFound`. An id that is not a UUID answers 400.
 
 #### `PATCH /api/v1/admin/error-tracking/issues/:id`
 - **Request:** `{ status }`, one of `unresolved`, `resolved` and `ignored`. Another value answers 422.

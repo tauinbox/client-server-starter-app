@@ -22,6 +22,7 @@ import {
   applyList,
   type ListColumns
 } from '../../common/utils/apply-list-query.util';
+import { encodeCursor } from '../../common/utils/cursor.util';
 import { withTransaction } from '../../common/utils/with-transaction.util';
 import { AuditService, type AuditActor } from '../audit/audit.service';
 import { ErrorIssue } from './entities/error-issue.entity';
@@ -30,7 +31,10 @@ import type {
   ErrorEventCursorQueryDto,
   ErrorIssueCursorQueryDto
 } from './dtos/error-tracking-cursor-query.dto';
-import type { ErrorIssueSummaryResponseDto } from './dtos/error-tracking-response.dto';
+import type {
+  ErrorEventNeighborsResponseDto,
+  ErrorIssueSummaryResponseDto
+} from './dtos/error-tracking-response.dto';
 
 const ISSUE_LIST_COLUMNS: ListColumns<typeof ERROR_ISSUE_LIST_QUERY> = {
   search: {
@@ -120,6 +124,49 @@ export class ErrorTrackingAdminService {
       { spec: ERROR_EVENT_LIST_QUERY, columns: EVENT_LIST_COLUMNS },
       query
     );
+  }
+
+  /** The events beside one event, in the order of the event list. */
+  async findEventNeighbors(
+    issueId: string,
+    eventId: string
+  ): Promise<ErrorEventNeighborsResponseDto> {
+    await this.findIssue(issueId);
+
+    const event = await this.events.findOne({
+      select: { id: true, createdAt: true },
+      where: { id: eventId, issueId }
+    });
+
+    if (!event) {
+      throw new ApiError(
+        ErrorKeys.ERROR_TRACKING.EVENT_NOT_FOUND,
+        'Error event not found'
+      );
+    }
+
+    const cursor = encodeCursor({
+      sortValue: event.createdAt.toISOString(),
+      id: event.id
+    });
+    const nearest = async (sortOrder: 'asc' | 'desc') => {
+      const { data } = await applyList(
+        this.events
+          .createQueryBuilder('event')
+          .select(['event.id', 'event.createdAt'])
+          .where('event.issueId = :issueId', { issueId }),
+        { spec: ERROR_EVENT_LIST_QUERY, columns: EVENT_LIST_COLUMNS },
+        { cursor, limit: 1, sortBy: 'createdAt', sortOrder }
+      );
+
+      return data.at(0)?.id ?? null;
+    };
+    const [previousId, nextId] = await Promise.all([
+      nearest('desc'),
+      nearest('asc')
+    ]);
+
+    return { previousId, nextId };
   }
 
   /** The distribution of the newest events of an issue, and its status history. */

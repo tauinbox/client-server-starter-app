@@ -188,6 +188,7 @@ the life of a request, thus the recycle stops unbounded growth on a tab that sta
 | PATCH | `/admin/error-tracking/issues/:id` | `update:ErrorTracking` | Sets the status of the issue (`{ status }`) and writes an `ERROR_ISSUE_STATUS_UPDATE` audit row. A repeat of the current status writes nothing. A new event of a resolved issue sets it to `unresolved` again and writes the same audit row with no actor |
 | GET | `/admin/error-tracking/issues/:id/summary` | `search:ErrorTracking` | Counts the newest 200 stored events of the issue: the 5 most frequent releases and browser families, and the distinct signed-in users. `history` holds the newest 20 status changes that the audit log keeps, newest first, with the regressions |
 | GET | `/admin/error-tracking/issues/:id/events` | `search:ErrorTracking` | The events of the issue, newest first, cursor paginated (`ERROR_EVENT_LIST_QUERY`). Filter: `ids` (a comma-separated list of at most 100 event ids). An event is kept `ERROR_TRACKING_RETENTION_DAYS` days (default 30); the newest 200 events of each issue stay longer |
+| GET | `/admin/error-tracking/issues/:id/events/:eventId/neighbors` | `search:ErrorTracking` | The ids of the stored events beside one event of the issue. `previousId` is the next older one and `nextId` is the next newer one. Each is null at its end of the list. An event that the issue does not hold answers 404 `errors.errorTracking.eventNotFound` |
 
 <!-- /openapi -->
 

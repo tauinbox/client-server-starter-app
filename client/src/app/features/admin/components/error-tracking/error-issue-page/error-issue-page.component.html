@@ -181,11 +181,39 @@
                     </div>
                   }
                 </div>
-                <span class="mono event-id" [matTooltip]="event.id">{{
-                  t('admin.errorTracking.issue.eventId', {
-                    id: shortId(event.id)
-                  })
-                }}</span>
+                <div class="event-nav">
+                  <span class="mono event-id" [matTooltip]="event.id">{{
+                    t('admin.errorTracking.issue.eventId', {
+                      id: shortId(event.id)
+                    })
+                  }}</span>
+                  @let previousId = neighbors()?.previousId;
+                  <button
+                    matIconButton
+                    type="button"
+                    disabledInteractive
+                    [disabled]="!previousId"
+                    [attr.aria-label]="
+                      t('admin.errorTracking.issue.previousEvent')
+                    "
+                    [matTooltip]="t('admin.errorTracking.issue.previousEvent')"
+                    (click)="showEvent(previousId)"
+                  >
+                    <mat-icon aria-hidden="true">chevron_left</mat-icon>
+                  </button>
+                  @let nextId = neighbors()?.nextId;
+                  <button
+                    matIconButton
+                    type="button"
+                    disabledInteractive
+                    [disabled]="!nextId"
+                    [attr.aria-label]="t('admin.errorTracking.issue.nextEvent')"
+                    [matTooltip]="t('admin.errorTracking.issue.nextEvent')"
+                    (click)="showEvent(nextId)"
+                  >
+                    <mat-icon aria-hidden="true">chevron_right</mat-icon>
+                  </button>
+                </div>
               } @else if (!eventLoading()) {
                 <div class="event-note">
                   {{ t('admin.errorTracking.issue.noEvent') }}

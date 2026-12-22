@@ -8,6 +8,7 @@ import {
   type ErrorSource
 } from '@app/shared/constants';
 import type {
+  ErrorEventNeighborsResponse,
   ErrorEventResponse,
   ErrorIssueResponse,
   ErrorIssueSummaryResponse,
@@ -108,6 +109,22 @@ export class ErrorEventResponseDto {
   payload: Record<string, unknown>;
 }
 
+export class ErrorEventNeighborsResponseDto {
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'The id of the next older event, or null for the oldest one'
+  })
+  previousId: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'The id of the next newer event, or null for the newest one'
+  })
+  nextId: string | null;
+}
+
 export class ErrorIssueShareDto {
   @ApiProperty({
     type: String,
@@ -183,6 +200,18 @@ export class ErrorIssueSummaryResponseDto {
   history: ErrorIssueStatusChangeDto[];
 }
 
+type _NeighborsDtoMatchesShared = _AssertNever<
+  StructuralDiff<
+    WireType<ErrorEventNeighborsResponseDto>,
+    ErrorEventNeighborsResponse
+  >
+>;
+type _SharedMatchesNeighborsDto = _AssertNever<
+  StructuralDiff<
+    ErrorEventNeighborsResponse,
+    WireType<ErrorEventNeighborsResponseDto>
+  >
+>;
 type _SummaryDtoMatchesShared = _AssertNever<
   StructuralDiff<
     WireType<ErrorIssueSummaryResponseDto>,

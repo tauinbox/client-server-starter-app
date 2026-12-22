@@ -7,9 +7,15 @@ import {
   input
 } from '@angular/core';
 import { Clipboard } from '@angular/cdk/clipboard';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import {
+  ActivatedRoute,
+  Router,
+  RouterLink,
+  RouterLinkActive,
+  RouterOutlet
+} from '@angular/router';
 import { MatCard, MatCardContent } from '@angular/material/card';
-import { MatButton } from '@angular/material/button';
+import { MatButton, MatIconButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { MatTabLink, MatTabNav, MatTabNavPanel } from '@angular/material/tabs';
@@ -48,6 +54,7 @@ export const ERROR_ISSUE_TABS = [
     MatCard,
     MatCardContent,
     MatButton,
+    MatIconButton,
     MatIcon,
     MatProgressSpinner,
     MatTabNav,
@@ -66,6 +73,8 @@ export class ErrorIssuePageComponent implements OnChanges {
   readonly #store = inject(ErrorIssueStore);
   readonly #clipboard = inject(Clipboard);
   readonly #notify = inject(NotifyService);
+  readonly #router = inject(Router);
+  readonly #route = inject(ActivatedRoute);
 
   /** The issue id of the route. */
   readonly id = input.required<string>();
@@ -77,6 +86,7 @@ export class ErrorIssuePageComponent implements OnChanges {
   readonly loading = this.#store.issueLoading;
   readonly shownEvent = this.#store.event;
   readonly eventLoading = this.#store.eventLoading;
+  readonly neighbors = this.#store.neighbors;
   readonly pendingStatus = this.#store.pendingStatus;
   readonly showsLatest = computed(() => !this.event());
   readonly loadFailure = computed(() => {
@@ -102,6 +112,18 @@ export class ErrorIssuePageComponent implements OnChanges {
 
   setStatus(status: ErrorIssueStatus): void {
     this.#store.setStatus(status);
+  }
+
+  /** Opens a neighbor of the shown event in the current tab. */
+  showEvent(eventId: string | null | undefined): void {
+    // A button with `disabledInteractive` still sends its clicks.
+    if (!eventId) return;
+
+    void this.#router.navigate([], {
+      relativeTo: this.#route,
+      queryParams: { event: eventId },
+      queryParamsHandling: 'merge'
+    });
   }
 
   copyMarkdown(): void {

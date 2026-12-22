@@ -136,6 +136,11 @@
   margin-bottom: vars.$spacing-sm;
 }
 
+.event-nav {
+  display: flex;
+  align-items: center;
+}
+
 .event-title {
   font-weight: vars.$font-weight-medium;
 }

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { of, Subject, throwError } from 'rxjs';
 import type {
   CursorPaginatedResponse,
+  ErrorEventNeighborsResponse,
   ErrorEventResponse,
   ErrorIssueResponse,
   ErrorIssueSummaryResponse
@@ -35,6 +36,11 @@ const SUMMARY: ErrorIssueSummaryResponse = {
   history: []
 };
 
+const NEIGHBORS: ErrorEventNeighborsResponse = {
+  previousId: 'event-older',
+  nextId: null
+};
+
 function event(id: string): ErrorEventResponse {
   return {
     id,
@@ -58,6 +64,7 @@ describe('ErrorIssueStore', () => {
     getIssue: vi.fn(),
     getSummary: vi.fn(),
     listEvents: vi.fn(),
+    getEventNeighbors: vi.fn(),
     setStatus: vi.fn()
   };
   const notify = { success: vi.fn(), error: vi.fn() };
@@ -68,6 +75,7 @@ describe('ErrorIssueStore', () => {
     service.getIssue.mockReturnValue(of(ISSUE));
     service.getSummary.mockReturnValue(of(SUMMARY));
     service.listEvents.mockReturnValue(of(page([event('event-latest')])));
+    service.getEventNeighbors.mockReturnValue(of(NEIGHBORS));
     TestBed.configureTestingModule({
       providers: [
         ErrorIssueStore,
@@ -139,6 +147,20 @@ describe('ErrorIssueStore', () => {
     expect(service.listEvents).toHaveBeenCalledTimes(1);
   });
 
+  it('drops a pending event when the page returns to the shown one', () => {
+    const pending = new Subject<CursorPaginatedResponse<ErrorEventResponse>>();
+
+    service.listEvents.mockReturnValue(of(page([event('event-1')])));
+    store.open(ISSUE.id, 'event-1');
+    service.listEvents.mockReturnValueOnce(pending);
+    store.open(ISSUE.id, 'event-2');
+    store.open(ISSUE.id, 'event-1');
+    pending.next(page([event('event-2')]));
+
+    expect(store.event()?.id).toBe('event-1');
+    expect(store.eventLoading()).toBe(false);
+  });
+
   it('shows no event when the event of the URL is gone', () => {
     service.listEvents.mockReturnValue(of(page([])));
 
@@ -146,6 +168,46 @@ describe('ErrorIssueStore', () => {
 
     expect(store.event()).toBeNull();
     expect(store.eventLoading()).toBe(false);
+  });
+
+  it('loads the neighbors of the latest event', () => {
+    store.open(ISSUE.id, null);
+
+    expect(service.getEventNeighbors).toHaveBeenCalledExactlyOnceWith(
+      ISSUE.id,
+      'event-latest'
+    );
+    expect(store.neighbors()).toEqual(NEIGHBORS);
+  });
+
+  it('drops the neighbors of an event that is no longer shown', () => {
+    const stale = new Subject<ErrorEventNeighborsResponse>();
+
+    service.getEventNeighbors.mockReturnValue(stale);
+    store.open(ISSUE.id, null);
+    service.listEvents.mockReturnValue(of(page([event('event-2')])));
+    service.getEventNeighbors.mockReturnValue(
+      new Subject<ErrorEventNeighborsResponse>()
+    );
+    store.open(ISSUE.id, 'event-2');
+    stale.next(NEIGHBORS);
+
+    expect(store.event()?.id).toBe('event-2');
+    expect(store.neighbors()).toBeNull();
+  });
+
+  it('keeps the event when its neighbors do not load', () => {
+    const error = new HttpErrorResponse({ status: 500 });
+
+    service.getEventNeighbors.mockReturnValue(throwError(() => error));
+    store.open(ISSUE.id, null);
+
+    expect(store.event()?.id).toBe('event-latest');
+    expect(store.neighbors()).toBeNull();
+    expect(notify.error).toHaveBeenCalledExactlyOnceWith(
+      error,
+      'admin.errorTracking.issue.errorNeighborsFailed'
+    );
   });
 
   it('keeps the status of a failed issue load', () => {

@@ -472,11 +472,12 @@ a module of its own because the controller needs `AuthModule`, and the global `E
 captures the errors of every module. Its second controller, `ErrorTrackingController`, takes the
 browser reports at `POST /api/v1/error-tracking/client` (`@OptionalAuth`, a throttle of 10 a minute
 for each IP). `ClientErrorBodyGuard` refuses a body over 32 KB with 413. `ErrorTrackingAdminService` lists the
-issues and the events with `applyList`.
+issues and the events with `applyList`. Its `findEventNeighbors` uses the same function to find the
+older and the newer event of one event.
 It also sets the status of an issue and writes the audit row in the same transaction. Its `summarize`
 counts the newest events with `errorIssueDistribution` of `shared/src/utils/error-issue-summary.ts`,
 which the mock server uses too. It reads the status history from the audit log.
-`server/src/modules/error-tracking/controllers/error-tracking-admin.controller.ts` holds the five
+`server/src/modules/error-tracking/controllers/error-tracking-admin.controller.ts` holds the six
 routes of `/admin/error-tracking`.
 
 ## mail
