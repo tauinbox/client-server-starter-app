@@ -19,7 +19,7 @@ npm run format             # Prettier write
 npm run check:imports      # Repo-wide cycle + barrel check (same script
                            # in all workspaces)
 npm run check:versions     # Shared package versions agree across workspaces
-npm run check:unused-deps  # No unused dependency
+npm run check:unused-deps  # No unused or undeclared dependency
 npm run audit:ci           # npm audit, high and critical findings fail
 ```
 
