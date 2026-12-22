@@ -65,6 +65,7 @@ import {
   nestedErrors,
   objectErrors,
   oneOfErrors,
+  optionalBodyErrors,
   stringArrayErrors,
   stringErrors,
   unknownPropertyErrors,
@@ -288,10 +289,10 @@ type UpdatePatch = Partial<Omit<CreateData, 'key'>>;
 function validateUpdate(
   body: UpdateFlagBody
 ): { ok: true; patch: UpdatePatch } | { ok: false; message: string[] } {
-  const errors = [
+  const errors = optionalBodyErrors(body, [
     ...unknownPropertyErrors(body, UPDATE_BODY_KEYS),
     ...flagFieldErrors(body)
-  ];
+  ]);
 
   if (errors.length > 0) return { ok: false, message: errors };
 
@@ -1033,12 +1034,12 @@ adminRouter.post(
     // handler runs, so every DTO-level rejection precedes `NOT_FOUND`, and the
     // pipe reports all of them together. Only the rule-payload validator lives
     // in the service, below the lookup.
-    const errors = [
+    const errors = optionalBodyErrors(body, [
       ...previewContextErrors(body),
       ...rulesErrors(body['rules'], 'nullable'),
       ...booleanErrors('enabled', body['enabled'], 'definedOnly'),
       ...environmentErrors(body['environments'])
-    ];
+    ]);
 
     if (errors.length > 0) {
       sendValidationError(res, 'body', errors);

@@ -159,6 +159,7 @@ describe('POST /roles/:id/permissions validation parity', () => {
       'an array conditions with a bad entry and a number entry',
       { permissionIds: [ID], conditions: [{ effect: 'x' }, 5] },
       [
+        'conditions must be an object',
         'conditions.0.effect must be one of the following values: allow, deny',
         'conditions.nested property conditions must be either object or array'
       ]
@@ -166,7 +167,10 @@ describe('POST /roles/:id/permissions validation parity', () => {
     [
       'a nested array conditions',
       { permissionIds: [ID], conditions: [[{ effect: 'x' }]] },
-      ['conditions.0.0.effect must be one of the following values: allow, deny']
+      [
+        'conditions must be an object',
+        'conditions.0.0.effect must be one of the following values: allow, deny'
+      ]
     ],
     [
       'unknown condition keys among bad branches',
@@ -287,7 +291,11 @@ describe('PUT /roles/:id/permissions validation parity', () => {
     [
       'a plain object items',
       { items: { permissionId: 'bad' } },
-      ['items.permissionId must be a UUID']
+      [
+        'items must contain no more than 500 elements',
+        'items must be an array',
+        'items.permissionId must be a UUID'
+      ]
     ],
     [
       'an item with no UUID',
@@ -295,7 +303,11 @@ describe('PUT /roles/:id/permissions validation parity', () => {
       ['items.0.permissionId must be a UUID']
     ],
     ['an empty item', { items: [{}] }, ['items.0.permissionId must be a UUID']],
-    ['a number item', { items: [5] }, [`items.${NESTED_ITEM}`]],
+    [
+      'a number item',
+      { items: [5] },
+      ['each value in items must be an object', `items.${NESTED_ITEM}`]
+    ],
     [
       'an array item',
       { items: [[]] },
@@ -304,14 +316,24 @@ describe('PUT /roles/:id/permissions validation parity', () => {
     [
       'an array item next to a bad item',
       { items: [[], { permissionId: 'bad' }] },
-      ['items.1.permissionId must be a UUID']
+      [
+        'each value in items must be an object',
+        'items.1.permissionId must be a UUID'
+      ]
     ],
     [
       'a nested array item',
       { items: [[{ permissionId: 'bad' }]] },
-      ['items.0.0.permissionId must be a UUID']
+      [
+        'each value in items must be an object',
+        'items.0.0.permissionId must be a UUID'
+      ]
     ],
-    ['a nested number item', { items: [[5]] }, [`items.0.${NESTED_ITEM}`]],
+    [
+      'a nested number item',
+      { items: [[5]] },
+      ['each value in items must be an object', `items.0.${NESTED_ITEM}`]
+    ],
     [
       'an unknown item property',
       { items: [{ permissionId: ID, extra: 1 }] },
@@ -334,9 +356,9 @@ describe('PUT /roles/:id/permissions validation parity', () => {
       'an array item conditions with a bad entry and a number entry',
       { items: [{ permissionId: ID, conditions: [{ effect: 'x' }, 5] }] },
       [
+        'items.0.conditions must be an object',
         'items.0.conditions.0.effect must be one of the following values: allow, deny',
-        'items.0.conditions.nested property conditions must be either object or array',
-        'items.0.conditions must be an object'
+        'items.0.conditions.nested property conditions must be either object or array'
       ]
     ],
     [
@@ -371,7 +393,10 @@ describe('PUT /roles/:id/permissions validation parity', () => {
     [
       '501 items with a bad first item',
       { items: [{ permissionId: 'bad' }, ...many(500, { permissionId: ID })] },
-      ['items.0.permissionId must be a UUID']
+      [
+        'items must contain no more than 500 elements',
+        'items.0.permissionId must be a UUID'
+      ]
     ],
     [
       '501 items with an array first item',
@@ -400,6 +425,7 @@ describe('PUT /roles/:id/permissions validation parity', () => {
       'a repeated permission id that is not a UUID',
       { items: [{ permissionId: 'bad' }, { permissionId: 'bad' }] },
       [
+        ITEMS_UNIQUE,
         'items.0.permissionId must be a UUID',
         'items.1.permissionId must be a UUID'
       ]
@@ -415,7 +441,7 @@ describe('PUT /roles/:id/permissions validation parity', () => {
     [
       'a repeated permission id next to a bad item',
       { items: [{ permissionId: ID }, { permissionId: ID, extra: 1 }] },
-      ['items.1.property extra should not exist']
+      [ITEMS_UNIQUE, 'items.1.property extra should not exist']
     ],
     [
       'two equal array items',
@@ -425,7 +451,11 @@ describe('PUT /roles/:id/permissions validation parity', () => {
     [
       '501 number items',
       { items: many(501, 5) },
-      many(501, `items.${NESTED_ITEM}`) as string[]
+      [
+        'each value in items must be an object',
+        'items must contain no more than 500 elements',
+        ...Array.from({ length: 501 }, () => `items.${NESTED_ITEM}`)
+      ]
     ]
   ])('lists every violation of %s', async (_label, body, expected) => {
     const res = await send('PUT', body);

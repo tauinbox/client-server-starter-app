@@ -813,7 +813,7 @@ describe('feature-flag validation parity with server', () => {
 
   // The expected lists are the server output: the same bodies were sent through
   // the application ValidationPipe on the three DTOs. The pipe reports every
-  // failing field, and it keeps only the leaf messages of a nested error.
+  // failing field, and the messages of a field come before those of its entries.
   describe('DTO error lists', () => {
     const ABSENT_ID = '22222222-2222-4222-8222-222222222222';
     const EFFECT = 'must be one of the following values: include, exclude';
@@ -922,9 +922,13 @@ describe('feature-flag validation parity with server', () => {
         ]
       ],
       [
-        'only the bad entry of a rule set over the cap',
+        'the cap and the bad entry of a rule set over the cap',
         { rules: [...Array.from({ length: 64 }, () => validRule), {}] },
-        [`rules.64.effect ${EFFECT}`, 'rules.64.payload must be an object']
+        [
+          'rules must contain no more than 64 elements',
+          `rules.64.effect ${EFFECT}`,
+          'rules.64.payload must be an object'
+        ]
       ],
       [
         'a rule set over the cap',
@@ -942,7 +946,12 @@ describe('feature-flag validation parity with server', () => {
       [
         'an empty object sent as the rule set',
         { rules: {} },
-        [`rules.effect ${EFFECT}`, 'rules.payload must be an object']
+        [
+          'rules must contain no more than 64 elements',
+          'rules must be an array',
+          `rules.effect ${EFFECT}`,
+          'rules.payload must be an object'
+        ]
       ],
       [
         'nested rule arrays',

@@ -64,6 +64,7 @@ import {
   nestedErrors,
   objectErrors,
   oneOfErrors,
+  optionalBodyErrors,
   unknownPropertyErrors,
   validateMaxLength
 } from '../utils/validation';
@@ -603,10 +604,10 @@ router.patch(
     const { name, description } = req.body;
 
     const normalized = name === undefined ? undefined : normalizeRoleName(name);
-    const errors = [
+    const errors = optionalBodyErrors(req.body, [
       ...unknownPropertyErrors(req.body, ROLE_BODY_KEYS),
       ...(normalized && !normalized.ok ? [normalized.error] : [])
-    ];
+    ]);
 
     if (errors.length > 0) {
       sendValidationError(res, 'body', errors);

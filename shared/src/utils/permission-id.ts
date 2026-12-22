@@ -4,7 +4,11 @@
  * repeated permissionId fails the uniqueness check.
  */
 export function permissionIdOf(item: unknown): unknown {
-  return typeof item === 'object' && item !== null && 'permissionId' in item
-    ? item.permissionId
-    : Symbol();
+  const id =
+    typeof item === 'object' && item !== null && 'permissionId' in item
+      ? item.permissionId
+      : undefined;
+
+  // A DTO instance holds the field with the value undefined when it was absent.
+  return id ?? Symbol();
 }

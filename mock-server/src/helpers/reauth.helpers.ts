@@ -23,6 +23,7 @@ import { stampedBeforeRevocation } from '@app/shared/utils/token-revocation';
 import type { FailedAttemptWindow, MockUser } from '../types';
 import {
   fixedLengthStringErrors,
+  optionalBodyErrors,
   stringErrors,
   unknownPropertyErrors
 } from '../utils/validation';
@@ -201,12 +202,12 @@ export function stepUpFactorsBodyErrors(
 ): string[] {
   const { currentPassword, code } = (body ?? {}) as Record<string, unknown>;
 
-  return [
+  return optionalBodyErrors(body, [
     ...unknownPropertyErrors(body, [...fields, 'currentPassword', 'code']),
     ...fieldErrors,
     ...currentPasswordErrors(currentPassword),
     ...totpCodeErrors(code, 'definedOnly')
-  ];
+  ]);
 }
 
 /**

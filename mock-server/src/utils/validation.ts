@@ -95,6 +95,16 @@ export function unknownPropertyErrors(
 }
 
 /**
+ * The errors of a body whose DTO has no required field. The ValidationPipe
+ * refuses an array that passes such a DTO; a required field reports it already.
+ */
+export function optionalBodyErrors(body: unknown, errors: string[]): string[] {
+  return errors.length === 0 && Array.isArray(body)
+    ? ['Validation failed (object is expected)']
+    : errors;
+}
+
+/**
  * How the DTO marks the field optional. `@IsOptional()` (`nullable`) skips the
  * remaining validators for an explicit `null` as well as an omitted property;
  * `@ValidateIf(propertyIsDefined)` (`definedOnly`) skips only the omitted one,
@@ -439,10 +449,9 @@ export function isUuidV4(value: unknown): boolean {
  * the messages of the other decorators of the property, in report order;
  * `validate` returns the messages of one nested object, each with its path.
  *
- * A leaf message gets the path of its parent, so an array entry that is not an
- * object reports no index. On the top level (`parentPath` is empty) a property
- * with nested errors loses its own messages; below the top level they follow
- * the nested ones.
+ * A message gets the path of its parent, so an array entry that is not an
+ * object reports no index. The messages of the property itself come before
+ * those of its entries, on every level.
  */
 export function nestedErrors(
   field: string,
@@ -481,9 +490,10 @@ export function nestedErrors(
   const ownMessages =
     value === undefined || isObject ? own : [...own, nestedMessage];
 
-  if (!parentPath) return children.length > 0 ? children : ownMessages;
-
-  return [...children, ...ownMessages.map((m) => `${parentPath}.${m}`)];
+  return [
+    ...ownMessages.map((m) => (parentPath ? `${parentPath}.${m}` : m)),
+    ...children
+  ];
 }
 
 /**

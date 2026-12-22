@@ -27,6 +27,7 @@ import {
 import { sendError } from '../helpers/error-envelope.helpers';
 import { refuseSettingsWrite } from '../helpers/region.helpers';
 import {
+  optionalBodyErrors,
   stringArrayErrors,
   stringErrors,
   trimmedStringErrors,
@@ -161,7 +162,7 @@ router.patch(
     // The server's global pipe runs before the handler, so a malformed body
     // fails the DTO whether or not the resource exists, and it reports every
     // violation at once, in DTO declaration order.
-    const errors = [
+    const errors = optionalBodyErrors(req.body, [
       ...unknownPropertyErrors(req.body, [
         'displayName',
         'description',
@@ -181,7 +182,7 @@ router.patch(
         maxItemLength: 50,
         optional: 'nullable'
       })
-    ];
+    ]);
 
     if (errors.length > 0) {
       sendValidationError(res, 'body', errors);

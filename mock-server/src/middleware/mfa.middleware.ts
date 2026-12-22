@@ -31,6 +31,7 @@ import {
 import { sendError } from '../helpers/error-envelope.helpers';
 import {
   matchesErrors,
+  optionalBodyErrors,
   stringErrors,
   unknownPropertyErrors
 } from '../utils/validation';
@@ -184,10 +185,10 @@ router.post('/setup', authGuard, (req, res) => {
   const { currentPassword } = req.body;
 
   // MfaSetupDto takes no code: an account that enrols holds no factor yet.
-  const bodyErrors = [
+  const bodyErrors = optionalBodyErrors(req.body, [
     ...unknownPropertyErrors(req.body, ['currentPassword']),
     ...currentPasswordErrors(currentPassword)
-  ];
+  ]);
 
   if (bodyErrors.length > 0) {
     sendValidationError(res, 'body', bodyErrors);

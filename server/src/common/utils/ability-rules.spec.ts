@@ -1,4 +1,4 @@
-import { createMongoAbility } from '@casl/ability';
+import { createMongoAbility, subject } from '@casl/ability';
 import type { ResolvedPermission, SubjectMaps } from '@app/shared/types';
 import {
   compileAbilityRules,
@@ -188,16 +188,20 @@ describe('compileAbilityRules', () => {
     ]);
 
     expect(
-      ability.can('update', {
-        __caslSubjectType__: 'User',
-        email: 'user-1'
-      } as never)
+      ability.can(
+        'update',
+        subject('User', {
+          email: 'user-1'
+        })
+      )
     ).toBe(true);
     expect(
-      ability.can('update', {
-        __caslSubjectType__: 'User',
-        email: 'user-2'
-      } as never)
+      ability.can(
+        'update',
+        subject('User', {
+          email: 'user-2'
+        })
+      )
     ).toBe(false);
   });
 
@@ -210,16 +214,20 @@ describe('compileAbilityRules', () => {
     ]);
 
     expect(
-      ability.can('update', {
-        __caslSubjectType__: 'User',
-        id: 'user-1'
-      } as never)
+      ability.can(
+        'update',
+        subject('User', {
+          id: 'user-1'
+        })
+      )
     ).toBe(true);
     expect(
-      ability.can('update', {
-        __caslSubjectType__: 'User',
-        id: 'user-2'
-      } as never)
+      ability.can(
+        'update',
+        subject('User', {
+          id: 'user-2'
+        })
+      )
     ).toBe(false);
   });
 
@@ -335,16 +343,20 @@ describe('compileAbilityRules', () => {
     ]);
 
     expect(
-      ability.can('read', {
-        __caslSubjectType__: 'User',
-        name: 'active'
-      } as never)
+      ability.can(
+        'read',
+        subject('User', {
+          name: 'active'
+        })
+      )
     ).toBe(true);
     expect(
-      ability.can('read', {
-        __caslSubjectType__: 'User',
-        name: 'deleted'
-      } as never)
+      ability.can(
+        'read',
+        subject('User', {
+          name: 'deleted'
+        })
+      )
     ).toBe(false);
   });
 
@@ -384,10 +396,12 @@ describe('compileAbilityRules', () => {
     // a record that list/search never returns - the grant fails closed instead.
     expect(ability.can('read', 'User')).toBe(false);
     expect(
-      ability.can('read', {
-        __caslSubjectType__: 'User',
-        email: 'x@example.com'
-      } as never)
+      ability.can(
+        'read',
+        subject('User', {
+          email: 'x@example.com'
+        })
+      )
     ).toBe(false);
     expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('$regex'));
   });
@@ -405,10 +419,12 @@ describe('compileAbilityRules', () => {
 
     expect(ability.can('update', 'User')).toBe(false);
     expect(
-      ability.can('update', {
-        __caslSubjectType__: 'User',
-        email: 'someone@example.com'
-      } as never)
+      ability.can(
+        'update',
+        subject('User', {
+          email: 'someone@example.com'
+        })
+      )
     ).toBe(false);
   });
 
@@ -442,11 +458,13 @@ describe('compileAbilityRules', () => {
 
     // No rules registered -> cannot update even own records.
     expect(
-      ability.can('update', {
-        __caslSubjectType__: 'User',
-        email: 'user-1',
-        name: 'active'
-      } as never)
+      ability.can(
+        'update',
+        subject('User', {
+          email: 'user-1',
+          name: 'active'
+        })
+      )
     ).toBe(false);
     expect(logger.warn).toHaveBeenCalledWith(
       expect.stringContaining('constructor')
@@ -496,18 +514,22 @@ describe('compileAbilityRules', () => {
 
       // Instance with non-matching name -> only the allow applies.
       expect(
-        ability.can('update', {
-          __caslSubjectType__: 'User',
-          name: 'active'
-        } as never)
+        ability.can(
+          'update',
+          subject('User', {
+            name: 'active'
+          })
+        )
       ).toBe(true);
 
       // Instance with matching name -> deny rule blocks.
       expect(
-        ability.can('update', {
-          __caslSubjectType__: 'User',
-          name: 'archived'
-        } as never)
+        ability.can(
+          'update',
+          subject('User', {
+            name: 'archived'
+          })
+        )
       ).toBe(false);
     });
 
@@ -527,29 +549,35 @@ describe('compileAbilityRules', () => {
 
       // Own and unlocked -> allowed.
       expect(
-        ability.can('update', {
-          __caslSubjectType__: 'User',
-          email: 'user-1',
-          name: 'active'
-        } as never)
+        ability.can(
+          'update',
+          subject('User', {
+            email: 'user-1',
+            name: 'active'
+          })
+        )
       ).toBe(true);
 
       // Own but locked -> deny overrides.
       expect(
-        ability.can('update', {
-          __caslSubjectType__: 'User',
-          email: 'user-1',
-          name: 'locked'
-        } as never)
+        ability.can(
+          'update',
+          subject('User', {
+            email: 'user-1',
+            name: 'locked'
+          })
+        )
       ).toBe(false);
 
       // Not own -> allow never matched.
       expect(
-        ability.can('update', {
-          __caslSubjectType__: 'User',
-          email: 'user-2',
-          name: 'active'
-        } as never)
+        ability.can(
+          'update',
+          subject('User', {
+            email: 'user-2',
+            name: 'active'
+          })
+        )
       ).toBe(false);
     });
 
@@ -583,10 +611,12 @@ describe('compileAbilityRules', () => {
       // Without the veto the deny would be registered as `{ $or: 'user-1' }`,
       // which ucast can never match - the deny would silently stop denying.
       expect(
-        ability.can('update', {
-          __caslSubjectType__: 'User',
-          email: 'user-1'
-        } as never)
+        ability.can(
+          'update',
+          subject('User', {
+            email: 'user-1'
+          })
+        )
       ).toBe(false);
     });
 
@@ -624,10 +654,12 @@ describe('compileAbilityRules', () => {
 
       expect(ability.can('update', 'User')).toBe(false);
       expect(
-        ability.can('update', {
-          __caslSubjectType__: 'User',
-          id: 'user-2'
-        } as never)
+        ability.can(
+          'update',
+          subject('User', {
+            id: 'user-2'
+          })
+        )
       ).toBe(false);
     });
 
@@ -646,16 +678,20 @@ describe('compileAbilityRules', () => {
       ]);
 
       expect(
-        ability.can('update', {
-          __caslSubjectType__: 'User',
-          email: 'user-1'
-        } as never)
+        ability.can(
+          'update',
+          subject('User', {
+            email: 'user-1'
+          })
+        )
       ).toBe(false);
       expect(
-        ability.can('update', {
-          __caslSubjectType__: 'User',
-          email: 'user-2'
-        } as never)
+        ability.can(
+          'update',
+          subject('User', {
+            email: 'user-2'
+          })
+        )
       ).toBe(false);
     });
 
@@ -668,16 +704,20 @@ describe('compileAbilityRules', () => {
       ]);
 
       expect(
-        ability.can('update', {
-          __caslSubjectType__: 'User',
-          email: 'user-1'
-        } as never)
+        ability.can(
+          'update',
+          subject('User', {
+            email: 'user-1'
+          })
+        )
       ).toBe(true);
       expect(
-        ability.can('update', {
-          __caslSubjectType__: 'User',
-          email: 'user-2'
-        } as never)
+        ability.can(
+          'update',
+          subject('User', {
+            email: 'user-2'
+          })
+        )
       ).toBe(false);
     });
   });
@@ -692,7 +732,7 @@ describe('compileAbilityRules', () => {
 
       return permission;
     };
-    const otherUser = { __caslSubjectType__: 'User', id: 'user-2' } as never;
+    const otherUser = subject('User', { id: 'user-2' });
 
     it.each<[string, unknown[]]>([
       ['an empty array', []],
