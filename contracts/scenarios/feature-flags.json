@@ -188,6 +188,26 @@
       }
     },
     {
+      "name": "a preview accepts a NUL character, because it stores nothing",
+      "route": "POST /api/v1/admin/feature-flags/1/preview",
+      "path": "/api/v1/admin/feature-flags/$flagId/preview",
+      "actor": "admin",
+      "auth": "bearer",
+      "state": [
+        "feature-flag"
+      ],
+      "body": {
+        "attributes": {
+          "plan": "a\u0000b"
+        }
+      },
+      "expect": {
+        "status": 200,
+        "errorKey": null,
+        "audit": []
+      }
+    },
+    {
       "name": "a preview with an unknown rule type is refused",
       "route": "POST /api/v1/admin/feature-flags/1/preview",
       "path": "/api/v1/admin/feature-flags/$flagId/preview",

@@ -76,6 +76,25 @@
       }
     },
     {
+      "name": "a NUL character in the note does not refuse a purchase",
+      "route": "POST /api/v1/billing/purchase",
+      "actor": "user",
+      "auth": "bearer",
+      "state": [
+        "customer",
+        "product"
+      ],
+      "body": {
+        "productKey": "$productKey",
+        "description": "a\u0000b"
+      },
+      "expect": {
+        "status": 200,
+        "errorKey": null,
+        "audit": []
+      }
+    },
+    {
       "name": "a product that does not exist cannot be bought",
       "route": "POST /api/v1/billing/purchase",
       "actor": "user",
