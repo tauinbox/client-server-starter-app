@@ -320,6 +320,16 @@ describe('eventBrowser', () => {
     expect(eventBrowser({ headers: 'x' })).toBeNull();
   });
 
+  it('shows the raw header of an unknown browser on a known system', () => {
+    const userAgent =
+      'Mozilla/5.0 (Windows NT 10.0; Trident/7.0; rv:11.0) like Gecko';
+
+    expect(eventBrowser({ userAgent })).toBe(userAgent);
+    expect(contextGroups({ userAgent })).toEqual([
+      { key: 'browser', fields: [{ name: 'userAgent', value: userAgent }] }
+    ]);
+  });
+
   it('cuts a long header of a failed request', () => {
     const headers = { 'user-agent': 'x'.repeat(MAX_USER_AGENT_LENGTH + 1) };
 

@@ -233,12 +233,15 @@ function lastCallFields(payload: Record<string, unknown>): ErrorContextField[] {
   ];
 }
 
-/** `Chrome 131 · Windows`, or null when no part of the header is known. */
+/** The browser with its major version and the system, or null for an unknown browser. */
 function deviceLabel(userAgent: string): string | null {
   const { browser, browserVersion, os } = describeUserAgent(userAgent);
+
+  if (browser === null) return null;
+
   const name = [browser, browserVersion].filter(Boolean).join(' ');
 
-  return [name, os].filter(Boolean).join(' · ') || null;
+  return [name, os].filter(Boolean).join(' · ');
 }
 
 /**
