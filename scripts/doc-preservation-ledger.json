@@ -1,7 +1,7 @@
 [
   {
-    "sentence": "Asserted by `mock-server/src/__tests__/validation-error-list-parity.spec.ts` (the update, token, step-up and MFA routes) and `mock-server/src/__tests__/create-user-validation-parity.spec.ts`",
-    "kept": "Asserted by `mock-server/src/__tests__/validation-error-list-parity.spec.ts` (the update, token, step-up, MFA, mail request and role routes) and `mock-server/src/__tests__/create-user-validation-parity.spec.ts`",
-    "file": "docs/design/architecture.md"
+    "sentence": "Each `Record<DataRegion, ...>` has an entry for it (`npm run typecheck` of each workspace fails without one): the label key of the sign-in region toggle in `sign-in-region.component.ts` needs its text in the `signInRegion` block of `client/src/app/features/auth/i18n/en.json` and `ru.json`.",
+    "kept": "Each `Record<DataRegion, ...>` has an entry for it (`npm run typecheck` of each workspace fails without one). One of them is the label key of the region in `client/src/app/shared/utils/data-region.utils.ts`. The key needs its text in the `dataRegion` block of `client/src/assets/i18n/en.json` and `ru.json`.",
+    "file": "docs/operations/data-regions.md"
   }
 ]

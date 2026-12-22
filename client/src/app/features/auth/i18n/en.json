@@ -1,8 +1,6 @@
 {
   "signInRegion": {
-    "label": "Region of your account",
-    "intl": "International",
-    "ru": "Russia"
+    "label": "Region of your account"
   },
   "login": {
     "title": "Login",

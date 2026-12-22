@@ -613,6 +613,8 @@ client/src/app/
                             # CURSOR_PAGE_SIZE.
                             # role-display.utils holds roleIcon, isAdminRole,
                             # sortRolesForDisplay and overflowRoleNames.
+                            # data-region.utils holds DATA_REGION_LABEL_KEYS,
+                            # the translation key of each region name.
 ```
 
 ## Routes

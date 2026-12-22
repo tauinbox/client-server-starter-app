@@ -48,7 +48,9 @@ import {
   NxsListFiltersComponent,
   type ListFilterControl
 } from '@shared/forms/nxs-list-filters/nxs-list-filters.component';
+import { DATA_REGION_LABEL_KEYS } from '@shared/utils/data-region.utils';
 import { LayoutService } from '@core/services/layout.service';
+import { AuthStore } from '@features/auth/store/auth.store';
 import { ErrorIssuesStore } from '../../../store/error-issues.store';
 import { issueTags } from '../../../utils/error-event-view';
 
@@ -93,7 +95,12 @@ import { issueTags } from '../../../utils/error-event-view';
 })
 export class ErrorIssueListComponent {
   readonly #store = inject(ErrorIssuesStore);
+  readonly #authStore = inject(AuthStore);
   protected readonly layout = inject(LayoutService);
+
+  protected readonly regionLabelKey = computed(
+    () => DATA_REGION_LABEL_KEYS[this.#authStore.region()]
+  );
 
   readonly rows = this.#store.entities;
   readonly loading = this.#store.loading;

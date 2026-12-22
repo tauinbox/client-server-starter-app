@@ -141,9 +141,9 @@ step. The IDs are the invariants of `docs/design/architecture.md`, [section 12.8
 1. The region is a member of `DataRegion` and has an entry of `REGIONS`
    (`shared/src/constants/data-region.constants.ts`) with an `apiSubdomain`. Each
    `Record<DataRegion, ...>` has an entry for it (`npm run typecheck` of each workspace fails
-   without one): the label key of the sign-in region toggle in `sign-in-region.component.ts` needs
-   its text in the `signInRegion` block of `client/src/app/features/auth/i18n/en.json` and
-   `ru.json`. The `connect-src` of the CSP in `client/nginx.conf` allows the API host of the region.
+   without one). One of them is the label key of the region in
+   `client/src/app/shared/utils/data-region.utils.ts`. The key needs its text in the `dataRegion`
+   block of `client/src/assets/i18n/en.json` and `ru.json`. The `connect-src` of the CSP in `client/nginx.conf` allows the API host of the region.
    `npm run check:regions` (from `server/`) passes.
 2. The SPA is on a static host that only CI deploys and that no pool controls ([MR-32](../design/architecture.md#mr-32)). This host does
    not exist yet, and no second region opens before it does. When a CDN serves the SPA, the API of the

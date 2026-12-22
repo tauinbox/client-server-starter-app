@@ -52,6 +52,10 @@
   "language": {
     "switchLanguage": "Switch language"
   },
+  "dataRegion": {
+    "intl": "International",
+    "ru": "Russia"
+  },
   "pageNotFound": {
     "code": "404",
     "title": "Page not found",

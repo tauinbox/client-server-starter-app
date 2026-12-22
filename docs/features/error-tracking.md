@@ -21,7 +21,8 @@
 
 - **The error tracking screen.** The "Error tracking" section is at `/admin/error-tracking` and
   needs `search:ErrorTracking`.
-  It lists the error issues of the pool and opens on the unresolved errors. The filters are a
+  It lists the error issues of the pool and opens on the unresolved errors. The subtitle names the
+  data region of the pool. The filters are a
   search, the status, the level, the source and "Regressions only".
   The "Request ID" field finds the issues that hold a stored event of that exact request id.
   A browser error matches when one of its actions is that request.

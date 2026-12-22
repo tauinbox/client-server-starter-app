@@ -11,13 +11,9 @@ import {
   MatButtonToggleGroup
 } from '@angular/material/button-toggle';
 import { TranslocoDirective } from '@jsverse/transloco';
-import { isDataRegion, type DataRegion } from '@app/shared/constants';
+import { isDataRegion } from '@app/shared/constants';
+import { DATA_REGION_LABEL_KEYS } from '@shared/utils/data-region.utils';
 import { SignInRegionService } from '../../services/sign-in-region.service';
-
-const REGION_LABEL_KEYS: Record<DataRegion, string> = {
-  intl: 'auth.signInRegion.intl',
-  ru: 'auth.signInRegion.ru'
-};
 
 /**
  * The region of the account, on a page of a flow with no session. It shows
@@ -45,7 +41,7 @@ export class SignInRegionComponent {
     () => this.choice()?.selected ?? null
   );
 
-  protected readonly labelKeys = REGION_LABEL_KEYS;
+  protected readonly labelKeys = DATA_REGION_LABEL_KEYS;
 
   protected onChange(region: unknown): void {
     if (!isDataRegion(region)) return;
