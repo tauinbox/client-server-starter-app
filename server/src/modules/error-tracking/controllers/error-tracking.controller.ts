@@ -19,7 +19,6 @@ import {
 import { Throttle } from '@nestjs/throttler';
 import type { Request } from 'express';
 import { CLIENT_ERROR_LIMITS } from '@app/shared/constants';
-import { normalizeUserAgent } from '@app/shared/utils/user-agent';
 import { OptionalAuth } from '../../auth/decorators/optional-auth.decorator';
 import { ClientErrorBodyGuard } from '../client-error-body.guard';
 import { ErrorCaptureService } from '../error-capture.service';
@@ -58,7 +57,7 @@ export class ErrorTrackingController {
   ): Promise<void> {
     return this.capture.captureClient(dto.reports, {
       userId: req.user?.userId ?? null,
-      userAgent: normalizeUserAgent(req.headers['user-agent'])
+      userAgent: req.headers['user-agent']
     });
   }
 }

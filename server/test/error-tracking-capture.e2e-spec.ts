@@ -377,7 +377,7 @@ runWithDb('Error tracking captures the failed requests (e2e)', () => {
         inRelease('rel\u0000-x'),
         inRelease('r'.repeat(CLIENT_ERROR_LIMITS.release + 1))
       ],
-      { userId: null, userAgent: null }
+      { userId: null, userAgent: undefined }
     );
     await drain();
 

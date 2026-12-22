@@ -4,6 +4,7 @@ import type {
 } from '../types/error-tracking.types';
 import { CLIENT_ERROR_LIMITS } from '../constants/error-tracking.constants';
 import { EMAIL_IN_TEXT, maskEmailsInText } from './email';
+import { normalizeUserAgent } from './user-agent';
 
 const UUID =
   /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi;
@@ -68,8 +69,8 @@ function storedText(text: string): string {
 export interface ClientReporter {
   /** The user of the verified session, never a field of the report. */
   userId: string | null;
-  /** The `User-Agent` header, after `normalizeUserAgent`. */
-  userAgent: string | null;
+  /** The `User-Agent` header as the request carries it. */
+  userAgent: string | undefined;
 }
 
 /** The fields of a client report as error tracking stores them. */
@@ -122,7 +123,8 @@ export function storedClientReport(
     windowHeight,
     language: maskEmailsInText(language),
     online,
-    userAgent: userAgent === null ? null : maskEmailsInText(userAgent)
+    // The mask runs before the cut, which can split an address.
+    userAgent: normalizeUserAgent(maskEmailsInText(userAgent ?? ''))
   };
 }
 

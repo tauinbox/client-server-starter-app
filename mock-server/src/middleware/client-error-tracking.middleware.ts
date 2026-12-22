@@ -16,7 +16,6 @@ import {
   type ClientReporter,
   storedClientReport
 } from '@app/shared/utils/error-grouping';
-import { normalizeUserAgent } from '@app/shared/utils/user-agent';
 import { optionalAuthentication } from '../helpers/auth.helpers';
 import { sendValidationError } from '../helpers/validation-error.helpers';
 import { getState } from '../state';
@@ -280,7 +279,7 @@ router.post('/client', (req, res) => {
 
   const reporter: ClientReporter = {
     userId: optionalAuthentication(req)?.user.id ?? null,
-    userAgent: normalizeUserAgent(req.headers['user-agent'])
+    userAgent: req.headers['user-agent']
   };
 
   for (const report of (body as { reports: ClientErrorReport[] }).reports) {

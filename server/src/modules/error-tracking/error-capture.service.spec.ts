@@ -6,6 +6,7 @@ import {
 } from '../core/logged-error-sink';
 import { ShutdownWaitService } from '../core/shutdown-wait.service';
 import type { ClientErrorReport } from '@app/shared/types';
+import { MAX_USER_AGENT_LENGTH } from '@app/shared/utils/user-agent';
 import {
   CLIENT_SAMPLE_EVERY,
   CLIENT_SAMPLE_FROM,
@@ -200,7 +201,23 @@ describe('ErrorCaptureService', () => {
       };
     }
 
-    const anonymous = { userId: null, userAgent: null };
+    const anonymous = { userId: null, userAgent: undefined };
+
+    it('masks an email address that the length limit of the browser cuts', async () => {
+      const start = 'B/1.0 '.padEnd(MAX_USER_AGENT_LENGTH - 15, 'x ');
+
+      await service.captureClient([report()], {
+        userId: null,
+        userAgent: `${start} ann.smith@example.com`
+      });
+      await service.flush();
+
+      const [[, [event]]] = insert.mock.calls as [[unknown, ErrorEvent[]]];
+      const { userAgent } = event.payload as { userAgent: string };
+
+      expect(userAgent).not.toContain('ann.smith');
+      expect(userAgent).toHaveLength(MAX_USER_AGENT_LENGTH);
+    });
 
     it('stores a client issue with the release, the user, the browser and the frames of the report', async () => {
       await service.captureClient([report()], {
