@@ -1,5 +1,10 @@
-import { get, type ClientRequest, type Server } from 'http';
-import type { AddressInfo, Socket } from 'net';
+import {
+  get,
+  type ClientRequest,
+  type Server,
+  type ServerResponse
+} from 'http';
+import type { AddressInfo } from 'net';
 import { INestApplication } from '@nestjs/common';
 import { configureRouting } from '../src/openapi';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -11,12 +16,12 @@ import {
   type SseConnectionsRef
 } from '../src/modules/core/metrics/metrics.module';
 import { AuditService } from '../src/modules/audit/audit.service';
-import { NotificationsController } from '../src/modules/notifications/notifications.controller';
 import { AuthService } from '../src/modules/auth/services/auth.service';
 import { RefreshTokenService } from '../src/modules/auth/services/refresh-token.service';
 import { UsersService } from '../src/modules/users/services/users.service';
 import { SYSTEM_ABILITY } from '../src/modules/auth/casl/app-ability';
 import { User } from '../src/modules/users/entities/user.entity';
+import { waitUntil } from './eventually';
 
 const runWithInfra = process.env['DB_HOST'] ? describe : describe.skip;
 
@@ -28,18 +33,6 @@ runWithInfra('An SSE client that leaves during the auth guard (e2e)', () => {
   let token: string;
   const email = `sse-close-during-guard-${Date.now()}@example.com`;
   const requests: ClientRequest[] = [];
-  const handleStream = NotificationsController.prototype.stream;
-  // Nest keeps the handler it finds at init, so the spy goes on first, with
-  // the route metadata of the handler that the decorators wrote.
-  const streamHandler = jest.spyOn(NotificationsController.prototype, 'stream');
-
-  for (const key of Reflect.getMetadataKeys(handleStream)) {
-    Reflect.defineMetadata(
-      key,
-      Reflect.getMetadata(key, handleStream),
-      NotificationsController.prototype.stream
-    );
-  }
 
   beforeAll(async () => {
     const moduleRef: TestingModule = await Test.createTestingModule({
@@ -120,36 +113,25 @@ runWithInfra('An SSE client that leaves during the auth guard (e2e)', () => {
         return original(sessionId);
       });
 
-    const { promise: handled, resolve: handlerReturned } =
-      Promise.withResolvers<void>();
-
-    streamHandler.mockImplementationOnce(function (
-      this: NotificationsController,
-      ...args: Parameters<NotificationsController['stream']>
-    ) {
-      const stream = handleStream.apply(this, args);
-
-      handlerReturned();
-
-      return stream;
-    });
-
-    const serverSocket = new Promise<Socket>((resolve) =>
-      server.once('connection', resolve)
+    const serverResponse = new Promise<ServerResponse>((resolve) =>
+      server.once('request', (_req, res) => resolve(res))
     );
     const left = openRequest();
 
     await guardReached;
-    const socket = await serverSocket;
+    const response = await serverResponse;
     const socketClosed = new Promise((resolve) =>
-      socket.once('close', resolve)
+      response.req.socket.once('close', resolve)
     );
 
     left.destroy();
     await socketClosed;
     release();
-    // The handler registers a stream before it returns, so the count is final.
-    await handled;
+    // Nest ends the response of a client that left once the guard has passed.
+    await waitUntil(
+      'the server ends the response of the client that left',
+      () => Promise.resolve(response.writableEnded || null)
+    );
 
     expect(app.get<SseConnectionsRef>(SSE_CONNECTIONS_REF).getCount()).toBe(0);
 
