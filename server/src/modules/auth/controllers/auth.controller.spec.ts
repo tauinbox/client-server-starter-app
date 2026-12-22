@@ -1070,9 +1070,9 @@ describe('AuthController', () => {
 
       authServiceMock.assertStepUpForUser.mockRejectedValueOnce(httpErr);
 
-      await expect(
-        controller.updateProfile(req, dto as never, res)
-      ).rejects.toBe(httpErr);
+      await expect(controller.updateProfile(req, dto, res)).rejects.toBe(
+        httpErr
+      );
 
       expect(userServiceMock.update).not.toHaveBeenCalled();
       expect(authServiceMock.revokeAllUserSessions).not.toHaveBeenCalled();
