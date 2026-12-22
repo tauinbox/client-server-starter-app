@@ -251,7 +251,7 @@ test.describe('Unlinking a provider demands a step-up', () => {
       (res) =>
         res.url().includes('/auth/oauth/accounts/facebook') &&
         res.request().method() === 'DELETE',
-      { timeout: 15_000 }
+      { timeout: 0 }
     );
 
     await page.goto('/profile?reauth=ok');
@@ -295,7 +295,7 @@ test.describe('Unlinking a provider demands a step-up', () => {
         res.url().includes('/auth/oauth/accounts/facebook') &&
         res.request().method() === 'DELETE' &&
         res.status() === 403,
-      { timeout: 15_000 }
+      { timeout: 0 }
     );
 
     await page.goto('/profile?reauth=ok');

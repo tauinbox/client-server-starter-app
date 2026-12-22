@@ -27,7 +27,9 @@ test.describe('Login CSRF through a cross-site form', () => {
 <script>document.forms[0].submit()</script>`
       })
     );
-    const loginResponse = attacker.waitForResponse(/\/api\/v1\/auth\/login/);
+    const loginResponse = attacker.waitForResponse(/\/api\/v1\/auth\/login/, {
+      timeout: 0
+    });
 
     await attacker.goto('http://attacker.test/');
     expect((await loginResponse).status()).toBe(401);

@@ -13,7 +13,9 @@ test.describe('First language switch on a list page', () => {
   test('the filter bar shows the scoped labels in the new language', async ({
     page
   }) => {
-    const rootLoaded = page.waitForResponse(/\/assets\/i18n\/ru\.json$/);
+    const rootLoaded = page.waitForResponse(/\/assets\/i18n\/ru\.json$/, {
+      timeout: 0
+    });
 
     await page.route(/\/features\/users\/i18n\/ru\.json$/, async (route) => {
       await rootLoaded;

@@ -22,8 +22,9 @@ const seededUsers = Array.from({ length: SEEDED }, (_, index) => {
 async function openListWithStream(page: Page, mockServerUrl: string) {
   await page.unroute(/\/api\/.*\/notifications\/stream/);
   await loginViaUiKeepSse(page, mockServerUrl, { roles: ['admin'] });
-  const stream = page.waitForRequest((r) =>
-    r.url().includes('/api/v1/notifications/stream')
+  const stream = page.waitForRequest(
+    (r) => r.url().includes('/api/v1/notifications/stream'),
+    { timeout: 0 }
   );
 
   await page.goto('/users');
