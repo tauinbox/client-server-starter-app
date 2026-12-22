@@ -24,7 +24,13 @@ function wrapLine(line) {
   let current = lead;
   let hasWord = false;
 
-  for (const word of line.slice(lead.length).split(/\s+/).filter(Boolean)) {
+  // No break before `#1234`: Git would drop that new line as a comment.
+  const words = line
+    .slice(lead.length)
+    .split(/\s+(?!#|\s)/)
+    .filter(Boolean);
+
+  for (const word of words) {
     if (hasWord && current.length + 1 + word.length > MAX_LINE_LENGTH) {
       lines.push(current);
       current = indent + word;
@@ -73,6 +79,11 @@ function selfTest() {
       'a long word stays whole',
       `fix: a\n\nsee ${url} here`,
       `fix: a\n\nsee\n${url}\nhere`
+    ],
+    [
+      'no line starts with an issue reference',
+      `fix: a\n\n${words(20)} #1259 ${words(2)}`,
+      `fix: a\n\n${words(19)}\nword #1259 ${words(2)}`
     ],
     [
       'a comment line stays',
