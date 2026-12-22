@@ -49,7 +49,9 @@ const JSON_STRING = /"((?:[^"\\]|\\.)*)"/g;
  */
 const STATEMENTS = [
   /^[ \t]*(?:import\s+(?:[\w*{][^'";]*?\sfrom\s*)?|export\s+(?:type\s+)?[*{][^'";]*?\sfrom\s*|\}\s*from\s*)['"]([^'"\n]+)['"]/gm,
-  /^(?![ \t]*(?:\/\/|\/?\*)).*?\b(?:import|require)\s*\(\s*['"]([^'"\n]+)['"]/gm,
+  // The first three alternatives consume a comment and capture nothing, so a
+  // call inside it does not match; the "//" of a URL starts no comment.
+  /\/\*.*?(?:\*\/|$)|(?<!:)\/\/.*|^[ \t]*\*.*|\b(?:import|require)\s*\(\s*['"]([^'"\n]+)['"]/gm,
   /^[ \t]*@(?:use|forward|import)\s+['"](@[^'"\n]+)['"]/gm
 ];
 
@@ -151,7 +153,7 @@ export function findUndeclared({ pkg, files, paths = {} }) {
     for (const [, specifier] of STATEMENTS.flatMap((pattern) => [
       ...text.matchAll(pattern)
     ])) {
-      if (isBuiltin(specifier) || isAlias(specifier)) continue;
+      if (!specifier || isBuiltin(specifier) || isAlias(specifier)) continue;
 
       const name = packageOf(specifier);
 
@@ -346,6 +348,11 @@ function selfTest() {
       expected: ['a', 'b', 'c', 'd']
     },
     {
+      label: 'each import() of one line, also after a closed comment or a URL',
+      text: "all([import('a'), import('b')]);\n/* x */ import('c');\nf('http://x', require('d'));",
+      expected: ['a', 'b', 'c', 'd']
+    },
+    {
       label: 'an undeclared scoped SCSS package, not a local partial',
       path: 'src/x.scss',
       text: "@use '@s/a/theme';\n@use 'abstracts';",
@@ -370,6 +377,11 @@ function selfTest() {
         mapped: ['./node_modules/mapped']
       },
       expected: ['mapped']
+    },
+    {
+      label: 'a comment at the end of a line is not an import',
+      text: "f(); // import('a')\ng(); /* require('b') */",
+      expected: []
     },
     {
       label: 'a comment and a string are not imports',
