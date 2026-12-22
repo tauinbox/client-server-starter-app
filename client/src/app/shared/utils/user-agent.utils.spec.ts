@@ -64,6 +64,13 @@ describe('describeUserAgent', () => {
     expect(describeUserAgent(null)).toEqual(unknown);
   });
 
+  // A pattern that backtracks on the digits needs minutes here, and it blocks the page.
+  it('reads a crafted header with a very long version', () => {
+    const crafted = `Version/${'1'.repeat(20_000)}`;
+
+    expect(describeUserAgent(crafted).browser).toBeNull();
+  });
+
   it('keeps the name of a browser that sends no version', () => {
     expect(describeUserAgent('Firefox/')).toMatchObject({
       browser: 'Firefox',

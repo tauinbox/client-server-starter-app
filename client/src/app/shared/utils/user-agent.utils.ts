@@ -14,7 +14,8 @@ const BROWSERS: [RegExp, string][] = [
   [/\bSamsungBrowser\/(\d+)?/, 'Samsung Internet'],
   [/\b(?:Firefox|FxiOS)\/(\d+)?/, 'Firefox'],
   [/\b(?:Chrome|CriOS|Chromium)\/(\d+)?/, 'Chrome'],
-  [/\bVersion\/(\d+)[\d.]*.*\bSafari\//, 'Safari']
+  // The lookahead stops a retry for each digit of a long number.
+  [/\bVersion\/(\d+)(?!\d).*\bSafari\//, 'Safari']
 ];
 
 // Android carries "Linux", and iPadOS can carry "Mac OS X". No version: the

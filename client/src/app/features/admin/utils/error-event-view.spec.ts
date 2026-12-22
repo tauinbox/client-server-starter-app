@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ErrorStackFrame } from '@app/shared/types';
+import { MAX_USER_AGENT_LENGTH } from '@app/shared/utils/user-agent';
 import { auditLogLink } from './audit-log-link';
 import {
   contextGroups,
@@ -317,6 +318,12 @@ describe('eventBrowser', () => {
     expect(eventBrowser({ userAgent: 'curl/8.9.1' })).toBe('curl/8.9.1');
     expect(eventBrowser({ userAgent: null })).toBeNull();
     expect(eventBrowser({ headers: 'x' })).toBeNull();
+  });
+
+  it('cuts a long header of a failed request', () => {
+    const headers = { 'user-agent': 'x'.repeat(MAX_USER_AGENT_LENGTH + 1) };
+
+    expect(eventBrowser({ headers })).toHaveLength(MAX_USER_AGENT_LENGTH);
   });
 });
 

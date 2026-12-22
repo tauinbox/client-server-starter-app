@@ -5,6 +5,7 @@ import type {
   ErrorIssueResponse,
   ErrorStackFrame
 } from '@app/shared/types';
+import { normalizeUserAgent } from '@app/shared/utils/user-agent';
 import { describeUserAgent } from '@shared/utils/user-agent.utils';
 import { auditLogLink } from './audit-log-link';
 
@@ -246,9 +247,11 @@ function deviceLabel(userAgent: string): string | null {
  */
 export function eventBrowser(payload: Record<string, unknown>): string | null {
   const { userAgent, headers } = payload;
-  const raw = userAgent ?? (isRecord(headers) ? headers['user-agent'] : null);
+  const value = userAgent ?? (isRecord(headers) ? headers['user-agent'] : null);
+  // The headers of a failed request are stored with no length limit.
+  const raw = typeof value === 'string' ? normalizeUserAgent(value) : null;
 
-  return typeof raw === 'string' ? (deviceLabel(raw) ?? raw) : null;
+  return raw === null ? null : (deviceLabel(raw) ?? raw);
 }
 
 /** The browser and the window of a client event, before its raw fields. */
