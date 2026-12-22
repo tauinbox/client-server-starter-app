@@ -230,7 +230,8 @@
       "settingsReadOnly": "Settings can be changed only in the home region"
     },
     "errorTracking": {
-      "issueNotFound": "Error issue not found"
+      "issueNotFound": "Error issue not found",
+      "eventNotFound": "Error event not found"
     },
     "notifications": {
       "notFound": "Notification not found"

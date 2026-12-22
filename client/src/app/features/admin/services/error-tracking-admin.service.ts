@@ -8,6 +8,7 @@ import type {
 } from '@app/shared/constants';
 import type {
   CursorPaginatedResponse,
+  ErrorEventNeighborsResponse,
   ErrorEventResponse,
   ErrorIssueResponse,
   ErrorIssueSummaryResponse,
@@ -70,6 +71,16 @@ export class ErrorTrackingAdminService {
         params: listQueryParams(cursorParams(request), query),
         context: silentContext()
       }
+    );
+  }
+
+  getEventNeighbors(
+    issueId: string,
+    eventId: string
+  ): Observable<ErrorEventNeighborsResponse> {
+    return this.#http.get<ErrorEventNeighborsResponse>(
+      `${ADMIN_ERROR_ISSUES_API_V1}/${issueId}/events/${eventId}/neighbors`,
+      { context: silentContext() }
     );
   }
 

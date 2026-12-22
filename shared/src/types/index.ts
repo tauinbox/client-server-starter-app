@@ -124,6 +124,7 @@ export type {
   ErrorIssueStatusChange,
   ErrorIssueSummaryResponse,
   ErrorEventResponse,
+  ErrorEventNeighborsResponse,
   ErrorEventPayload,
   ErrorStackFrame,
   ErrorBreadcrumb,

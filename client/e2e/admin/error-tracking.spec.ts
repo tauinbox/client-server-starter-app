@@ -174,6 +174,40 @@ test.describe('Error tracking', () => {
     await expect(page.getByRole('button', { name: 'Resolve' })).toHaveCount(0);
   });
 
+  test('moves between the events of an issue in the open tab', async ({
+    _mockServer,
+    page
+  }) => {
+    await loginViaApi(page, _mockServer.url, { roles: ['admin'] });
+    await _mockServer.seedErrorIssues([issue]);
+    await _mockServer.seedErrorEvents([
+      event(OLD_EVENT_ID, '2026-12-14T09:00:00.000Z', 'req-old'),
+      event(NEW_EVENT_ID, '2026-12-15T10:27:41.000Z', 'req-new')
+    ]);
+
+    await page.goto(`/admin/error-tracking/${ISSUE_ID}/actions`);
+    const previous = page.getByRole('button', { name: 'Previous event' });
+    const next = page.getByRole('button', { name: 'Next event' });
+
+    await expect(page.getByText('Request req-new in the audit')).toBeVisible();
+    await expect(previous).toBeEnabled();
+    await expect(next).toBeDisabled();
+
+    await previous.click();
+    await expect(page).toHaveURL(
+      new RegExp(`/${ISSUE_ID}/actions\\?event=${OLD_EVENT_ID}$`)
+    );
+    await expect(page.getByText('Request req-old in the audit')).toBeVisible();
+    await expect(next).toBeEnabled();
+    await expect(previous).toBeDisabled();
+    // The keyboard stays on the button at the end of the list.
+    await expect(previous).toBeFocused();
+
+    await next.click();
+    await expect(page).toHaveURL(new RegExp(`event=${NEW_EVENT_ID}$`));
+    await expect(page.getByText('Request req-new in the audit')).toBeVisible();
+  });
+
   test('shows only the regressions when the filter is checked', async ({
     _mockServer,
     page

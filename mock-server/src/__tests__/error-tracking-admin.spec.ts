@@ -7,6 +7,7 @@ import {
   ErrorKeys
 } from '@app/shared/constants';
 import type {
+  ErrorEventNeighborsResponse,
   ErrorEventResponse,
   ErrorIssueResponse,
   ErrorIssueSummaryResponse
@@ -383,6 +384,84 @@ describe('GET /issues/:id/events', () => {
     expect(await errorKeyOf(res)).toBe(
       ErrorKeys.ERROR_TRACKING.ISSUE_NOT_FOUND
     );
+  });
+});
+
+describe('GET /issues/:id/events/:eventId/neighbors', () => {
+  // Two of the four events share their time, so the id orders them.
+  const ids = [1, 2, 3, 4].map(() => crypto.randomUUID());
+  const twins = [ids[1], ids[2]].toSorted();
+  const ordered = [ids[0], ...twins, ids[3]];
+  const [, id] = issueIds;
+
+  beforeEach(() => {
+    for (const [index, minutes] of [0, 1, 1, 2].entries()) {
+      getState().errorEvents.set(ids[index], {
+        id: ids[index],
+        issueId: id,
+        createdAt: at(minutes),
+        release: null,
+        requestId: null,
+        userId: null,
+        payload: {}
+      });
+    }
+  });
+
+  it('answers the older and the newer event, also for events of one time', async () => {
+    const token = await tokenFor('admin@example.com');
+
+    for (const [index, eventId] of ordered.entries()) {
+      const res = await get(token, `/issues/${id}/events/${eventId}/neighbors`);
+
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({
+        previousId: ordered[index - 1] ?? null,
+        nextId: ordered[index + 1] ?? null
+      } satisfies ErrorEventNeighborsResponse);
+    }
+  });
+
+  it('refuses an account whose roles do not grant search:ErrorTracking', async () => {
+    const res = await get(
+      await tokenFor('user@example.com'),
+      `/issues/${id}/events/${ids[0]}/neighbors`
+    );
+
+    expect(res.status).toBe(403);
+  });
+
+  it('answers errors.errorTracking.eventNotFound for an event of another issue', async () => {
+    const res = await get(
+      await tokenFor('admin@example.com'),
+      `/issues/${id}/events/${eventIds[0]}/neighbors`
+    );
+
+    expect(res.status).toBe(404);
+    expect(await errorKeyOf(res)).toBe(
+      ErrorKeys.ERROR_TRACKING.EVENT_NOT_FOUND
+    );
+  });
+
+  it('answers errors.errorTracking.issueNotFound for an unknown issue', async () => {
+    const res = await get(
+      await tokenFor('admin@example.com'),
+      `/issues/${unknownId}/events/${ids[0]}/neighbors`
+    );
+
+    expect(res.status).toBe(404);
+    expect(await errorKeyOf(res)).toBe(
+      ErrorKeys.ERROR_TRACKING.ISSUE_NOT_FOUND
+    );
+  });
+
+  it('refuses an event id that is not a UUID', async () => {
+    const res = await get(
+      await tokenFor('admin@example.com'),
+      `/issues/${id}/events/not-a-uuid/neighbors`
+    );
+
+    expect(res.status).toBe(400);
   });
 });
 

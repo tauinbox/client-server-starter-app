@@ -1,9 +1,10 @@
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NEVER, of } from 'rxjs';
 import type {
   CursorPaginatedResponse,
+  ErrorEventNeighborsResponse,
   ErrorEventResponse,
   ErrorIssueResponse
 } from '@app/shared/types';
@@ -52,6 +53,7 @@ describe('ErrorIssuePageComponent', () => {
     getIssue: vi.fn(),
     getSummary: vi.fn(),
     listEvents: vi.fn(),
+    getEventNeighbors: vi.fn(),
     setStatus: vi.fn()
   };
 
@@ -60,6 +62,7 @@ describe('ErrorIssuePageComponent', () => {
     service.getIssue.mockReturnValue(of(ISSUE));
     service.getSummary.mockReturnValue(NEVER);
     service.listEvents.mockReturnValue(of(EVENTS));
+    service.getEventNeighbors.mockReturnValue(NEVER);
     TestBed.configureTestingModule({
       imports: [ErrorIssuePageComponent, TranslocoTestingModuleWithLangs],
       providers: [
@@ -101,6 +104,39 @@ describe('ErrorIssuePageComponent', () => {
 
     expect(firstSeen).toContain('release b41c9d0');
     expect(lastSeen).toContain('release 7ed4e7a');
+  });
+
+  it('opens the previous event and ignores the next button of the newest one', async () => {
+    service.getEventNeighbors.mockReturnValue(
+      of({
+        previousId: 'event-older',
+        nextId: null
+      } satisfies ErrorEventNeighborsResponse)
+    );
+    const navigate = vi
+      .spyOn(TestBed.inject(Router), 'navigate')
+      .mockResolvedValue(true);
+    const fixture = TestBed.createComponent(ErrorIssuePageComponent);
+
+    fixture.componentRef.setInput('id', ISSUE.id);
+    await fixture.whenStable();
+
+    const element: HTMLElement = fixture.nativeElement;
+    const [previous, next] =
+      element.querySelectorAll<HTMLButtonElement>('.event-nav button');
+
+    expect(next.getAttribute('aria-disabled')).toBe('true');
+    next.click();
+    expect(navigate).not.toHaveBeenCalled();
+
+    previous.click();
+    expect(navigate).toHaveBeenCalledExactlyOnceWith(
+      [],
+      expect.objectContaining({
+        queryParams: { event: 'event-older' },
+        queryParamsHandling: 'merge'
+      })
+    );
   });
 
   it('names the release of the regression, not the last release', async () => {

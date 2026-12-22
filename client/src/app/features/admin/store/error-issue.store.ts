@@ -1,11 +1,12 @@
 import { inject } from '@angular/core';
 import type { HttpErrorResponse } from '@angular/common/http';
-import { map, pipe, switchMap, tap } from 'rxjs';
+import { EMPTY, map, pipe, switchMap, tap } from 'rxjs';
 import { tapResponse } from '@ngrx/operators';
 import { patchState, signalStore, withMethods, withState } from '@ngrx/signals';
 import { rxMethod } from '@ngrx/signals/rxjs-interop';
 import type { ErrorIssueStatus } from '@app/shared/constants';
 import type {
+  ErrorEventNeighborsResponse,
   ErrorEventResponse,
   ErrorIssueResponse,
   ErrorIssueSummaryResponse
@@ -23,6 +24,8 @@ type ErrorIssueState = {
   /** The event that the tabs show: `?event=`, or the latest one. */
   event: ErrorEventResponse | null;
   eventLoading: boolean;
+  /** The events beside `event`; null until they load. */
+  neighbors: ErrorEventNeighborsResponse | null;
   /** The distribution of the events and the status history. */
   summary: ErrorIssueSummaryResponse | null;
   summaryFailed: boolean;
@@ -37,6 +40,7 @@ const initialState: ErrorIssueState = {
   issueError: null,
   event: null,
   eventLoading: false,
+  neighbors: null,
   summary: null,
   summaryFailed: false,
   pendingStatus: null
@@ -80,11 +84,35 @@ export const ErrorIssueStore = signalStore(
               map(({ data }) => data.at(0) ?? null),
               tapResponse({
                 next: (event) =>
-                  patchState(store, { event, eventLoading: false }),
+                  patchState(store, {
+                    event,
+                    eventLoading: false,
+                    neighbors: null
+                  }),
                 // The issue load reports the failure of the page.
                 error: () =>
-                  patchState(store, { event: null, eventLoading: false })
-              })
+                  patchState(store, {
+                    event: null,
+                    eventLoading: false,
+                    neighbors: null
+                  })
+              }),
+              // In the same chain, so the neighbors of an old event never
+              // arrive after a new one.
+              switchMap((event) =>
+                event === null
+                  ? EMPTY
+                  : service.getEventNeighbors(issueId, event.id).pipe(
+                      tapResponse({
+                        next: (neighbors) => patchState(store, { neighbors }),
+                        error: (error: HttpErrorResponse) =>
+                          notify.error(
+                            error,
+                            'admin.errorTracking.issue.errorNeighborsFailed'
+                          )
+                      })
+                    )
+              )
             )
         )
       )

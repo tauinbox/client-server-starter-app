@@ -53,6 +53,19 @@
       }
     },
     {
+      "method": "GET",
+      "path": "/api/v1/admin/error-tracking/issues/1/events/1/neighbors",
+      "expectedStatus": 401,
+      "policy": {
+        "access": "search:ErrorTracking",
+        "writes": null,
+        "stepUp": false,
+        "countFailuresOnlyWhenBody": false,
+        "skipMfaEnrolmentGate": false,
+        "throttle": null
+      }
+    },
+    {
       "method": "PATCH",
       "path": "/api/v1/admin/error-tracking/issues/1",
       "expectedStatus": 401,

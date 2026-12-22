@@ -230,7 +230,8 @@
       "settingsReadOnly": "Настройки можно менять только в домашнем регионе"
     },
     "errorTracking": {
-      "issueNotFound": "Ошибка не найдена"
+      "issueNotFound": "Ошибка не найдена",
+      "eventNotFound": "Событие ошибки не найдено"
     },
     "notifications": {
       "notFound": "Уведомление не найдено"

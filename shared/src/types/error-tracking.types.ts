@@ -107,6 +107,14 @@ export interface ErrorEventResponse {
   payload: Record<string, unknown>;
 }
 
+/** The events beside one event of an issue, in the order of `createdAt`, then `id`. */
+export interface ErrorEventNeighborsResponse {
+  /** The next older event; null for the oldest one. */
+  previousId: string | null;
+  /** The next newer event; null for the newest one. */
+  nextId: string | null;
+}
+
 /** The events of one value; null counts the events with no known value. */
 export interface ErrorIssueShare {
   value: string | null;

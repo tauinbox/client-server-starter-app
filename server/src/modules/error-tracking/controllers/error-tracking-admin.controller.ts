@@ -30,6 +30,7 @@ import {
   ErrorIssueCursorQueryDto
 } from '../dtos/error-tracking-cursor-query.dto';
 import {
+  ErrorEventNeighborsResponseDto,
   ErrorEventResponseDto,
   ErrorIssueResponseDto,
   ErrorIssueSummaryResponseDto
@@ -111,6 +112,24 @@ export class ErrorTrackingAdminController {
     @Query() query: ErrorEventCursorQueryDto
   ) {
     return this.errorTracking.listEvents(id, query);
+  }
+
+  @Get('issues/:id/events/:eventId/neighbors')
+  @Authorize(['search', 'ErrorTracking'])
+  @ApiOperation({
+    summary: 'Get the previous and the next event of one event.',
+    description:
+      'The ids of the stored events beside one event of the issue. `previousId` is the next older one and `nextId` is the next newer one. Each is null at its end of the list. An event that the issue does not hold answers 404 `errors.errorTracking.eventNotFound`'
+  })
+  @ApiParam({ name: 'id' })
+  @ApiParam({ name: 'eventId' })
+  @ApiOkResponse({ type: ErrorEventNeighborsResponseDto })
+  @ApiNotFoundResponse({ description: 'Error issue or event not found' })
+  getEventNeighbors(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('eventId', ParseUUIDPipe) eventId: string
+  ) {
+    return this.errorTracking.findEventNeighbors(id, eventId);
   }
 
   @Patch('issues/:id')

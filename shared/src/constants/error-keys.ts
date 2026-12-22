@@ -116,7 +116,8 @@ export const ErrorKeys = {
     SETTINGS_READ_ONLY: 'errors.regions.settingsReadOnly'
   },
   ERROR_TRACKING: {
-    ISSUE_NOT_FOUND: 'errors.errorTracking.issueNotFound'
+    ISSUE_NOT_FOUND: 'errors.errorTracking.issueNotFound',
+    EVENT_NOT_FOUND: 'errors.errorTracking.eventNotFound'
   },
   BILLING: {
     REGION_UNAVAILABLE: 'errors.billing.regionUnavailable',

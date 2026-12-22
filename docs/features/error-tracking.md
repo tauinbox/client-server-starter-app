@@ -33,7 +33,8 @@
   The "Request ID" field finds the issues that hold a stored event of that exact request id.
   A browser error matches when one of its actions is that request.
   The request then came before the error, and it is not always the cause.
-  The page of an issue shows the event that `?event=` selects, the newest by default. Its tabs show
+  The page of an issue shows the event that `?event=` selects, the newest by default. The "Previous
+  event" and "Next event" buttons open the older and the newer event in the same tab. Its tabs show
   the stack, the actions before the error, the context and all events. Each request of the actions
   links to the audit log search for its request id. The actions tab states how many actions an event
   keeps. For a browser error, the context tab also shows the page and the last API call.

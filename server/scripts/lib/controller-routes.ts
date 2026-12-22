@@ -33,6 +33,7 @@ const DEFAULT_PARAMS: Record<string, string> = {
   ':roleId': 'role-admin',
   ':permissionId': 'perm-1',
   ':sessionId': '1',
+  ':eventId': '1',
   ':provider': 'google'
 };
 
