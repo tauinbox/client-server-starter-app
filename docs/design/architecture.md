@@ -2696,6 +2696,8 @@ The `webServer` entry sets an explicit `timeout: 180_000` value for the `E2E_DEV
 
 The navigation waits in that file are not the cost. No navigation wait in it took more than 2.5 s across the measured runs. Since 2026-10-10 each test waits for page content with a web assertion, not for `networkidle`.
 
+**Response waits and page loads:** `actionTimeout` is also the default of `page.waitForResponse` and `page.waitForRequest`. It is the budget of one action on a page that is on screen. A wait that starts before a page load spends this budget on the load. Such a wait passes `{ timeout: 0 }`, and only the test timeout ends it. A list wait of this kind uses `isListResponse` (`client/e2e/fixtures/helpers.ts`).
+
 **External dependencies in CI:** The unit tests use mocked dependencies, and they need no `.env` file and no database. The client e2e tests use the in-process mock-server. The server e2e suites use the Postgres, Mailpit and Redis containers that `.github/actions/start-server-e2e-services` starts.
 
 **Each CI job carries an explicit `timeout-minutes` value.** The job table of [CONTRIBUTING.md](https://github.com/tauinbox/client-server-starter-app/blob/master/CONTRIBUTING.md#cicd) gives the value of each job. A job with no such value takes the default of six hours. Thus a hang uses the runner for six hours before it fails. The Playwright browser install stalled in exactly that way, and a step-level bound was added after that.

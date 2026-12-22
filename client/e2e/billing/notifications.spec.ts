@@ -117,8 +117,9 @@ test.describe('Billing notices', () => {
 
     // The mock registers the connection before it sends the headers, so a
     // push after the response reaches this tab.
-    const streamOpen = page.waitForResponse((r) =>
-      r.url().includes('/api/v1/notifications/stream')
+    const streamOpen = page.waitForResponse(
+      (r) => r.url().includes('/api/v1/notifications/stream'),
+      { timeout: 0 }
     );
 
     await loginViaUiKeepSse(page, _mockServer.url, {

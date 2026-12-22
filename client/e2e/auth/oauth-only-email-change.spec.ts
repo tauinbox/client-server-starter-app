@@ -120,7 +120,7 @@ test.describe('OAuth-only account changes its email', () => {
       (res) =>
         res.url().includes('/auth/profile/email/initiate') &&
         res.status() === 200,
-      { timeout: 15_000 }
+      { timeout: 0 }
     );
 
     await page.goto('/profile?reauth=ok');

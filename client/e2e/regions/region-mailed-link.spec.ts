@@ -102,7 +102,8 @@ test.describe('A mailed link of a region whose API has its own host', () => {
       const verified = page.waitForResponse(
         (res) =>
           res.url() === `${apiOrigin}/api/v1/auth/verify-email` &&
-          res.request().method() === 'POST'
+          res.request().method() === 'POST',
+        { timeout: 0 }
       );
 
       await page.goto(`/verify-email?token=${token}&region=${region}`);

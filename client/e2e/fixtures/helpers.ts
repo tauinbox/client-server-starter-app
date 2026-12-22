@@ -133,18 +133,12 @@ export async function expectNoSnackbar(page: Page): Promise<void> {
   expect(await page.locator('mat-snack-bar-container').count()).toBe(0);
 }
 
-/**
- * Waits for the list response whose request carries every one of `params`. A
- * list filter applies by itself (the search after a pause in typing), so a test
- * waits for this where it once clicked a Search button. Start the wait before
- * the action that sends the request.
- */
-export function listResponse(
-  page: Page,
+/** Matches the list response whose request carries every one of `params`. */
+export function isListResponse(
   path: string,
   params: Readonly<Record<string, string>>
-): Promise<Response> {
-  return page.waitForResponse((response) => {
+): (response: Response) => boolean {
+  return (response) => {
     const url = new URL(response.url());
 
     return (
@@ -153,7 +147,22 @@ export function listResponse(
         ([name, value]) => url.searchParams.get(name) === value
       )
     );
-  });
+  };
+}
+
+/**
+ * Waits for the list response whose request carries every one of `params`. A
+ * list filter applies by itself (the search after a pause in typing), so a test
+ * waits for this where it once clicked a Search button. Start the wait before
+ * the action that sends the request. When that action loads a page, pass
+ * `isListResponse` to a `page.waitForResponse` with `timeout: 0` instead.
+ */
+export function listResponse(
+  page: Page,
+  path: string,
+  params: Readonly<Record<string, string>>
+): Promise<Response> {
+  return page.waitForResponse(isListResponse(path, params));
 }
 
 /**

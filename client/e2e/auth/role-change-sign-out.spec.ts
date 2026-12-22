@@ -30,7 +30,9 @@ const assignEditorRole = async (
 };
 
 const streamOpened = (page: Page) =>
-  page.waitForRequest((r) => r.url().includes('/api/v1/notifications/stream'));
+  page.waitForRequest((r) => r.url().includes('/api/v1/notifications/stream'), {
+    timeout: 0
+  });
 
 // A role assignment ends every session of the user. The keep-alive check of
 // the stream finds the session dead and sends `session_invalidated`; the client

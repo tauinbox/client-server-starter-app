@@ -210,7 +210,7 @@ test.describe('OAuth-only account turns two-factor on', () => {
         res.url().includes('/auth/mfa/setup') &&
         res.request().method() === 'POST' &&
         res.status() === 403,
-      { timeout: 15_000 }
+      { timeout: 0 }
     );
 
     await page.goto('/profile?reauth=ok');

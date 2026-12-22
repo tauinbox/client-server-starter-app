@@ -217,6 +217,7 @@ export {
   expectAuthRedirect,
   expectForbiddenRedirect,
   expectNoSnackbar,
+  isListResponse,
   listResponse,
   openAdminSection,
   openedDialog,

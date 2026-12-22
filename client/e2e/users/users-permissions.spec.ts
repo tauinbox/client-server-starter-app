@@ -23,7 +23,8 @@ test.describe('User effective permissions page', () => {
     expect(rbacRequests).toEqual([]);
 
     const catalog = page.waitForResponse(
-      (r) => new URL(r.url()).pathname === '/api/v1/rbac/resources'
+      (r) => new URL(r.url()).pathname === '/api/v1/rbac/resources',
+      { timeout: 0 }
     );
 
     // A regular user: a super role shows no resource groups.

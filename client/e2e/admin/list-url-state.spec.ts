@@ -1,6 +1,7 @@
 import {
   chooseOption,
   expect,
+  isListResponse,
   listResponse,
   loginViaApi,
   openAdminSection,
@@ -40,10 +41,10 @@ test.describe('List state in the URL', () => {
       /\/admin\/feature-flags\?flags\.q=dashboard&flags\.enabled=false$/
     );
 
-    const reloaded = listResponse(page, FLAGS_API, {
-      q: 'dashboard',
-      enabled: 'false'
-    });
+    const reloaded = page.waitForResponse(
+      isListResponse(FLAGS_API, { q: 'dashboard', enabled: 'false' }),
+      { timeout: 0 }
+    );
 
     await page.reload();
     await reloaded;
@@ -64,11 +65,14 @@ test.describe('List state in the URL', () => {
   test('a link opens the same list; junk params are dropped, not sent', async ({
     page
   }) => {
-    const opened = listResponse(page, ROLES_API, {
-      isSystem: 'false',
-      sortBy: 'name',
-      sortOrder: 'asc'
-    });
+    const opened = page.waitForResponse(
+      isListResponse(ROLES_API, {
+        isSystem: 'false',
+        sortBy: 'name',
+        sortOrder: 'asc'
+      }),
+      { timeout: 0 }
+    );
 
     await page.goto(
       '/admin/roles?roles.isSystem=false&roles.sortBy=name&roles.sortOrder=asc' +

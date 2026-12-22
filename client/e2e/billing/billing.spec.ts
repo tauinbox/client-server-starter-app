@@ -11,7 +11,8 @@ async function payOnMockCheckout(page: Page) {
   const restored = page.waitForResponse(
     (response) =>
       response.url().endsWith('/api/v1/auth/refresh-token') &&
-      response.request().method() === 'POST'
+      response.request().method() === 'POST',
+    { timeout: 0 }
   );
 
   await page.getByRole('button', { name: 'Pay' }).click();
