@@ -217,8 +217,11 @@
       "test-exclude": {
         ".": "^8.0.0",
         "glob": "^14.0.6",
-        "minimatch": "^11.0.9"
+        "minimatch": "^11.0.21"
       }
+    },
+    "vitepress": {
+      "vite": "^6.4.6"
     }
   },
   "jest": {
@@ -266,6 +269,7 @@
     "@scarf/scarf": false,
     "msgpackr-extract": false,
     "unrs-resolver": false,
-    "@parcel/watcher": false
+    "@parcel/watcher": false,
+    "esbuild": false
   }
 }
