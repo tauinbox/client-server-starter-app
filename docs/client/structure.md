@@ -275,7 +275,7 @@ client/src/app/
 │   │                       # withList, urlKey 'audit').
 │   │                       # ErrorIssuesStore (the issue list: withList,
 │   │                       # urlKey 'errors'). ErrorIssueStore (one issue,
-│   │                       # its shown event and its status) and
+│   │                       # its shown event, its status and its summary) and
 │   │                       # ErrorEventsStore (its events: withList, urlKey
 │   │                       # 'events') at the route level of
 │   │                       # /admin/error-tracking/:id.
