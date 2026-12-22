@@ -1,20 +1,5 @@
 [
   {
-    "sentence": "5.0.3 / 1.63.0",
-    "kept": "5.1.2 / 1.66.1",
-    "file": "README.md"
-  },
-  {
-    "sentence": "The pipe keeps only the leaf messages of a nested error, so a rule set with a bad entry reports only the entry, and a primitive entry reports `rules.each value in nested property rules must be either object or array` with no index.",
-    "kept": "The pipe reports the messages of a property before those of its entries, on each level.",
-    "file": "docs/design/architecture.md"
-  },
-  {
-    "sentence": "That flattening is in `nestedErrors` (`mock-server/src/utils/validation.ts`), which the role permission routes use too; below the top level the pipe keeps the messages of a nested property after those of its entries (`items.0.conditions must be an object`).",
-    "kept": "That flattening is in `nestedErrors` (`mock-server/src/utils/validation.ts`), which the role permission routes use too.",
-    "file": "docs/design/architecture.md"
-  },
-  {
     "sentence": "Asserted by `mock-server/src/__tests__/validation-error-list-parity.spec.ts` (the update, token, step-up and MFA routes) and `mock-server/src/__tests__/create-user-validation-parity.spec.ts`",
     "kept": "Asserted by `mock-server/src/__tests__/validation-error-list-parity.spec.ts` (the update, token, step-up, MFA, mail request and role routes) and `mock-server/src/__tests__/create-user-validation-parity.spec.ts`",
     "file": "docs/design/architecture.md"
