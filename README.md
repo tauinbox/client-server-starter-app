@@ -23,13 +23,13 @@ it goes into `master`.
 
 | Layer | Technology | Version |
 |-------|-----------|---------|
-| Frontend | Angular | 22.2.6 |
-| UI Library | Angular Material + CDK | 22.2.1 |
-| Backend | NestJS | 12.1.2 |
+| Frontend | Angular | 22.3.4 |
+| UI Library | Angular Material + CDK | 22.3.4 |
+| Backend | NestJS | 12.7.4 |
 | Database | PostgreSQL (TypeORM) | 1.1.4 |
 | Language | TypeScript | 6.0.3 |
 | Auth | JWT + HttpOnly-cookie refresh tokens + OAuth (Passport) | - |
-| Client Tests | Vitest (unit), Playwright (e2e) | 5.0.3 / 1.63.0 |
+| Client Tests | Vitest (unit), Playwright (e2e) | 5.1.2 / 1.66.1 |
 | Server Tests | Jest (unit + e2e) | 30.5.2 |
 
 ## Documentation map

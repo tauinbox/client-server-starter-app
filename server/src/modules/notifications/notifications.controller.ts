@@ -98,8 +98,8 @@ export class NotificationsController {
     @Req() req: JwtAuthRequest,
     @Res({ passthrough: true }) res: Response
   ): Observable<MessageEvent> {
-    // The client can leave while the guard runs. Nest and the close listener
-    // below do not see that close, so the stream would stay registered.
+    // The client can leave while the guard runs. The listener below misses that
+    // close, and Nest skips the handler then only behind an interceptor.
     if (req.socket.destroyed) return EMPTY;
 
     const connectionId = randomUUID();

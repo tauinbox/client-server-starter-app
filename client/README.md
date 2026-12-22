@@ -66,19 +66,19 @@ The detail of the client is on the pages of the documentation site:
 
 | Technology | Version |
 |------------|---------|
-| Angular | 22.2.6 |
-| Angular Material | 22.2.1 |
+| Angular | 22.3.4 |
+| Angular Material | 22.3.4 |
 | TypeScript | 6.0.3 |
 | @ngrx/signals | 22.0.1 |
-| @jsverse/transloco | 8.4.0 |
+| @jsverse/transloco | 8.4.1 |
 | RxJS | 7.8.2 |
-| Vitest | 5.0.3 |
-| Playwright | 1.63.0 |
-| ESLint | 10.15.0 |
-| Prettier | 3.9.10 |
+| Vitest | 5.1.2 |
+| Playwright | 1.66.1 |
+| ESLint | 10.17.0 |
+| Prettier | 3.10.3 |
 | Stylelint | 17.16.0 |
-| commitlint | 21.2.4 |
-| commit-and-tag-version | 13.2.1 |
+| commitlint | 21.3.0 |
+| commit-and-tag-version | 13.6.2 |
 
 **Supported browsers** (`.browserslistrc`): Chrome and Edge 136, Firefox 134, Safari and iOS Safari
 18.4, and later versions. These are the first versions that implement ES2025 in full. The TypeScript

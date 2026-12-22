@@ -189,9 +189,7 @@ describe('JwtStrategy', () => {
       it('refuses a token carrying no session claim', async () => {
         const { sid: _sid, ...withoutSid } = basePayload;
 
-        await expect(
-          strategy.validate(withoutSid as CustomJwtPayload)
-        ).rejects.toMatchObject({
+        await expect(strategy.validate(withoutSid)).rejects.toMatchObject({
           response: { errorKey: ErrorKeys.AUTH.INVALID_TOKEN }
         });
         expect(mockRefreshTokenService.hasLiveSession).not.toHaveBeenCalled();
@@ -240,7 +238,7 @@ describe('JwtStrategy', () => {
         const { sub: _sub, ...payloadWithoutSub } = basePayload;
 
         await expect(
-          strategy.validate(payloadWithoutSub as CustomJwtPayload)
+          strategy.validate(payloadWithoutSub)
         ).rejects.toMatchObject({
           status: 401,
           response: { errorKey: ErrorKeys.AUTH.INVALID_TOKEN }
@@ -292,9 +290,9 @@ describe('JwtStrategy', () => {
         });
         const { purpose: _purpose, ...legacyPayload } = basePayload;
 
-        await expect(
-          strategy.validate(legacyPayload as CustomJwtPayload)
-        ).rejects.toMatchObject({ status: 401 });
+        await expect(strategy.validate(legacyPayload)).rejects.toMatchObject({
+          status: 401
+        });
       });
     });
 
@@ -309,7 +307,7 @@ describe('JwtStrategy', () => {
         const { iat: _iat, ...payloadWithoutIat } = basePayload;
 
         await expect(
-          strategy.validate(payloadWithoutIat as CustomJwtPayload)
+          strategy.validate(payloadWithoutIat)
         ).rejects.toMatchObject({
           status: 401,
           response: { errorKey: ErrorKeys.AUTH.INVALID_TOKEN }
@@ -350,7 +348,7 @@ describe('JwtStrategy', () => {
         const { iat: _iat, ...payloadWithoutIat } = basePayload;
 
         await expect(
-          rotationStrategy.validate(payloadWithoutIat as CustomJwtPayload)
+          rotationStrategy.validate(payloadWithoutIat)
         ).rejects.toMatchObject({
           status: 401,
           response: { errorKey: ErrorKeys.AUTH.INVALID_TOKEN }

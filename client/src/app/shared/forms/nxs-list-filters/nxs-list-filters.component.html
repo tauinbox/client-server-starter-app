@@ -38,8 +38,7 @@
                       <!-- A text node here would keep the line break as a
                            space; whitespace between elements is dropped. -->
                       @for (part of item.parts; track $index) {
-                        <span>{{ part }}</span
-                        ><wbr />
+                        <span>{{ part }}</span><wbr />
                       }
                     } @else {
                       {{ t(item.option.label) }}
@@ -52,8 +51,7 @@
                 <mat-option [value]="'' + item.index">
                   @if (item.parts) {
                     @for (part of item.parts; track $index) {
-                      <span>{{ part }}</span
-                      ><wbr />
+                      <span>{{ part }}</span><wbr />
                     }
                   } @else {
                     {{ t(item.option.label) }}

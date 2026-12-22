@@ -427,6 +427,32 @@ describe('body validation precedes the entity lookup', () => {
     }
   );
 
+  // No field of these DTOs is required, so only the object check refuses `[]`.
+  it.each([
+    ['PATCH', `/api/v1/users/${UNKNOWN}`],
+    ['PATCH', `/api/v1/roles/${UNKNOWN}`],
+    ['PATCH', `/api/v1/rbac/resources/${UNKNOWN}`],
+    ['PATCH', `/api/v1/admin/feature-flags/${UNKNOWN}`],
+    ['POST', `/api/v1/admin/feature-flags/${UNKNOWN}/preview`],
+    ['POST', `/api/v1/admin/billing/subscriptions/${UNKNOWN}/cancel`],
+    ['POST', `/api/v1/admin/billing/invoices/${UNKNOWN}/refund`],
+    ['PATCH', '/api/v1/auth/profile'],
+    ['POST', '/api/v1/auth/mfa/setup']
+  ])('%s %s refuses an array body', async (method, path) => {
+    const token = await login('admin@example.com');
+
+    const res = await fetch(`${baseUrl}${path}`, {
+      method,
+      headers: authHeaders(token),
+      body: '[]'
+    });
+
+    expect(res.status).toBe(422);
+    const body = (await res.json()) as { errors: string[] };
+
+    expect(body.errors).toEqual(['Validation failed (object is expected)']);
+  });
+
   it('PATCH /roles/:id rejects isSuper before the lookup', async () => {
     const token = await login('admin@example.com');
 

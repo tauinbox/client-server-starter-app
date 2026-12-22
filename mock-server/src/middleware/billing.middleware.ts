@@ -100,6 +100,7 @@ import {
   intErrors,
   iso8601Errors,
   oneOfErrors,
+  optionalBodyErrors,
   stringErrors,
   trimmedStringErrors,
   unknownPropertyErrors,
@@ -152,13 +153,13 @@ function acceptedTermsVersionErrors(
 function cancelBodyErrors(body: unknown): string[] {
   const fields = body as Record<string, unknown> | undefined;
 
-  return [
+  return optionalBodyErrors(body, [
     ...unknownPropertyErrors(body, CANCEL_KEYS),
     ...oneOfErrors('mode', fields?.['mode'], {
       values: CANCEL_MODES,
       optional: 'definedOnly'
     })
-  ];
+  ]);
 }
 
 // The mock has no provider secret and no provider API, so it mirrors only the
@@ -1664,13 +1665,16 @@ billingAdminRouter.post(
     // a supplied 0 or a fractional amount fails the DTO whether or not the
     // invoice exists and never reaches the remaining-total check.
     if (
-      rejectInvalid(res, [
-        ...unknownPropertyErrors(req.body, ['amountMinor']),
-        ...intErrors('amountMinor', amountMinor, {
-          min: 1,
-          optional: 'nullable'
-        })
-      ])
+      rejectInvalid(
+        res,
+        optionalBodyErrors(req.body, [
+          ...unknownPropertyErrors(req.body, ['amountMinor']),
+          ...intErrors('amountMinor', amountMinor, {
+            min: 1,
+            optional: 'nullable'
+          })
+        ])
+      )
     ) {
       return;
     }
