@@ -107,6 +107,51 @@ export interface ErrorEventResponse {
   payload: Record<string, unknown>;
 }
 
+/** The events of one value; null counts the events with no known value. */
+export interface ErrorIssueShare {
+  value: string | null;
+  count: number;
+}
+
+/** The newest `ERROR_ISSUE_DISTRIBUTION_EVENTS` stored events of an issue, counted. */
+export interface ErrorIssueDistribution {
+  /** The events that the counts cover. */
+  eventCount: number;
+  /** The distinct signed-in users of these events. */
+  userCount: number;
+  /** The `ERROR_ISSUE_TOP_VALUES` most frequent releases, the first one leads. */
+  releases: ErrorIssueShare[];
+  /** The most frequent browser families, with no version. */
+  browsers: ErrorIssueShare[];
+}
+
+/** The `details` of an `ERROR_ISSUE_STATUS_UPDATE` audit row. */
+export interface ErrorIssueStatusDetails {
+  status: ErrorIssueStatus;
+  previousStatus: ErrorIssueStatus;
+  /** The last release of the issue then, or the release of the event of a regression. */
+  release: string | null;
+  /** True when a new event reopened the resolved issue, with no actor. */
+  regression: boolean;
+}
+
+/** One status change of an issue. */
+export interface ErrorIssueStatusChange {
+  at: string;
+  status: ErrorIssueStatus;
+  regression: boolean;
+  /** The account that made the change; null for a regression. */
+  actorEmail: string | null;
+  release: string | null;
+}
+
+/** The distribution of the events of an issue, and its status history. */
+export interface ErrorIssueSummaryResponse {
+  distribution: ErrorIssueDistribution;
+  /** The newest `ERROR_ISSUE_HISTORY_LIMIT` changes that the audit log keeps. */
+  history: ErrorIssueStatusChange[];
+}
+
 export interface UpdateErrorIssueRequest {
   status: ErrorIssueStatus;
 }

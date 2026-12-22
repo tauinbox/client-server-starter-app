@@ -432,7 +432,8 @@ the errors of the pool in the regional tables `error_issues` and `error_events`.
 `error-capture.service.ts` holds `ErrorCaptureService`. `GlobalExceptionFilter` and
 `OAuthAuthenticationExceptionFilter` call `captureHttp` for each failed request. The service
 keeps each event in a buffer. It writes the buffer every 5 seconds, or at 100 events, with one
-write at a time. A capture never waits for the database and never throws. When its module starts,
+write at a time. A capture never waits for the database and never throws. A write that reopens a
+resolved issue also writes an audit row with no actor. When its module starts,
 the service sets the sink of `server/src/modules/core/logged-error-sink.ts`. Then `captureLogged`
 gets each Error of a log line at the `error` or `fatal` level, and makes a `server_background`
 event of it. A log line and a request capture of one Error make one event, and requests that
@@ -471,8 +472,10 @@ captures the errors of every module. Its second controller, `ErrorTrackingContro
 browser reports at `POST /api/v1/error-tracking/client` (`@OptionalAuth`, a throttle of 10 a minute
 for each IP). `ClientErrorBodyGuard` refuses a body over 32 KB with 413. `ErrorTrackingAdminService` lists the
 issues and the events with `applyList`.
-It also sets the status of an issue and writes the audit row in the same transaction.
-`server/src/modules/error-tracking/controllers/error-tracking-admin.controller.ts` holds the four
+It also sets the status of an issue and writes the audit row in the same transaction. Its `summarize`
+counts the newest events with `errorIssueDistribution` of `shared/src/utils/error-issue-summary.ts`,
+which the mock server uses too. It reads the status history from the audit log.
+`server/src/modules/error-tracking/controllers/error-tracking-admin.controller.ts` holds the five
 routes of `/admin/error-tracking`.
 
 ## mail

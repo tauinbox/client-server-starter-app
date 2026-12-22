@@ -31,7 +31,8 @@ import {
 } from '../dtos/error-tracking-cursor-query.dto';
 import {
   ErrorEventResponseDto,
-  ErrorIssueResponseDto
+  ErrorIssueResponseDto,
+  ErrorIssueSummaryResponseDto
 } from '../dtos/error-tracking-response.dto';
 import { UpdateErrorIssueDto } from '../dtos/update-error-issue.dto';
 
@@ -81,6 +82,20 @@ export class ErrorTrackingAdminController {
     return this.errorTracking.findIssue(id);
   }
 
+  @Get('issues/:id/summary')
+  @Authorize(['search', 'ErrorTracking'])
+  @ApiOperation({
+    summary: 'Get the distribution and the status history of one error issue.',
+    description:
+      'Counts the newest 200 stored events of the issue: the 5 most frequent releases and browser families, and the distinct signed-in users. `history` holds the newest 20 status changes that the audit log keeps, newest first, with the regressions'
+  })
+  @ApiParam({ name: 'id' })
+  @ApiOkResponse({ type: ErrorIssueSummaryResponseDto })
+  @ApiNotFoundResponse({ description: 'Error issue not found' })
+  getIssueSummary(@Param('id', ParseUUIDPipe) id: string) {
+    return this.errorTracking.summarize(id);
+  }
+
   @Get('issues/:id/events')
   @Authorize(['search', 'ErrorTracking'])
   @ApiOperation({
@@ -103,7 +118,7 @@ export class ErrorTrackingAdminController {
   @ApiOperation({
     summary: 'Resolve, ignore or reopen an error issue.',
     description:
-      'Sets the status of the issue (`{ status }`) and writes an `ERROR_ISSUE_STATUS_UPDATE` audit row. A repeat of the current status writes nothing. A new event of a resolved issue sets it to `unresolved` again'
+      'Sets the status of the issue (`{ status }`) and writes an `ERROR_ISSUE_STATUS_UPDATE` audit row. A repeat of the current status writes nothing. A new event of a resolved issue sets it to `unresolved` again and writes the same audit row with no actor'
   })
   @ApiParam({ name: 'id' })
   @ApiBody({ type: UpdateErrorIssueDto })

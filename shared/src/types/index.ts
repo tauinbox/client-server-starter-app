@@ -118,6 +118,11 @@ export type {
 export type { AuditActionName, AuditLogResponse } from './audit-log.types';
 export type {
   ErrorIssueResponse,
+  ErrorIssueShare,
+  ErrorIssueDistribution,
+  ErrorIssueStatusDetails,
+  ErrorIssueStatusChange,
+  ErrorIssueSummaryResponse,
   ErrorEventResponse,
   ErrorEventPayload,
   ErrorStackFrame,

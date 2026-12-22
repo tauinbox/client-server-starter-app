@@ -182,6 +182,11 @@ runWithDb('Error tracking captures the failed requests (e2e)', () => {
 
   afterAll(async () => {
     await dataSource?.query(
+      `DELETE FROM "audit_logs" WHERE "target_id" IN (
+         SELECT "issue_id"::text FROM "error_events" WHERE "payload"->>'url' LIKE $1)`,
+      [`%${TOKEN}%`]
+    );
+    await dataSource?.query(
       `DELETE FROM "error_issues" WHERE "fingerprint" LIKE $1 OR "message" LIKE $2 OR "id" IN (
          SELECT "issue_id" FROM "error_events" WHERE "payload"->>'url' LIKE $2)`,
       [`${TOKEN}-%`, `%${TOKEN}%`]

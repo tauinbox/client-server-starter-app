@@ -5,7 +5,8 @@ import { of, Subject, throwError } from 'rxjs';
 import type {
   CursorPaginatedResponse,
   ErrorEventResponse,
-  ErrorIssueResponse
+  ErrorIssueResponse,
+  ErrorIssueSummaryResponse
 } from '@app/shared/types';
 import { NotifyService } from '@core/services/notify.service';
 import { ErrorTrackingAdminService } from '../services/error-tracking-admin.service';
@@ -29,6 +30,11 @@ const ISSUE: ErrorIssueResponse = {
   regressedRelease: null
 };
 
+const SUMMARY: ErrorIssueSummaryResponse = {
+  distribution: { eventCount: 3, userCount: 1, releases: [], browsers: [] },
+  history: []
+};
+
 function event(id: string): ErrorEventResponse {
   return {
     id,
@@ -50,6 +56,7 @@ function page(
 describe('ErrorIssueStore', () => {
   const service = {
     getIssue: vi.fn(),
+    getSummary: vi.fn(),
     listEvents: vi.fn(),
     setStatus: vi.fn()
   };
@@ -59,6 +66,7 @@ describe('ErrorIssueStore', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     service.getIssue.mockReturnValue(of(ISSUE));
+    service.getSummary.mockReturnValue(of(SUMMARY));
     service.listEvents.mockReturnValue(of(page([event('event-latest')])));
     TestBed.configureTestingModule({
       providers: [
@@ -81,6 +89,25 @@ describe('ErrorIssueStore', () => {
     expect(store.issue()).toEqual(ISSUE);
     expect(store.issueLoading()).toBe(false);
     expect(store.event()?.id).toBe('event-latest');
+  });
+
+  it('loads the summary once for an issue', () => {
+    store.open(ISSUE.id, null);
+    store.open(ISSUE.id, 'event-2');
+
+    expect(service.getSummary).toHaveBeenCalledExactlyOnceWith(ISSUE.id);
+    expect(store.summary()).toEqual(SUMMARY);
+  });
+
+  it('keeps the issue when its summary does not load', () => {
+    service.getSummary.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 500 }))
+    );
+
+    store.open(ISSUE.id, null);
+
+    expect(store.issue()).toEqual(ISSUE);
+    expect(store.summaryFailed()).toBe(true);
   });
 
   it('loads the event of the URL by its id', () => {
@@ -171,6 +198,8 @@ describe('ErrorIssueStore', () => {
       expect(notify.success).toHaveBeenCalledWith(
         'admin.errorTracking.issue.successStatusChanged'
       );
+      // The history shows the change.
+      expect(service.getSummary).toHaveBeenCalledTimes(2);
     });
 
     it('refuses a second change while one is in progress', () => {

@@ -108,8 +108,23 @@
   }
 }
 
-.event-panel {
+// The summary stays beside the event while both fit, then goes below it.
+.issue-columns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: vars.$spacing-lg;
+  align-items: flex-start;
   margin-top: vars.$spacing-md;
+}
+
+.event-panel {
+  flex: 999 1 func.rem(640);
+  min-width: 0;
+}
+
+.issue-summary {
+  flex: 1 1 func.rem(300);
+  min-width: 0;
 }
 
 .event-line {

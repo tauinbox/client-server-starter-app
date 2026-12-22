@@ -1,6 +1,8 @@
 import { Router, type Request, type Response } from 'express';
 import {
   ERROR_EVENT_LIST_QUERY,
+  ERROR_ISSUE_DISTRIBUTION_EVENTS,
+  ERROR_ISSUE_HISTORY_LIMIT,
   ERROR_ISSUE_LIST_QUERY,
   ERROR_ISSUE_STATUSES,
   ErrorKeys,
@@ -9,8 +11,15 @@ import {
 import type {
   ErrorEventResponse,
   ErrorIssueResponse,
+  ErrorIssueStatusDetails,
+  ErrorIssueSummaryResponse,
   ListQuerySpec
 } from '@app/shared/types';
+import {
+  errorIssueDistribution,
+  errorIssueStatusChange,
+  eventUserAgent
+} from '@app/shared/utils/error-issue-summary';
 import { auditActor, permissionGuard } from '../helpers/auth.helpers';
 import { sendError } from '../helpers/error-envelope.helpers';
 import {
@@ -113,6 +122,47 @@ router.get(
   }
 );
 
+// GET /api/v1/admin/error-tracking/issues/:id/summary - mirrors ErrorTrackingAdminService.summarize
+router.get(
+  '/issues/:id/summary',
+  permissionGuard('search', 'ErrorTracking'),
+  requireUuid('id'),
+  (req, res) => {
+    const issue = findIssue(res, String(req.params['id']));
+
+    if (!issue) return;
+
+    const { errorEvents, auditLogs } = getState();
+    const events = [...errorEvents.values()]
+      .filter(({ issueId }) => issueId === issue.id)
+      .toSorted(
+        (a, b) =>
+          b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id)
+      )
+      .slice(0, ERROR_ISSUE_DISTRIBUTION_EVENTS)
+      .map(({ release, userId, payload }) => ({
+        release,
+        userId,
+        userAgent: eventUserAgent(payload)
+      }));
+    // The rows are in the order of their writes, also inside one millisecond.
+    const history = auditLogs
+      .filter(
+        ({ action, targetId }) =>
+          action === 'ERROR_ISSUE_STATUS_UPDATE' && targetId === issue.id
+      )
+      .slice(-ERROR_ISSUE_HISTORY_LIMIT)
+      .toReversed()
+      .map(errorIssueStatusChange);
+    const summary: ErrorIssueSummaryResponse = {
+      distribution: errorIssueDistribution(events),
+      history
+    };
+
+    res.json(summary);
+  }
+);
+
 // GET /api/v1/admin/error-tracking/issues/:id/events - mirrors ErrorTrackingAdminService.listEvents
 router.get(
   '/issues/:id/events',
@@ -169,7 +219,12 @@ router.patch(
         ...auditActor(req),
         targetId: issue.id,
         targetType: 'ErrorIssue',
-        details: { status, previousStatus }
+        details: {
+          status,
+          previousStatus,
+          release: issue.lastRelease,
+          regression: false
+        } satisfies ErrorIssueStatusDetails
       });
     }
 

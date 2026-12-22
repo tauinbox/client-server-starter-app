@@ -1,0 +1,98 @@
+<ng-container *transloco="let t; scope: 'admin'">
+  @if (summary(); as summary) {
+    @let distribution = summary.distribution;
+    <section class="panel">
+      <h3>{{ t('admin.errorTracking.issue.distribution') }}</h3>
+      @if (distribution.eventCount > 0) {
+        <p class="note">
+          {{
+            t('admin.errorTracking.issue.distributionOf', {
+              count: distribution.eventCount
+            })
+          }}
+        </p>
+        @for (group of groups(); track group.key) {
+          <h4>{{ t(group.label) }}</h4>
+          <ul class="shares">
+            @for (row of group.rows; track $index) {
+              <li class="share">
+                <span
+                  class="share-name"
+                  [class.mono]="group.key === 'release'"
+                  [matTooltip]="group.key === 'release' ? row.value : null"
+                >
+                  @switch (row.kind) {
+                    @case ('value') {
+                      {{ row.value }}
+                    }
+                    @case ('unknown') {
+                      {{ t('admin.errorTracking.issue.unknownValue') }}
+                    }
+                    @case ('other') {
+                      {{ t('admin.errorTracking.issue.otherValues') }}
+                    }
+                  }
+                </span>
+                <span class="bar" aria-hidden="true">
+                  <span class="bar-fill" [style.width.%]="row.percent"></span>
+                </span>
+                <span class="share-percent">{{ row.percent }}%</span>
+              </li>
+            }
+          </ul>
+        }
+        <p class="users">
+          <span>{{ t('admin.errorTracking.issue.distinctUsers') }}</span>
+          <strong>{{ distribution.userCount }}</strong>
+        </p>
+      } @else {
+        <p class="note">{{ t('admin.errorTracking.issue.noEvent') }}</p>
+      }
+    </section>
+
+    <section class="panel">
+      <h3>{{ t('admin.errorTracking.issue.history') }}</h3>
+      <ol class="history">
+        @for (entry of history(); track $index) {
+          <li class="entry" [class]="entry.kind">
+            <div>
+              <strong>{{
+                t(`admin.errorTracking.issue.historyKind.${entry.kind}`)
+              }}</strong>
+              @if (entry.actorEmail) {
+                · {{ entry.actorEmail }}
+              }
+            </div>
+            <div class="note">
+              {{ entry.at | localizedDate: 'medium' }}
+              @if (entry.release) {
+                ·
+                {{
+                  t('admin.errorTracking.issue.release', {
+                    release: entry.release
+                  })
+                }}
+              }
+            </div>
+          </li>
+        }
+      </ol>
+      @if (issue(); as issue) {
+        @let link = auditLogLink(issue.id);
+        <a
+          *nxsRequirePermissions="{ action: 'search', subject: 'AuditLog' }"
+          class="audit-link"
+          [routerLink]="link.commands"
+          [queryParams]="link.queryParams"
+          >{{ t('admin.errorTracking.issue.historyInAudit') }}</a
+        >
+      }
+    </section>
+  } @else if (failed()) {
+    <p class="note">{{ t('admin.errorTracking.issue.errorSummaryFailed') }}</p>
+  } @else {
+    <div class="loading-container">
+      <mat-spinner [attr.aria-label]="t('common.loading')" [diameter]="36" />
+    </div>
+  }
+</ng-container>

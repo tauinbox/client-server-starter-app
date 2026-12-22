@@ -11,9 +11,14 @@ import { Interval } from '@nestjs/schedule';
 import type { Request } from 'express';
 import { DataSource, type EntityManager } from 'typeorm';
 import { CLIENT_ERROR_LIMITS } from '@app/shared/constants';
-import type { ClientErrorReport } from '@app/shared/types';
+import { AuditAction } from '@app/shared/enums/audit-action.enum';
+import type {
+  ClientErrorReport,
+  ErrorIssueStatusDetails
+} from '@app/shared/types';
 import { maskEmailsInText } from '@app/shared/utils/email';
 import type { ClientReporter } from '@app/shared/utils/error-grouping';
+import { AuditService } from '../audit/audit.service';
 import {
   EXCEPTION_FILTER_LOG_CONTEXT,
   HTTP_LOG_CONTEXT,
@@ -78,7 +83,7 @@ const UPSERT_ISSUE = `
       THEN $11::varchar ELSE t."regressed_release" END,
     "status" = CASE WHEN t."status" = 'resolved'
       THEN 'unresolved' ELSE t."status" END
-  RETURNING "id"`;
+  RETURNING "id", old."status" = 'resolved' AS "regressed"`;
 
 /**
  * Postgres refuses a NUL in text and jsonb, and a lone surrogate in jsonb. An
@@ -182,7 +187,8 @@ export class ErrorCaptureService
     config: ConfigService,
     private readonly metrics: MetricsService,
     private readonly shutdownWait: ShutdownWaitService,
-    private readonly sourceMaps: ClientSourceMapsService
+    private readonly sourceMaps: ClientSourceMapsService,
+    private readonly auditService: AuditService
   ) {
     // eslint-disable-next-line no-restricted-syntax -- no value means a build with no release id
     this.#release = config.get<string>('APP_RELEASE') ?? null;
@@ -407,22 +413,39 @@ export class ErrorCaptureService
       const [first] = group;
       const latest = group.at(-1)!;
       const { error } = latest;
-      const [{ id }] = await manager.query<Array<{ id: string }>>(
-        UPSERT_ISSUE,
-        [
-          fingerprint,
-          error.source,
-          error.level,
-          error.type,
-          error.message,
-          latest.culprit,
-          group.length,
-          first.at,
-          latest.at,
-          error.release ?? this.#release,
-          first.error.release ?? this.#release
-        ]
-      );
+      const firstRelease = first.error.release ?? this.#release;
+      const [{ id, regressed }] = await manager.query<
+        Array<{ id: string; regressed: boolean | null }>
+      >(UPSERT_ISSUE, [
+        fingerprint,
+        error.source,
+        error.level,
+        error.type,
+        error.message,
+        latest.culprit,
+        group.length,
+        first.at,
+        latest.at,
+        error.release ?? this.#release,
+        firstRelease
+      ]);
+
+      if (regressed) {
+        await this.auditService.log(
+          {
+            action: AuditAction.ERROR_ISSUE_STATUS_UPDATE,
+            targetId: id,
+            targetType: 'ErrorIssue',
+            details: {
+              status: 'unresolved',
+              previousStatus: 'resolved',
+              release: firstRelease,
+              regression: true
+            } satisfies ErrorIssueStatusDetails
+          },
+          manager
+        );
+      }
 
       for (const { error: event, at } of group.slice(-EVENTS_PER_FINGERPRINT)) {
         events.push({

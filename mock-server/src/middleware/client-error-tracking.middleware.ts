@@ -7,7 +7,8 @@ import {
 import type {
   ClientErrorReport,
   ErrorEventResponse,
-  ErrorIssueResponse
+  ErrorIssueResponse,
+  ErrorIssueStatusDetails
 } from '@app/shared/types';
 import { maskEmailsInText } from '@app/shared/utils/email';
 import {
@@ -18,7 +19,7 @@ import {
 } from '@app/shared/utils/error-grouping';
 import { optionalAuthentication } from '../helpers/auth.helpers';
 import { sendValidationError } from '../helpers/validation-error.helpers';
-import { getState } from '../state';
+import { getState, logAudit } from '../state';
 import {
   booleanErrors,
   intErrors,
@@ -222,6 +223,18 @@ function storeReport(
       issue.status = 'unresolved';
       issue.regressedAt = now;
       issue.regressedRelease = report.release;
+      logAudit('ERROR_ISSUE_STATUS_UPDATE', {
+        targetId: issue.id,
+        targetType: 'ErrorIssue',
+        details: {
+          status: 'unresolved',
+          previousStatus: 'resolved',
+          release: report.release,
+          regression: true
+        } satisfies ErrorIssueStatusDetails,
+        // No request makes this change on the server: the flush does.
+        context: { ip: undefined, requestId: undefined }
+      });
     }
   } else {
     issue = {

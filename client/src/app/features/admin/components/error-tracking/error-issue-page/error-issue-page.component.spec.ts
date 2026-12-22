@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { of } from 'rxjs';
+import { NEVER, of } from 'rxjs';
 import type {
   CursorPaginatedResponse,
   ErrorEventResponse,
@@ -50,6 +50,7 @@ const EVENTS: CursorPaginatedResponse<ErrorEventResponse> = {
 describe('ErrorIssuePageComponent', () => {
   const service = {
     getIssue: vi.fn(),
+    getSummary: vi.fn(),
     listEvents: vi.fn(),
     setStatus: vi.fn()
   };
@@ -57,6 +58,7 @@ describe('ErrorIssuePageComponent', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     service.getIssue.mockReturnValue(of(ISSUE));
+    service.getSummary.mockReturnValue(NEVER);
     service.listEvents.mockReturnValue(of(EVENTS));
     TestBed.configureTestingModule({
       imports: [ErrorIssuePageComponent, TranslocoTestingModuleWithLangs],

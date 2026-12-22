@@ -5,6 +5,7 @@ import {
   HTTP_LOG_CONTEXT
 } from '../core/logged-error-sink';
 import { ShutdownWaitService } from '../core/shutdown-wait.service';
+import { AuditAction } from '@app/shared/enums/audit-action.enum';
 import type { ClientErrorReport } from '@app/shared/types';
 import { MAX_USER_AGENT_LENGTH } from '@app/shared/utils/user-agent';
 import {
@@ -41,6 +42,7 @@ describe('ErrorCaptureService', () => {
   let query: jest.Mock;
   let insert: jest.Mock<Promise<void>, [unknown, unknown[]]>;
   let transaction: jest.Mock;
+  let auditLog: jest.Mock;
   let metrics: {
     recordErrorCaptured: jest.Mock;
     recordErrorsDropped: jest.Mock;
@@ -48,7 +50,8 @@ describe('ErrorCaptureService', () => {
   let service: ErrorCaptureService;
 
   beforeEach(() => {
-    query = jest.fn().mockResolvedValue([{ id: 'issue-1' }]);
+    auditLog = jest.fn().mockResolvedValue(undefined);
+    query = jest.fn().mockResolvedValue([{ id: 'issue-1', regressed: null }]);
     insert = jest
       .fn<Promise<void>, [unknown, unknown[]]>()
       .mockResolvedValue(undefined);
@@ -68,8 +71,43 @@ describe('ErrorCaptureService', () => {
       new ShutdownWaitService(),
       new ClientSourceMapsService(
         isolatedConfig({ CLIENT_SOURCE_MAPS_DIR: SOURCE_MAP_FIXTURES })
-      )
+      ),
+      { log: auditLog }
     );
+  });
+
+  it('writes an audit row in the transaction when an event reopens an issue', async () => {
+    query.mockResolvedValue([{ id: 'issue-1', regressed: true }]);
+    service.capture(captured());
+    await service.flush();
+
+    expect(auditLog).toHaveBeenCalledTimes(1);
+    expect(auditLog).toHaveBeenCalledWith(
+      {
+        action: AuditAction.ERROR_ISSUE_STATUS_UPDATE,
+        targetId: 'issue-1',
+        targetType: 'ErrorIssue',
+        details: {
+          status: 'unresolved',
+          previousStatus: 'resolved',
+          release: 'abc123',
+          regression: true
+        }
+      },
+      expect.objectContaining({ query })
+    );
+  });
+
+  it('writes no audit row for a new issue or an open one', async () => {
+    query
+      .mockResolvedValueOnce([{ id: 'issue-1', regressed: null }])
+      .mockResolvedValueOnce([{ id: 'issue-2', regressed: false }]);
+    service.capture(captured('one'));
+    service.capture(captured('two'));
+    await service.flush();
+
+    expect(query).toHaveBeenCalledTimes(2);
+    expect(auditLog).not.toHaveBeenCalled();
   });
 
   it('writes nothing for an empty buffer', async () => {

@@ -12,6 +12,12 @@
 - **Regressions.** A new event of a resolved issue sets the issue to `unresolved` again and records
   the regression with the release of that event. The issue page names that release. The
   "Regressions only" filter shows such issues.
+- **Distribution.** The issue page shows the share of each release and of each browser in the newest
+  200 stored events. It names the 5 most frequent values and puts the others together. It also shows
+  the number of distinct signed-in users.
+- **History.** The issue page lists the newest 20 status changes, down to the first event. Each change
+  shows its time, its release and the administrator who made it. A regression has no administrator.
+  The changes come from the audit log, so an old change goes away with its audit entry.
 - **Retention.** A nightly cleanup deletes an event that is older than `ERROR_TRACKING_RETENTION_DAYS`
   days. The default is 30. The newest 200 events of each issue stay longer.
 - **Each data region keeps its own log.** The issues and the events of a pool belong to its region
@@ -36,6 +42,8 @@
   because the browsers do not send the correct one. The list of all events has a "Browser" column. For
   a failed request, that column reads the `User-Agent` header of the request. The stack
   tab names the release when a source map gave the frames.
+  The distribution and the history are beside the event, and below it on a narrow screen. A reader
+  with `search:AuditLog` also gets a link to the audit entries of the issue.
   Resolve, ignore and reopen need `update:ErrorTracking`. "Copy as Markdown" copies the issue and the
   shown event as text for an analysis.
 

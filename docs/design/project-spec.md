@@ -945,7 +945,7 @@ Database errors are automatically mapped to user-friendly responses:
 
 ### 3.8.1 Error Tracking API (`/api/v1/admin/error-tracking`)
 
-- **Auth:** the resource `error-tracking` with the subject `ErrorTracking`, and no conditional action. The three reads need `search:ErrorTracking`, and the status change needs `update:ErrorTracking`. No role has them by default. No session answers 401, and an account with no grant answers 403 `errors.general.insufficientPermissions`.
+- **Auth:** the resource `error-tracking` with the subject `ErrorTracking`, and no conditional action. The four reads need `search:ErrorTracking`, and the status change needs `update:ErrorTracking`. No role has them by default. No session answers 401, and an account with no grant answers 403 `errors.general.insufficientPermissions`.
 - **Scope:** the issues of the region of the pool ([MR-05](./architecture.md#mr-05)). An issue id of another pool answers 404 `errors.errorTracking.issueNotFound`.
 
 #### `GET /api/v1/admin/error-tracking/issues`
@@ -955,6 +955,11 @@ Database errors are automatically mapped to user-friendly responses:
 #### `GET /api/v1/admin/error-tracking/issues/:id`
 - **Response (200):** `ErrorIssueResponse`. An unknown id answers 404 `errors.errorTracking.issueNotFound`, and an id that is not a UUID answers 400.
 
+#### `GET /api/v1/admin/error-tracking/issues/:id/summary`
+- **Response (200):** `ErrorIssueSummaryResponse`: `distribution` and `history`. An unknown issue answers 404 `errors.errorTracking.issueNotFound`, and an id that is not a UUID answers 400.
+- **`distribution`:** the counts over the newest 200 stored events (`ERROR_ISSUE_DISTRIBUTION_EVENTS`). `eventCount` is the number of these events, and `userCount` is the number of distinct signed-in users. `releases` and `browsers` each hold at most 5 items `{ value, count }`, the most frequent first. A null `value` counts the events with no known value. A browser is a family name with no version.
+- **`history`:** at most 20 status changes, newest first, from the `ERROR_ISSUE_STATUS_UPDATE` rows of the audit log. An item has `at`, `status`, `regression`, `actorEmail` and `release`. The actor of a regression is null.
+
 #### `GET /api/v1/admin/error-tracking/issues/:id/events`
 - **Query:** `cursor`, `limit`, `sortBy` (`createdAt`), `sortOrder` (default `desc`) and `ids`. `ids` is a comma-separated list of at most 100 event UUIDs, and another value is a 400. The issue page opens one event by its id.
 - **Response (200):** `CursorPaginatedResponse<ErrorEventResponse>`: `id`, `issueId`, `createdAt`, `release`, `requestId`, `userId`, `payload` (the stack and the context of the source). An unknown issue answers 404 `errors.errorTracking.issueNotFound`.
@@ -962,7 +967,7 @@ Database errors are automatically mapped to user-friendly responses:
 #### `PATCH /api/v1/admin/error-tracking/issues/:id`
 - **Request:** `{ status }`, one of `unresolved`, `resolved` and `ignored`. Another value answers 422.
 - **Response (200):** `ErrorIssueResponse` with the new status.
-- **Audit:** one `ERROR_ISSUE_STATUS_UPDATE` row with `details: { status, previousStatus }`, in the transaction of the change. A repeat of the current status writes no row.
+- **Audit:** one `ERROR_ISSUE_STATUS_UPDATE` row with `details: { status, previousStatus, release, regression }`, in the transaction of the change. `release` is the last release of the issue at that time, and `regression` is false. A repeat of the current status writes no row. A new event that reopens a resolved issue writes the same row with no actor. Its `regression` is true, and its `release` is the release of that event.
 
 #### `POST /api/v1/error-tracking/client`
 - **Auth:** optional (`@OptionalAuth`). A caller with no session may report. The user of each event is the user of a valid access token. A refused token is an anonymous caller.

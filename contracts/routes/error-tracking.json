@@ -28,6 +28,19 @@
     },
     {
       "method": "GET",
+      "path": "/api/v1/admin/error-tracking/issues/1/summary",
+      "expectedStatus": 401,
+      "policy": {
+        "access": "search:ErrorTracking",
+        "writes": null,
+        "stepUp": false,
+        "countFailuresOnlyWhenBody": false,
+        "skipMfaEnrolmentGate": false,
+        "throttle": null
+      }
+    },
+    {
+      "method": "GET",
       "path": "/api/v1/admin/error-tracking/issues/1/events",
       "expectedStatus": 401,
       "policy": {

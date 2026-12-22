@@ -58,3 +58,12 @@ export const ERROR_ISSUE_STATUSES = [
 ] as const;
 
 export type ErrorIssueStatus = (typeof ERROR_ISSUE_STATUSES)[number];
+
+/** The newest events that the distribution of an issue counts. */
+export const ERROR_ISSUE_DISTRIBUTION_EVENTS = 200;
+
+/** The releases or the browsers that the distribution of an issue names. */
+export const ERROR_ISSUE_TOP_VALUES = 5;
+
+/** The newest status changes in the summary of an issue. */
+export const ERROR_ISSUE_HISTORY_LIMIT = 20;

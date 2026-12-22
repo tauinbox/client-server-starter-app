@@ -3,11 +3,19 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository } from 'typeorm';
 import {
   ERROR_EVENT_LIST_QUERY,
+  ERROR_ISSUE_DISTRIBUTION_EVENTS,
+  ERROR_ISSUE_HISTORY_LIMIT,
   ERROR_ISSUE_LIST_QUERY,
   ErrorKeys,
   type ErrorIssueStatus
 } from '@app/shared/constants';
 import { AuditAction } from '@app/shared/enums/audit-action.enum';
+import type { ErrorIssueStatusDetails } from '@app/shared/types';
+import {
+  errorIssueDistribution,
+  errorIssueStatusChange,
+  type CountedErrorEvent
+} from '@app/shared/utils/error-issue-summary';
 import { ApiError } from '../../common/errors/api-error';
 import type { CursorPaginatedResponseDto } from '../../common/dtos';
 import {
@@ -22,6 +30,7 @@ import type {
   ErrorEventCursorQueryDto,
   ErrorIssueCursorQueryDto
 } from './dtos/error-tracking-cursor-query.dto';
+import type { ErrorIssueSummaryResponseDto } from './dtos/error-tracking-response.dto';
 
 const ISSUE_LIST_COLUMNS: ListColumns<typeof ERROR_ISSUE_LIST_QUERY> = {
   search: {
@@ -113,6 +122,37 @@ export class ErrorTrackingAdminService {
     );
   }
 
+  /** The distribution of the newest events of an issue, and its status history. */
+  async summarize(issueId: string): Promise<ErrorIssueSummaryResponseDto> {
+    await this.findIssue(issueId);
+
+    // The headers of a payload name the browser; the stack stays in the database.
+    const [events, changes] = await Promise.all([
+      this.events
+        .createQueryBuilder('event')
+        .select('event.release', 'release')
+        .addSelect('event.userId', 'userId')
+        .addSelect(
+          `COALESCE(event.payload ->> 'userAgent', event.payload -> 'headers' ->> 'user-agent')`,
+          'userAgent'
+        )
+        .where('event.issueId = :issueId', { issueId })
+        .orderBy('event.createdAt', 'DESC')
+        .addOrderBy('event.id', 'DESC')
+        .limit(ERROR_ISSUE_DISTRIBUTION_EVENTS)
+        .getRawMany<CountedErrorEvent>(),
+      this.auditService.newestOfTarget(issueId, {
+        action: AuditAction.ERROR_ISSUE_STATUS_UPDATE,
+        limit: ERROR_ISSUE_HISTORY_LIMIT
+      })
+    ]);
+
+    return {
+      distribution: errorIssueDistribution(events),
+      history: changes.map(errorIssueStatusChange)
+    };
+  }
+
   /** A repeat of the current status changes nothing and writes no audit row. */
   setStatus(
     id: string,
@@ -140,7 +180,12 @@ export class ErrorTrackingAdminService {
           actorEmail: actor.actorEmail,
           targetId: id,
           targetType: 'ErrorIssue',
-          details: { status, previousStatus },
+          details: {
+            status,
+            previousStatus,
+            release: issue.lastRelease,
+            regression: false
+          } satisfies ErrorIssueStatusDetails,
           context: actor.context
         },
         manager

@@ -1,4 +1,4 @@
-import { describeUserAgent } from './user-agent.utils';
+import { describeUserAgent } from '@app/shared/utils/user-agent';
 
 describe('describeUserAgent', () => {
   const cases: [string, string, string, string, string][] = [

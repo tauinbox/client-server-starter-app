@@ -10,6 +10,7 @@ import type {
   CursorPaginatedResponse,
   ErrorEventResponse,
   ErrorIssueResponse,
+  ErrorIssueSummaryResponse,
   UpdateErrorIssueRequest
 } from '@app/shared/types';
 import { silentContext } from '@core/context-tokens/error-notifications';
@@ -45,6 +46,13 @@ export class ErrorTrackingAdminService {
   getIssue(id: string): Observable<ErrorIssueResponse> {
     return this.#http.get<ErrorIssueResponse>(
       `${ADMIN_ERROR_ISSUES_API_V1}/${id}`,
+      { context: silentContext() }
+    );
+  }
+
+  getSummary(issueId: string): Observable<ErrorIssueSummaryResponse> {
+    return this.#http.get<ErrorIssueSummaryResponse>(
+      `${ADMIN_ERROR_ISSUES_API_V1}/${issueId}/summary`,
       { context: silentContext() }
     );
   }

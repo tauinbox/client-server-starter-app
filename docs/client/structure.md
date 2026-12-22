@@ -234,7 +234,9 @@ client/src/app/
 │   │   │   │         # newest by default) in four tab routes: stack (the
 │   │   │   │         # application frames open, the library frames folded),
 │   │   │   │         # actions (the breadcrumbs, each request linked to the
-│   │   │   │         # audit log), context and all events.
+│   │   │   │         # audit log), context and all events. Beside the event,
+│   │   │   │         # ErrorIssueSummaryComponent shows the distribution by
+│   │   │   │         # release, browser and user, and the status history.
 │   │   │   └── billing/
 │   │   │       └── billing-admin-list.component.ts
 │   │   │             # BillingAdminListComponent shows read-only Subscriptions
