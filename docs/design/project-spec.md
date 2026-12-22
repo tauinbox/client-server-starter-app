@@ -224,6 +224,8 @@ Database errors are automatically mapped to user-friendly responses:
 | 23503 (foreign_key_violation) | 409 | Cannot complete operation due to related data |
 | 23502 (not_null_violation) | 422 | A required field is missing |
 | 22P02 (invalid_text_representation) | 400 | Invalid input format |
+| 22021 (character_not_in_repertoire), a NUL character in a text value | 400 | Invalid input format |
+| 22P05 (untranslatable_character), a NUL character in a `jsonb` value | 400 | Invalid input format |
 
 <a id="section-3-1"></a>
 

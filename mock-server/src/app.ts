@@ -16,6 +16,7 @@ import mockBillingLabRouter, {
   MOCK_BILLING_LAB_PATH
 } from './routes/mock-billing-lab';
 import { originGuard, requiredOriginOf } from './helpers/origin-guard.helpers';
+import { refuseNulCharacter } from './helpers/nul-character.helpers';
 import {
   errorEnvelope,
   routeNotFound,
@@ -127,6 +128,7 @@ export function createApp({
   app.use(MOCK_BILLING_LAB_PATH, mockBillingLabRouter);
 
   // Application routes
+  app.use('/api', refuseNulCharacter);
   registerRoutes(app);
   app.use(routeNotFound);
   app.use(unhandledError);

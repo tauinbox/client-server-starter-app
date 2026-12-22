@@ -19,6 +19,11 @@ import { ErrorCaptureService } from '../../error-tracking/error-capture.service'
 import { EXCEPTION_FILTER_LOG_CONTEXT } from '../logged-error-sink';
 import { ErrorResponse } from './error-response.interface';
 
+const INVALID_INPUT = {
+  key: ErrorKeys.DB.INVALID_INPUT,
+  message: 'Invalid input format'
+};
+
 const PG_ERROR_MAP: Record<string, { key: ErrorKey; message: string }> = {
   '23505': {
     key: ErrorKeys.DB.UNIQUE_VIOLATION,
@@ -32,10 +37,10 @@ const PG_ERROR_MAP: Record<string, { key: ErrorKey; message: string }> = {
     key: ErrorKeys.DB.NOT_NULL_VIOLATION,
     message: 'A required field is missing'
   },
-  '22P02': {
-    key: ErrorKeys.DB.INVALID_INPUT,
-    message: 'Invalid input format'
-  }
+  '22P02': INVALID_INPUT,
+  // A NUL character: the first code is for a text value, the second for jsonb.
+  '22021': INVALID_INPUT,
+  '22P05': INVALID_INPUT
 };
 
 // RFC 6750 3.1: a request whose token was refused gets `invalid_token`; a

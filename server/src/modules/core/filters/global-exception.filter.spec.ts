@@ -359,15 +359,18 @@ describe('GlobalExceptionFilter', () => {
     expect(body.message).toBe('A required field is missing');
   });
 
-  it('should handle QueryFailedError with PG 22P02 (invalid_text_representation)', () => {
-    const error = createQueryFailedError('22P02');
-
-    filter.catch(error, mockHost);
+  it.each([
+    ['22P02', 'invalid_text_representation'],
+    ['22021', 'character_not_in_repertoire'],
+    ['22P05', 'untranslatable_character']
+  ])('should handle QueryFailedError with PG %s (%s)', (code) => {
+    filter.catch(createQueryFailedError(code), mockHost);
 
     expect(getResponseStatus()).toBe(400);
-    const body = getResponseBody();
-
-    expect(body.message).toBe('Invalid input format');
+    expect(getResponseBody()).toMatchObject({
+      message: 'Invalid input format',
+      errorKey: ErrorKeys.DB.INVALID_INPUT
+    });
   });
 
   it('should handle QueryFailedError with unknown PG code as 500', () => {
