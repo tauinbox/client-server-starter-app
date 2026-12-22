@@ -127,7 +127,9 @@ pattern therefore has `basePath`.
 
 A commit-msg hook (`client/.husky/commit-msg`) also runs **commitlint**. It enforces the
 [Conventional Commits](https://www.conventionalcommits.org/) format. It also rejects a bare `@name`
-mention in the subject or in the body. Refer to [Versioning](#versioning).
+mention in the subject or in the body. Refer to [Versioning](#versioning). Before the check, the hook
+wraps each body line of more than 100 characters (`client/scripts/wrap-commit-body.mjs`). It does not
+change the subject.
 
 husky, lint-staged and commitlint are in the `client/` sub-package. An `npm install` inside `client/`
 activates the git hooks through the `prepare` script.
