@@ -147,6 +147,20 @@ describe('ErrorIssueStore', () => {
     expect(service.listEvents).toHaveBeenCalledTimes(1);
   });
 
+  it('drops a pending event when the page returns to the shown one', () => {
+    const pending = new Subject<CursorPaginatedResponse<ErrorEventResponse>>();
+
+    service.listEvents.mockReturnValue(of(page([event('event-1')])));
+    store.open(ISSUE.id, 'event-1');
+    service.listEvents.mockReturnValueOnce(pending);
+    store.open(ISSUE.id, 'event-2');
+    store.open(ISSUE.id, 'event-1');
+    pending.next(page([event('event-2')]));
+
+    expect(store.event()?.id).toBe('event-1');
+    expect(store.eventLoading()).toBe(false);
+  });
+
   it('shows no event when the event of the URL is gone', () => {
     service.listEvents.mockReturnValue(of(page([])));
 

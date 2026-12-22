@@ -144,7 +144,12 @@ export const ErrorIssueStore = signalStore(
           });
           loadIssue(issueId);
           loadSummary(issueId);
-        } else if (eventId !== null && store.event()?.id === eventId) {
+        } else if (
+          eventId !== null &&
+          store.event()?.id === eventId &&
+          // A pending load of another event must not replace the shown one.
+          !store.eventLoading()
+        ) {
           return;
         }
 
