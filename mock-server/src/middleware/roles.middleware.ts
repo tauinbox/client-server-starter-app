@@ -65,8 +65,11 @@ import {
   objectErrors,
   oneOfErrors,
   optionalBodyErrors,
+  stringErrors,
+  trimmedStringErrors,
+  trimName,
   unknownPropertyErrors,
-  validateMaxLength
+  type OptionalMode
 } from '../utils/validation';
 
 const router = Router();
@@ -74,24 +77,42 @@ const router = Router();
 /** The properties of `CreateRoleDto`; `UpdateRoleDto` is its partial. */
 const ROLE_BODY_KEYS = ['name', 'description'];
 
-type RoleName = { ok: true; name: string } | { ok: false; error: string };
+/** The `@MaxLength` of `CreateRoleDto.description`. */
+const ROLE_DESCRIPTION_MAX_LENGTH = 500;
 
-// CreateRoleDto pairs @Transform(trim) with @IsNotEmpty/@IsString/@MaxLength,
-// and UpdateRoleDto inherits them without the null escape hatch.
-function normalizeRoleName(value: unknown): RoleName {
-  if (typeof value !== 'string') {
-    return { ok: false, error: 'name must be a string' };
-  }
+// Mirrors CreateRoleDto. UpdateRoleDto makes `name` optional but refuses a
+// null, so it passes `definedOnly`.
+function roleBodyErrors(
+  body: Record<string, unknown>,
+  nameOptional?: OptionalMode
+): string[] {
+  return [
+    ...unknownPropertyErrors(body, ROLE_BODY_KEYS),
+    ...trimmedStringErrors('name', body['name'], {
+      max: ROLE_NAME_MAX_LENGTH,
+      notEmpty: true,
+      optional: nameOptional
+    }),
+    ...stringErrors('description', body['description'], {
+      max: ROLE_DESCRIPTION_MAX_LENGTH,
+      optional: 'nullable'
+    })
+  ];
+}
 
-  const name = value.trim();
+// Mirrors AssignRoleDto: `@IsNotEmpty() @IsString() @IsUUID('4')`, reported
+// bottom-up.
+function assignRoleErrors(body: Record<string, unknown>): string[] {
+  const { roleId } = body;
 
-  if (name.length === 0) {
-    return { ok: false, error: 'name should not be empty' };
-  }
-
-  const maxErr = validateMaxLength(name, ROLE_NAME_MAX_LENGTH, 'name');
-
-  return maxErr ? { ok: false, error: maxErr } : { ok: true, name };
+  return [
+    ...unknownPropertyErrors(body, ['roleId']),
+    ...(isUuidV4(roleId) ? [] : ['roleId must be a UUID']),
+    ...(typeof roleId === 'string' ? [] : ['roleId must be a string']),
+    ...(roleId === undefined || roleId === null || roleId === ''
+      ? ['roleId should not be empty']
+      : [])
+  ];
 }
 
 const CONDITION_KEYS = [
@@ -516,21 +537,17 @@ router.get(
 
 // POST /api/v1/roles
 router.post('/', permissionGuard('create', 'Role'), (req, res) => {
-  const { description } = req.body;
+  const errors = roleBodyErrors(req.body);
 
-  const normalized = normalizeRoleName(req.body.name);
-  const errors = [
-    ...unknownPropertyErrors(req.body, ROLE_BODY_KEYS),
-    ...(normalized.ok ? [] : [normalized.error])
-  ];
-
-  if (errors.length > 0 || !normalized.ok) {
+  if (errors.length > 0) {
     sendValidationError(res, 'body', errors);
 
     return;
   }
 
-  const { name } = normalized;
+  const { description } = req.body;
+  // The validation above rejects a name that is not a string.
+  const name = trimName(req.body.name) as string;
 
   // CreateRoleDto carries `name` and `description`; the service raises every
   // check below, so the instance check sits between the pipe and the service.
@@ -601,19 +618,20 @@ router.patch(
     // The server's global ValidationPipe runs before the handler, so a body
     // that fails UpdateRoleDto is a validation error whether or not the role
     // exists.
-    const { name, description } = req.body;
-
-    const normalized = name === undefined ? undefined : normalizeRoleName(name);
-    const errors = optionalBodyErrors(req.body, [
-      ...unknownPropertyErrors(req.body, ROLE_BODY_KEYS),
-      ...(normalized && !normalized.ok ? [normalized.error] : [])
-    ]);
+    const errors = optionalBodyErrors(
+      req.body,
+      roleBodyErrors(req.body, 'definedOnly')
+    );
 
     if (errors.length > 0) {
       sendValidationError(res, 'body', errors);
 
       return;
     }
+
+    const { description } = req.body;
+    // The validation above rejects any other type.
+    const name = trimName(req.body.name) as string | undefined;
 
     const role = state.roles.get(id);
 
@@ -634,10 +652,7 @@ router.patch(
       !assertInstancePermission(req, res, {
         action: 'update',
         subjectName: 'Role',
-        record: withChanges(role, {
-          name: normalized?.ok ? normalized.name : undefined,
-          description
-        })
+        record: withChanges(role, { name, description })
       })
     ) {
       return;
@@ -653,8 +668,7 @@ router.patch(
       return;
     }
 
-    const renamed =
-      normalized?.ok && normalized.name !== role.name ? normalized.name : null;
+    const renamed = name !== undefined && name !== role.name ? name : null;
 
     if (
       renamed !== null &&
@@ -671,10 +685,7 @@ router.patch(
 
     if (refuseSettingsWrite(res)) return;
 
-    const changed = changedFields(role, {
-      name: normalized?.ok ? normalized.name : undefined,
-      description
-    });
+    const changed = changedFields(role, { name, description });
 
     if (renamed !== null) {
       // Users hold role names here, where the server joins by role id, so
@@ -1179,8 +1190,17 @@ router.post(
   requireUuid('userId'),
   (req, res) => {
     const userId = req.params['userId'] as string;
-    const { roleId } = req.body;
+    // The server's global pipe runs before the handler, so a bad body is
+    // refused whether or not the user exists.
+    const errors = assignRoleErrors(req.body);
 
+    if (errors.length > 0) {
+      sendValidationError(res, 'body', errors);
+
+      return;
+    }
+
+    const { roleId } = req.body;
     const state = getState();
     const user = findUserById(userId);
 

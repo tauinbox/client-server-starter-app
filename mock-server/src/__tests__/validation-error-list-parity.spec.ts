@@ -114,8 +114,30 @@ const RECOVERY_CODE_MISMATCH =
 const OPERATION_INVALID = `operation must be one of the following values: ${STEP_UP_OPERATIONS.join(', ')}`;
 
 const USER_PATH = `/users/${randomUUID()}`;
+const ROLE_PATH = `/roles/${randomUUID()}`;
+const ASSIGN_ROLE_PATH = `/roles/assign/${randomUUID()}`;
 
-const cases: [string, string, string, Caller, unknown, string[]][] = [
+const CAPTCHA_TOO_LONG =
+  'captchaToken must be shorter than or equal to 2048 characters';
+const CAPTCHA_NOT_STRING = [CAPTCHA_TOO_LONG, 'captchaToken must be a string'];
+const ROLE_NAME_NOT_STRING = [
+  'name must be shorter than or equal to 100 characters',
+  'name must be a string'
+];
+const ROLE_NAME_MISSING = [...ROLE_NAME_NOT_STRING, 'name should not be empty'];
+const DESCRIPTION_TOO_LONG =
+  'description must be shorter than or equal to 500 characters';
+const DESCRIPTION_NOT_STRING = [
+  DESCRIPTION_TOO_LONG,
+  'description must be a string'
+];
+const ROLE_ID_INVALID = 'roleId must be a UUID';
+const ROLE_ID_NOT_STRING = [ROLE_ID_INVALID, 'roleId must be a string'];
+const ROLE_ID_MISSING = [...ROLE_ID_NOT_STRING, 'roleId should not be empty'];
+
+type ErrorListCase = [string, string, string, Caller, unknown, string[]];
+
+const cases: ErrorListCase[] = [
   [
     'every field of UpdateUserDto, own fields first',
     'PATCH',
@@ -462,6 +484,123 @@ const cases: [string, string, string, Caller, unknown, string[]][] = [
     'user',
     { extra: 1, operation: 5 },
     ['property extra should not exist', OPERATION_INVALID]
+  ],
+  ...['/auth/forgot-password', '/auth/resend-verification'].flatMap(
+    (path): ErrorListCase[] => [
+      [
+        'an unknown property beside a valid email',
+        'POST',
+        path,
+        'anonymous',
+        { extra: 1, email: EMAILS.user },
+        ['property extra should not exist']
+      ],
+      [
+        'a number captchaToken',
+        'POST',
+        path,
+        'anonymous',
+        { email: EMAILS.user, captchaToken: 5 },
+        CAPTCHA_NOT_STRING
+      ],
+      [
+        'a captchaToken over the cap',
+        'POST',
+        path,
+        'anonymous',
+        { email: EMAILS.user, captchaToken: 'x'.repeat(2049) },
+        [CAPTCHA_TOO_LONG]
+      ],
+      [
+        'every field, the captchaToken last',
+        'POST',
+        path,
+        'anonymous',
+        { captchaToken: 5, extra: 1 },
+        [
+          'property extra should not exist',
+          'email must be shorter than or equal to 255 characters',
+          'email must be an email',
+          ...CAPTCHA_NOT_STRING
+        ]
+      ]
+    ]
+  ),
+  ...(
+    [
+      ['POST', '/roles'],
+      ['PATCH', ROLE_PATH]
+    ] as const
+  ).flatMap(([method, path]): ErrorListCase[] => [
+    [
+      'a number role name',
+      method,
+      path,
+      'admin',
+      { name: 5 },
+      ROLE_NAME_NOT_STRING
+    ],
+    [
+      'a number role description',
+      method,
+      path,
+      'admin',
+      { name: 'parity', description: 5 },
+      DESCRIPTION_NOT_STRING
+    ],
+    [
+      'a role description over the cap',
+      method,
+      path,
+      'admin',
+      { name: 'parity', description: 'x'.repeat(501) },
+      [DESCRIPTION_TOO_LONG]
+    ],
+    [
+      'every role field, a null name',
+      method,
+      path,
+      'admin',
+      { description: 5, name: null, extra: 1 },
+      [
+        'property extra should not exist',
+        ...ROLE_NAME_MISSING,
+        ...DESCRIPTION_NOT_STRING
+      ]
+    ]
+  ]),
+  ['an empty CreateRoleDto', 'POST', '/roles', 'admin', {}, ROLE_NAME_MISSING],
+  [
+    'an empty AssignRoleDto for an unknown user',
+    'POST',
+    ASSIGN_ROLE_PATH,
+    'admin',
+    {},
+    ROLE_ID_MISSING
+  ],
+  [
+    'a number roleId',
+    'POST',
+    ASSIGN_ROLE_PATH,
+    'admin',
+    { roleId: 5 },
+    ROLE_ID_NOT_STRING
+  ],
+  [
+    'an empty roleId',
+    'POST',
+    ASSIGN_ROLE_PATH,
+    'admin',
+    { roleId: '' },
+    [ROLE_ID_INVALID, 'roleId should not be empty']
+  ],
+  [
+    'an unknown property beside a valid roleId',
+    'POST',
+    ASSIGN_ROLE_PATH,
+    'admin',
+    { extra: 1, roleId: randomUUID() },
+    ['property extra should not exist']
   ]
 ];
 

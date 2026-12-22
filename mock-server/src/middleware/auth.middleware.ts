@@ -69,6 +69,7 @@ import {
 } from '../helpers/auth.helpers';
 import {
   buildMockUser,
+  MAX_CAPTCHA_TOKEN_LENGTH,
   RESIDENCE_COUNTRY_ERROR,
   validateCreateUserBody
 } from '../helpers/user-create.helpers';
@@ -133,6 +134,18 @@ function mailedTokenErrors(value: unknown): string[] {
     notEmpty: true,
     isStringOnTop: true
   });
+}
+
+/** Mirrors `ForgotPasswordDto` and `ResendVerificationDto`, which are equal. */
+function mailRequestErrors(body: Record<string, unknown>): string[] {
+  return [
+    ...unknownPropertyErrors(body, ['email', 'captchaToken']),
+    ...emailErrors('email', body['email']),
+    ...stringErrors('captchaToken', body['captchaToken'], {
+      max: MAX_CAPTCHA_TOKEN_LENGTH,
+      optional: 'nullable'
+    })
+  ];
 }
 
 function respondLocked(res: Response, lockedUntil: string): void {
@@ -455,10 +468,10 @@ router.post('/resend-verification', (req, res) => {
 
   // The DTO carries no `@IsOptional()`, so an absent address is a validation
   // error here and never the enumeration-safe success message.
-  const bodyEmailErrors = emailErrors('email', req.body?.email);
+  const errors = mailRequestErrors(req.body);
 
-  if (bodyEmailErrors.length > 0) {
-    sendValidationError(res, 'body', bodyEmailErrors);
+  if (errors.length > 0) {
+    sendValidationError(res, 'body', errors);
 
     return;
   }
@@ -526,10 +539,10 @@ router.post('/forgot-password', (req, res) => {
 
   // The DTO carries no `@IsOptional()`, so an absent address is a validation
   // error here and never the enumeration-safe success message.
-  const bodyEmailErrors = emailErrors('email', req.body?.email);
+  const errors = mailRequestErrors(req.body);
 
-  if (bodyEmailErrors.length > 0) {
-    sendValidationError(res, 'body', bodyEmailErrors);
+  if (errors.length > 0) {
+    sendValidationError(res, 'body', errors);
 
     return;
   }

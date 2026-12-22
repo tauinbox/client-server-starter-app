@@ -356,8 +356,10 @@ export async function loginViaApi(
   // A profile list that arrives after a test ends the access tokens starts a
   // refresh, and the next navigation drops its response: the session ends.
   const profileLists = ['/auth/sessions', '/auth/oauth/accounts'].map((path) =>
-    page.waitForResponse((response) =>
-      new URL(response.url()).pathname.endsWith(path)
+    page.waitForResponse(
+      (response) => new URL(response.url()).pathname.endsWith(path),
+      // The wait starts before the page load, so only the test timeout ends it.
+      { timeout: 0 }
     )
   );
 

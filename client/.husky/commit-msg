@@ -1,1 +1,1 @@
-cd client && npx commitlint --edit "$1"
+node client/scripts/wrap-commit-body.mjs "$1" && cd client && npx commitlint --edit "$1"

@@ -59,8 +59,8 @@ interface CreateUserConflict {
 
 const CREATE_USER_KEYS = ['email', 'name', 'password', 'locale'] as const;
 
-/** The `@MaxLength` of `RegisterDto.captchaToken`. */
-const MAX_CAPTCHA_TOKEN_LENGTH = 2048;
+/** The `@MaxLength` of every optional `captchaToken` DTO field. */
+export const MAX_CAPTCHA_TOKEN_LENGTH = 2048;
 
 /**
  * Validates the `CreateUserDto` fields after `leadingErrors`, which hold the
