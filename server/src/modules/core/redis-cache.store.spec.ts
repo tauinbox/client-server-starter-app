@@ -1,7 +1,9 @@
+import { Logger } from '@nestjs/common';
 import { CACHE_MANAGER, CacheModule } from '@nestjs/cache-manager';
 import { Test } from '@nestjs/testing';
 import KeyvRedis from '@keyv/redis';
 import type { Cache } from 'cache-manager';
+import { SingleUseTokenLedger } from '../../common/utils/single-use-token-ledger';
 import { buildCacheOptions, createRedisCacheStore } from './redis-cache.store';
 
 const REDIS_URL = 'redis://localhost:6379';
@@ -10,8 +12,27 @@ const REDIS_URL = 'redis://localhost:6379';
 // and these assertions only inspect how the store is wired.
 describe('buildCacheOptions', () => {
   it('returns no store when REDIS_URL is unset', () => {
-    expect(buildCacheOptions(undefined)).toEqual({});
-    expect(buildCacheOptions('')).toEqual({});
+    expect(buildCacheOptions(undefined)).not.toHaveProperty('stores');
+    expect(buildCacheOptions('')).not.toHaveProperty('stores');
+  });
+
+  it('keeps a spent-token claim in memory however many keys follow it', async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [
+        CacheModule.registerAsync({ useFactory: () => buildCacheOptions('') })
+      ]
+    }).compile();
+    const cache = moduleRef.get<Cache>(CACHE_MANAGER);
+    const ledger = new SingleUseTokenLedger(cache, 'p:', new Logger('test'));
+
+    await expect(ledger.claim('id-1', 600_000)).resolves.toBe(true);
+
+    // The default limit of the store is 5000 entries.
+    for (let i = 0; i < 5001; i++) await cache.set(`other:${i}`, i, 600_000);
+
+    await expect(ledger.claim('id-1', 600_000)).resolves.toBe(false);
+
+    await moduleRef.close();
   });
 
   it('registers the Redis adapter under `stores` (plural)', () => {

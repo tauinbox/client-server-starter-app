@@ -60,8 +60,11 @@ default in the schema and a `get('KEY') ??`, `get('KEY') ||` or `get('KEY', fall
 under the `stores` option, which is plural. The provider factory ignores a singular `store` option
 silently, and the cache then degrades to an in-memory cache in each process.
 
-The cache falls back to memory when `REDIS_URL` is empty. A connection timeout of 1 s stops an
-unreachable Redis from holding a request, and the server then serves the data with no cache.
+The cache falls back to memory when `REDIS_URL` is empty. That store has no size limit, because a
+full store removes its oldest entry, and a removed claim makes a spent token valid again.
+
+A connection timeout of 1 s stops an unreachable Redis from holding a request, and the server then
+serves the data with no cache.
 
 `database/` holds the TypeORM and PostgreSQL configuration.
 

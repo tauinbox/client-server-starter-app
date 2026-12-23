@@ -60,7 +60,9 @@ export function buildCacheOptions(
   redisUrl: string | undefined
 ): CacheModuleOptions {
   if (!redisUrl) {
-    return {};
+    // No size limit: a full store drops its oldest entry, and a dropped claim
+    // of SingleUseTokenLedger lets a spent token through again.
+    return { max: 0 };
   }
 
   return { stores: [createRedisCacheStore(redisUrl)] };
