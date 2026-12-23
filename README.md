@@ -25,7 +25,7 @@ it goes into `master`.
 |-------|-----------|---------|
 | Frontend | Angular | 22.3.4 |
 | UI Library | Angular Material + CDK | 22.3.4 |
-| Backend | NestJS | 12.7.4 |
+| Backend | NestJS | 12.7.6 |
 | Database | PostgreSQL (TypeORM) | 1.1.4 |
 | Language | TypeScript | 6.0.3 |
 | Auth | JWT + HttpOnly-cookie refresh tokens + OAuth (Passport) | - |
