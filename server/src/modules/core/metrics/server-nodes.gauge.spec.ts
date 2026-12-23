@@ -1,4 +1,4 @@
-import { register } from 'prom-client';
+import { register } from '@prometheus-io/client';
 import {
   SERVER_NODES_METRIC_NAME,
   createServerNodesGauge

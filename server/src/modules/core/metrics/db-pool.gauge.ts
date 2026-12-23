@@ -1,4 +1,4 @@
-import { Gauge, register } from 'prom-client';
+import { Gauge, register } from '@prometheus-io/client';
 
 export const DB_POOL_METRIC_NAME = 'db_pool_connections';
 
@@ -72,7 +72,7 @@ export function createDbPoolGauge(pools: DbPools): Gauge<string> {
     help: 'PostgreSQL connection-pool size by state',
     labelNames: ['pool', 'state'],
     async collect() {
-      // prom-client starts every collect of a scrape at once. The query of a
+      // The client starts every collect of a scrape at once. The query of a
       // query gauge enters the pg-pool queue at once and gets its client on the
       // next tick, so a read in this tick counts it as a waiting request.
       await new Promise((resolve) => setImmediate(resolve));

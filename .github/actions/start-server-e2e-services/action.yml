@@ -30,7 +30,7 @@ runs:
       run: |
         # Redis is the same image as production. The images are pulled with
         # retries before the containers start.
-        pg=postgres:18-alpine mailpit=axllent/mailpit:v1.30.0 redis=redis:7.4-alpine
+        pg=postgres:18-alpine mailpit=axllent/mailpit:v1.35.1 redis=redis:7.4-alpine
         bash "$GITHUB_WORKSPACE/scripts/pull-images.sh" "${pg}" "${mailpit}" "${redis}"
         docker network create e2e
         docker run -d --name postgres --network e2e -p 5432:5432 \

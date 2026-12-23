@@ -8,7 +8,7 @@ import request from 'supertest';
 import http, { Server } from 'http';
 import type { AddressInfo } from 'net';
 import { interval, map, Observable } from 'rxjs';
-import { register } from 'prom-client';
+import { register } from '@prometheus-io/client';
 import { CoreModule } from '../src/modules/core/core.module';
 import { Public } from '../src/modules/auth/decorators/public.decorator';
 import { waitUntil } from './eventually';

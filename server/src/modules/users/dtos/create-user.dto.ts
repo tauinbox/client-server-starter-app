@@ -1,10 +1,4 @@
-import {
-  IsEmail,
-  IsIn,
-  IsNotEmpty,
-  MaxLength,
-  ValidateIf
-} from 'class-validator';
+import { IsIn, IsNotEmpty, MaxLength, ValidateIf } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import { normalizeEmail } from '@app/shared/utils/email';
@@ -14,6 +8,7 @@ import {
   MIN_PASSWORD_LENGTH,
   SUPPORTED_LOCALES
 } from '@app/shared/constants';
+import { IsMailAddress } from '../../../common/validators/is-mail-address';
 import { IsNewPassword } from '../../../common/validators/is-new-password';
 import { propertyIsDefined } from '../../../common/validators/property-is-defined';
 
@@ -23,7 +18,7 @@ export class CreateUserDto {
     example: 'user@example.com'
   })
   @Transform(({ value }: { value: unknown }) => normalizeEmail(value) ?? value)
-  @IsEmail()
+  @IsMailAddress()
   @MaxLength(MAX_EMAIL_LENGTH)
   email: string;
 

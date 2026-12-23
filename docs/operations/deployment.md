@@ -58,14 +58,18 @@ Services:
   `proxy`, and no person attaches it manually. Thus the proxy stays reachable after a recreate of a
   container. Its access log records paths only, without the query string or the `Referer`, because the
   mailed verification, reset and email-change links carry a one-time token in the query.
-- **prometheus** is prom/prometheus:v3.12.0. It is on the internal network only and exposes no port.
+- **prometheus** is prom/prometheus:v3.17.0. It is on the internal network only and exposes no port.
   It scrapes `/metrics` each 15 s and keeps the data 30 days. Its configuration is
   `monitoring/prometheus.yml`.
-- **grafana** is grafana/grafana:13.0.1 on `127.0.0.1:3001` of the host only (`GRAFANA_HOST_PORT`).
+- **grafana** is grafana/grafana:13.4.1 on `127.0.0.1:3001` of the host only (`GRAFANA_HOST_PORT`).
   No reverse proxy routes to it: a tool on the origin of the application could read the session of
   the application. Open it through an SSH tunnel, see [Grafana access](#grafana-access). The stack
   provisions the Prometheus datasource
   and the **App Metrics** dashboard.
+  Grafana starts each bundled data source as a separate process. `GF_PLUGINS_DISABLE_PLUGINS`
+  stops the ones that the provisioning does not use, because all of them together almost fill the
+  memory limit of the container. Before you provision a data source of a new type, remove it from
+  that list.
 
   That dashboard shows the HTTP traffic, the p95 latency of each route, the authentication events, the
   SSE connections and the Node.js runtime. It has an RBAC and Reliability section, with the permission

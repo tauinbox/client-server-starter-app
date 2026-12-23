@@ -1,4 +1,4 @@
-import { Gauge, register } from 'prom-client';
+import { Gauge, register } from '@prometheus-io/client';
 
 // The part of a TypeORM `DataSource` that the gauge reads.
 export interface QuerySource {

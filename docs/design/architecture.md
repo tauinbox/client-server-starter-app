@@ -284,9 +284,9 @@ permissions and repeats a request only for a 403 with
 
 ```mermaid
 flowchart TB
-  server["NestJS Server<br>GET /metrics ← HttpMetricsMiddleware<br>← MetricsService<br>← prom-client (Node.js default stats)"]
-  prometheus["Prometheus<br>prom/prometheus:v3.12.0<br>port 9090 (no ports:)<br>retention: 30d<br>config: monitoring/prometheus.yml"]
-  grafana["Grafana<br>grafana/grafana:13.0.1<br>127.0.0.1:3001, shared-net<br>provisioned datasource + dashboard + alerting<br>monitoring/grafana/provisioning/"]
+  server["NestJS Server<br>GET /metrics ← HttpMetricsMiddleware<br>← MetricsService<br>← @prometheus-io/client (Node.js default stats)"]
+  prometheus["Prometheus<br>prom/prometheus:v3.17.0<br>port 9090 (no ports:)<br>retention: 30d<br>config: monitoring/prometheus.yml"]
+  grafana["Grafana<br>grafana/grafana:13.4.1<br>127.0.0.1:3001, shared-net<br>provisioned datasource + dashboard + alerting<br>monitoring/grafana/provisioning/"]
   sink["Webhook sink<br>n8n workflow<br>(separate stack, public HTTPS URL)"]
   server -->|"scrape every 15s (internal Docker network)"| prometheus
   prometheus -->|datasource| grafana
@@ -297,7 +297,7 @@ The UI port is loopback only (`GRAFANA_HOST_PORT`, default 3001). An operator op
 SSH tunnel; no reverse-proxy route points to Grafana ([MR-33](#mr-33)).
 
 **Logs:** the Docker daemon sends the stdout of each server node (`fluentd` log driver of `server`,
-async) to `log-collector` (Fluent Bit `fluent/fluent-bit:5.2.1`, `monitoring/fluent-bit/fluent-bit.yaml`)
+async) to `log-collector` (Fluent Bit `fluent/fluent-bit:5.2.2`, `monitoring/fluent-bit/fluent-bit.yaml`)
 on `127.0.0.1:${LOG_FORWARD_PORT:-24224}` of the host. The collector writes into `loki`
 (`grafana/loki:3.7.11`, `monitoring/loki/loki.yaml`, volume `loki_data`, retention 14 days, no
 port), and Grafana reads it as the data source `Loki`. Labels: `pool`, `service`; the node is
@@ -344,9 +344,9 @@ The admin API (`/api/v1/admin/error-tracking`, resource `error-tracking`) lists 
 | `app_errors_captured_total` | Counter | source=client\|server_http\|server_background, level=error\|warning | ErrorCaptureService, each error that a source reports to error tracking; each pair starts at 0 |
 | `app_errors_dropped_total` | Counter | reason=buffer_full\|flush_failed\|sampled | ErrorCaptureService, each captured error that error tracking did not store: the buffer held its limit, or the write of its batch failed. `sampled`: the sampling of a half-full buffer left out a browser report |
 | `nodejs_heap_size_limit_bytes` | Gauge | - | collect callback that reads `v8.getHeapStatistics().heap_size_limit` (`runtime.gauges.ts`) |
-| `cgroup_memory_bytes` | Gauge | kind=working_set\|limit | async collect callback that reads `memory.current`, `memory.stat` and `memory.max` of `/sys/fs/cgroup`, or the cgroup v1 files under `memory/` (`runtime.gauges.ts`); working_set is the usage without the inactive file cache; absent outside a container || `nodejs_heap_size_*` | Gauge | - | prom-client default |
-| `nodejs_eventloop_lag_*_seconds` | Gauge | - | prom-client default, `monitorEventLoopDelay` with `EVENT_LOOP_RESOLUTION_MS` = 10; each statistic includes the 10 ms timer interval |
-| `process_cpu_seconds_total` | Counter | - | prom-client default |
+| `cgroup_memory_bytes` | Gauge | kind=working_set\|limit | async collect callback that reads `memory.current`, `memory.stat` and `memory.max` of `/sys/fs/cgroup`, or the cgroup v1 files under `memory/` (`runtime.gauges.ts`); working_set is the usage without the inactive file cache; absent outside a container || `nodejs_heap_size_*` | Gauge | - | client default |
+| `nodejs_eventloop_lag_*_seconds` | Gauge | - | client default, `monitorEventLoopDelay` with `EVENT_LOOP_RESOLUTION_MS` = 10; each statistic includes the 10 ms timer interval |
+| `process_cpu_seconds_total` | Counter | - | client default |
 
 **Grafana dashboard "App Metrics"**, with the uid `nexus`, at version 7.
 
@@ -609,7 +609,7 @@ flowchart TB
   strategy["OAuth Strategy validate()<br>Verify state param (CookieStateStore)<br>Send the matched code_verifier<br>Extract profile<br>normalizeEmail<br>Return OAuthUserProfile"]
   guardFailure["OAuth Guard<br>handleRequest() raises<br>OAuthAuthenticationFailed"]
   filter["OAuthAuthenticationExceptionFilter<br>302 CLIENT_URL/login<br>or /profile (link flow)<br>?oauth_error=…"]
-  service["OAuthService.loginWithOAuth()<br>findUserForOAuth:<br>1. Find OAuth link (by providerId, no email needed)<br>No link (sign-up):<br>2. No email → throw no_email, no write<br>3. email or pendingEmail held → email_already_registered<br>4. else the canonical signupProfile, NO account yet<br>Linked account:<br>5a. totpEnabledAt → mfa_pending token<br>5b. else the User<br>NO session on any"]
+  service["OAuthService.loginWithOAuth()<br>findUserForOAuth:<br>1. Find OAuth link (by providerId, no email needed)<br>No link (sign-up):<br>2. No email, or one that the mailer refuses → throw no_email, no write<br>3. email or pendingEmail held → email_already_registered<br>4. else the canonical signupProfile, NO account yet<br>Linked account:<br>5a. totpEnabledAt → mfa_pending token<br>5b. else the User<br>NO session on any"]
   handler["handleOAuthCallback<br>On a service error:<br>USER_LOGIN_FAILURE {method, provider, reason}<br>Sign-up: signs the profile into the 'oauth_signup' cookie<br>(600s TTL, 'jti') and {residenceRequired} into oauth_data<br>Else signs {userId, provider} or the challenge<br>as JWT (60s TTL, 'jti')<br>Sets HttpOnly 'oauth_data' cookie<br>Redirects to /oauth/callback"]
   exchange["exchangeOAuthData<br>Reads oauth_data cookie<br>Verifies JWT<br>Claims the 'jti' once (SET NX PX)<br>Challenge or residenceRequired: returns it, no session<br>Else loads the user (inactive/gone, or cookie iat<br>before tokenRevokedAt → 401), then<br>SignInCompletionService.complete: ends the presented<br>session, issues, USER_LOGIN_SUCCESS<br>{method: 'oauth', provider}, refresh cookie, {tokens, user}<br>Clears cookie"]
   component["OAuthCallbackComponent<br>no proof that this tab started the trip:<br>no exchange, /login?oauth_error=auth_failed<br>on a challenge: renders nxs-mfa-challenge<br>and stops here until a code lands<br>on residenceRequired: renders nxs-oauth-residence<br>→ POST /auth/oauth/signup creates the account and signs it in<br>saveAuthResponse<br>awaits AuthService.<br>completeAuthentication():<br>the same routine login() runs - flags, entitlements,<br>permissions, RBAC metadata, SSE<br>then navigates to the intent URL"]
@@ -665,6 +665,7 @@ form to fall back to, so it restarts the sign-in at
 **A provider identity that no account holds creates no account at the callback**
 (data residency, [section 12.4](#section-12-4)). The country of residence
 decides which cell may keep the personal data, so the account waits for it.
+An address that the mailer refuses counts as no address.
 The callback runs the checks that do not depend on the country (no address:
 `no_email`; an address that an account holds or reserves:
 `email_already_registered`), then signs the canonical provider profile into the
@@ -2180,9 +2181,9 @@ namespace is never read.
   The rule applies to the six handlers that take a body and an id parameter. They are `PATCH /users/:id`, `PATCH /roles/:id`, `PUT /roles/:id/permissions`, `POST /roles/:id/permissions`, `PATCH /rbac/resources/:id` and `POST /admin/billing/invoices/:id/refund`.
 
   The guard order does not change. `permissionGuard` or `authGuard`, and then `requireUuid`, still run first. Thus a caller with no authorization never learns whether a row exists. `mock-server/src/__tests__/validation-order-parity.spec.ts` asserts this
-- Address-format parity. `isValidEmail` (`mock-server/src/utils/validation.ts`) calls `validator.isEmail` with the default options, which is what `@IsEmail()` calls on the server. A regular expression stood there until 2026-09-04 and accepted thirteen shapes that the server answers with 422, among them a local part over 64 characters, a hyphen-edged domain label, an empty label and a single-character last label.
+- Address-format parity. `isValidEmail` (`mock-server/src/utils/validation.ts`) calls `validator.isEmail` with the default options, which is what `@IsMailAddress()` calls on the server. The two sides then call the shared `hasUnmailableCharacter` (`shared/src/utils/email.ts`). It refuses an address with a character that the mailer refuses, such as a zero-width space. Thus no account gets an address that no mail can reach. A regular expression stood there until 2026-09-04 and accepted thirteen shapes that the server answers with 422, among them a local part over 64 characters, a hyphen-edged domain label, an empty label and a single-character last label.
 
-  The implementation cannot live in `shared/`. The client Playwright fixture loads the mock in process, and a bare specifier inside `shared/src` has no `node_modules` to resolve from, the same constraint that keeps `temporal-polyfill` out of the shared time barrel for the mock. The contract is shared instead: `shared/src/test-fixtures/email-address-corpus.ts` holds twenty addresses with the verdict both backends must return, and `server/src/common/utils/email-format.spec.ts` and `mock-server/src/__tests__/email-format-parity.spec.ts` run the same corpus, so a validator.js release that moves a verdict fails a test instead of splitting the two backends
+  The implementation cannot live in `shared/`. The client Playwright fixture loads the mock in process, and a bare specifier inside `shared/src` has no `node_modules` to resolve from, the same constraint that keeps `temporal-polyfill` out of the shared time barrel for the mock. The contract is shared instead: `shared/src/test-fixtures/email-address-corpus.ts` holds addresses with the verdict both backends must return. `server/src/common/utils/email-format.spec.ts` and `mock-server/src/__tests__/email-format-parity.spec.ts` run the same corpus. Thus a validator.js release that moves a verdict fails a test instead of splitting the two backends
 - Null-against-absent parity. The mock functions `validateMaxLength`, `validateMinLength` and `isValidEmail` (`mock-server/src/utils/validation.ts`) take an `unknown` value. They treat a value that is not a string as a violation. Thus they mirror class-validator, and they do not throw on `null.length`.
 
   This is important, because a server DTO separates an omitted optional field from an explicit `null`. An optional field whose consumer reads the value, and does not apply a default, uses `@ValidateIf(propertyIsDefined)`, or `PartialType(..., { skipNullProperties: false })`. Three such consumers are a NOT NULL column, a bounds check and a call to a payment provider. Thus a `null` value is a 422, and the server does not pass it on.
@@ -2317,8 +2318,8 @@ Root-level Configuration
         │     # (PERMISSIONS + Permission removed — typed tuples in
         │     # app-ability.ts)
         ├── test-fixtures/
-        │     # email-address-corpus.ts — the twenty addresses, with the
-        │     # verdict, that the server `@IsEmail()` spec and the mock
+        │     # email-address-corpus.ts — the addresses, with the
+        │     # verdict, that the server address spec and the mock
         │     # format-parity spec both run. Test data only, imported by no
         │     # production module
         └── (barrels)
@@ -3161,7 +3162,7 @@ order, volumes, the build stages of each image, the delivery and the development
 This section explains the decisions behind it.
 
 **Services:**
-- The Docker Hub images (`redis`, `db`, `prometheus`, `grafana`) keep their Docker Hub names. The deployment host configures `registry-mirrors: ["https://mirror.gcr.io"]` in its Docker daemon, so that a Docker Hub rate limit does not fail `docker compose pull`, and a mirror cache miss falls back to Docker Hub. The same `daemon.json` sets `json-file` with `max-size: 10m` and `max-file: 3`, because every container except the server (which logs through `fluentd`) uses the log options of the daemon (`docs/operations/deployment.md`, "Host Docker daemon"). The `Server – Tests & Build` job in `ci.yml` configures the same daemon mirror on the runner in its first step, and then starts `postgres:18-alpine`, `axllent/mailpit:v1.30.0` and two `redis:7.4-alpine` containers (`redis`, and `redis-full` with an 8 MB `maxmemory`) with `docker run`. It uses no `services:` block, because a service container starts before the first step and cannot use the mirror. Before the containers start, `scripts/pull-images.sh` pulls each image with 3 attempts. Thus one connection reset of the registry does not fail the job.
+- The Docker Hub images (`redis`, `db`, `prometheus`, `grafana`) keep their Docker Hub names. The deployment host configures `registry-mirrors: ["https://mirror.gcr.io"]` in its Docker daemon, so that a Docker Hub rate limit does not fail `docker compose pull`, and a mirror cache miss falls back to Docker Hub. The same `daemon.json` sets `json-file` with `max-size: 10m` and `max-file: 3`, because every container except the server (which logs through `fluentd`) uses the log options of the daemon (`docs/operations/deployment.md`, "Host Docker daemon"). The `Server – Tests & Build` job in `ci.yml` configures the same daemon mirror on the runner in its first step, and then starts `postgres:18-alpine`, `axllent/mailpit:v1.35.1` and two `redis:7.4-alpine` containers (`redis`, and `redis-full` with an 8 MB `maxmemory`) with `docker run`. It uses no `services:` block, because a service container starts before the first step and cannot use the mirror. Before the containers start, `scripts/pull-images.sh` pulls each image with 3 attempts. Thus one connection reset of the registry does not fail the job.
 - The images of `server` and `client` come from `${SERVER_IMAGE}` and `${CLIENT_IMAGE}`, which the env file of the host sets (`.env.example` and `cells/.env.example` give `ghcr.io/<owner>/nexus-server:latest` and `nexus-client:latest`). `scripts/sync-prod-env.sh` writes secrets only, so these stay a step of the host setup. When they are not set, the default names `nexus-server:latest` and `nexus-client:latest` exist in no registry, and the deploy stops at `docker compose pull`, before it touches a container.
 - `db` is postgres:18-alpine, with the external named volume `postgres_data_18`, healthcheck (`pg_isready`)
 - `server` has a build with 4 stages: deps (production dependencies), builder (`shared/` and `server/` into `dist`), geoip (downloads the DB-IP Lite database; a failed download leaves it empty and the server shows no session location), then runner. It runs as the `node` user. It exposes no host port, because it declares `expose: ["3000"]` only. Its entrypoint runs the migrations, the administrator seed and the server start. Its healthcheck calls `GET /api/health/ready`.

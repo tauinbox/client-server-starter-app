@@ -1,13 +1,13 @@
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { getHeapStatistics } from 'node:v8';
-import { Gauge, register } from 'prom-client';
+import { Gauge, register } from '@prometheus-io/client';
 
 export const HEAP_LIMIT_METRIC_NAME = 'nodejs_heap_size_limit_bytes';
 export const CGROUP_MEMORY_METRIC_NAME = 'cgroup_memory_bytes';
 
 /**
- * The timer interval of the event loop delay histogram of prom-client. The
+ * The timer interval of the event loop delay histogram of the client. The
  * histogram records the whole interval between two timer runs, so an idle
  * process reports this value. The dashboard subtracts it to show the delay.
  */

@@ -1,12 +1,57 @@
 [
   {
-    "sentence": "The four reads need `search:ErrorTracking`, and the status change needs `update:ErrorTracking`.",
-    "kept": "The five reads need `search:ErrorTracking`, and the status change needs `update:ErrorTracking`.",
-    "file": "docs/design/project-spec.md"
+    "sentence": "**Logs:** the Docker daemon sends the stdout of each server node (`fluentd` log driver of `server`, async) to `log-collector` (Fluent Bit `fluent/fluent-bit:5.2.1`, `monitoring/fluent-bit/fluent-bit.yaml`) on `127.0.0.1:${LOG_FORWARD_PORT:-24224}` of the host.",
+    "kept": "**Logs:** the Docker daemon sends the stdout of each server node (`fluentd` log driver of `server`, async) to `log-collector` (Fluent Bit `fluent/fluent-bit:5.2.2`, `monitoring/fluent-bit/fluent-bit.yaml`) on `127.0.0.1:${LOG_FORWARD_PORT:-24224}` of the host.",
+    "file": "docs/design/architecture.md"
   },
   {
-    "sentence": "`server/src/modules/error-tracking/controllers/error-tracking-admin.controller.ts` holds the five routes of `/admin/error-tracking`.",
-    "kept": "`server/src/modules/error-tracking/controllers/error-tracking-admin.controller.ts` holds the six routes of `/admin/error-tracking`.",
-    "file": "docs/server/modules.md"
+    "sentence": "prom-client default, `monitorEventLoopDelay` with `EVENT_LOOP_RESOLUTION_MS` = 10; each statistic includes the 10 ms timer interval",
+    "kept": "client default, `monitorEventLoopDelay` with `EVENT_LOOP_RESOLUTION_MS` = 10; each statistic includes the 10 ms timer interval",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "The `Server – Tests & Build` job in `ci.yml` configures the same daemon mirror on the runner in its first step, and then starts `postgres:18-alpine`, `axllent/mailpit:v1.30.0` and two `redis:7.4-alpine` containers (`redis`, and `redis-full` with an 8 MB `maxmemory`) with `docker run`.",
+    "kept": "The `Server – Tests & Build` job in `ci.yml` configures the same daemon mirror on the runner in its first step, and then starts `postgres:18-alpine`, `axllent/mailpit:v1.35.1` and two `redis:7.4-alpine` containers (`redis`, and `redis-full` with an 8 MB `maxmemory`) with `docker run`.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "- **prometheus** is prom/prometheus:v3.12.0.",
+    "kept": "- **prometheus** is prom/prometheus:v3.17.0.",
+    "file": "docs/operations/deployment.md"
+  },
+  {
+    "sentence": "- **grafana** is grafana/grafana:13.0.1 on `127.0.0.1:3001` of the host only (`GRAFANA_HOST_PORT`).",
+    "kept": "- **grafana** is grafana/grafana:13.4.1 on `127.0.0.1:3001` of the host only (`GRAFANA_HOST_PORT`).",
+    "file": "docs/operations/deployment.md"
+  },
+  {
+    "sentence": "`prom-client` also supplies the default Node.js process metrics.",
+    "kept": "`@prometheus-io/client` also supplies the default Node.js process metrics.",
+    "file": "docs/operations/observability.md"
+  },
+  {
+    "sentence": "`isValidEmail` (`mock-server/src/utils/validation.ts`) calls `validator.isEmail` with the default options, which is what `@IsEmail()` calls on the server.",
+    "kept": "`isValidEmail` (`mock-server/src/utils/validation.ts`) calls `validator.isEmail` with the default options, which is what `@IsMailAddress()` calls on the server.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "The contract is shared instead: `shared/src/test-fixtures/email-address-corpus.ts` holds twenty addresses with the verdict both backends must return, and `server/src/common/utils/email-format.spec.ts` and `mock-server/src/__tests__/email-format-parity.spec.ts` run the same corpus, so a validator.js release that moves a verdict fails a test instead of splitting the two backends",
+    "kept": "The contract is shared instead: `shared/src/test-fixtures/email-address-corpus.ts` holds addresses with the verdict both backends must return.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "`emailErrors` mirrors `@Transform(normalizeEmail) @IsEmail() @MaxLength(MAX_EMAIL_LENGTH)`, so an absent, null or non-string address gives two messages, and a malformed string gives one.",
+    "kept": "`emailErrors` mirrors `@Transform(normalizeEmail) @IsMailAddress() @MaxLength(MAX_EMAIL_LENGTH)`, so an absent, null or non-string address gives two messages, and a malformed string gives one.",
+    "file": "README.md"
+  },
+  {
+    "sentence": "The format itself comes from `validator.isEmail` with the default options, the function `@IsEmail()` calls, because a regular expression here accepted thirteen shapes that the server answers with 422.",
+    "kept": "The format itself comes from `validator.isEmail` with the default options, the function `@IsMailAddress()` calls, because a regular expression here accepted thirteen shapes that the server answers with 422.",
+    "file": "README.md"
+  },
+  {
+    "sentence": "An absent, null or non-string value fails `@MaxLength(MAX_EMAIL_LENGTH)` (255) as well as `@IsEmail()` and gives two messages in `errors`",
+    "kept": "An absent, null or non-string value fails `@MaxLength(MAX_EMAIL_LENGTH)` (255) as well as `@IsMailAddress()` and gives two messages in `errors`",
+    "file": "docs/design/project-spec.md"
   }
 ]

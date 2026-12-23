@@ -118,7 +118,7 @@ self_test() {
       failures=$((failures + 1))
     fi
   }
-  # The shape of the answer of grafana/grafana:13.0.1, read on 2026-12-07.
+  # The shape of the answer of grafana/grafana:13.4.1, read on 2026-12-23.
   rule() {
     printf '{"state":"inactive","name":"%s","health":"ok","type":"alerting","lastEvaluation":"%s","evaluationTime":0.01,"isPaused":false}' "$1" "$2"
   }

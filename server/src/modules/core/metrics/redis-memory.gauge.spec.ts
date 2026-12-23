@@ -1,4 +1,4 @@
-import { register } from 'prom-client';
+import { register } from '@prometheus-io/client';
 import {
   REDIS_MEMORY_METRIC_NAME,
   createRedisMemoryGauge,

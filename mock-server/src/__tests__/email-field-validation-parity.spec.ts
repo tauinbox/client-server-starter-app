@@ -56,7 +56,7 @@ async function send(
 
 /**
  * Every address field on the server carries `@Transform(normalizeEmail)`,
- * `@IsEmail()` and `@MaxLength(255)` with no `@IsOptional()`. Both validators
+ * `@IsMailAddress()` and `@MaxLength(255)` with no `@IsOptional()`. Both validators
  * run on every body, so a value that fails both produces two messages. Driving
  * the application's own ValidationPipe options over ForgotPasswordDto and
  * ResendVerificationDto returned:

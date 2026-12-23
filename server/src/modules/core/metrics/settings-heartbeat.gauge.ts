@@ -1,4 +1,4 @@
-import type { Gauge } from 'prom-client';
+import type { Gauge } from '@prometheus-io/client';
 import { createQueryGauge, type QuerySource } from './query.gauge';
 
 export const SETTINGS_HEARTBEAT_METRIC_NAME = 'settings_heartbeat_age_seconds';

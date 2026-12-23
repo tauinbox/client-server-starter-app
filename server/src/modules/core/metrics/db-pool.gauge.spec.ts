@@ -1,4 +1,4 @@
-import { register } from 'prom-client';
+import { register } from '@prometheus-io/client';
 import {
   DB_POOL_METRIC_NAME,
   createDbPoolGauge,

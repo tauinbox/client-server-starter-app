@@ -558,25 +558,31 @@ describe('OAuthService', () => {
       expect(result.id).toBe('oauth-user-1');
     });
 
-    it('refuses to create an account when the provider sends no email', async () => {
-      mockOAuthAccountService.findByProviderAndProviderId.mockResolvedValue(
-        null
-      );
+    it.each([
+      ['no email', ''],
+      ['an email that the mailer refuses', 'us\u200ber@example.com']
+    ])(
+      'refuses to create an account when the provider sends %s',
+      async (_case, email) => {
+        mockOAuthAccountService.findByProviderAndProviderId.mockResolvedValue(
+          null
+        );
 
-      await expect(
-        service.loginWithOAuth({
-          ...oauthProfile,
-          email: '',
-          emailVerified: false
-        })
-      ).rejects.toMatchObject({
-        constructor: OAuthAuthenticationFailedException,
-        oauthError: OAUTH_ERROR.NO_EMAIL
-      });
+        await expect(
+          service.loginWithOAuth({
+            ...oauthProfile,
+            email,
+            emailVerified: false
+          })
+        ).rejects.toMatchObject({
+          constructor: OAuthAuthenticationFailedException,
+          oauthError: OAUTH_ERROR.NO_EMAIL
+        });
 
-      expect(mockDataSource.transaction).not.toHaveBeenCalled();
-      expect(mockManager.save).not.toHaveBeenCalled();
-    });
+        expect(mockDataSource.transaction).not.toHaveBeenCalled();
+        expect(mockManager.save).not.toHaveBeenCalled();
+      }
+    );
 
     it('should refuse with email_already_registered when local account exists for the email', async () => {
       mockOAuthAccountService.findByProviderAndProviderId.mockResolvedValue(

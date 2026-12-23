@@ -8,7 +8,7 @@ import {
 } from '@willsoto/nestjs-prometheus';
 import { getDataSourceToken } from '@nestjs/typeorm';
 import type { DataSource } from 'typeorm';
-import { Gauge, register } from 'prom-client';
+import { Gauge, register } from '@prometheus-io/client';
 import { SETTINGS_DATA_SOURCE } from '../../../data-sources';
 import { MetricsService } from './metrics.service';
 import { MetricsController } from './metrics.controller';

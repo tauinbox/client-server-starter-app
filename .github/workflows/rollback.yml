@@ -160,7 +160,7 @@ jobs:
     steps:
       # Checked out only to make the local composite action below available.
       # No `ref:` — this workflow is dispatched, so the default is correct.
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       # The action downloads its worker binary from a GitHub release on every
       # run; a 503 there aborts the job before it connects. This is the site

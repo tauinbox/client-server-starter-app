@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectMetric } from '@willsoto/nestjs-prometheus';
-import type { Counter, Histogram } from 'prom-client';
+import type { Counter, Histogram } from '@prometheus-io/client';
 import {
   BILLING_PROVIDER_FLAGS,
   ERROR_LEVELS,

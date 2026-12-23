@@ -1,4 +1,4 @@
-import { Gauge, register } from 'prom-client';
+import { Gauge, register } from '@prometheus-io/client';
 
 export const REDIS_MEMORY_METRIC_NAME = 'redis_memory_used_ratio';
 

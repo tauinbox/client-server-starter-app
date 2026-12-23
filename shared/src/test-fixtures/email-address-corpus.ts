@@ -1,9 +1,10 @@
 /**
  * The address corpus that the server and the mock server must agree on.
  *
- * The server validates every address field with `@IsEmail()`, which calls
- * `validator.isEmail` with the default options. The mock server calls the same
- * function directly, because a bare specifier inside `shared/src` has no
+ * The server validates every address field with `@IsMailAddress()`, which calls
+ * `validator.isEmail` with the default options and the shared
+ * `hasUnmailableCharacter`. The mock server calls the same two functions, the
+ * first one directly, because a bare specifier inside `shared/src` has no
  * `node_modules` to resolve from when the client Playwright fixture loads the
  * mock in process - the same constraint that keeps `temporal-polyfill` out of
  * `shared/src/utils/time.ts` for the mock.
@@ -114,5 +115,50 @@ export const EMAIL_ADDRESS_CORPUS: readonly EmailAddressCase[] = [
     address: 'user@[127.0.0.1]',
     valid: false,
     reason: 'address literal, off in the default options'
+  },
+  {
+    address: 'us\u200ber@example.com',
+    valid: false,
+    reason: 'zero-width space in the local part, refused by the mailer'
+  },
+  {
+    address: 'user@exam\u200bple.com',
+    valid: false,
+    reason: 'zero-width space in the domain, refused by the mailer'
+  },
+  {
+    address: 'us\ufeffer@example.com',
+    valid: false,
+    reason: 'byte order mark in the local part, refused by the mailer'
+  },
+  {
+    address: '"us<er"@example.com',
+    valid: false,
+    reason: 'angle bracket in a quoted local part, refused by the mailer'
+  },
+  {
+    address: 'us\uff20er@example.com',
+    valid: false,
+    reason: 'fullwidth at sign, refused by the mailer'
+  },
+  {
+    address: 'user@ex\u2026ample.com',
+    valid: false,
+    reason: 'ellipsis that becomes empty domain labels, refused by the mailer'
+  },
+  {
+    address: 'user@\u3002example.com',
+    valid: false,
+    reason: 'ideographic full stop after the at sign, refused by the mailer'
+  },
+  {
+    address: 'user@example\u2024.com',
+    valid: false,
+    reason: 'one dot leader beside a dot, refused by the mailer'
+  },
+  {
+    address: 'user@example.com\uff61',
+    valid: false,
+    reason: 'halfwidth full stop at the end, refused by the mailer'
   }
 ];
