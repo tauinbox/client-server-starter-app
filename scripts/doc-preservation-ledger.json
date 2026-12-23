@@ -38,5 +38,20 @@
     "sentence": "The contract is shared instead: `shared/src/test-fixtures/email-address-corpus.ts` holds twenty addresses with the verdict both backends must return, and `server/src/common/utils/email-format.spec.ts` and `mock-server/src/__tests__/email-format-parity.spec.ts` run the same corpus, so a validator.js release that moves a verdict fails a test instead of splitting the two backends",
     "kept": "The contract is shared instead: `shared/src/test-fixtures/email-address-corpus.ts` holds addresses with the verdict both backends must return.",
     "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "`emailErrors` mirrors `@Transform(normalizeEmail) @IsEmail() @MaxLength(MAX_EMAIL_LENGTH)`, so an absent, null or non-string address gives two messages, and a malformed string gives one.",
+    "kept": "`emailErrors` mirrors `@Transform(normalizeEmail) @IsMailAddress() @MaxLength(MAX_EMAIL_LENGTH)`, so an absent, null or non-string address gives two messages, and a malformed string gives one.",
+    "file": "README.md"
+  },
+  {
+    "sentence": "The format itself comes from `validator.isEmail` with the default options, the function `@IsEmail()` calls, because a regular expression here accepted thirteen shapes that the server answers with 422.",
+    "kept": "The format itself comes from `validator.isEmail` with the default options, the function `@IsMailAddress()` calls, because a regular expression here accepted thirteen shapes that the server answers with 422.",
+    "file": "README.md"
+  },
+  {
+    "sentence": "An absent, null or non-string value fails `@MaxLength(MAX_EMAIL_LENGTH)` (255) as well as `@IsEmail()` and gives two messages in `errors`",
+    "kept": "An absent, null or non-string value fails `@MaxLength(MAX_EMAIL_LENGTH)` (255) as well as `@IsMailAddress()` and gives two messages in `errors`",
+    "file": "docs/design/project-spec.md"
   }
 ]

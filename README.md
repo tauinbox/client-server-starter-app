@@ -220,10 +220,11 @@ undefined as empty. Thus a number fails `@IsString()` alone, and a whitespace-on
 after a `@Transform(trim)` makes it empty. They use
 the message text and the order of the true validator. A value that fails more than one constraint
 gives more than one message, thus a handler must collect them and must not answer with the first
-failure. `emailErrors` mirrors `@Transform(normalizeEmail) @IsEmail() @MaxLength(MAX_EMAIL_LENGTH)`, so an
+failure. `emailErrors` mirrors `@Transform(normalizeEmail) @IsMailAddress() @MaxLength(MAX_EMAIL_LENGTH)`, so an
 absent, null or non-string address gives two messages, and a malformed string gives one. The
-format itself comes from `validator.isEmail` with the default options, the function `@IsEmail()`
-calls, because a regular expression here accepted thirteen shapes that the server answers with 422. That order puts the
+format itself comes from `validator.isEmail` with the default options, the function `@IsMailAddress()`
+calls, because a regular expression here accepted thirteen shapes that the server answers with 422. The shared `hasUnmailableCharacter`
+then refuses an address that the mailer cannot send to. That order puts the
 unknown properties first, and then each property as the DTO declares it. Thus a handler composes its
 DTO from them and answers with the envelope of the server.
 
