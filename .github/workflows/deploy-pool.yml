@@ -58,14 +58,14 @@ jobs:
     steps:
       # Checked out only to make the local composite action below available;
       # nothing else in this job reads the workspace.
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref }}
 
       # The node count of this pool, from the deploy list of the same commit
       # that deploy-pools.yml read. sync-prod-env.sh writes it into the root
       # env file of the pool, so a later rollback or key rotation keeps it.
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
 
