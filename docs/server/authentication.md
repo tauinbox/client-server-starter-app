@@ -564,7 +564,8 @@ administrator who sets a new password or address) removes every linked provider.
 provider and the `providerId`, and it does not read the address there. Facebook and VK send no address
 when the person declines the email permission. Only the creation of an account needs the address: without
 one, the service throws `OAuthAuthenticationFailedException(no_email)` before any write, and the callback
-redirects to `/login?oauth_error=no_email`.
+redirects to `/login?oauth_error=no_email`. An address that the mailer refuses (`hasUnmailableCharacter`) gets the
+same refusal.
 
 **A new identity creates no account at the callback.** The country of residence decides which
 deployment may keep the data, so the callback signs the provider profile into the single-use

@@ -609,7 +609,7 @@ flowchart TB
   strategy["OAuth Strategy validate()<br>Verify state param (CookieStateStore)<br>Send the matched code_verifier<br>Extract profile<br>normalizeEmail<br>Return OAuthUserProfile"]
   guardFailure["OAuth Guard<br>handleRequest() raises<br>OAuthAuthenticationFailed"]
   filter["OAuthAuthenticationExceptionFilter<br>302 CLIENT_URL/login<br>or /profile (link flow)<br>?oauth_error=…"]
-  service["OAuthService.loginWithOAuth()<br>findUserForOAuth:<br>1. Find OAuth link (by providerId, no email needed)<br>No link (sign-up):<br>2. No email → throw no_email, no write<br>3. email or pendingEmail held → email_already_registered<br>4. else the canonical signupProfile, NO account yet<br>Linked account:<br>5a. totpEnabledAt → mfa_pending token<br>5b. else the User<br>NO session on any"]
+  service["OAuthService.loginWithOAuth()<br>findUserForOAuth:<br>1. Find OAuth link (by providerId, no email needed)<br>No link (sign-up):<br>2. No email, or one that the mailer refuses → throw no_email, no write<br>3. email or pendingEmail held → email_already_registered<br>4. else the canonical signupProfile, NO account yet<br>Linked account:<br>5a. totpEnabledAt → mfa_pending token<br>5b. else the User<br>NO session on any"]
   handler["handleOAuthCallback<br>On a service error:<br>USER_LOGIN_FAILURE {method, provider, reason}<br>Sign-up: signs the profile into the 'oauth_signup' cookie<br>(600s TTL, 'jti') and {residenceRequired} into oauth_data<br>Else signs {userId, provider} or the challenge<br>as JWT (60s TTL, 'jti')<br>Sets HttpOnly 'oauth_data' cookie<br>Redirects to /oauth/callback"]
   exchange["exchangeOAuthData<br>Reads oauth_data cookie<br>Verifies JWT<br>Claims the 'jti' once (SET NX PX)<br>Challenge or residenceRequired: returns it, no session<br>Else loads the user (inactive/gone, or cookie iat<br>before tokenRevokedAt → 401), then<br>SignInCompletionService.complete: ends the presented<br>session, issues, USER_LOGIN_SUCCESS<br>{method: 'oauth', provider}, refresh cookie, {tokens, user}<br>Clears cookie"]
   component["OAuthCallbackComponent<br>no proof that this tab started the trip:<br>no exchange, /login?oauth_error=auth_failed<br>on a challenge: renders nxs-mfa-challenge<br>and stops here until a code lands<br>on residenceRequired: renders nxs-oauth-residence<br>→ POST /auth/oauth/signup creates the account and signs it in<br>saveAuthResponse<br>awaits AuthService.<br>completeAuthentication():<br>the same routine login() runs - flags, entitlements,<br>permissions, RBAC metadata, SSE<br>then navigates to the intent URL"]
@@ -665,6 +665,7 @@ form to fall back to, so it restarts the sign-in at
 **A provider identity that no account holds creates no account at the callback**
 (data residency, [section 12.4](#section-12-4)). The country of residence
 decides which cell may keep the personal data, so the account waits for it.
+An address that the mailer refuses counts as no address.
 The callback runs the checks that do not depend on the country (no address:
 `no_email`; an address that an account holds or reserves:
 `email_already_registered`), then signs the canonical provider profile into the

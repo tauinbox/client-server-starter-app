@@ -145,5 +145,20 @@ export const EMAIL_ADDRESS_CORPUS: readonly EmailAddressCase[] = [
     address: 'user@ex\u2026ample.com',
     valid: false,
     reason: 'ellipsis that becomes empty domain labels, refused by the mailer'
+  },
+  {
+    address: 'user@\u3002example.com',
+    valid: false,
+    reason: 'ideographic full stop after the at sign, refused by the mailer'
+  },
+  {
+    address: 'user@example\u2024.com',
+    valid: false,
+    reason: 'one dot leader beside a dot, refused by the mailer'
+  },
+  {
+    address: 'user@example.com\uff61',
+    valid: false,
+    reason: 'halfwidth full stop at the end, refused by the mailer'
   }
 ];

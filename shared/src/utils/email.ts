@@ -19,7 +19,8 @@ export function normalizeEmail(value: unknown): string | null {
 
 const INVISIBLE_OR_BRACKET =
   /[<>\p{Cc}\p{Zl}\p{Zp}]|(?![\u200c\u200d])\p{Cf}|(?! )\p{Zs}/u;
-const ADDRESS_SYNTAX = /[ "(),:;<>@[\\\]]|\.\./;
+// U+3002 is a dot for a domain name, and normalization keeps it.
+const ADDRESS_SYNTAX = /[ "(),.:;<>@[\\\]\u3002]/;
 
 /**
  * True when the address holds a character that `isEmail` accepts and the mailer

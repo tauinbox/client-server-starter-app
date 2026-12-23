@@ -29,7 +29,10 @@ import {
   VERIFICATION_TOKEN_EXPIRY_MS,
   type CountryCode
 } from '@app/shared/constants';
-import { normalizeEmail } from '@app/shared/utils/email';
+import {
+  hasUnmailableCharacter,
+  normalizeEmail
+} from '@app/shared/utils/email';
 import {
   accountRefusal,
   signedTokenAccount
@@ -175,8 +178,9 @@ export class OAuthService {
     // would create a duplicate the conflict check can never see.
     const email = normalizeEmail(profile.email);
 
-    // Only creation needs an address; a linked account signs in without one.
-    if (!email) {
+    // Only creation needs an address; a linked account signs in without one. An
+    // address that no mail can reach is the same case for the user as none.
+    if (!email || hasUnmailableCharacter(email)) {
       throw new OAuthAuthenticationFailedException(OAUTH_ERROR.NO_EMAIL);
     }
 
