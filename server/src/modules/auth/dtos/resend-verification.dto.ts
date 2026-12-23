@@ -1,8 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEmail, IsOptional, IsString, MaxLength } from 'class-validator';
+import { IsOptional, IsString, MaxLength } from 'class-validator';
 import { Transform } from 'class-transformer';
 import { normalizeEmail } from '@app/shared/utils/email';
 import { MAX_EMAIL_LENGTH } from '@app/shared/constants';
+import { IsMailAddress } from '../../../common/validators/is-mail-address';
 
 export class ResendVerificationDto {
   @ApiProperty({
@@ -10,7 +11,7 @@ export class ResendVerificationDto {
     example: 'user@example.com'
   })
   @Transform(({ value }: { value: unknown }) => normalizeEmail(value) ?? value)
-  @IsEmail()
+  @IsMailAddress()
   @MaxLength(MAX_EMAIL_LENGTH)
   email: string;
 

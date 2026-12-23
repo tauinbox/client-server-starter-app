@@ -68,6 +68,7 @@ const KEPT: Record<string, string> = {
   nextPeriodEnd: 'a third-party import: temporal-polyfill',
   utc: 'a third-party import: temporal-polyfill',
   normalizeIpAddress: 'a third-party import: ipaddr.js',
+  isMailAddress: 'a third-party import: class-validator, validator.js',
   readAnonId: 'an Express request; the cookie name differs on purpose',
   writeAnonId: 'an Express response; the cookie name differs on purpose',
   authGuard:

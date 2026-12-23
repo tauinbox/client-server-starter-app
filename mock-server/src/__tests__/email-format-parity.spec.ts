@@ -53,13 +53,13 @@ const REGISTER_BODY = {
 };
 
 /**
- * `isValidEmail` was a regular expression, and it accepted thirteen of the
- * twenty addresses below that `@IsEmail()` answers with 422. The two paths that
+ * `isValidEmail` was a regular expression, and it accepted many of the
+ * addresses below that the server answers with 422. The two paths that
  * read the verdict are `emailErrors`, which every address field uses, and
  * `validateCreateUserBody`, which stands behind `POST /auth/register` and the
  * admin `POST /users`; one route of each is driven here.
  */
-describe('address format parity with `@IsEmail()`', () => {
+describe('address format parity with `@IsMailAddress()`', () => {
   describe('isValidEmail', () => {
     it.each(
       EMAIL_ADDRESS_CORPUS.map(

@@ -2180,9 +2180,9 @@ namespace is never read.
   The rule applies to the six handlers that take a body and an id parameter. They are `PATCH /users/:id`, `PATCH /roles/:id`, `PUT /roles/:id/permissions`, `POST /roles/:id/permissions`, `PATCH /rbac/resources/:id` and `POST /admin/billing/invoices/:id/refund`.
 
   The guard order does not change. `permissionGuard` or `authGuard`, and then `requireUuid`, still run first. Thus a caller with no authorization never learns whether a row exists. `mock-server/src/__tests__/validation-order-parity.spec.ts` asserts this
-- Address-format parity. `isValidEmail` (`mock-server/src/utils/validation.ts`) calls `validator.isEmail` with the default options, which is what `@IsEmail()` calls on the server. A regular expression stood there until 2026-09-04 and accepted thirteen shapes that the server answers with 422, among them a local part over 64 characters, a hyphen-edged domain label, an empty label and a single-character last label.
+- Address-format parity. `isValidEmail` (`mock-server/src/utils/validation.ts`) calls `validator.isEmail` with the default options, which is what `@IsMailAddress()` calls on the server. The two sides then call the shared `hasUnmailableCharacter` (`shared/src/utils/email.ts`). It refuses an address with a character that the mailer refuses, such as a zero-width space. Thus no account gets an address that no mail can reach. A regular expression stood there until 2026-09-04 and accepted thirteen shapes that the server answers with 422, among them a local part over 64 characters, a hyphen-edged domain label, an empty label and a single-character last label.
 
-  The implementation cannot live in `shared/`. The client Playwright fixture loads the mock in process, and a bare specifier inside `shared/src` has no `node_modules` to resolve from, the same constraint that keeps `temporal-polyfill` out of the shared time barrel for the mock. The contract is shared instead: `shared/src/test-fixtures/email-address-corpus.ts` holds twenty addresses with the verdict both backends must return, and `server/src/common/utils/email-format.spec.ts` and `mock-server/src/__tests__/email-format-parity.spec.ts` run the same corpus, so a validator.js release that moves a verdict fails a test instead of splitting the two backends
+  The implementation cannot live in `shared/`. The client Playwright fixture loads the mock in process, and a bare specifier inside `shared/src` has no `node_modules` to resolve from, the same constraint that keeps `temporal-polyfill` out of the shared time barrel for the mock. The contract is shared instead: `shared/src/test-fixtures/email-address-corpus.ts` holds addresses with the verdict both backends must return. `server/src/common/utils/email-format.spec.ts` and `mock-server/src/__tests__/email-format-parity.spec.ts` run the same corpus. Thus a validator.js release that moves a verdict fails a test instead of splitting the two backends
 - Null-against-absent parity. The mock functions `validateMaxLength`, `validateMinLength` and `isValidEmail` (`mock-server/src/utils/validation.ts`) take an `unknown` value. They treat a value that is not a string as a violation. Thus they mirror class-validator, and they do not throw on `null.length`.
 
   This is important, because a server DTO separates an omitted optional field from an explicit `null`. An optional field whose consumer reads the value, and does not apply a default, uses `@ValidateIf(propertyIsDefined)`, or `PartialType(..., { skipNullProperties: false })`. Three such consumers are a NOT NULL column, a bounds check and a call to a payment provider. Thus a `null` value is a 422, and the server does not pass it on.
@@ -2317,8 +2317,8 @@ Root-level Configuration
         │     # (PERMISSIONS + Permission removed — typed tuples in
         │     # app-ability.ts)
         ├── test-fixtures/
-        │     # email-address-corpus.ts — the twenty addresses, with the
-        │     # verdict, that the server `@IsEmail()` spec and the mock
+        │     # email-address-corpus.ts — the addresses, with the
+        │     # verdict, that the server address spec and the mock
         │     # format-parity spec both run. Test data only, imported by no
         │     # production module
         └── (barrels)

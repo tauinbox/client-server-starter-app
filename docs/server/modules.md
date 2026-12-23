@@ -39,7 +39,7 @@ after every other check on the proof, thus a proof offered for the wrong operati
 stays unspent. A proof that carries no `jti` cannot be recorded, thus it is refused.
 
 `server/src/common/validators/` holds `is-safe-mongo-query` and `permission-condition-shape`. It also holds
-`property-is-defined.ts`.
+`property-is-defined.ts` and `is-mail-address.ts`, the check of every address field.
 
 `property-is-defined.ts` supplies the `@ValidateIf` condition. That condition replaces
 `@IsOptional()` on an optional field whose consumer reads the value instead of a default. Three

@@ -17,6 +17,25 @@ export function normalizeEmail(value: unknown): string | null {
   return typeof value === 'string' ? value.trim().toLowerCase() : null;
 }
 
+const INVISIBLE_OR_BRACKET =
+  /[<>\p{Cc}\p{Zl}\p{Zp}]|(?![\u200c\u200d])\p{Cf}|(?! )\p{Zs}/u;
+const ADDRESS_SYNTAX = /[ "(),:;<>@[\\\]]|\.\./;
+
+/**
+ * True when the address holds a character that `isEmail` accepts and the mailer
+ * refuses: an invisible character, an angle bracket, or a non-ASCII character
+ * that Unicode normalization turns into address syntax (a fullwidth `@`). No
+ * mail can reach such an address. The two joiners stay, because some scripts
+ * need them.
+ */
+export function hasUnmailableCharacter(address: string): boolean {
+  if (INVISIBLE_OR_BRACKET.test(address)) return true;
+
+  return [...address].some(
+    (char) => char > '\u007f' && ADDRESS_SYNTAX.test(char.normalize('NFKC'))
+  );
+}
+
 /**
  * An email address inside free text. Bounded quantifiers (RFC 5321 length
  * limits) keep the scan linear, and the alphabetic TLD keeps `pkg@1.2.3` and

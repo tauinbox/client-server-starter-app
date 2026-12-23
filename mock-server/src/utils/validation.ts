@@ -6,14 +6,17 @@ import {
   MIN_PASSWORD_LENGTH,
   SUPPORTED_LOCALES
 } from '@app/shared/constants';
-import { normalizeEmail } from '@app/shared/utils/email';
+import {
+  hasUnmailableCharacter,
+  normalizeEmail
+} from '@app/shared/utils/email';
 import isEmail from 'validator/lib/isEmail';
 import isUUID from 'validator/lib/isUUID';
 
 /**
- * Mirrors `@IsEmail()`, which is `typeof value === 'string' && isEmail(value)`
- * over the same validator.js function with the default options
- * (`class-validator/cjs/decorator/string/IsEmail.js`). The package is imported
+ * Mirrors `@IsMailAddress()`, which adds `hasUnmailableCharacter` to the
+ * `isEmail` of class-validator: the same validator.js function with the default
+ * options (`class-validator/cjs/decorator/string/IsEmail.js`). The package is imported
  * directly, not through `shared/src`, because the client Playwright fixture
  * loads this server in process and a bare specifier inside `shared/src` has no
  * `node_modules` to resolve from. The shared corpus in
@@ -25,7 +28,11 @@ import isUUID from 'validator/lib/isUUID';
  * label and a single-character last label.
  */
 export function isValidEmail(email: unknown): boolean {
-  return typeof email === 'string' && isEmail(email);
+  return (
+    typeof email === 'string' &&
+    isEmail(email) &&
+    !hasUnmailableCharacter(email)
+  );
 }
 
 /**
@@ -52,7 +59,7 @@ export function validateLocale(value: unknown): string | null {
 /**
  * Mirrors class-validator's `maxLength` / `minLength`, which treat a non-string
  * as a violation rather than throwing: the DTOs pair every length cap with
- * `@IsString()`, `@IsNotEmpty()` or `@IsEmail()`, so a null or a number fails
+ * `@IsString()`, `@IsNotEmpty()` or `@IsMailAddress()`, so a null or a number fails
  * the DTO on the server. Reading `.length` off the raw body would throw here.
  */
 export function validateMaxLength(
@@ -225,10 +232,10 @@ export function matchesErrors(
 }
 
 /**
- * Mirrors `@Transform(normalizeEmail) @IsEmail() @MaxLength(MAX_EMAIL_LENGTH)`,
- * the chain every address field on the server carries. Both validators run on
- * every body, so a value that fails both is reported MaxLength, IsEmail - a
- * route that answers with the first failure it finds sends one message where
+ * Mirrors `@Transform(normalizeEmail) @IsMailAddress()
+ * @MaxLength(MAX_EMAIL_LENGTH)`, the chain every address field on the server
+ * carries. Both validators run on every body, so a value that fails both is
+ * reported MaxLength, IsMailAddress - a route that answers with the first failure it finds sends one message where
  * the server sends two.
  *
  * Measured against the application's own `ValidationPipe` options: an absent

@@ -28,5 +28,15 @@
     "sentence": "`prom-client` also supplies the default Node.js process metrics.",
     "kept": "`@prometheus-io/client` also supplies the default Node.js process metrics.",
     "file": "docs/operations/observability.md"
+  },
+  {
+    "sentence": "`isValidEmail` (`mock-server/src/utils/validation.ts`) calls `validator.isEmail` with the default options, which is what `@IsEmail()` calls on the server.",
+    "kept": "`isValidEmail` (`mock-server/src/utils/validation.ts`) calls `validator.isEmail` with the default options, which is what `@IsMailAddress()` calls on the server.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "The contract is shared instead: `shared/src/test-fixtures/email-address-corpus.ts` holds twenty addresses with the verdict both backends must return, and `server/src/common/utils/email-format.spec.ts` and `mock-server/src/__tests__/email-format-parity.spec.ts` run the same corpus, so a validator.js release that moves a verdict fails a test instead of splitting the two backends",
+    "kept": "The contract is shared instead: `shared/src/test-fixtures/email-address-corpus.ts` holds addresses with the verdict both backends must return.",
+    "file": "docs/design/architecture.md"
   }
 ]
