@@ -98,7 +98,7 @@ services:
   # inspect captured messages at http://localhost:8025 (web UI + REST API).
   mailpit:
     container_name: nexus-dev-mailpit
-    image: axllent/mailpit:v1.30.0
+    image: axllent/mailpit:v1.35.1
     ports:
       - "1025:1025" # SMTP
       - "8025:8025" # Web UI + REST API

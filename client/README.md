@@ -76,7 +76,7 @@ The detail of the client is on the pages of the documentation site:
 | Playwright | 1.66.1 |
 | ESLint | 10.17.0 |
 | Prettier | 3.10.3 |
-| Stylelint | 17.16.0 |
+| Stylelint | 18.2.0 |
 | commitlint | 21.3.0 |
 | commit-and-tag-version | 13.6.2 |
 

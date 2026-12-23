@@ -285,8 +285,8 @@ permissions and repeats a request only for a 403 with
 ```mermaid
 flowchart TB
   server["NestJS Server<br>GET /metrics ← HttpMetricsMiddleware<br>← MetricsService<br>← @prometheus-io/client (Node.js default stats)"]
-  prometheus["Prometheus<br>prom/prometheus:v3.12.0<br>port 9090 (no ports:)<br>retention: 30d<br>config: monitoring/prometheus.yml"]
-  grafana["Grafana<br>grafana/grafana:13.0.1<br>127.0.0.1:3001, shared-net<br>provisioned datasource + dashboard + alerting<br>monitoring/grafana/provisioning/"]
+  prometheus["Prometheus<br>prom/prometheus:v3.17.0<br>port 9090 (no ports:)<br>retention: 30d<br>config: monitoring/prometheus.yml"]
+  grafana["Grafana<br>grafana/grafana:13.4.1<br>127.0.0.1:3001, shared-net<br>provisioned datasource + dashboard + alerting<br>monitoring/grafana/provisioning/"]
   sink["Webhook sink<br>n8n workflow<br>(separate stack, public HTTPS URL)"]
   server -->|"scrape every 15s (internal Docker network)"| prometheus
   prometheus -->|datasource| grafana
@@ -297,7 +297,7 @@ The UI port is loopback only (`GRAFANA_HOST_PORT`, default 3001). An operator op
 SSH tunnel; no reverse-proxy route points to Grafana ([MR-33](#mr-33)).
 
 **Logs:** the Docker daemon sends the stdout of each server node (`fluentd` log driver of `server`,
-async) to `log-collector` (Fluent Bit `fluent/fluent-bit:5.2.1`, `monitoring/fluent-bit/fluent-bit.yaml`)
+async) to `log-collector` (Fluent Bit `fluent/fluent-bit:5.2.2`, `monitoring/fluent-bit/fluent-bit.yaml`)
 on `127.0.0.1:${LOG_FORWARD_PORT:-24224}` of the host. The collector writes into `loki`
 (`grafana/loki:3.7.11`, `monitoring/loki/loki.yaml`, volume `loki_data`, retention 14 days, no
 port), and Grafana reads it as the data source `Loki`. Labels: `pool`, `service`; the node is
@@ -3161,7 +3161,7 @@ order, volumes, the build stages of each image, the delivery and the development
 This section explains the decisions behind it.
 
 **Services:**
-- The Docker Hub images (`redis`, `db`, `prometheus`, `grafana`) keep their Docker Hub names. The deployment host configures `registry-mirrors: ["https://mirror.gcr.io"]` in its Docker daemon, so that a Docker Hub rate limit does not fail `docker compose pull`, and a mirror cache miss falls back to Docker Hub. The same `daemon.json` sets `json-file` with `max-size: 10m` and `max-file: 3`, because every container except the server (which logs through `fluentd`) uses the log options of the daemon (`docs/operations/deployment.md`, "Host Docker daemon"). The `Server – Tests & Build` job in `ci.yml` configures the same daemon mirror on the runner in its first step, and then starts `postgres:18-alpine`, `axllent/mailpit:v1.30.0` and two `redis:7.4-alpine` containers (`redis`, and `redis-full` with an 8 MB `maxmemory`) with `docker run`. It uses no `services:` block, because a service container starts before the first step and cannot use the mirror. Before the containers start, `scripts/pull-images.sh` pulls each image with 3 attempts. Thus one connection reset of the registry does not fail the job.
+- The Docker Hub images (`redis`, `db`, `prometheus`, `grafana`) keep their Docker Hub names. The deployment host configures `registry-mirrors: ["https://mirror.gcr.io"]` in its Docker daemon, so that a Docker Hub rate limit does not fail `docker compose pull`, and a mirror cache miss falls back to Docker Hub. The same `daemon.json` sets `json-file` with `max-size: 10m` and `max-file: 3`, because every container except the server (which logs through `fluentd`) uses the log options of the daemon (`docs/operations/deployment.md`, "Host Docker daemon"). The `Server – Tests & Build` job in `ci.yml` configures the same daemon mirror on the runner in its first step, and then starts `postgres:18-alpine`, `axllent/mailpit:v1.35.1` and two `redis:7.4-alpine` containers (`redis`, and `redis-full` with an 8 MB `maxmemory`) with `docker run`. It uses no `services:` block, because a service container starts before the first step and cannot use the mirror. Before the containers start, `scripts/pull-images.sh` pulls each image with 3 attempts. Thus one connection reset of the registry does not fail the job.
 - The images of `server` and `client` come from `${SERVER_IMAGE}` and `${CLIENT_IMAGE}`, which the env file of the host sets (`.env.example` and `cells/.env.example` give `ghcr.io/<owner>/nexus-server:latest` and `nexus-client:latest`). `scripts/sync-prod-env.sh` writes secrets only, so these stay a step of the host setup. When they are not set, the default names `nexus-server:latest` and `nexus-client:latest` exist in no registry, and the deploy stops at `docker compose pull`, before it touches a container.
 - `db` is postgres:18-alpine, with the external named volume `postgres_data_18`, healthcheck (`pg_isready`)
 - `server` has a build with 4 stages: deps (production dependencies), builder (`shared/` and `server/` into `dist`), geoip (downloads the DB-IP Lite database; a failed download leaves it empty and the server shows no session location), then runner. It runs as the `node` user. It exposes no host port, because it declares `expose: ["3000"]` only. Its entrypoint runs the migrations, the administrator seed and the server start. Its healthcheck calls `GET /api/health/ready`.

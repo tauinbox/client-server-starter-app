@@ -272,7 +272,7 @@ services:
     restart: unless-stopped
 
   prometheus:
-    image: prom/prometheus:v3.12.0
+    image: prom/prometheus:v3.17.0
     volumes:
       - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - prometheus_data:/prometheus
@@ -308,7 +308,7 @@ services:
     restart: unless-stopped
 
   grafana:
-    image: grafana/grafana:13.0.1
+    image: grafana/grafana:13.4.1
     environment:
       GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
       GF_USERS_ALLOW_SIGN_UP: "false"
@@ -318,6 +318,11 @@ services:
       # "permission denied" against the read-only bundled-plugin path and adds
       # startup churn. We don't use Elasticsearch, so opt out of the update.
       GF_PLUGINS_PREINSTALL_AUTO_UPDATE: "false"
+      # Grafana 13.4 runs each bundled data source as its own process, 15 in
+      # all. That takes 326 MiB at idle against the 384m cap, and 176 MiB with
+      # only the two sources that the provisioning uses (Prometheus and Loki).
+      # A new data source type in the provisioning must leave this list.
+      GF_PLUGINS_DISABLE_PLUGINS: cloudwatch,elasticsearch,grafana-azure-monitor-datasource,grafana-postgresql-datasource,grafana-pyroscope-datasource,influxdb,jaeger,mssql,mysql,opentsdb,stackdriver,tempo,zipkin
       # Consumed by monitoring/grafana/provisioning/alerting/contact-points.yml.
       # Grafana refuses to start when a provisioned webhook has an empty url, so
       # the placeholder keeps a local `docker compose up` bootable. It is also
@@ -384,7 +389,7 @@ services:
   # `logging` block of `server`) and sends it to loki. It needs no Docker
   # socket and no host path, so it cannot read the env of any container.
   log-collector:
-    image: fluent/fluent-bit:5.2.1
+    image: fluent/fluent-bit:5.2.2
     command: ["/fluent-bit/bin/fluent-bit", "-c", "/fluent-bit/etc/nexus.yaml"]
     user: "65534:65534"
     environment:

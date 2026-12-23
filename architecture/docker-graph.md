@@ -19,10 +19,10 @@ flowchart LR
     svc_server["server<br/>${SERVER_IMAGE:-nexus-server:latest}<br/>listens 3000"]
     svc_mail["mail<br/>boky/postfix:5.2.1-alpine"]
     svc_client["client<br/>${CLIENT_IMAGE:-nexus-client:latest}<br/>listens 8080"]
-    svc_prometheus["prometheus<br/>prom/prometheus:v3.12.0<br/>listens 9090"]
-    svc_grafana["grafana<br/>grafana/grafana:13.0.1<br/>listens 3000"]
+    svc_prometheus["prometheus<br/>prom/prometheus:v3.17.0<br/>listens 9090"]
+    svc_grafana["grafana<br/>grafana/grafana:13.4.1<br/>listens 3000"]
     svc_loki["loki<br/>grafana/loki:3.7.11"]
-    svc_log_collector["log-collector<br/>fluent/fluent-bit:5.2.1<br/>listens 24224"]
+    svc_log_collector["log-collector<br/>fluent/fluent-bit:5.2.2<br/>listens 24224"]
   end
   net_mail <-->|"network mail, no alias"| svc_server
   net_proxy <-->|"network proxy, alias nexus-intl-server"| svc_server
@@ -120,10 +120,10 @@ flowchart TB
 | `server` | `${SERVER_IMAGE:-nexus-server:latest}` | `server/Dockerfile` |  | default, mail, proxy | GET /api/health/ready | 384m, reserve 128m | drop ALL; no-new-privileges:true | unless-stopped |
 | `mail` | `boky/postfix:5.2.1-alpine` |  |  | mail |  | 64m | drop ALL; add CHOWN DAC_OVERRIDE FOWNER SETGID SETUID NET_BIND_SERVICE; no-new-privileges:true | unless-stopped |
 | `client` | `${CLIENT_IMAGE:-nexus-client:latest}` | `client/Dockerfile` | 127.0.0.1:${CLIENT_HOST_PORT:-4200} to 8080 | default, proxy | GET / | 64m | drop ALL; no-new-privileges:true | unless-stopped |
-| `prometheus` | `prom/prometheus:v3.12.0` |  |  | default | GET /-/healthy | 192m | drop ALL; no-new-privileges:true | unless-stopped |
-| `grafana` | `grafana/grafana:13.0.1` |  | 127.0.0.1:${GRAFANA_HOST_PORT:-3001} to 3000 | default, logs | GET /api/health | 384m, reserve 192m | drop ALL; no-new-privileges:true | unless-stopped |
+| `prometheus` | `prom/prometheus:v3.17.0` |  |  | default | GET /-/healthy | 192m | drop ALL; no-new-privileges:true | unless-stopped |
+| `grafana` | `grafana/grafana:13.4.1` |  | 127.0.0.1:${GRAFANA_HOST_PORT:-3001} to 3000 | default, logs | GET /api/health | 384m, reserve 192m | drop ALL; no-new-privileges:true | unless-stopped |
 | `loki` | `grafana/loki:3.7.11` |  |  | logs |  | 160m | drop ALL; no-new-privileges:true | unless-stopped |
-| `log-collector` | `fluent/fluent-bit:5.2.1` |  | 127.0.0.1:${LOG_FORWARD_PORT:-24224} to 24224 | logs |  | 32m | drop ALL; no-new-privileges:true | unless-stopped |
+| `log-collector` | `fluent/fluent-bit:5.2.2` |  | 127.0.0.1:${LOG_FORWARD_PORT:-24224} to 24224 | logs |  | 32m | drop ALL; no-new-privileges:true | unless-stopped |
 
 ## Production: names of each cell
 
@@ -261,7 +261,7 @@ flowchart LR
   trig_workflow_dispatch(["workflow_dispatch"])
   subgraph job_build_push["job Build & Push Images"]
     direction TB
-    build_push_0["actions/checkout@v6"]
+    build_push_0["actions/checkout@v7"]
     build_push_1["Get commit short SHA"]
     build_push_0 --> build_push_1
     build_push_2["docker/setup-buildx-action@v4"]
@@ -302,24 +302,24 @@ flowchart LR
   job_build_push -->|"needs"| job_monitoring_watch_schedule
   subgraph job_pools["job Pools<br/>./.github/workflows/deploy-pools.yml"]
     direction TB
-    pools_0["actions/checkout@v6"]
-    pools_1["actions/setup-node@v6"]
+    pools_0["actions/checkout@v7"]
+    pools_1["actions/setup-node@v7"]
     pools_0 --> pools_1
     pools_2["Read the list"]
     pools_1 --> pools_2
     pools_3["Refuse repository secrets beside several pools"]
     pools_2 --> pools_3
-    pools_4["actions/checkout@v6"]
+    pools_4["actions/checkout@v7"]
     pools_3 --> pools_4
-    pools_5["actions/setup-node@v6"]
+    pools_5["actions/setup-node@v7"]
     pools_4 --> pools_5
     pools_6["Digest the secrets"]
     pools_5 --> pools_6
     pools_7["actions/upload-artifact@v7"]
     pools_6 --> pools_7
-    pools_8["actions/checkout@v6"]
+    pools_8["actions/checkout@v7"]
     pools_7 --> pools_8
-    pools_9["actions/setup-node@v6"]
+    pools_9["actions/setup-node@v7"]
     pools_8 --> pools_9
     pools_10["actions/download-artifact@v8"]
     pools_9 --> pools_10
@@ -329,8 +329,8 @@ flowchart LR
   job_build_push -->|"needs"| job_pools
   subgraph job_deploy_home["job Deploy the home pool<br/>./.github/workflows/deploy-pool.yml"]
     direction TB
-    deploy_home_0["actions/checkout@v6"]
-    deploy_home_1["actions/setup-node@v6"]
+    deploy_home_0["actions/checkout@v7"]
+    deploy_home_1["actions/setup-node@v7"]
     deploy_home_0 --> deploy_home_1
     deploy_home_2["Read the server nodes of the pool"]
     deploy_home_1 --> deploy_home_2
@@ -345,8 +345,8 @@ flowchart LR
   deploy_home_4 -->|"SSH script"| hostcompose
   subgraph job_deploy_others["job Deploy pool<br/>./.github/workflows/deploy-pool.yml<br/>for each entry of the matrix"]
     direction TB
-    deploy_others_0["actions/checkout@v6"]
-    deploy_others_1["actions/setup-node@v6"]
+    deploy_others_0["actions/checkout@v7"]
+    deploy_others_1["actions/setup-node@v7"]
     deploy_others_0 --> deploy_others_1
     deploy_others_2["Read the server nodes of the pool"]
     deploy_others_1 --> deploy_others_2
@@ -362,8 +362,8 @@ flowchart LR
   deploy_others_4 -->|"SSH script"| hostcompose
   subgraph job_orphan_resources["job Orphan removed resources"]
     direction TB
-    orphan_resources_0["actions/checkout@v6"]
-    orphan_resources_1["actions/setup-node@v6"]
+    orphan_resources_0["actions/checkout@v7"]
+    orphan_resources_1["actions/setup-node@v7"]
     orphan_resources_0 --> orphan_resources_1
     orphan_resources_2["Read the declared resources"]
     orphan_resources_1 --> orphan_resources_2
@@ -460,7 +460,7 @@ flowchart LR
     dev_postgres_settings["postgres-settings<br/>postgres:18-alpine<br/>localhost:5433 to 5432"]
     dev_redis["redis<br/>redis:7.4-alpine<br/>localhost:6379 to 6379"]
     dev_redis_full["redis-full<br/>redis:7.4-alpine<br/>localhost:6380 to 6379"]
-    dev_mailpit["mailpit<br/>axllent/mailpit:v1.30.0<br/>localhost:1025 to 1025, localhost:8025 to 8025"]
+    dev_mailpit["mailpit<br/>axllent/mailpit:v1.35.1<br/>localhost:1025 to 1025, localhost:8025 to 8025"]
   end
   dev_server -->|"DB_PORT=5432"| dev_postgres
   dev_server -->|"E2E_SETTINGS_PORT=5433"| dev_postgres_settings
@@ -470,14 +470,14 @@ flowchart LR
   subgraph ci_server_tests["CI job Server – Tests & Build (.github/workflows/ci.yml)"]
     ci_server_tests_postgres["docker run postgres<br/>postgres:18-alpine<br/>-p 5432:5432"]
     ci_server_tests_postgres_settings["docker run postgres-settings<br/>postgres:18-alpine<br/>-p 5433:5432"]
-    ci_server_tests_mailpit["docker run mailpit<br/>axllent/mailpit:v1.30.0<br/>-p 1025:1025 -p 8025:8025"]
+    ci_server_tests_mailpit["docker run mailpit<br/>axllent/mailpit:v1.35.1<br/>-p 1025:1025 -p 8025:8025"]
     ci_server_tests_redis["docker run redis<br/>redis:7.4-alpine<br/>-p 6379:6379"]
     ci_server_tests_redis_full["docker run redis-full<br/>redis:7.4-alpine<br/>-p 6380:6379"]
   end
   subgraph ci_server_topology["CI job Server – Region topology (.github/workflows/ci.yml)"]
     ci_server_topology_postgres["docker run postgres<br/>postgres:18-alpine<br/>-p 5432:5432"]
     ci_server_topology_postgres_settings["docker run postgres-settings<br/>postgres:18-alpine<br/>-p 5433:5432"]
-    ci_server_topology_mailpit["docker run mailpit<br/>axllent/mailpit:v1.30.0<br/>-p 1025:1025 -p 8025:8025"]
+    ci_server_topology_mailpit["docker run mailpit<br/>axllent/mailpit:v1.35.1<br/>-p 1025:1025 -p 8025:8025"]
     ci_server_topology_redis["docker run redis<br/>redis:7.4-alpine<br/>-p 6379:6379"]
     ci_server_topology_redis_full["docker run redis-full<br/>redis:7.4-alpine<br/>-p 6380:6379"]
   end
