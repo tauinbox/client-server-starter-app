@@ -1,4 +1,4 @@
-import type { Gauge } from 'prom-client';
+import type { Gauge } from '@prometheus-io/client';
 import { AuditAction } from '@app/shared/enums/audit-action.enum';
 import { createQueryGauge, type QuerySource } from './query.gauge';
 

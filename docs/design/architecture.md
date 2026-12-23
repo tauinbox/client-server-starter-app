@@ -284,7 +284,7 @@ permissions and repeats a request only for a 403 with
 
 ```mermaid
 flowchart TB
-  server["NestJS Server<br>GET /metrics ← HttpMetricsMiddleware<br>← MetricsService<br>← prom-client (Node.js default stats)"]
+  server["NestJS Server<br>GET /metrics ← HttpMetricsMiddleware<br>← MetricsService<br>← @prometheus-io/client (Node.js default stats)"]
   prometheus["Prometheus<br>prom/prometheus:v3.12.0<br>port 9090 (no ports:)<br>retention: 30d<br>config: monitoring/prometheus.yml"]
   grafana["Grafana<br>grafana/grafana:13.0.1<br>127.0.0.1:3001, shared-net<br>provisioned datasource + dashboard + alerting<br>monitoring/grafana/provisioning/"]
   sink["Webhook sink<br>n8n workflow<br>(separate stack, public HTTPS URL)"]
@@ -344,9 +344,9 @@ The admin API (`/api/v1/admin/error-tracking`, resource `error-tracking`) lists 
 | `app_errors_captured_total` | Counter | source=client\|server_http\|server_background, level=error\|warning | ErrorCaptureService, each error that a source reports to error tracking; each pair starts at 0 |
 | `app_errors_dropped_total` | Counter | reason=buffer_full\|flush_failed\|sampled | ErrorCaptureService, each captured error that error tracking did not store: the buffer held its limit, or the write of its batch failed. `sampled`: the sampling of a half-full buffer left out a browser report |
 | `nodejs_heap_size_limit_bytes` | Gauge | - | collect callback that reads `v8.getHeapStatistics().heap_size_limit` (`runtime.gauges.ts`) |
-| `cgroup_memory_bytes` | Gauge | kind=working_set\|limit | async collect callback that reads `memory.current`, `memory.stat` and `memory.max` of `/sys/fs/cgroup`, or the cgroup v1 files under `memory/` (`runtime.gauges.ts`); working_set is the usage without the inactive file cache; absent outside a container || `nodejs_heap_size_*` | Gauge | - | prom-client default |
-| `nodejs_eventloop_lag_*_seconds` | Gauge | - | prom-client default, `monitorEventLoopDelay` with `EVENT_LOOP_RESOLUTION_MS` = 10; each statistic includes the 10 ms timer interval |
-| `process_cpu_seconds_total` | Counter | - | prom-client default |
+| `cgroup_memory_bytes` | Gauge | kind=working_set\|limit | async collect callback that reads `memory.current`, `memory.stat` and `memory.max` of `/sys/fs/cgroup`, or the cgroup v1 files under `memory/` (`runtime.gauges.ts`); working_set is the usage without the inactive file cache; absent outside a container || `nodejs_heap_size_*` | Gauge | - | client default |
+| `nodejs_eventloop_lag_*_seconds` | Gauge | - | client default, `monitorEventLoopDelay` with `EVENT_LOOP_RESOLUTION_MS` = 10; each statistic includes the 10 ms timer interval |
+| `process_cpu_seconds_total` | Counter | - | client default |
 
 **Grafana dashboard "App Metrics"**, with the uid `nexus`, at version 7.
 

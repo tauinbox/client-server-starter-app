@@ -1,4 +1,4 @@
-import { register } from 'prom-client';
+import { register } from '@prometheus-io/client';
 import { Test, TestingModule } from '@nestjs/testing';
 import { Logger } from '@nestjs/common';
 import { HealthIndicatorService } from '@nestjs/terminus';
@@ -45,14 +45,12 @@ describe('dependency-up gauge', () => {
       const ref = createDependencyHealthRef();
       const gauge = createDependencyUpGauge(ref);
 
+      // `get()` gives the live entries, so the next scrape changes them.
       ref.statuses.set('smtp', false);
-      const degraded = await gauge.get();
+      expect((await gauge.get()).values[0].value).toBe(0);
 
       ref.statuses.set('smtp', true);
-      const recovered = await gauge.get();
-
-      expect(degraded.values[0].value).toBe(0);
-      expect(recovered.values[0].value).toBe(1);
+      expect((await gauge.get()).values[0].value).toBe(1);
     });
 
     it('reuses an already-registered metric', () => {

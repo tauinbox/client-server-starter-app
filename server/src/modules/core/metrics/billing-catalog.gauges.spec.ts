@@ -1,4 +1,4 @@
-import { register } from 'prom-client';
+import { register } from '@prometheus-io/client';
 import {
   BILLING_CATALOG_CHANGE_METRIC_NAME,
   BILLING_CATALOG_WATCH_METRIC_NAME,

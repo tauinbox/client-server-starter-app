@@ -5,7 +5,7 @@ import { NestExpressApplication } from '@nestjs/platform-express';
 import { DataSource } from 'typeorm';
 import request from 'supertest';
 import { Server } from 'http';
-import { register } from 'prom-client';
+import { register } from '@prometheus-io/client';
 import { CoreModule } from '../src/modules/core/core.module';
 import { Public } from '../src/modules/auth/decorators/public.decorator';
 

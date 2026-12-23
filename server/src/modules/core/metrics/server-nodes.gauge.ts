@@ -1,4 +1,4 @@
-import { Gauge, register } from 'prom-client';
+import { Gauge, register } from '@prometheus-io/client';
 
 export const SERVER_NODES_METRIC_NAME = 'server_nodes_expected';
 

@@ -1,4 +1,4 @@
-import { register } from 'prom-client';
+import { register } from '@prometheus-io/client';
 import {
   SETTINGS_HEARTBEAT_METRIC_NAME,
   createSettingsHeartbeatGauge

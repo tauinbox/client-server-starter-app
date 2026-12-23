@@ -4,7 +4,7 @@ import { ApiValidationPipe } from '../src/common/pipes/api-validation.pipe';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getToken } from '@willsoto/nestjs-prometheus';
-import type { Counter } from 'prom-client';
+import type { Counter } from '@prometheus-io/client';
 import request from 'supertest';
 import { Server } from 'http';
 import { DataSource } from 'typeorm';

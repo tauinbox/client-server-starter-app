@@ -2,7 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { getHeapStatistics } from 'node:v8';
-import { register } from 'prom-client';
+import { register } from '@prometheus-io/client';
 import {
   CGROUP_MEMORY_METRIC_NAME,
   HEAP_LIMIT_METRIC_NAME,

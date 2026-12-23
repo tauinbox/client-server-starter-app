@@ -1,7 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
 import { DataSource } from 'typeorm';
-import { Counter, register } from 'prom-client';
+import { Counter, register } from '@prometheus-io/client';
 import { CoreModule } from '../src/modules/core/core.module';
 
 /**

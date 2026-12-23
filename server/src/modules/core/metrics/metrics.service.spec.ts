@@ -1,6 +1,6 @@
 import { Test } from '@nestjs/testing';
 import { getToken } from '@willsoto/nestjs-prometheus';
-import type { Counter, Histogram } from 'prom-client';
+import type { Counter, Histogram } from '@prometheus-io/client';
 import { BILLING_PROVIDER_FLAGS } from '@app/shared/constants';
 import { AuditAction } from '@app/shared/enums/audit-action.enum';
 import {

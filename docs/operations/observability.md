@@ -46,7 +46,7 @@ that appears at 1 has no earlier sample and `increase()` reads 0 for its first e
 unless `OPEN_LABEL_COUNTERS` lists it with its reason (today `http_requests_total`, whose first 5xx
 `http_server_errors_total` carries).
 
-`prom-client` also supplies the default Node.js process metrics. Those cover the heap, the GC, the
+`@prometheus-io/client` also supplies the default Node.js process metrics. Those cover the heap, the GC, the
 event-loop lag and the file descriptors. The event-loop lag statistics (`nodejs_eventloop_lag_p99_seconds`
 and the others from `monitorEventLoopDelay`) record the whole interval of a timer, which
 `EVENT_LOOP_RESOLUTION_MS` (`runtime.gauges.ts`) sets to 10 ms. An idle process reports about 10 ms,

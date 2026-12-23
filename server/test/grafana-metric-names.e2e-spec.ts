@@ -3,7 +3,7 @@ import path from 'node:path';
 import { Test, TestingModule } from '@nestjs/testing';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { DataSource } from 'typeorm';
-import { Histogram, Summary, register } from 'prom-client';
+import { Histogram, Summary, register } from '@prometheus-io/client';
 import { parse } from 'yaml';
 import { CoreModule } from '../src/modules/core/core.module';
 import { EVENT_LOOP_RESOLUTION_MS } from '../src/modules/core/metrics/runtime.gauges';
