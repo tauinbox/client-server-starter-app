@@ -79,14 +79,14 @@ nested output structure.
 
 | Technology | Version |
 |------------|---------|
-| NestJS | 12.7.4 |
+| NestJS | 12.7.6 |
 | TypeORM | 1.1.4 |
 | PostgreSQL | through `pg` 8.23.1 |
 | Passport | 0.7.0 |
 | bcrypt | 6.0.0 |
 | class-validator | 0.15.1 |
-| @nestjs/swagger | 12.1.3 |
-| @nestjs/schedule | 12.0.4 |
+| @nestjs/swagger | 12.2.0 |
+| @nestjs/schedule | 12.0.5 |
 | cache-manager | 7.2.12 |
 | @keyv/redis | 5.1.6 |
 | ioredis | 6.2.0 |
