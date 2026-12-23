@@ -66,7 +66,7 @@
     "@ngrx/operators": "^22.0.1",
     "@ngrx/signals": "^22.0.1",
     "error-stack-parser-es": "^2.0.1",
-    "intl-messageformat": "^12.2.2",
+    "intl-messageformat": "^13.0.0",
     "jwt-decode": "^4.0.0",
     "rxjs": "~7.8.2",
     "tslib": "^2.9.1"
