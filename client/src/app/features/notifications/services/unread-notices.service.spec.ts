@@ -5,13 +5,11 @@ import type { Observable } from 'rxjs';
 import type { UserNotificationUnreadCountResponse } from '@app/shared/types';
 import { NotificationsService } from '@core/services/notifications.service';
 import { AuthStore } from '@features/auth/store/auth.store';
-import { FeatureFlagsStore } from '@features/feature-flags/store/feature-flags.store';
 import { UnreadNoticesService } from './unread-notices.service';
 import { UserNotificationsService } from './user-notifications.service';
 
 describe('UnreadNoticesService', () => {
   const authenticated = signal(true);
-  const billingEnabled = signal(true);
   let created$: Subject<{ type: 'notification_created' }>;
   let reconnected$: Subject<void>;
   let unreadCount: ReturnType<
@@ -28,7 +26,6 @@ describe('UnreadNoticesService', () => {
 
   beforeEach(() => {
     authenticated.set(true);
-    billingEnabled.set(true);
     created$ = new Subject();
     reconnected$ = new Subject();
     unreadCount = vi.fn(() => of({ unread: 3 }));
@@ -38,10 +35,6 @@ describe('UnreadNoticesService', () => {
         {
           provide: AuthStore,
           useValue: { isAuthenticated: authenticated.asReadonly() }
-        },
-        {
-          provide: FeatureFlagsStore,
-          useValue: { isEnabled: () => billingEnabled.asReadonly() }
         },
         {
           provide: NotificationsService,
@@ -54,18 +47,15 @@ describe('UnreadNoticesService', () => {
     });
   });
 
-  it('reads the count when a signed-in user has billing', async () => {
+  it('reads the count of a signed-in user', async () => {
     const service = setup();
 
     await vi.waitFor(() => expect(service.unread()).toBe(3));
     expect(service.available()).toBe(true);
   });
 
-  it.each([
-    ['no user is signed in', () => authenticated.set(false)],
-    ['billing is off', () => billingEnabled.set(false)]
-  ])('shows no bell and reads nothing when %s', (_name, change) => {
-    change();
+  it('shows no bell and reads nothing when no user is signed in', () => {
+    authenticated.set(false);
     const service = setup();
 
     expect(service.available()).toBe(false);

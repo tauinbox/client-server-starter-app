@@ -741,6 +741,7 @@
     "billing",
     "feature-flags",
     "legal",
+    "notifications",
     "users"
   ]
 }

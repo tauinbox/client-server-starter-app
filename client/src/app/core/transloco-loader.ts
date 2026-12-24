@@ -6,7 +6,8 @@ const SCOPE_PATH_MAP: Record<string, string> = {
   auth: 'app/features/auth/i18n',
   users: 'app/features/users/i18n',
   admin: 'app/features/admin/i18n',
-  billing: 'app/features/billing/i18n'
+  billing: 'app/features/billing/i18n',
+  notifications: 'app/features/notifications/i18n'
 };
 
 export const TRANSLATION_SCOPES: ReadonlySet<string> = new Set(

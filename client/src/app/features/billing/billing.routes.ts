@@ -26,16 +26,6 @@ export const billingRoutes: Routes = [
           )
       },
       {
-        // Reached through the bell of the header.
-        path: AppRouteSegmentEnum.BillingNotifications,
-        data: navExempt('entry'),
-        canActivate: [authGuard],
-        loadComponent: () =>
-          import('./components/notifications-page/notifications-page.component').then(
-            (c) => c.NotificationsPageComponent
-          )
-      },
-      {
         path: AppRouteSegmentEnum.BillingSettings,
         canActivate: [authGuard],
         loadComponent: () =>

@@ -1,17 +1,8 @@
-import {
-  computed,
-  effect,
-  inject,
-  Injectable,
-  signal,
-  untracked
-} from '@angular/core';
+import { effect, inject, Injectable, signal, untracked } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { firstValueFrom, merge } from 'rxjs';
-import { BILLING_FLAG_KEY } from '@app/shared/constants';
 import { NotificationsService } from '@core/services/notifications.service';
 import { AuthStore } from '@features/auth/store/auth.store';
-import { FeatureFlagsStore } from '@features/feature-flags/store/feature-flags.store';
 import { UserNotificationsService } from './user-notifications.service';
 
 /**
@@ -22,9 +13,6 @@ import { UserNotificationsService } from './user-notifications.service';
 @Injectable({ providedIn: 'root' })
 export class UnreadNoticesService {
   readonly #api = inject(UserNotificationsService);
-  readonly #auth = inject(AuthStore);
-  readonly #billingEnabled =
-    inject(FeatureFlagsStore).isEnabled(BILLING_FLAG_KEY);
 
   readonly #unread = signal(0);
 
@@ -33,10 +21,8 @@ export class UnreadNoticesService {
 
   readonly unread = this.#unread.asReadonly();
 
-  /** Every notice kind is a billing notice, so no billing means no bell. */
-  readonly available = computed(
-    () => this.#auth.isAuthenticated() && this.#billingEnabled()
-  );
+  /** The bell shows for each signed-in user. */
+  readonly available = inject(AuthStore).isAuthenticated;
 
   constructor() {
     effect(() => {

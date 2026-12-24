@@ -80,6 +80,16 @@ export const routes: Routes = [
       import('./features/billing/billing.routes').then((r) => r.billingRoutes)
   },
   {
+    // Reached through the bell of the header.
+    path: AppRouteSegmentEnum.Notifications,
+    data: navExempt('entry'),
+    loadComponent: () =>
+      import('./features/notifications/components/notifications-page/notifications-page.component').then(
+        (c) => c.NotificationsPageComponent
+      ),
+    canActivate: [authGuard]
+  },
+  {
     path: AppRouteSegmentEnum.OAuthCallback,
     data: navExempt('flow'),
     loadComponent: () =>

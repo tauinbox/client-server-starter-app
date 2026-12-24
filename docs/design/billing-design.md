@@ -2397,9 +2397,10 @@ id does. Marking a notice read is a state of the own user interface, so it write
 **Failure.** `BillingNoticesListener` runs after the commit of the money operation and only logs a
 failure: a notice never blocks or reverts a charge, a refund or a cancel.
 
-**Client.** `UnreadNoticesService` holds the count of the header bell; the bell shows only for a
-signed-in user while the `billing` flag is on, because every kind is a billing notice. It reloads on
-`notification_created` and on `reconnected$`. The page `/billing/notifications` is a list page
+**Client.** The notices are a feature of their own (`client/src/app/features/notifications/`), not a
+part of the billing pages. `UnreadNoticesService` holds the count of the header bell. The bell shows
+for each signed-in user, and the `billing` flag has no effect on it. The count reloads on
+`notification_created` and on `reconnected$`. The page `/notifications` is a list page
 (`UserNotificationsStore`, `withList`, URL key `notices`).
 
 **Mock.** The same three routes, and `mock-server/src/helpers/billing-notices.helpers.ts` stores the same notices at

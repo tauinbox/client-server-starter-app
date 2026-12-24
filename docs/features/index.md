@@ -22,6 +22,7 @@ different, the third column gives the reason.
 | `client/src/app/features/billing` | [Billing](billing.md) | |
 | `client/src/app/features/feature-flags` | [Feature flags](feature-flags.md) | |
 | `client/src/app/features/legal` | [Legal documents](legal.md) | |
+| `client/src/app/features/notifications` | [Notifications](notifications.md) | |
 | `client/src/app/features/users` | [User management](users.md) | |
 
 ## Admin panel sections

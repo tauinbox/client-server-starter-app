@@ -1,6 +1,6 @@
-<mat-card *transloco="let t; scope: 'billing'" class="notifications-card">
+<mat-card *transloco="let t; scope: 'notifications'" class="notifications-card">
   <mat-card-header>
-    <mat-card-title>{{ t('billing.notifications.title') }}</mat-card-title>
+    <mat-card-title>{{ t('notifications.title') }}</mat-card-title>
   </mat-card-header>
 
   <mat-card-content>
@@ -11,7 +11,7 @@
     } @else if (list.length === 0) {
       <nxs-list-empty
         icon="notifications_none"
-        [message]="t('billing.notifications.empty')"
+        [message]="t('notifications.empty')"
       />
     } @else {
       <ul class="notice-list">
@@ -23,7 +23,7 @@
             }}</mat-icon>
             <div class="notice-body">
               <p class="notice-text">
-                {{ t(`billing.notifications.kind.${row.textKey}`, row.params) }}
+                {{ t(`notifications.kind.${row.textKey}`, row.params) }}
               </p>
               <time class="notice-time" [attr.datetime]="row.notice.createdAt">
                 {{ row.notice.createdAt | localizedDate: 'short' }}
@@ -33,8 +33,8 @@
               <button
                 matIconButton
                 class="notice-action"
-                [matTooltip]="t('billing.notifications.markRead')"
-                [attr.aria-label]="t('billing.notifications.markRead')"
+                [matTooltip]="t('notifications.markRead')"
+                [attr.aria-label]="t('notifications.markRead')"
                 (click)="markRead(row.notice.id)"
               >
                 <mat-icon>done</mat-icon>

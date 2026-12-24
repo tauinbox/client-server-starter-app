@@ -190,7 +190,7 @@ const cases: Record<ListUrlKey, ListCase> = {
     rows: tableRows(1)
   },
   notices: {
-    url: '/billing/notifications',
+    url: '/notifications',
     api: '/api/v1/notifications',
     async seed(mock) {
       await mock.seedNotifications(

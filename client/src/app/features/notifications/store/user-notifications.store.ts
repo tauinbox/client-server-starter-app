@@ -14,7 +14,7 @@ export const UserNotificationsStore = signalStore(
   withList({
     spec: USER_NOTIFICATION_LIST_QUERY,
     urlKey: 'notices',
-    fallbackKey: 'billing.notifications.store.errorLoadFailed',
+    fallbackKey: 'notifications.store.errorLoadFailed',
     fetcher: () => {
       const api = inject(UserNotificationsService);
 
@@ -41,7 +41,7 @@ export const UserNotificationsStore = signalStore(
         } catch (error) {
           notify.error(
             error as HttpErrorResponse,
-            'billing.notifications.store.errorMarkReadFailed'
+            'notifications.store.errorMarkReadFailed'
           );
         }
       }

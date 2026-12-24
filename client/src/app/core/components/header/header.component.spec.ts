@@ -9,7 +9,7 @@ import { AuthService } from '@features/auth/services/auth.service';
 import type { AppLanguage } from '@core/services/language.service';
 import { LanguageService } from '@core/services/language.service';
 import { signal } from '@angular/core';
-import { UnreadNoticesService } from '@features/billing/services/unread-notices.service';
+import { UnreadNoticesService } from '@features/notifications/services/unread-notices.service';
 
 describe('HeaderComponent', () => {
   let component: HeaderComponent;
@@ -94,7 +94,7 @@ describe('HeaderComponent', () => {
       unread.set(0);
     });
 
-    it('is hidden where no notice can exist', async () => {
+    it('is hidden while the notices are not available', async () => {
       const element = await renderWithBell();
 
       expect(element.querySelector('.notices-link')).toBeNull();
@@ -106,7 +106,7 @@ describe('HeaderComponent', () => {
       const element = await renderWithBell();
       const link = element.querySelector<HTMLAnchorElement>('.notices-link');
 
-      expect(link?.getAttribute('href')).toBe('/billing/notifications');
+      expect(link?.getAttribute('href')).toBe('/notifications');
       expect(link?.getAttribute('aria-label')).toBe('Notifications, 2 unread');
     });
   });
