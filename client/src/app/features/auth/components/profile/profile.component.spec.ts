@@ -983,6 +983,26 @@ describe('ProfileComponent', () => {
       );
     });
 
+    it('offers it without the names when the accounts did not load', async () => {
+      authServiceMock.getOAuthAccounts.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 500 }))
+      );
+      fixture.detectChanges();
+      await typeNewPassword();
+
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector(
+          '.provider-removal'
+        )?.textContent
+      ).toContain('Also disconnect the connected accounts');
+
+      component.onSubmit();
+
+      expect(authServiceMock.updateProfile).toHaveBeenCalledWith(
+        expect.objectContaining({ removeLinkedProviders: true })
+      );
+    });
+
     it('does not offer it on an account with no linked provider', async () => {
       authServiceMock.getOAuthAccounts.mockReturnValue(of([]));
       fixture.detectChanges();

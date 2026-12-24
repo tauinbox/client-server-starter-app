@@ -173,6 +173,18 @@
           }
         </div>
       </section>
+    } @else if (store.productsFailed()) {
+      <section class="one-time" aria-labelledby="one-time-title">
+        <header class="one-time-header">
+          <h2 id="one-time-title">{{ t('billing.oneTime.title') }}</h2>
+        </header>
+        <nxs-list-empty
+          icon="sell"
+          [message]="t('common.errorLoadFailed')"
+          [failed]="true"
+          (retry)="load()"
+        />
+      </section>
     }
 
     <nxs-legal-links

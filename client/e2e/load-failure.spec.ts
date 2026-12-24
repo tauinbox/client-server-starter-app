@@ -59,6 +59,51 @@ test.describe('A load that failed', () => {
     });
   }
 
+  for (const { url, request, loaded } of [
+    {
+      url: '/billing/settings',
+      request: '/api/v1/billing/subscription',
+      loaded: '.credits-units'
+    },
+    {
+      url: '/billing/settings',
+      request: '/api/v1/billing/payment-method',
+      loaded: '.plan-summary .empty-state'
+    },
+    {
+      url: '/billing/settings',
+      request: '/api/v1/billing/usage',
+      loaded: '.plan-summary .empty-state'
+    },
+    {
+      url: '/billing/plans',
+      request: '/api/v1/billing/products',
+      loaded: 'nxs-product-card'
+    }
+  ]) {
+    test(`a part of ${url} without ${request} says so`, async ({
+      _mockServer,
+      page
+    }) => {
+      await loginViaApi(page, _mockServer.url);
+      const repair = await breakRequest(page, request);
+
+      await page.goto(url);
+
+      await expect(page.locator('main').getByText(failure)).toBeVisible();
+
+      if (request.endsWith('/subscription')) {
+        await expect(page.locator(loaded)).toHaveCount(0);
+      }
+
+      repair();
+      await page.getByRole('button', { name: 'Retry' }).click();
+
+      await expect(page.locator(loaded).first()).toBeVisible();
+      await expect(page.locator('main').getByText(failure)).toBeHidden();
+    });
+  }
+
   test('a balance that did not load is not shown as 0 credits', async ({
     _mockServer,
     page

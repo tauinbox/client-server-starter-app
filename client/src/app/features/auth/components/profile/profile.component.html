@@ -139,9 +139,11 @@
                         aria-describedby="provider-removal-hint"
                       >
                         {{
-                          t('auth.profile.removeProviders', {
-                            providers: linkedProvidersLabel()
-                          })
+                          oauthAccountsFailed()
+                            ? t('auth.profile.removeAllProviders')
+                            : t('auth.profile.removeProviders', {
+                                providers: linkedProvidersLabel()
+                              })
                         }}
                       </mat-checkbox>
                       <p

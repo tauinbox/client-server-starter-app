@@ -95,6 +95,7 @@ describe('PricingPageComponent', () => {
     region: ReturnType<typeof signal<BillingRegionResponse | null>>;
     pageLoading: ReturnType<typeof signal<boolean>>;
     pageFailed: ReturnType<typeof signal<boolean>>;
+    productsFailed: ReturnType<typeof signal<boolean>>;
     working: ReturnType<typeof signal<boolean>>;
     loadPricing: ReturnType<typeof vi.fn>;
     checkout: ReturnType<typeof vi.fn>;
@@ -126,6 +127,7 @@ describe('PricingPageComponent', () => {
       region: signal<BillingRegionResponse | null>(null),
       pageLoading: signal(false),
       pageFailed: signal(false),
+      productsFailed: signal(false),
       working: signal(false),
       loadPricing: vi.fn().mockResolvedValue(undefined),
       checkout: vi.fn().mockResolvedValue(null),

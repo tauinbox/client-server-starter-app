@@ -162,4 +162,4 @@ A short message of one sentence has no period at the end: "Role not found". A sh
 more sentences has a mark after each one: "Too many requests. Please slow down and try again."
 This rule is for failures, successes, empty states and hints under a field, in each language.
 A longer text, such as a paragraph of a card or a dialog, keeps its periods. The same check finds a
-wrong end.
+wrong end of a failure, a success and an empty state. Examine a hint under a field yourself.

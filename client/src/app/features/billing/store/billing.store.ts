@@ -63,6 +63,8 @@ type BillingState = {
   creditsFailed: boolean;
   /** The card did not load, so a null one does not mean "none on file". */
   paymentMethodFailed: boolean;
+  usageFailed: boolean;
+  productsFailed: boolean;
   working: boolean;
 };
 
@@ -78,6 +80,8 @@ const initialState: BillingState = {
   pageFailed: false,
   creditsFailed: false,
   paymentMethodFailed: false,
+  usageFailed: false,
+  productsFailed: false,
   working: false
 };
 
@@ -158,8 +162,9 @@ export const BillingStore = signalStore(
       try {
         const products = await firstValueFrom(billing.getProducts());
 
-        patchState(store, { products });
+        patchState(store, { products, productsFailed: false });
       } catch (error) {
+        patchState(store, { productsFailed: true });
         notify.error(
           error as HttpErrorResponse,
           'billing.store.errorLoadFailed'
@@ -257,6 +262,7 @@ export const BillingStore = signalStore(
       const [subscription, paymentMethod, usage, credits, plans, region] =
         results;
       const patch: Partial<BillingState> = {
+        usageFailed: usage.status === 'rejected',
         paymentMethodFailed: paymentMethod.status === 'rejected',
         paymentMethod:
           paymentMethod.status === 'fulfilled' ? paymentMethod.value : null
@@ -433,7 +439,12 @@ export const BillingStore = signalStore(
           refreshInvoices()
         ]);
 
-        patchState(store, { usage, credits, creditsFailed: false });
+        patchState(store, {
+          usage,
+          credits,
+          usageFailed: false,
+          creditsFailed: false
+        });
       } catch {
         // The switch itself succeeded and was reported; a stale slice
         // self-heals on the next settings load.

@@ -331,13 +331,14 @@ export class ProfileComponent implements OnInit {
    * A new password that replaces the old one can also disconnect the linked
    * providers: one that someone else linked while knowing the old password
    * would keep signing in. A first password replaces nothing, and the provider
-   * is how that account gets in, so it is not offered there.
+   * is how that account gets in, so it is not offered there. A list that did
+   * not load can hold one, so the offer stands without the names.
    */
   protected readonly offerProviderRemoval = computed(
     () =>
       this.passwordTyped() &&
       !!this.user()?.hasPassword &&
-      this.oauthAccounts().length > 0
+      (this.oauthAccounts().length > 0 || this.oauthAccountsFailed())
   );
 
   /** On by default; the owner turns it off to keep their own providers. */

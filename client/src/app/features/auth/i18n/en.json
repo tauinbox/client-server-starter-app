@@ -124,6 +124,7 @@
     "codeRequired": "A code from your authenticator app is required to change your password or email",
     "confirmPassword": "Confirm new password",
     "removeProviders": "Also disconnect {{ providers }}",
+    "removeAllProviders": "Also disconnect the connected accounts",
     "removeProvidersHint": "Leave this on if someone else could have known your old password. You can connect your own accounts again after you sign in.",
     "saving": "Saving...",
     "connectedAccounts": "Connected accounts",

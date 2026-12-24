@@ -115,8 +115,8 @@
       </mat-card>
 
       <!-- Credits: the pay-as-you-go wallet (design §22.5). Not shown when the
-           balance did not load: it would say 0. -->
-      @if (!store.creditsFailed()) {
+           balance or the plan is unknown: it would say 0, or that it is on. -->
+      @if (!store.creditsFailed() && !store.pageFailed()) {
         <nxs-credits-card
           [credits]="store.credits()"
           [subscribed]="store.hasActiveSubscription()"
@@ -180,7 +180,19 @@
     </div>
 
     <!-- Usage meter: once the caller has credits or spent some this month -->
-    @if (store.usage(); as usage) {
+    @if (store.usageFailed()) {
+      <mat-card appearance="outlined" class="settings-card usage-section">
+        <mat-card-content>
+          <h2 class="card-heading">{{ t('billing.usage.title') }}</h2>
+          <nxs-list-empty
+            icon="toll"
+            [message]="t('billing.usage.empty')"
+            [failed]="true"
+            (retry)="load()"
+          />
+        </mat-card-content>
+      </mat-card>
+    } @else if (store.usage(); as usage) {
       @if (usage.unitsSpent > 0 || store.creditUnits() > 0) {
         <nxs-usage-meter class="usage-section" [usage]="usage" />
       }

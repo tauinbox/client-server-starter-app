@@ -109,6 +109,7 @@ describe('BillingSettingsComponent', () => {
     pageFailed: ReturnType<typeof signal<boolean>>;
     creditsFailed: ReturnType<typeof signal<boolean>>;
     paymentMethodFailed: ReturnType<typeof signal<boolean>>;
+    usageFailed: ReturnType<typeof signal<boolean>>;
     loadFailed: ReturnType<typeof signal<boolean>>;
     loading: ReturnType<typeof signal<boolean>>;
     working: ReturnType<typeof signal<boolean>>;
@@ -181,6 +182,7 @@ describe('BillingSettingsComponent', () => {
       pageFailed: signal(false),
       creditsFailed: signal(false),
       paymentMethodFailed: signal(false),
+      usageFailed: signal(false),
       loadFailed: signal(false),
       loading: signal(false),
       working: signal(false),

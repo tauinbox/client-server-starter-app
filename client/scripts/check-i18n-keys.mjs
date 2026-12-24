@@ -19,9 +19,9 @@
  *    server sends those keys), and so is each group in DYNAMIC_GROUPS.
  * 5. No object of a language file holds a key twice. JSON.parse keeps the
  *    last value with no error, so the first text is lost.
- * 6. A short message (a failure, a success, an empty state, a hint under a
- *    field) of one sentence has no period at the end; one of several sentences
- *    ends with a mark.
+ * 6. A short message (a failure, a success, an empty state) of one sentence
+ *    has no period at the end; one of several sentences ends with a mark. A
+ *    "Hint" key is not read: most of them name a paragraph.
  *
  * Usage: node check-i18n-keys.mjs [--self-test]
  * Exit code 1 if violations found.
