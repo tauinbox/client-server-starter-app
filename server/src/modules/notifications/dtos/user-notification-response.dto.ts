@@ -14,7 +14,15 @@ const KIND_SET: Record<UserNotificationKind, true> = {
   subscription_canceled: true,
   renewal_upcoming: true,
   refund_issued: true,
-  credit_balance_depleted: true
+  credit_balance_depleted: true,
+  password_changed: true,
+  email_changed: true,
+  provider_linked: true,
+  provider_unlinked: true,
+  mfa_enabled: true,
+  mfa_disabled: true,
+  mfa_recovery_codes_replaced: true,
+  residence_changed: true
 };
 const KINDS = Object.keys(KIND_SET);
 

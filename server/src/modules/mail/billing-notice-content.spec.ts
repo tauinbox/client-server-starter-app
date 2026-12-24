@@ -1,9 +1,9 @@
-import type { UserNotificationContent } from '@app/shared/types';
+import type { BillingNoticeContent } from '@app/shared/types';
 import { billingNoticeMessage } from './billing-notice-content';
 
 const URL = 'https://app.example.com/billing/settings';
 
-const ALL_KINDS: UserNotificationContent[] = [
+const ALL_KINDS: BillingNoticeContent[] = [
   {
     kind: 'invoice_paid',
     payload: { invoiceId: 'inv-1', amountMinor: 99000, currency: 'RUB' }
@@ -46,7 +46,7 @@ const ALL_KINDS: UserNotificationContent[] = [
   }
 ];
 
-function text(content: UserNotificationContent, locale: 'en' | 'ru') {
+function text(content: BillingNoticeContent, locale: 'en' | 'ru') {
   return billingNoticeMessage(locale, content, URL).paragraphs.join(' ');
 }
 
@@ -128,7 +128,7 @@ describe('billingNoticeMessage', () => {
       'Check your card and try again'
     ]
   ] as const)('tells %s after a failed payment', (_name, state, expected) => {
-    const content: UserNotificationContent = {
+    const content: BillingNoticeContent = {
       kind: 'payment_failed',
       payload: { subscriptionId: 'sub-1', planName: 'Pro', ...state }
     };

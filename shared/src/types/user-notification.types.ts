@@ -6,13 +6,15 @@ export interface NoticeAmount {
   currency: string;
 }
 
+/** Who changed a credential: the owner, a mailed reset link, an administrator. */
+export type CredentialChangeSource = 'self' | 'reset' | 'admin';
+
 /**
- * The content of each kind of stored notice. A payload holds only data of the
- * user it is for: no card data and no value of another user. A notice records
- * one moment, so it keeps the plan name of that moment, not a key to look up.
- * Instants are ISO 8601 strings.
+ * The notices of the billing area. A notice records one moment, so it keeps
+ * the plan name of that moment, not a key to look up. Instants are ISO 8601
+ * strings.
  */
-export interface UserNotificationPayloads {
+export interface BillingNoticePayloads {
   invoice_paid: NoticeAmount & { invoiceId: string };
   /**
    * The dunning state after the failure: `past_due` waits for another
@@ -45,15 +47,39 @@ export interface UserNotificationPayloads {
   credit_balance_depleted: Record<string, never>;
 }
 
+/**
+ * A change of a credential or a sign-in method. Its mail has a text of its
+ * own. The caller may be an intruder, so a payload holds no IP address, no
+ * email address and no secret.
+ */
+export interface SecurityNoticePayloads {
+  password_changed: { source: CredentialChangeSource };
+  email_changed: { source: Exclude<CredentialChangeSource, 'reset'> };
+  provider_linked: { provider: string };
+  provider_unlinked: { provider: string; source: CredentialChangeSource };
+  mfa_enabled: Record<string, never>;
+  mfa_disabled: { source: Exclude<CredentialChangeSource, 'reset'> };
+  mfa_recovery_codes_replaced: Record<string, never>;
+  residence_changed: Record<string, never>;
+}
+
+/**
+ * The content of each kind of stored notice. A payload holds only data of the
+ * user it is for: no card data and no value of another user.
+ */
+export interface UserNotificationPayloads
+  extends BillingNoticePayloads, SecurityNoticePayloads {}
+
 export type UserNotificationKind = keyof UserNotificationPayloads;
 
 /** The kind and the payload, typed together so that a writer cannot mix them. */
-export type UserNotificationContent = {
-  [K in UserNotificationKind]: {
-    kind: K;
-    payload: UserNotificationPayloads[K];
-  };
-}[UserNotificationKind];
+type NoticeContent<Payloads> = {
+  [K in keyof Payloads]: { kind: K; payload: Payloads[K] };
+}[keyof Payloads];
+
+export type BillingNoticeContent = NoticeContent<BillingNoticePayloads>;
+export type SecurityNoticeContent = NoticeContent<SecurityNoticePayloads>;
+export type UserNotificationContent = NoticeContent<UserNotificationPayloads>;
 
 export type UserNotificationResponse = UserNotificationContent & {
   id: string;

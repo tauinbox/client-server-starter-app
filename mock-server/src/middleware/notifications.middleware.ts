@@ -10,7 +10,7 @@ import {
   USER_NOTIFICATION_LIST_QUERY
 } from '@app/shared/constants';
 import { authGuard } from '../helpers/auth.helpers';
-import { toUserNotificationResponse } from '../helpers/billing-notices.helpers';
+import { toUserNotificationResponse } from '../helpers/user-notices.helpers';
 import { sendError } from '../helpers/error-envelope.helpers';
 import {
   listPage,

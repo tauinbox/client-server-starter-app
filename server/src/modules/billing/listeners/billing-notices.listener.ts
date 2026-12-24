@@ -3,7 +3,7 @@ import { OnEvent } from '@nestjs/event-emitter';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { SETTINGS_DATA_SOURCE } from '../../../data-sources';
-import type { UserNotificationContent } from '@app/shared/types';
+import type { BillingNoticeContent } from '@app/shared/types';
 import { renewalAnchor } from '@app/shared/utils/billing-rules';
 import { UserNotificationsService } from '../../notifications/user-notifications.service';
 import { Invoice } from '../entities/invoice.entity';
@@ -199,7 +199,7 @@ export class BillingNoticesListener {
 
   private async notify(
     userId: string,
-    build: () => Promise<UserNotificationContent | null>
+    build: () => Promise<BillingNoticeContent | null>
   ): Promise<void> {
     try {
       const content = await build();

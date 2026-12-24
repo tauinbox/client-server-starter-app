@@ -1,6 +1,7 @@
 import { expect } from '@jest/globals';
 import { Test, TestingModule } from '@nestjs/testing';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { JwtService } from '@nestjs/jwt';
 import { ConfigService } from '@nestjs/config';
 import { DataSource, IsNull, Not } from 'typeorm';
@@ -177,6 +178,7 @@ describe('MfaService', () => {
         { provide: JwtService, useValue: jwtService },
         { provide: AuditService, useValue: auditService },
         { provide: MailService, useValue: mailService },
+        { provide: EventEmitter2, useValue: { emit: jest.fn() } },
         { provide: MetricsService, useValue: metricsService },
         { provide: SecretEncryptionService, useValue: encryption },
         { provide: CACHE_MANAGER, useValue: createMockCache() }

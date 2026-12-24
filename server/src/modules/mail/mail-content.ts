@@ -1,5 +1,7 @@
 import { SupportedLocale } from '@app/shared/constants';
+import type { CredentialChangeSource } from '@app/shared/types';
 import { countryName } from '@app/shared/utils/intl-format';
+import { oauthProviderLabel } from '@app/shared/utils/oauth-provider-label';
 
 export const MAIL_APP_NAME = 'Nexus';
 
@@ -28,23 +30,11 @@ export const MAIL_FOOTER: Record<SupportedLocale, string> = {
 //   password reset — RESET_TOKEN_EXPIRY_MS (30 min)
 //   email change — EMAIL_CHANGE_TOKEN_EXPIRY_MS (1h)
 
-export type PasswordChangeSource = 'self' | 'admin' | 'reset';
-
 /** Context carried by a credential-change notice. */
 export interface CredentialChangeDetails {
   /** Preformatted UTC stamp, for example "2026-09-01 12:34 UTC". */
   when: string;
   ip?: string;
-}
-
-const PROVIDER_LABELS: Record<string, string> = {
-  google: 'Google',
-  facebook: 'Facebook',
-  vk: 'VK'
-};
-
-function providerLabel(provider: string): string {
-  return PROVIDER_LABELS[provider] ?? provider;
 }
 
 interface MessageBuilders {
@@ -54,7 +44,7 @@ interface MessageBuilders {
   emailChangeNotifyOld: (maskedEmail: string) => EmailMessage;
   emailChangeCompleted: (newEmail: string) => EmailMessage;
   passwordChanged: (
-    source: PasswordChangeSource,
+    source: CredentialChangeSource,
     details: CredentialChangeDetails,
     stillLinked?: string[]
   ) => EmailMessage;
@@ -88,13 +78,13 @@ export interface ResidenceChange {
  * clickable control in a message that reaches an attacker-held mailbox is a new
  * credential-bearing surface. Recovery goes through the password reset flow.
  */
-const EN_PASSWORD_SOURCE: Record<PasswordChangeSource, string> = {
+const EN_PASSWORD_SOURCE: Record<CredentialChangeSource, string> = {
   self: 'The password of your account was changed from the profile page.',
   admin: 'An administrator changed the password of your account.',
   reset: 'The password of your account was reset with a password-reset link.'
 };
 
-const RU_PASSWORD_SOURCE: Record<PasswordChangeSource, string> = {
+const RU_PASSWORD_SOURCE: Record<CredentialChangeSource, string> = {
   self: 'Пароль вашего аккаунта изменён на странице профиля.',
   admin: 'Администратор изменил пароль вашего аккаунта.',
   reset: 'Пароль вашего аккаунта сброшен по ссылке восстановления.'
@@ -114,7 +104,7 @@ const RU_RECOVERY =
 function enStillLinked(providers: string[] = []): string[] {
   if (providers.length === 0) return [];
 
-  const list = providers.map(providerLabel).join(', ');
+  const list = providers.map(oauthProviderLabel).join(', ');
 
   return [
     `These sign-in providers can still sign in to your account: ${list}. If you did not link one of them, remove it on your profile page.`
@@ -124,7 +114,7 @@ function enStillLinked(providers: string[] = []): string[] {
 function ruStillLinked(providers: string[] = []): string[] {
   if (providers.length === 0) return [];
 
-  const list = providers.map(providerLabel).join(', ');
+  const list = providers.map(oauthProviderLabel).join(', ');
 
   return [
     `Для входа в аккаунт по-прежнему можно использовать: ${list}. Если вы не подключали какой-то из этих способов, отключите его на странице профиля.`
@@ -199,7 +189,7 @@ const en: MessageBuilders = {
     subject: 'A sign-in provider was linked to your account',
     heading: 'Sign-in provider linked',
     paragraphs: [
-      `${providerLabel(provider)} can now be used to sign in to your account.`,
+      `${oauthProviderLabel(provider)} can now be used to sign in to your account.`,
       enDetails(details),
       EN_RECOVERY
     ]
@@ -208,7 +198,7 @@ const en: MessageBuilders = {
     subject: 'A sign-in provider was removed from your account',
     heading: 'Sign-in provider removed',
     paragraphs: [
-      `${providerLabel(provider)} can no longer be used to sign in to your account.`,
+      `${oauthProviderLabel(provider)} can no longer be used to sign in to your account.`,
       enDetails(details),
       EN_RECOVERY
     ]
@@ -324,7 +314,7 @@ const ru: MessageBuilders = {
     subject: 'К вашему аккаунту подключён способ входа',
     heading: 'Способ входа подключён',
     paragraphs: [
-      `Теперь для входа в аккаунт можно использовать ${providerLabel(provider)}.`,
+      `Теперь для входа в аккаунт можно использовать ${oauthProviderLabel(provider)}.`,
       ruDetails(details),
       RU_RECOVERY
     ]
@@ -333,7 +323,7 @@ const ru: MessageBuilders = {
     subject: 'От вашего аккаунта отключён способ входа',
     heading: 'Способ входа отключён',
     paragraphs: [
-      `Использовать ${providerLabel(provider)} для входа в аккаунт больше нельзя.`,
+      `Использовать ${oauthProviderLabel(provider)} для входа в аккаунт больше нельзя.`,
       ruDetails(details),
       RU_RECOVERY
     ]

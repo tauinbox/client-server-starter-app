@@ -65,6 +65,11 @@ export type { NotificationEvent } from './notification.types';
 
 export type {
   NoticeAmount,
+  CredentialChangeSource,
+  BillingNoticePayloads,
+  BillingNoticeContent,
+  SecurityNoticePayloads,
+  SecurityNoticeContent,
   UserNotificationPayloads,
   UserNotificationKind,
   UserNotificationContent,

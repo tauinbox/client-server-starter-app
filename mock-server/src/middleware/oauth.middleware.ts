@@ -38,6 +38,7 @@ import {
   sendValidationError
 } from '../helpers/validation-error.helpers';
 import { sendError } from '../helpers/error-envelope.helpers';
+import { storeUserNotification } from '../helpers/user-notices.helpers';
 import { mailedTokenLink } from '../helpers/mailed-link.helpers';
 import {
   AUTH_COOKIE_PATH,
@@ -146,6 +147,10 @@ router.delete(
     console.log(
       `[PROVIDER UNLINKED] To: ${user.email}\n  Provider: ${provider} | IP: ${req.ip}`
     );
+    storeUserNotification(user.id, {
+      kind: 'provider_unlinked',
+      payload: { provider, source: 'self' }
+    });
 
     res.json({ message: `${provider} account unlinked successfully` });
   }

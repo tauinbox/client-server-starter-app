@@ -14,10 +14,12 @@
   flow is in [Server authentication](../server/authentication.md), "Self-service email change".
 - **Password reset.** The forgot-password flow sends a reset link, and the token expires in 30
   minutes. The rules are in [Server authentication](../server/authentication.md), "Password reset".
-- **Notification of a credential change.** The owner of the account gets a message after a
-  self-service password change, an administrator password change, a completed password reset, and a
-  link or an unlink of a sign-in provider. The message and its delivery are in
+- **Notification of a credential change.** The owner of the account gets a message after each
+  change of a credential or a sign-in method. The changes are the password, the email address, a
+  sign-in provider, two-factor authentication and the country of residence. The messages are in
+  [Email](../server/email.md), and their delivery is in
   [Server authentication](../server/authentication.md), "A credential change tells the owner".
+  The owner also gets a stored notice behind the bell ([Notifications](notifications.md)).
 - **A CAPTCHA soft trigger on register, forgot-password and resend-verification.** The trigger is in
   [Server authentication](../server/authentication.md), "CAPTCHA soft trigger", and the deploy steps
   are in [Enabling CAPTCHA in production](../operations/captcha.md).

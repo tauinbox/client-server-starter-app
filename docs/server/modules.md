@@ -562,6 +562,12 @@ stores a notice, pushes `notification_created` and sends the mail through
 token. `BillingNoticesListener` in the billing module is its caller (`docs/design/billing-design.md`
 [section 25](../design/billing-design.md#section-25)).
 
+`store(userId, content)` does the first two steps of `notify` and sends no mail.
+`SecurityNoticesListener` calls it for each `AccountSecurityChangedEvent`. The auth and users
+modules emit that event for a change of a credential or a sign-in method. They emit it after the
+commit, beside the mail of the change. A failure of the listener goes to the log only, thus a notice never blocks the
+change.
+
 `notifications.controller.ts` holds `GET /`, `GET /unread-count`, `POST /:id/read` and
 `GET /stream`. For the stream, the `@Sse()` decorator returns
 `NotificationsService.openStream()`: the events of the connection, merged with a heartbeat each

@@ -1,47 +1,77 @@
 [
   {
-    "sentence": "**Coverage.** The Playwright tests cover auth, users, admin, billing, a11y, keyboard and visual.",
-    "kept": "**Coverage.** The Playwright tests cover auth, users, admin, billing, notifications, a11y, keyboard and visual.",
-    "file": "docs/client/testing.md"
+    "sentence": "The caller's stored billing notices, newest first (`USER_NOTIFICATION_LIST_QUERY`, cursor paginated)",
+    "kept": "The caller's stored notices of billing and of account security changes, newest first (`USER_NOTIFICATION_LIST_QUERY`, cursor paginated)",
+    "file": "docs/api.md"
   },
   {
-    "sentence": "- `billing/`: pricing, checkout return, billing settings, notices and the entitlements store.",
-    "kept": "- `billing/`: pricing, checkout return, billing settings and the entitlements store.",
-    "file": "client/README.md"
-  },
-  {
-    "sentence": "**Client.** `UnreadNoticesService` holds the count of the header bell; the bell shows only for a signed-in user while the `billing` flag is on, because every kind is a billing notice.",
-    "kept": "The bell shows for each signed-in user, and the `billing` flag has no effect on it.",
-    "file": "docs/design/billing-design.md"
-  },
-  {
-    "sentence": "It reloads on `notification_created` and on `reconnected$`.",
-    "kept": "The count reloads on `notification_created` and on `reconnected$`.",
-    "file": "docs/design/billing-design.md"
-  },
-  {
-    "sentence": "The page `/billing/notifications` is a list page (`UserNotificationsStore`, `withList`, URL key `notices`).",
-    "kept": "The page `/notifications` is a list page (`UserNotificationsStore`, `withList`, URL key `notices`).",
-    "file": "docs/design/billing-design.md"
-  },
-  {
-    "sentence": "The translations of a feature load on demand, for each scope: `auth`, `users` and `admin`.",
-    "kept": "The translations of a feature load on demand, for each scope: `auth`, `users`, `admin`, `billing` and `notifications`.",
+    "sentence": "A stored notice was added for the user (billing notices, see `GET /`).",
+    "kept": "A stored notice was added for the user (a billing notice or a notice of an account security change, see `GET /`).",
     "file": "docs/design/project-spec.md"
   },
   {
-    "sentence": "The notices page `/billing/notifications` is an `entry`: the bell of the header opens it.",
-    "kept": "The notices page `/notifications` is an `entry`: the bell of the header opens it.",
+    "sentence": "Five sites mail the account address: `AuthController.updateProfile` (self-service password change), `UsersController.update` (administrator password change), `AuthService.resetPassword` (a completed reset), `OAuthService.linkOAuthToUser` (a linked provider) and `OAuthController.unlinkOAuth` (an unlinked provider).",
+    "kept": "A password change mails the account address from `AuthController.updateProfile` (self-service), `UsersController.update` (administrator) and `AuthService.resetPassword` (a completed reset).",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "A disable is loud on its own - the card shows the factor off - while a replacement leaves every visible thing as it was and silently retires the codes the owner saved, so the notice is the only signal they get.",
+    "kept": "A replacement leaves every visible thing as it was and silently retires the codes the owner saved.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "The secret, the timestamp and the replay floor are untouched, the audit row is `MFA_RECOVERY_CODES_REGENERATED`, and the account address is mailed, because nothing else tells the owner their saved codes died.",
+    "kept": "The mail and the stored notice are all that tells the owner their saved codes died.",
     "file": "docs/design/project-spec.md"
   },
   {
-    "sentence": "It shows only for a signed-in user while the billing flag is on.",
-    "kept": "It shows for each signed-in user, with billing on or off.",
-    "file": "docs/features/notifications.md"
+    "sentence": "`mock-server/` prints the same three notices to stdout beside the audit calls that it already makes.",
+    "kept": "`mock-server/` prints these mails to stdout beside the audit calls that it already makes.",
+    "file": "docs/server/authentication.md"
   },
   {
-    "sentence": "- **The notices page.** The bell opens `/billing/notifications`.",
-    "kept": "- **The notices page.** The bell opens `/notifications`.",
-    "file": "docs/features/notifications.md"
+    "sentence": "Five changes mail the account address after the fact: a self-service password change, an administrator password change, a completed password reset, a linked sign-in provider and an unlinked sign-in provider.",
+    "kept": "Each change of a credential or a sign-in method mails the account address after the fact.",
+    "file": "docs/design/project-spec.md"
+  },
+  {
+    "sentence": "The message names what changed, the UTC time and the IP address of the request, and it tells the reader to reset the password and to review the connected accounts.",
+    "kept": "Each other mail also gives the UTC time and the IP address of the request.",
+    "file": "docs/design/project-spec.md"
+  },
+  {
+    "sentence": "`TOKEN_REFRESH_EXCLUDED_URLS` holds the session-guarded route whose 401 reports on the    request and not on the session: `POST /auth/logout`, which answers 401 for a session that already    ended.",
+    "kept": "`POST /auth/logout` answers 401 for a session that already ended.",
+    "file": "docs/client/state.md"
+  },
+  {
+    "sentence": "The route needs the `Authorization` header, thus it cannot move to `AUTH_EXCLUDED_URLS`,    which also removes that header.",
+    "kept": "Each of the two routes needs the `Authorization` header",
+    "file": "docs/client/state.md"
+  },
+  {
+    "sentence": "It carries no action link, because the mailbox can be the mailbox of the attacker.",
+    "kept": "No mail carries an action link, because the mailbox can be the mailbox of the attacker.",
+    "file": "docs/design/project-spec.md"
+  },
+  {
+    "sentence": "The server pushes three events.",
+    "kept": "The events are in the table of [GET `/stream`](#get-stream).",
+    "file": "docs/design/project-spec.md"
+  },
+  {
+    "sentence": "This is the one source: a user delete, an admin password change and a role assign or remove end the sessions and push nothing directly",
+    "kept": "A user delete, an admin password change and a role assign or remove end the sessions, but they do not push this event",
+    "file": "docs/design/project-spec.md"
+  },
+  {
+    "sentence": "- **Notification of a credential change.** The owner of the account gets a message after a   self-service password change, an administrator password change, a completed password reset, and a   link or an unlink of a sign-in provider.",
+    "kept": "The owner of the account gets a message after each   change of a credential or a sign-in method.",
+    "file": "docs/features/authentication.md"
+  },
+  {
+    "sentence": "The message and its delivery are in   [Server authentication](../server/authentication.md), \"A credential change tells the owner\".",
+    "kept": "and their delivery is in   [Server authentication](../server/authentication.md), \"A credential change tells the owner\".",
+    "file": "docs/features/authentication.md"
   }
 ]

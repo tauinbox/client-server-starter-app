@@ -3,7 +3,7 @@ import { createMockUser } from '../fixtures/mock-data';
 import { mockId } from '../fixtures/ids';
 
 test.describe('Account lockout', () => {
-  test('should lock account after 5 failed login attempts', async ({
+  test('should lock account after 5 wrong passwords', async ({
     _mockServer,
     page
   }) => {

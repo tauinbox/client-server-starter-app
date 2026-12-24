@@ -5,6 +5,7 @@
 import { INestApplication } from '@nestjs/common';
 import { ApiValidationPipe } from '../src/common/pipes/api-validation.pipe';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
@@ -92,6 +93,7 @@ describe('DELETE /auth/oauth/accounts/:provider step-up (e2e)', () => {
         { provide: UsersService, useValue: {} },
         { provide: SignInCompletionService, useValue: {} },
         { provide: RegionRegistryService, useValue: {} },
+        { provide: EventEmitter2, useValue: { emit: jest.fn() } },
         {
           provide: JwtService,
           useValue: { sign: jest.fn(), verify: jest.fn() }

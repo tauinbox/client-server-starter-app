@@ -3,6 +3,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { IsNull, Repository } from 'typeorm';
 import { ErrorKeys, USER_NOTIFICATION_LIST_QUERY } from '@app/shared/constants';
 import type {
+  BillingNoticeContent,
   UserNotificationContent,
   UserNotificationUnreadCountResponse
 } from '@app/shared/types';
@@ -14,6 +15,7 @@ import {
 } from '../../common/utils/apply-list-query.util';
 import { MailService } from '../mail/mail.service';
 import { UsersService } from '../users/services/users.service';
+import type { User } from '../users/entities/user.entity';
 import { UserNotification } from './entities/user-notification.entity';
 import { NotificationsService } from './notifications.service';
 import type { UserNotificationCursorQueryDto } from './dtos/user-notification-cursor-query.dto';
@@ -47,13 +49,26 @@ export class UserNotificationsService {
    * deleted user gets nothing. The mail is best effort: `MailService` logs a
    * failure and does not throw it.
    */
-  async notify(
+  async notify(userId: string, content: BillingNoticeContent): Promise<void> {
+    const user = await this.store(userId, content);
+
+    if (user) {
+      await this.mail.sendUserNotice(user.email, content, user.locale);
+    }
+  }
+
+  /**
+   * Stores the notice and tells the open tabs of the user, with no mail: for a
+   * change whose own mail is already sent. Returns the user, or null for a
+   * deleted one, which gets nothing.
+   */
+  async store(
     userId: string,
     content: UserNotificationContent
-  ): Promise<void> {
+  ): Promise<User | null> {
     const user = await this.users.findById(userId);
 
-    if (!user) return;
+    if (!user) return null;
 
     await this.notices.insert({
       userId,
@@ -61,7 +76,8 @@ export class UserNotificationsService {
       payload: content.payload
     });
     this.notifications.push(userId, { type: 'notification_created' });
-    await this.mail.sendUserNotice(user.email, content, user.locale);
+
+    return user;
   }
 
   list(

@@ -149,7 +149,7 @@ fullstack-starter-app/
 │   │   └── notifications/  # SSE push: NotificationsService,
 │   │                       # NotificationsListener, NotificationsController;
 │   │                       # stored notices: UserNotificationsService,
-│   │                       # UserNotification entity
+│   │                       # SecurityNoticesListener, UserNotification entity
 │   ├── src/common/
 │   │   ├── dtos/           # CursorPaginationQueryDto,
 │   │   │                   # CursorPaginatedResponseDto<T>,

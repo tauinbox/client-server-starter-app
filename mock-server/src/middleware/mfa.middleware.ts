@@ -29,6 +29,7 @@ import {
   sendValidationError
 } from '../helpers/validation-error.helpers';
 import { sendError } from '../helpers/error-envelope.helpers';
+import { storeUserNotification } from '../helpers/user-notices.helpers';
 import {
   matchesErrors,
   optionalBodyErrors,
@@ -300,6 +301,7 @@ router.post('/enable', authGuard, (req, res) => {
   });
 
   console.log(`[MFA ENABLED] To: ${user.email}`);
+  storeUserNotification(user.id, { kind: 'mfa_enabled', payload: {} });
 
   res.json({ recoveryCodes: [...MOCK_RECOVERY_CODES] });
 });
@@ -347,6 +349,10 @@ router.post('/disable', authGuard, requireStepUpBody(), (req, res) => {
   });
 
   console.log(`[MFA DISABLED] To: ${user.email}`);
+  storeUserNotification(user.id, {
+    kind: 'mfa_disabled',
+    payload: { source: 'self' }
+  });
 
   res.json({ message: 'Two-factor authentication has been turned off' });
 });
@@ -391,6 +397,10 @@ router.post('/recovery-codes', authGuard, requireStepUpBody(), (req, res) => {
   });
 
   console.log(`[MFA RECOVERY CODES REPLACED] To: ${user.email}`);
+  storeUserNotification(user.id, {
+    kind: 'mfa_recovery_codes_replaced',
+    payload: {}
+  });
 
   res.json({ recoveryCodes: [...MOCK_REGENERATED_RECOVERY_CODES] });
 });

@@ -184,7 +184,8 @@ NotificationsModule (notifications/)
 │     TypeOrmModule.forFeature([UserNotification])
 ├── controllers: NotificationsController
 ├── providers: NotificationsService, UserNotificationsService,
-│     NotificationsListener, SSE_HEARTBEAT_INTERVAL_MS,
+│     NotificationsListener, SecurityNoticesListener,
+│     SSE_HEARTBEAT_INTERVAL_MS,
 │     NotificationsBus → RedisNotificationsBus | LocalNotificationsBus
 └── exports: NotificationsService, UserNotificationsService
 
@@ -528,9 +529,8 @@ change, which one provider round trip must never authorise. It writes
 `totp_recovery_codes` and nothing else, which leaves the secret, the enrolment
 timestamp and the replay floor as they were, and it audits
 `MFA_RECOVERY_CODES_REGENERATED`. It also mails the account address. A disable
-is loud on its own - the card shows the factor off - while a replacement leaves
-every visible thing as it was and silently retires the codes the owner saved, so
-the notice is the only signal they get.
+is loud on its own: the card shows the factor off. A replacement leaves every
+visible thing as it was and silently retires the codes the owner saved. The mail and the stored notice are the only signals they get.
 
 **The administrator reset is the way back when the recovery codes are gone
 too.** `POST /users/:id/mfa/reset` lives in `UsersController` and calls
@@ -1605,8 +1605,10 @@ jwtInterceptor
 └── On 401: calls tokenService.refreshTokens(); on failure/null calls
     tokenService.forceLogout(currentReturnUrl(...)); cross-origin 401s pass
     through without a refresh attempt. TOKEN_REFRESH_EXCLUDED_URLS holds
-    the session-guarded route whose 401 is a verdict on the request and
-    not on the session: POST /auth/logout. It needs the Authorization
+    two session-guarded routes whose 401 must not end the session in
+    the client: POST /auth/logout, and GET /notifications/unread-count,
+    a hint that a push can start after a password change ended the
+    session. Each needs the Authorization
     header, so it cannot move to AUTH_EXCLUDED_URLS, which also suppresses
     the header. A wrong enrolment code at POST /auth/mfa/enable answers 422
     (decided 2026-10-27), so that route needs no entry. AUTH_EXCLUDED_URLS

@@ -80,7 +80,30 @@ const NOTICES: UserNotificationResponse[] = [
     kind: 'refund_issued',
     payload: { invoiceId: 'i', amountMinor: 500, currency: 'USD' }
   }),
-  notice({ kind: 'credit_balance_depleted', payload: {} })
+  notice({ kind: 'credit_balance_depleted', payload: {} }),
+  notice({ kind: 'password_changed', payload: { source: 'self' } }),
+  notice({ kind: 'password_changed', payload: { source: 'reset' } }),
+  notice({ kind: 'password_changed', payload: { source: 'admin' } }),
+  notice({ kind: 'email_changed', payload: { source: 'self' } }),
+  notice({ kind: 'email_changed', payload: { source: 'admin' } }),
+  notice({ kind: 'provider_linked', payload: { provider: 'google' } }),
+  notice({
+    kind: 'provider_unlinked',
+    payload: { provider: 'vk', source: 'self' }
+  }),
+  notice({
+    kind: 'provider_unlinked',
+    payload: { provider: 'facebook', source: 'reset' }
+  }),
+  notice({
+    kind: 'provider_unlinked',
+    payload: { provider: 'google', source: 'admin' }
+  }),
+  notice({ kind: 'mfa_enabled', payload: {} }),
+  notice({ kind: 'mfa_disabled', payload: { source: 'self' } }),
+  notice({ kind: 'mfa_disabled', payload: { source: 'admin' } }),
+  notice({ kind: 'mfa_recovery_codes_replaced', payload: {} }),
+  notice({ kind: 'residence_changed', payload: {} })
 ];
 
 describe('NotificationsPageComponent', () => {
@@ -159,8 +182,41 @@ describe('NotificationsPageComponent', () => {
       'Your Pro subscription has ended.',
       'Your Pro subscription renews on December 1, 2026. On that day we take $29.00 from your saved card. To stop the renewal, cancel the subscription before that day.',
       'We refunded $5.00 to your payment method.',
-      'Your credit balance reached zero. Features that use credits stop until you buy more.'
+      'Your credit balance reached zero. Features that use credits stop until you buy more.',
+      'Your password was changed on the profile page. If this was not you, reset your password now.',
+      'Your password was reset with a password-reset link. If this was not you, reset your password now.',
+      'An administrator changed your password.',
+      'The email address of your account was changed. If this was not you, contact support now.',
+      'An administrator changed the email address of your account.',
+      'Google can now be used to sign in to your account. If this was not you, remove it on the profile page and reset your password.',
+      'VK can no longer be used to sign in to your account. If this was not you, reset your password now.',
+      'Facebook can no longer be used to sign in to your account, because the password was reset. You can link it again on the profile page.',
+      'Google can no longer be used to sign in to your account, because an administrator changed your password or email address.',
+      'Two-factor authentication was turned on. If this was not you, reset your password now.',
+      'Two-factor authentication was turned off. If this was not you, reset your password now.',
+      'An administrator turned off your two-factor authentication. You can turn it on again on the profile page.',
+      'Your two-factor recovery codes were replaced. The earlier codes no longer work. If this was not you, reset your password now.',
+      'The country of residence of your account was changed. If this was not you, reset your password now.'
     ]);
+  });
+
+  it('leaves out a kind that this build does not know and shows the rest', async () => {
+    const known = notice({ kind: 'mfa_enabled', payload: {} });
+
+    list.mockReturnValue(
+      of({
+        data: [
+          { ...known, id: 'newer', kind: 'kind_of_a_newer_server' },
+          known
+        ],
+        meta: { nextCursor: null, hasMore: false }
+      })
+    );
+
+    const fixture = await render();
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.querySelectorAll('.notice')).toHaveLength(1);
   });
 
   it('offers "mark as read" only on an unread notice and marks it', async () => {

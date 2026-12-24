@@ -11,8 +11,10 @@ import {
   cursorParams,
   type CursorPageRequest
 } from '@shared/utils/pagination.utils';
-
-const NOTIFICATIONS_API_V1 = '/api/v1/notifications';
+import {
+  NOTIFICATIONS_API_V1,
+  UNREAD_COUNT_URL
+} from '../constants/notifications-api.const';
 
 /** The stored notices of the signed-in user. */
 @Injectable({ providedIn: 'root' })
@@ -30,7 +32,7 @@ export class UserNotificationsService {
 
   unreadCount(): Observable<UserNotificationUnreadCountResponse> {
     return this.#http.get<UserNotificationUnreadCountResponse>(
-      `${NOTIFICATIONS_API_V1}/unread-count`,
+      UNREAD_COUNT_URL,
       { context: silentContext() }
     );
   }

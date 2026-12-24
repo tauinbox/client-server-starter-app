@@ -216,11 +216,6 @@
     "successChanged": "Your country of residence was changed.",
     "errorChangeFailed": "The country of residence could not be changed. Please try again."
   },
-  "providers": {
-    "google": "Google",
-    "facebook": "Facebook",
-    "vk": "VK"
-  },
   "twoFactor": {
     "title": "Two-factor authentication",
     "isOn": "Two-factor authentication is on",

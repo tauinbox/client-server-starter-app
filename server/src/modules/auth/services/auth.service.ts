@@ -17,6 +17,7 @@ import {
   isEmailExistsConflict
 } from '../../users/utils/email-taken';
 import { RefreshToken } from '../entities/refresh-token.entity';
+import { AccountSecurityChangedEvent } from '../events/account-security-changed.event';
 import { LocalAuthRequest } from '../types/auth.request';
 import { RefreshTokenService } from './refresh-token.service';
 import { RoleService } from './role.service';
@@ -541,6 +542,13 @@ export class AuthService {
       .catch((err) =>
         this.logger.error('Failed to send residence-changed notification', err)
       );
+    this.eventEmitter.emit(
+      AccountSecurityChangedEvent.name,
+      new AccountSecurityChangedEvent(user.id, {
+        kind: 'residence_changed',
+        payload: {}
+      })
+    );
 
     return user;
   }
@@ -854,6 +862,13 @@ export class AuthService {
       .catch((err) =>
         this.logger.error('Failed to send password-changed notification', err)
       );
+    this.eventEmitter.emit(
+      AccountSecurityChangedEvent.name,
+      new AccountSecurityChangedEvent(user.id, {
+        kind: 'password_changed',
+        payload: { source: 'reset' }
+      })
+    );
 
     return { message: 'Password has been reset successfully' };
   }
@@ -924,6 +939,16 @@ export class AuthService {
             err
           )
         );
+      this.eventEmitter.emit(
+        AccountSecurityChangedEvent.name,
+        new AccountSecurityChangedEvent(account.id, {
+          kind: 'provider_unlinked',
+          payload: {
+            provider,
+            source: source === 'password_reset' ? 'reset' : source
+          }
+        })
+      );
     }
   }
 
@@ -1419,6 +1444,13 @@ export class AuthService {
           err
         )
       );
+    this.eventEmitter.emit(
+      AccountSecurityChangedEvent.name,
+      new AccountSecurityChangedEvent(result.userId, {
+        kind: 'email_changed',
+        payload: { source: 'self' }
+      })
+    );
 
     return {
       message:

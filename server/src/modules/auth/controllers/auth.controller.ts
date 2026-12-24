@@ -50,6 +50,7 @@ import { AuthResponseDto, TokensResponseDto } from '../dtos/auth-response.dto';
 import { MfaRequiredResponseDto } from '../dtos/mfa.dto';
 import { User } from '../../users/entities/user.entity';
 import { UserUpdatedEvent } from '../../users/events/user-updated.event';
+import { AccountSecurityChangedEvent } from '../events/account-security-changed.event';
 import { JwtAuthRequest, LocalAuthRequest } from '../types/auth.request';
 import { VerifyEmailDto } from '../dtos/verify-email.dto';
 import { ResendVerificationDto } from '../dtos/resend-verification.dto';
@@ -380,6 +381,13 @@ export class AuthController {
         .catch((err) =>
           this.logger.error('Failed to send password-changed notification', err)
         );
+      this.eventEmitter.emit(
+        AccountSecurityChangedEvent.name,
+        new AccountSecurityChangedEvent(req.user.userId, {
+          kind: 'password_changed',
+          payload: { source: 'self' }
+        })
+      );
     }
 
     return updatedUser;

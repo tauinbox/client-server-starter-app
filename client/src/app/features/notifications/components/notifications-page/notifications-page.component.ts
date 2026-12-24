@@ -18,10 +18,12 @@ import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { MatTooltip } from '@angular/material/tooltip';
 import { TranslocoDirective } from '@jsverse/transloco';
 import type {
+  CredentialChangeSource,
   UserNotificationKind,
   UserNotificationResponse
 } from '@app/shared/types';
 import { formatUtcDay } from '@app/shared/utils/intl-format';
+import { oauthProviderLabel } from '@app/shared/utils/oauth-provider-label';
 import { NotificationsService } from '@core/services/notifications.service';
 import { LanguageService } from '@core/services/language.service';
 import { InfiniteScrollDirective } from '@shared/directives/infinite-scroll.directive';
@@ -42,7 +44,15 @@ const KIND_ICONS: Record<UserNotificationKind, string> = {
   subscription_canceled: 'cancel',
   renewal_upcoming: 'event_repeat',
   refund_issued: 'undo',
-  credit_balance_depleted: 'savings'
+  credit_balance_depleted: 'savings',
+  password_changed: 'password',
+  email_changed: 'alternate_email',
+  provider_linked: 'link',
+  provider_unlinked: 'link_off',
+  mfa_enabled: 'verified_user',
+  mfa_disabled: 'gpp_maybe',
+  mfa_recovery_codes_replaced: 'key',
+  residence_changed: 'public'
 };
 
 /** A notice as the page shows it: the key of its text and the values in it. */
@@ -96,7 +106,11 @@ export class NotificationsPageComponent {
   readonly rows = computed(() => {
     const lang = this.#language();
 
-    return this.#store.entities().map((notice) => toRow(notice, lang));
+    // A tab older than the server can get a kind that this build has no text for.
+    return this.#store
+      .entities()
+      .filter(({ kind }) => Object.hasOwn(KIND_ICONS, kind))
+      .map((notice) => toRow(notice, lang));
   });
 
   constructor() {
@@ -195,7 +209,44 @@ function toRow(notice: UserNotificationResponse, lang: string): NoticeRow {
         textKey: notice.kind,
         params: { plan: notice.payload.planName }
       };
+    case 'password_changed':
+    case 'email_changed':
+    case 'mfa_disabled':
+      return {
+        notice,
+        icon,
+        textKey: sourceKey(notice.kind, notice.payload.source),
+        params: {}
+      };
+    case 'provider_linked':
+      return {
+        notice,
+        icon,
+        textKey: notice.kind,
+        params: { provider: oauthProviderLabel(notice.payload.provider) }
+      };
+    case 'provider_unlinked': {
+      const { provider, source } = notice.payload;
+
+      return {
+        notice,
+        icon,
+        textKey: sourceKey(notice.kind, source),
+        params: { provider: oauthProviderLabel(provider) }
+      };
+    }
     case 'credit_balance_depleted':
+    case 'mfa_enabled':
+    case 'mfa_recovery_codes_replaced':
+    case 'residence_changed':
       return { notice, icon, textKey: notice.kind, params: {} };
   }
+}
+
+/** The own change of the user has the bare key of the kind. */
+function sourceKey(
+  kind: UserNotificationKind,
+  source: CredentialChangeSource
+): string {
+  return source === 'self' ? kind : `${kind}_${source}`;
 }

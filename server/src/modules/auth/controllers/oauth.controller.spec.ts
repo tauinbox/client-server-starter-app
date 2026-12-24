@@ -1,6 +1,7 @@
 import { expect } from '@jest/globals';
 import { Test, TestingModule } from '@nestjs/testing';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { HttpException, HttpStatus, Logger } from '@nestjs/common';
@@ -223,6 +224,7 @@ describe('OAuthController', () => {
         { provide: MetricsService, useValue: metricsServiceMock },
         AccessRefusalService,
         { provide: MailService, useValue: mailServiceMock },
+        { provide: EventEmitter2, useValue: { emit: jest.fn() } },
         { provide: AuthService, useValue: authServiceMock },
         {
           provide: RegionRegistryService,

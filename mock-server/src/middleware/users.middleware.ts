@@ -32,7 +32,6 @@ import {
   getResolvedPermissionsForUser,
   getState,
   logAudit,
-  removeLinkedProviders,
   revokeUserSessions,
   toAdminUserResponse
 } from '../state';
@@ -52,6 +51,10 @@ import { cancelSubscriptionsForDeletedUser } from './billing.middleware';
 import { filterByAbility } from '../helpers/ability-filter.helpers';
 import type { AuthenticatedRequest } from '../types';
 import { pushUserCrudEvent } from '../helpers/user-list-events.helpers';
+import {
+  removeLinkedProviders,
+  storeUserNotification
+} from '../helpers/user-notices.helpers';
 import {
   requireStepUpBody,
   requireUuid,
@@ -479,6 +482,17 @@ router.patch(
       console.log(
         `[PASSWORD CHANGED] To: ${user.email}\n  Source: administrator | IP: ${req.ip}`
       );
+      storeUserNotification(id, {
+        kind: 'password_changed',
+        payload: { source: 'admin' }
+      });
+    }
+
+    if (previousEmail !== undefined) {
+      storeUserNotification(id, {
+        kind: 'email_changed',
+        payload: { source: 'admin' }
+      });
     }
 
     if (password !== undefined || previousEmail !== undefined) {
@@ -672,6 +686,10 @@ router.post(
     });
 
     console.log(`[MFA RESET BY ADMIN] To: ${user.email} | IP: ${req.ip}`);
+    storeUserNotification(id, {
+      kind: 'mfa_disabled',
+      payload: { source: 'admin' }
+    });
 
     pushUserCrudEvent('updated', id);
     res.json(toAdminUserResponse(user));

@@ -1,9 +1,8 @@
 import type { SupportedLocale } from '@app/shared/constants';
 import type {
-  NoticeAmount,
-  UserNotificationContent,
-  UserNotificationKind,
-  UserNotificationPayloads
+  BillingNoticeContent,
+  BillingNoticePayloads,
+  NoticeAmount
 } from '@app/shared/types';
 import { formatUtcDay } from '@app/shared/utils/intl-format';
 import { minorUnitScale } from '@app/shared/utils/money';
@@ -13,8 +12,8 @@ type NoticeText = Omit<EmailMessage, 'button'>;
 
 /** One builder for each kind, so that a new kind does not compile without text. */
 type NoticeBuilders = {
-  [K in UserNotificationKind]: (
-    payload: UserNotificationPayloads[K]
+  [K in keyof BillingNoticePayloads]: (
+    payload: BillingNoticePayloads[K]
   ) => NoticeText;
 };
 
@@ -182,9 +181,9 @@ const BUTTON_LABEL: Record<SupportedLocale, string> = {
   ru: 'Открыть оплату'
 };
 
-function noticeText<K extends UserNotificationKind>(
+function noticeText<K extends keyof BillingNoticePayloads>(
   builders: NoticeBuilders,
-  { kind, payload }: { kind: K; payload: UserNotificationPayloads[K] }
+  { kind, payload }: { kind: K; payload: BillingNoticePayloads[K] }
 ): NoticeText {
   return builders[kind](payload);
 }
@@ -192,7 +191,7 @@ function noticeText<K extends UserNotificationKind>(
 /** The mail of a stored billing notice, with a link to the billing page. */
 export function billingNoticeMessage(
   locale: SupportedLocale,
-  content: UserNotificationContent,
+  content: BillingNoticeContent,
   billingUrl: string
 ): EmailMessage {
   return {

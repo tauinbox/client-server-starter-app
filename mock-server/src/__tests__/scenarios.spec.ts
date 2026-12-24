@@ -28,7 +28,7 @@ import {
 import { createApp } from '../app';
 import { MOCK_TOTP_CODE, MOCK_TOTP_SECRET } from '../constants';
 import { recordFailure } from '../helpers/reauth.helpers';
-import { storeUserNotification } from '../helpers/billing-notices.helpers';
+import { storeUserNotification } from '../helpers/user-notices.helpers';
 import {
   addOAuthAccounts,
   getState,
