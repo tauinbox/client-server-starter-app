@@ -46,6 +46,7 @@ import { EventEmitterModule } from '@nestjs/event-emitter';
 import { MetricsModule } from './metrics/metrics.module';
 import { HttpMetricsMiddleware } from './middleware/http-metrics.middleware';
 import { RESPONSE_SERIALIZER } from './interceptors/response-serializer.provider';
+import { HttpDrainService } from './http-drain.service';
 import { ShutdownWaitService } from './shutdown-wait.service';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { FeatureFlagsModule } from '../feature-flags/feature-flags.module';
@@ -164,7 +165,8 @@ export class CoreModule implements NestModule {
           useClass: LoginThrottlerGuard
         },
         RESPONSE_SERIALIZER,
-        ShutdownWaitService
+        ShutdownWaitService,
+        HttpDrainService
       ],
       exports: [ShutdownWaitService]
     };

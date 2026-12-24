@@ -21,10 +21,13 @@ type UserCrudAction = Extract<
 
 const SEARCH_USER = { action: 'search', subject: 'User' } as const;
 
-// user_crud_events only drive the admin user list, so they go only to the
-// clients whose list shows the user - a broadcast would leak user IDs and the
-// fact that an account was created/updated/deleted to every client. A shutdown
-// waits for each push, because it reads the database first.
+/**
+ * Turns the user, role and settings events into pushes. `user_crud_events`
+ * only drive the admin user list, so they go only to the clients whose list
+ * shows the user: a broadcast would leak user IDs and the fact that an account
+ * was created, updated or deleted to every client. A shutdown waits for each
+ * push, because it reads the database first.
+ */
 @Injectable()
 export class NotificationsListener {
   readonly #logger = new Logger(NotificationsListener.name);

@@ -60,7 +60,7 @@ CoreModule.forRoot() (global dynamic module, core/core.module.ts)
 │     ├── APP_GUARD: JwtAuthGuard, LoginThrottlerGuard
 │     ├── APP_INTERCEPTOR: RESPONSE_SERIALIZER (ClassSerializerInterceptor)
 │     ├── OAuthProviderFlagAttributesRegistrar
-│     └── ShutdownWaitService
+│     └── ShutdownWaitService, HttpDrainService
 ├── exports: ShutdownWaitService
 └── middleware (configure, every route, in this order):
       RequestIdMiddleware, RequestLoggingMiddleware, HttpMetricsMiddleware,

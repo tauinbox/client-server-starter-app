@@ -3,9 +3,12 @@ import type { Server } from 'http';
 import type { AddressInfo } from 'net';
 import {
   BeforeApplicationShutdown,
+  Controller,
+  Get,
   INestApplication,
   Injectable,
-  Logger
+  Logger,
+  Param
 } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { configureRouting } from '../src/openapi';
@@ -15,6 +18,7 @@ import { DataSource, EntityManager } from 'typeorm';
 import { CoreModule } from '../src/modules/core/core.module';
 import { AuditService } from '../src/modules/audit/audit.service';
 import { SYSTEM_ABILITY } from '../src/modules/auth/casl/app-ability';
+import { Public } from '../src/modules/auth/decorators/public.decorator';
 import { AccountSecurityChangedEvent } from '../src/modules/auth/events/account-security-changed.event';
 import { AuthService } from '../src/modules/auth/services/auth.service';
 import { UserNotification } from '../src/modules/notifications/entities/user-notification.entity';
@@ -123,6 +127,69 @@ runWithInfra('Shutdown wait for event listeners (e2e)', () => {
     jest.restoreAllMocks();
   });
 
+  it('stores the notice of an event that a running request emits after the shutdown starts', async () => {
+    const { promise: entered, resolve: markEntered } =
+      Promise.withResolvers<void>();
+    const { promise: released, resolve: release } =
+      Promise.withResolvers<void>();
+
+    // Stands for a request that is still open at the SIGTERM.
+    @Controller('shutdown-probe')
+    class SlowRequestController {
+      constructor(private readonly events: EventEmitter2) {}
+
+      @Public()
+      @Get(':userId')
+      async change(@Param('userId') userId: string): Promise<string> {
+        markEntered();
+        await released;
+        this.events.emit(
+          AccountSecurityChangedEvent.name,
+          passwordReset(userId)
+        );
+
+        return 'changed';
+      }
+    }
+
+    const moduleRef = await Test.createTestingModule({
+      imports: [CoreModule.forRoot()],
+      controllers: [SlowRequestController]
+    }).compile();
+    const app = moduleRef.createNestApplication();
+
+    await app.listen(0);
+    stopSettingsPoll(app);
+
+    const users = app.get(UsersService);
+    const findById = users.findById.bind(users);
+
+    // Longer than the end of the request, so only the wait can save the write.
+    jest.spyOn(users, 'findById').mockImplementation(async (id) => {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+
+      return findById(id);
+    });
+
+    await withStoredUser(async (userId, countNotices) => {
+      const { port } = (app.getHttpServer() as Server).address() as AddressInfo;
+      const response = fetch(
+        `http://127.0.0.1:${port}/shutdown-probe/${userId}`
+      );
+
+      await entered;
+      const closing = app.close();
+
+      // With no open work a wait that ignores the request ends in this pause.
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      release();
+
+      expect((await response).status).toBe(200);
+      await closing;
+      expect(await countNotices()).toBe(1);
+    });
+  }, 30000);
+
   it('stores the notice of an event that was emitted just before the shutdown', async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [CoreModule.forRoot()]
@@ -143,6 +210,39 @@ runWithInfra('Shutdown wait for event listeners (e2e)', () => {
       return findById(id);
     });
 
+    await withStoredUser(async (userId, countNotices) => {
+      app
+        .get(EventEmitter2)
+        .emit(AccountSecurityChangedEvent.name, passwordReset(userId));
+      let closed = false;
+      const closing = app.close().then(() => {
+        closed = true;
+      });
+
+      // The close must still wait for the held listener after this pause.
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      const closedEarly = closed;
+
+      release();
+      await closing;
+
+      expect(closedEarly).toBe(false);
+      expect(await countNotices()).toBe(1);
+    });
+  }, 30000);
+
+  function passwordReset(userId: string): AccountSecurityChangedEvent {
+    return new AccountSecurityChangedEvent(userId, {
+      kind: 'password_changed',
+      payload: { source: 'reset' }
+    });
+  }
+
+  // The app of the test is closed when it counts, so the rows are read on a
+  // connection of the administrator.
+  async function withStoredUser(
+    run: (userId: string, countNotices: () => Promise<number>) => Promise<void>
+  ): Promise<void> {
     await withAdminDataSource(
       async (admin) => {
         const repository = admin.getRepository(User);
@@ -155,38 +255,16 @@ runWithInfra('Shutdown wait for event listeners (e2e)', () => {
         );
 
         try {
-          app.get(EventEmitter2).emit(
-            AccountSecurityChangedEvent.name,
-            new AccountSecurityChangedEvent(user.id, {
-              kind: 'password_changed',
-              payload: { source: 'reset' }
-            })
+          await run(user.id, () =>
+            admin.getRepository(UserNotification).countBy({ userId: user.id })
           );
-          let closed = false;
-          const closing = app.close().then(() => {
-            closed = true;
-          });
-
-          // The close must still wait for the held listener after this pause.
-          await new Promise((resolve) => setTimeout(resolve, 500));
-          const closedEarly = closed;
-
-          release();
-          await closing;
-
-          expect(closedEarly).toBe(false);
-          expect(
-            await admin
-              .getRepository(UserNotification)
-              .countBy({ userId: user.id })
-          ).toBe(1);
         } finally {
           await repository.delete({ id: user.id });
         }
       },
       { source: 'regional' }
     );
-  }, 30000);
+  }
 });
 
 // Without an end of the open SSE streams, the HTTP server never closes and

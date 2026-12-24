@@ -232,6 +232,10 @@ when the shutdown starts, and a late subscriber also gets the value. Each SSE st
 it. `beforeApplicationShutdown` emits `stopping$` first, then waits for all open work. The wait
 has a limit of `SHUTDOWN_WAIT_MS` (5 s), which is less than the Docker stop grace of 10 s.
 
+`HttpDrainService` (`server/src/modules/core/http-drain.service.ts`) closes the HTTP server on
+`stopping$` and tracks the close. Thus the server refuses new connections at the start of the
+shutdown. The wait also holds the requests that still run and the work that they start.
+
 **Events between modules.** `EventEmitterModule` gives `EventEmitter2` to each module. A side
 effect that crosses a module boundary uses an event, not `forwardRef`. `UsersController` emits
 `UserDeletedEvent`, `UserCreatedEvent`, `UserUpdatedEvent` and `UserRestoredEvent`.
