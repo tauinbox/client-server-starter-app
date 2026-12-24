@@ -19,6 +19,15 @@
   display: flex;
   gap: vars.$spacing-xl;
   align-items: center;
+
+  @media (width < vars.$width-small) {
+    gap: vars.$spacing-md;
+  }
+}
+
+.profile-info {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .avatar {

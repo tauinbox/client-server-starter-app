@@ -1,3 +1,10 @@
+// The label shrinks with its button, so a long text in it can end with an
+// ellipsis and never leaves the button.
+/* stylelint-disable-next-line selector-class-pattern */
+.mat-mdc-button .mdc-button__label {
+  min-width: 0;
+}
+
 // ── Destructive button utility ─────────────────────────────────────────────
 // Re-themes any Angular Material button variant (filled, text, outlined,
 // tonal, elevated, icon) to the system error palette. Apply on the host

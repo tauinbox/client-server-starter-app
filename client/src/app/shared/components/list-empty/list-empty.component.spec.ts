@@ -9,15 +9,17 @@ describe('ListEmptyComponent', () => {
     });
   });
 
-  async function render(filtered?: boolean): Promise<HTMLElement> {
+  async function render(
+    inputs: { filtered?: boolean; failed?: boolean } = {},
+    onRetry = vi.fn()
+  ): Promise<HTMLElement> {
     const fixture = TestBed.createComponent(ListEmptyComponent);
 
     fixture.componentRef.setInput('icon', 'shield');
-    fixture.componentRef.setInput('message', 'No roles yet.');
-
-    if (filtered !== undefined) {
-      fixture.componentRef.setInput('filtered', filtered);
-    }
+    fixture.componentRef.setInput('message', 'No roles yet');
+    fixture.componentRef.setInput('failed', inputs.failed ?? false);
+    fixture.componentRef.setInput('filtered', inputs.filtered ?? false);
+    fixture.componentInstance.retry.subscribe(onRetry);
 
     fixture.detectChanges();
     await fixture.whenStable();
@@ -33,15 +35,29 @@ describe('ListEmptyComponent', () => {
     expect(icon?.textContent?.trim()).toBe('shield');
     expect(icon?.getAttribute('aria-hidden')).toBe('true');
     expect(host.querySelector('.empty-message')?.textContent?.trim()).toBe(
-      'No roles yet.'
+      'No roles yet'
     );
   });
 
   it('says that no row matches when a filter is active', async () => {
-    const host = await render(true);
+    const host = await render({ filtered: true });
 
     expect(host.querySelector('.empty-message')?.textContent?.trim()).toBe(
-      'Nothing matches these filters.'
+      'Nothing matches these filters'
     );
+    expect(host.querySelector('button')).toBeNull();
+  });
+
+  it('says that the load failed and offers a retry, filters or not', async () => {
+    const onRetry = vi.fn();
+    const host = await render({ failed: true, filtered: true }, onRetry);
+
+    expect(host.querySelector('.empty-message')?.textContent?.trim()).toBe(
+      'Could not load the data'
+    );
+
+    host.querySelector('button')?.click();
+
+    expect(onRetry).toHaveBeenCalledTimes(1);
   });
 });

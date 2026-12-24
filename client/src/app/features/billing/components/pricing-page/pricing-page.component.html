@@ -21,6 +21,13 @@
     <div class="pricing-loading">
       <mat-spinner [attr.aria-label]="t('common.loading')" diameter="40" />
     </div>
+  } @else if (store.pageFailed()) {
+    <nxs-list-empty
+      icon="sell"
+      [message]="t('common.errorLoadFailed')"
+      [failed]="true"
+      (retry)="load()"
+    />
   } @else {
     @if (!paymentsAvailable()) {
       <div class="payments-unavailable" role="status">

@@ -93,7 +93,7 @@ describe('LegalDocumentComponent', () => {
     const el = await flush(null);
 
     expect(el.querySelector('.legal-error')?.textContent?.trim()).toBe(
-      'The document could not be loaded.'
+      'The document could not be loaded'
     );
     expect(el.querySelector('h1')).toBeNull();
   });

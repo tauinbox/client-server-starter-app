@@ -140,7 +140,7 @@ for (const theme of ['light', 'dark'] as const) {
   });
 }
 
-// The roles list keeps its table on a handset; at 320px it is wider than its card.
+// The texts of each list wrap, so the test sets a width that does not fit.
 test('the actions column stays in view when a table scrolls sideways', async ({
   _mockServer,
   page
@@ -148,6 +148,9 @@ test('the actions column stays in view when a table scrolls sideways', async ({
   await page.setViewportSize({ width: 320, height: 800 });
   await loginViaApi(page, _mockServer.url, { roles: ['admin'] });
   await page.goto('/admin/roles');
+  await page.addStyleTag({
+    content: '.table-wrapper table { min-width: 600px }'
+  });
 
   const edit = page
     .locator('table')

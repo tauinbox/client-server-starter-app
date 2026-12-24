@@ -57,6 +57,7 @@ describe('UserListComponent', () => {
     return {
       ...listUrlStoreMock(USER_LIST_QUERY, 'users'),
       loading: signal(false),
+      loadFailed: signal(false),
       isLoadingMore: signal(false),
       totalUsers: signal(0),
       displayedUsers: signal<User[]>([]),
@@ -185,11 +186,11 @@ describe('UserListComponent', () => {
         .querySelector('nxs-list-empty .empty-message')
         ?.textContent?.trim();
 
-    expect(message()).toBe('No users yet.');
+    expect(message()).toBe('No users yet');
 
     usersStoreMock.hasActiveFilters.set(true);
     fixture.detectChanges();
-    expect(message()).toBe('Nothing matches these filters.');
+    expect(message()).toBe('Nothing matches these filters');
   });
 
   it('loads the first page once on init, with the state of the URL', () => {

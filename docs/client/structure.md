@@ -179,8 +179,8 @@ client/src/app/
 │   │   │   ├── feature-flags/
 │   │   │   │   ├── feature-flag-list/
 │   │   │   │   │     # FeatureFlagListComponent shows a mat-table on a desktop
-│   │   │   │   │     # and a card list on a handset, through
-│   │   │   │   │     # LayoutService.isHandset(). Each row has a toggle, an
+│   │   │   │   │     # and a card list on a handset or a tablet, through
+│   │   │   │   │     # LayoutService. Each row has a toggle, an
 │   │   │   │   │     # edit action and a delete action. A handset also shows a
 │   │   │   │   │     # mat-fab.
 │   │   │   │   ├── feature-flag-form-dialog/
@@ -221,7 +221,7 @@ client/src/app/
 │   │   │   │         # AuditLogListComponent lists the audit log of the pool,
 │   │   │   │         # newest first: a search, an action select, a mat-table on
 │   │   │   │         # a desktop (a row opens its details, actor ID and request
-│   │   │   │         # ID) and a card list on a handset.
+│   │   │   │         # ID) and a card list on a handset or a tablet.
 │   │   │   ├── error-tracking/
 │   │   │   │         # ErrorIssueListComponent lists the error issues of the
 │   │   │   │         # pool: a search, the status, level and source selects
@@ -243,7 +243,8 @@ client/src/app/
 │   │   │       └── billing-admin-list.component.ts
 │   │   │             # BillingAdminListComponent shows read-only Subscriptions
 │   │   │             # and Invoices tables. It uses a mat-table on a desktop
-│   │   │             # and a card list on a handset. Each list has its own
+│   │   │             # and a card list on a handset or a tablet.
+│   │   │             # Each list has its own
 │   │   │             # store, its own cursor pagination and its own
 │   │   │             # infinite-scroll sentinel. Each row has a cancel action
 │   │   │             # (a menu with period-end and immediate, plus a
@@ -538,6 +539,7 @@ client/src/app/
     │   ├── list-empty/
     │   │     # ListEmptyComponent is the empty state of every list page.
     │   │     # With active filters it shows the "nothing matches" text.
+    │   │     # After a failed load it shows the failure and a retry.
     │   ├── list-skeleton/
     │   │     # ListSkeletonComponent shows shimmer rows on the first load of
     │   │     # every cursor list, one cell per column.

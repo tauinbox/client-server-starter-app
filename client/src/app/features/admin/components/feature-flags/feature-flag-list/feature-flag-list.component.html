@@ -24,12 +24,14 @@
         icon="flag"
         [message]="t('admin.featureFlags.empty')"
         [filtered]="hasActiveFilters()"
+        [failed]="loadFailed()"
+        (retry)="reload()"
       />
-    } @else if (layout.isHandset()) {
+    } @else if (layout.isHandset() || layout.isTablet()) {
       <div class="flag-card-list">
         @for (flag of flags(); track flag.id) {
           <mat-card appearance="outlined" class="flag-card">
-            <div class="flag-card-head">
+            <mat-card-content>
               <div class="flag-card-titles">
                 <div class="flag-key">{{ flag.key }}</div>
                 @if (flag.enabled) {
@@ -42,9 +44,7 @@
                   }}</mat-chip>
                 }
               </div>
-            </div>
 
-            <mat-card-content>
               @if (flag.description) {
                 <p class="flag-description">{{ flag.description }}</p>
               }

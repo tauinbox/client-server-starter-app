@@ -10,7 +10,9 @@
       elevated-container-color: var(--app-card-background),
       elevated-container-elevation: inset 0 0 0 func.rem(1)
         var(--mat-sys-outline-variant),
-      outlined-container-color: var(--app-card-background)
+      outlined-container-color: var(--app-card-background),
+      subtitle-text-size: vars.$font-size-sm,
+      subtitle-text-weight: vars.$font-weight-regular
     )
   );
 
@@ -44,6 +46,11 @@
 // so the last row can scroll clear of the FAB.
 .mat-mdc-card:has(.create-fab) {
   padding-bottom: func.rem(80);
+}
+
+// A message stands above the FAB, or the FAB covers its action.
+body:has(.create-fab) .mat-mdc-snack-bar-container {
+  margin-bottom: func.rem(80);
 }
 
 // On narrow viewports the default 16px side padding on card-content leaves too

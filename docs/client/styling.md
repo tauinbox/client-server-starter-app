@@ -157,3 +157,9 @@ The root `errors` group is exempt, because the server sends those keys. A group 
 builds from data goes into `DYNAMIC_GROUPS` with the file that builds them (`billing.catalog`).
 The check also refuses a key that one object of a language file holds twice. `JSON.parse` keeps the
 last value and gives no error, so the first text is lost.
+
+A short message of one sentence has no period at the end: "Role not found". A short message of two or
+more sentences has a mark after each one: "Too many requests. Please slow down and try again."
+This rule is for failures, successes, empty states and hints under a field, in each language.
+A longer text, such as a paragraph of a card or a dialog, keeps its periods. The same check finds a
+wrong end.

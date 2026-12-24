@@ -28,7 +28,7 @@ describe.each<{
   {
     action: 'verifyEmail',
     title: 'Email verification',
-    noToken: 'No verification token provided.',
+    noToken: 'No verification token provided',
     fallback: 'Email verification failed. The token may be invalid or expired.',
     errorKey: ErrorKeys.AUTH.VERIFICATION_TOKEN_EXPIRED,
     serverText: 'Verification token has expired. Please request a new one.'
@@ -36,7 +36,7 @@ describe.each<{
   {
     action: 'confirmEmailChange',
     title: 'Confirm email change',
-    noToken: 'No confirmation token provided.',
+    noToken: 'No confirmation token provided',
     fallback:
       'Email change confirmation failed. The token may be invalid or expired.',
     errorKey: ErrorKeys.AUTH.PENDING_EMAIL_TOKEN_EXPIRED,
@@ -133,7 +133,7 @@ describe.each<{
         expect(call()).not.toHaveBeenCalled();
         expect(component['loading']()).toBe(false);
         expect(component['error']()).toBe(
-          'This link names a region that this application does not serve.'
+          'This link names a region that this application does not serve'
         );
       });
 

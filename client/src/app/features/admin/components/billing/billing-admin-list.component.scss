@@ -48,7 +48,7 @@
 
 .record-card-fields {
   display: grid;
-  grid-template-columns: max-content 1fr;
+  grid-template-columns: max-content minmax(0, 1fr);
   gap: vars.$spacing-xs vars.$spacing-md;
   padding: 0 vars.$spacing-md;
   margin: vars.$spacing-sm 0;
@@ -61,6 +61,7 @@
 
   dd {
     margin: 0;
+    overflow-wrap: anywhere;
   }
 }
 

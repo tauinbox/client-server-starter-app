@@ -165,7 +165,7 @@ export class UserPermissionsComponent implements OnInit {
   });
 
   ngOnInit(): void {
-    this.fetch();
+    this.load();
     this.fetchResourceNames();
   }
 
@@ -187,7 +187,7 @@ export class UserPermissionsComponent implements OnInit {
     return Object.keys(rest).length > 0;
   }
 
-  private fetch(): void {
+  load(): void {
     this.#loading.set(true);
     this.#error.set(false);
     this.#userService

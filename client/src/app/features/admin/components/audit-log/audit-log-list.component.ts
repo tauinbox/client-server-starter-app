@@ -96,6 +96,7 @@ export class AuditLogListComponent {
 
   readonly rows = this.#store.entities;
   readonly loading = this.#store.loading;
+  readonly loadFailed = this.#store.loadFailed;
   readonly hasMore = this.#store.hasMore;
   readonly isLoadingMore = this.#store.isLoadingMore;
   readonly filters = this.#store.filters;
@@ -145,6 +146,10 @@ export class AuditLogListComponent {
 
   sortData(sort: Sort): void {
     this.#list.setSort(sort.active, sort.direction);
+  }
+
+  reload(): void {
+    this.#store.load();
   }
 
   loadMore(): void {

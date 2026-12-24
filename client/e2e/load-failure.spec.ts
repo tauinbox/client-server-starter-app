@@ -1,0 +1,70 @@
+import type { Page } from '@playwright/test';
+import { expect, loginViaApi, test } from './fixtures/base.fixture';
+
+/** Answers `path` with 500 until the returned function is called. */
+async function breakRequest(page: Page, path: string): Promise<() => void> {
+  let broken = true;
+
+  await page.route(
+    ({ pathname }) => pathname === path,
+    (route) =>
+      broken
+        ? route.fulfill({ status: 500, json: { message: 'Unavailable' } })
+        : route.fallback()
+  );
+
+  return () => {
+    broken = false;
+  };
+}
+
+test.describe('A load that failed', () => {
+  for (const { url, request, loaded } of [
+    {
+      url: '/admin/roles',
+      request: '/api/v1/roles/cursor',
+      loaded: (page: Page) => page.getByRole('cell', { name: 'editor' })
+    },
+    {
+      url: '/billing/plans',
+      request: '/api/v1/billing/plans',
+      loaded: (page: Page) => page.locator('nxs-plan-card')
+    }
+  ]) {
+    test(`${url} says so and loads after a retry`, async ({
+      _mockServer,
+      page
+    }) => {
+      await loginViaApi(page, _mockServer.url, { roles: ['admin'] });
+      const repair = await breakRequest(page, request);
+
+      await page.goto(url);
+
+      await expect(page.getByText('Could not load the data')).toBeVisible();
+
+      repair();
+      await page.getByRole('button', { name: 'Retry' }).click();
+
+      await expect(loaded(page).first()).toBeVisible();
+      await expect(page.getByText('Could not load the data')).toBeHidden();
+    });
+  }
+
+  test('a balance that did not load is not shown as 0 credits', async ({
+    _mockServer,
+    page
+  }) => {
+    await loginViaApi(page, _mockServer.url);
+    const repair = await breakRequest(page, '/api/v1/billing/credits');
+
+    await page.goto('/billing/settings');
+
+    await expect(page.getByText('No invoices yet')).toBeVisible();
+    await expect(page.locator('.credits-units')).toHaveCount(0);
+
+    repair();
+    await page.reload();
+
+    await expect(page.locator('.credits-units')).toHaveText('0');
+  });
+});

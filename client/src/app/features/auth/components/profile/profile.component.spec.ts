@@ -711,7 +711,7 @@ describe('ProfileComponent', () => {
       component.onSubmit();
 
       expect(component['error']()).toBe(
-        'Save your new password first, then change your email.'
+        'Save your new password first, then change your email'
       );
       expect(authServiceMock.initiateEmailChange).not.toHaveBeenCalled();
       expect(authServiceMock.updateProfile).not.toHaveBeenCalled();

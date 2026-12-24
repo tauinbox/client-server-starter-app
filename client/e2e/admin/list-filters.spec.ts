@@ -49,9 +49,7 @@ test.describe('Admin list search and filters', () => {
 
     await chooseOption(page, 'Status', 'Enabled');
     await enabled;
-    await expect(
-      page.getByText('Nothing matches these filters.')
-    ).toBeVisible();
+    await expect(page.getByText('Nothing matches these filters')).toBeVisible();
   });
 
   test('roles: the type select and the search narrow the list', async ({
@@ -79,9 +77,7 @@ test.describe('Admin list search and filters', () => {
 
     await page.getByLabel('Search').fill('no-such-role');
     await none;
-    await expect(
-      page.getByText('Nothing matches these filters.')
-    ).toBeVisible();
+    await expect(page.getByText('Nothing matches these filters')).toBeVisible();
   });
 
   test('resources: the status select sends isOrphaned', async ({ page }) => {
@@ -96,9 +92,7 @@ test.describe('Admin list search and filters', () => {
     await orphaned;
 
     // The mock seeds no orphaned resource.
-    await expect(
-      page.getByText('Nothing matches these filters.')
-    ).toBeVisible();
+    await expect(page.getByText('Nothing matches these filters')).toBeVisible();
 
     const active = listResponse(page, path, { isOrphaned: 'false' });
 

@@ -205,7 +205,7 @@ describe('ForgotPasswordComponent', () => {
       expect(component['captchaRequired']()).toBe(true);
       expect(component['canSubmit']()).toBe(false);
       expect(component['error']()).toBe(
-        'Please complete the CAPTCHA challenge to continue.'
+        'Please complete the CAPTCHA challenge to continue'
       );
       expect(component['success']()).toBe(false);
     });
@@ -257,7 +257,7 @@ describe('ForgotPasswordComponent', () => {
       await send();
 
       expect(component['error']()).toBe(
-        'Please complete the CAPTCHA challenge to continue.'
+        'Please complete the CAPTCHA challenge to continue'
       );
 
       component['onCaptchaToken']('turnstile-token');
@@ -286,7 +286,7 @@ describe('ForgotPasswordComponent', () => {
       component['onCaptchaToken'](null);
 
       expect(component['error']()).toBe(
-        'Please complete the CAPTCHA challenge to continue.'
+        'Please complete the CAPTCHA challenge to continue'
       );
       expect(component['captchaToken']()).toBeNull();
     });

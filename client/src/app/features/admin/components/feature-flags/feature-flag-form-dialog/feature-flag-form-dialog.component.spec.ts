@@ -650,7 +650,7 @@ describe('FeatureFlagFormDialogComponent', () => {
     const host = fixture.nativeElement as HTMLElement;
 
     expect(host.querySelector('.rule-error')?.textContent?.trim()).toBe(
-      'Enter the custom attribute key.'
+      'Enter the custom attribute key'
     );
     const save = host.querySelector<HTMLButtonElement>(
       'mat-dialog-actions button[matButton="filled"]'

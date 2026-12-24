@@ -412,7 +412,7 @@ test.describe('User Edit page', () => {
     expect((await refused).status()).toBe(403);
 
     await expect(page.locator('.error-message')).toHaveText(
-      'У вас нет прав на это действие.'
+      'У вас нет прав на это действие'
     );
     await expectNoSnackbar(page);
     await expect(page).toHaveURL(

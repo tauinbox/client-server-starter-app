@@ -76,7 +76,8 @@ on `FeatureFlag`. It is the fourth admin section in the sidenav (`ADMIN_SECTIONS
 `client/src/app/features/admin/components/feature-flags/`.
 
 **`FeatureFlagListComponent`** shows a `mat-table` on a desktop. On a handset it shows a `mat-card`
-list with a `mat-fab` at the bottom. `LayoutService.isHandset()` selects the layout. Each row has a
+list with a `mat-fab` at the bottom. A tablet shows the same list without the `mat-fab`.
+`LayoutService.isHandset()` and `LayoutService.isTablet()` select the layout. Each row has a
 toggle, an edit action and a delete action. The toggle sends `PATCH /admin/feature-flags/:id` with
 the target value `{ enabled }` and the version of the row in `If-Match`. A repeated click therefore
 does not revert the flag. On HTTP 412 (`errors.featureFlags.versionConflict`) the list shows the

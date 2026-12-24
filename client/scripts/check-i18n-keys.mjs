@@ -19,6 +19,9 @@
  *    server sends those keys), and so is each group in DYNAMIC_GROUPS.
  * 5. No object of a language file holds a key twice. JSON.parse keeps the
  *    last value with no error, so the first text is lost.
+ * 6. A short message (a failure, a success, an empty state, a hint under a
+ *    field) of one sentence has no period at the end; one of several sentences
+ *    ends with a mark.
  *
  * Usage: node check-i18n-keys.mjs [--self-test]
  * Exit code 1 if violations found.
@@ -56,6 +59,9 @@ const DYNAMIC_GROUPS = [
   // billing/utils/catalog-text.ts: the plan or product key from the database
   'billing.catalog.'
 ];
+
+/** Keys that start with "error" and name a section, not a failure. */
+const NOT_A_MESSAGE = new Set(['errorTracking']);
 
 /**
  * The dot paths of the keys that an object of the JSON text holds a second
@@ -134,8 +140,47 @@ const SELF_TEST_CASES = [
   }
 ];
 
+const SHORT_MESSAGE =
+  /^(?:error|success)[A-Z]|^empty$|Empty$|^no[A-Z]|^notFound|(?:Required|Invalid|MinLength|MaxLength)$/;
+
+/**
+ * The defect of the end mark of a short message, or null. A key of the root
+ * "errors" group is a short message whatever its name; a title is none.
+ */
+export function endMarkDefect(path, text) {
+  const leaf = path.split('.').at(-1);
+  const isMessage = path.startsWith('errors.') || SHORT_MESSAGE.test(leaf);
+  if (!isMessage || /Title$/.test(leaf) || NOT_A_MESSAGE.has(leaf)) return null;
+  if (/[.!?]\s+\S/.test(text)) {
+    return /(?:[.!?]|\}\})$/.test(text) ? null : 'end the last sentence';
+  }
+  return /(?<!\.)\.$/.test(text) ? 'one sentence has no period' : null;
+}
+
+const END_MARK_CASES = [
+  ['a.errorLoadFailed', 'Failed to load the errors', false],
+  ['a.errorLoadFailed', 'Failed to load the errors.', true],
+  ['a.errorLoadFailed', 'Failed to load. Try again.', false],
+  ['a.errorLoadFailed', 'Failed to load. Try again', true],
+  ['a.errorPreviewFailed', 'Preview failed. Cause: {{ detail }}', false],
+  ['a.successCreated', 'Role created.', true],
+  ['a.empty', 'No roles yet.', true],
+  ['a.emailRequired', 'Email is required.', true],
+  ['errors.auth.tokenRevoked', 'Token has been revoked.', true],
+  ['a.tokenRevoked', 'Token has been revoked.', false],
+  ['a.errorForbiddenTitle', 'No access to this user', false],
+  ['a.errorTracking', 'Error tracking', false],
+  ['a.disableHint', 'Confirm your password to turn it off.', false]
+];
+
 function selfTest() {
   let failed = 0;
+  for (const [path, text, want] of END_MARK_CASES) {
+    if ((endMarkDefect(path, text) !== null) !== want) {
+      failed++;
+      console.error(`self-test FAIL: end mark of ${path} "${text}"`);
+    }
+  }
   for (const { name, text, want } of SELF_TEST_CASES) {
     const got = duplicateKeys(text);
     if (JSON.stringify(got) !== JSON.stringify(want)) {
@@ -146,7 +191,9 @@ function selfTest() {
     }
   }
   if (failed > 0) process.exit(1);
-  console.log(`check-i18n-keys self-test: ${SELF_TEST_CASES.length} cases OK`);
+  console.log(
+    `check-i18n-keys self-test: ${SELF_TEST_CASES.length + END_MARK_CASES.length} cases OK`
+  );
 }
 
 if (process.argv.includes('--self-test')) {
@@ -242,6 +289,16 @@ for (const [scope, { en }] of scopes) {
     violations.push(
       `  ${en.file}  ${group}: no "errors" group in a feature; put error<X> keys in the section that shows them`
     );
+  }
+}
+
+// 6. the end mark of a short message
+for (const { en, ru } of scopes.values()) {
+  for (const { file, json } of [en, ru].filter(Boolean)) {
+    for (const path of leafPaths(json)) {
+      const defect = endMarkDefect(path, lookup(json, path));
+      if (defect) violations.push(`  ${file}  ${path}: ${defect}`);
+    }
   }
 }
 

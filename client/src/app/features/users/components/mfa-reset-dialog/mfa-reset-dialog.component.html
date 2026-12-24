@@ -10,7 +10,7 @@
       }}
     </p>
 
-    <form (submit)="$event.preventDefault(); submit()">
+    <form novalidate (submit)="$event.preventDefault(); submit()">
       @switch (data.factor) {
         @case ('password') {
           <p class="step-up-note">{{ t('users.edit.resetMfaPasswordNote') }}</p>

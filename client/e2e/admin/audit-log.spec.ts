@@ -37,9 +37,7 @@ test.describe('Audit log', () => {
 
     await chooseOption(page, 'Action', 'USER_DELETE');
     await deletes;
-    await expect(
-      page.getByText('Nothing matches these filters.')
-    ).toBeVisible();
+    await expect(page.getByText('Nothing matches these filters')).toBeVisible();
     await expect(page).toHaveURL(/audit\.action=USER_DELETE/);
   });
 

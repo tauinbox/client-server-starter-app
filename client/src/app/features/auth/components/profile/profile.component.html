@@ -63,7 +63,7 @@
               </mat-card-header>
 
               <mat-card-content>
-                <form (submit)="$event.preventDefault(); onSubmit()">
+                <form novalidate (submit)="$event.preventDefault(); onSubmit()">
                   <nxs-form-field
                     [field]="profileForm.name"
                     label="auth.profile.name"

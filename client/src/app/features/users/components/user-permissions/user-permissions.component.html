@@ -22,6 +22,9 @@
         <div class="error-container">
           <mat-icon class="error-icon">error_outline</mat-icon>
           <p>{{ t('users.permissions.errorLoadFailed') }}</p>
+          <button matButton="filled" (click)="load()">
+            {{ t('common.retry') }}
+          </button>
         </div>
       } @else {
         <section class="roles-section">
@@ -53,9 +56,14 @@
               <mat-chip highlighted>{{
                 t('users.permissions.summaryAllow', { count: summary().allow })
               }}</mat-chip>
-              <mat-chip highlighted class="app-chip-danger">{{
-                t('users.permissions.summaryDeny', { count: summary().deny })
-              }}</mat-chip>
+              @let denied = summary().deny;
+              <mat-chip
+                [highlighted]="denied > 0"
+                [class.app-chip-danger]="denied > 0"
+                >{{
+                  t('users.permissions.summaryDeny', { count: denied })
+                }}</mat-chip
+              >
               <mat-chip>{{
                 t('users.permissions.summaryConditional', {
                   count: summary().conditional
@@ -90,7 +98,7 @@
                 {{ t('users.permissions.noPermissions') }}
               </p>
             } @else {
-              <mat-accordion [multi]="true">
+              <mat-accordion multi displayMode="flat">
                 @for (group of groups(); track group.name) {
                   <mat-expansion-panel [expanded]="expanded()">
                     <mat-expansion-panel-header>

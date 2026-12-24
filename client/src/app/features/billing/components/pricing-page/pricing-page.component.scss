@@ -90,7 +90,9 @@
     flex-direction: column;
     grid-row: auto;
     grid-column: 1;
-    gap: vars.$spacing-md;
+
+    // The "Most popular" chip stands 16px above its card.
+    gap: vars.$spacing-xl;
   }
 }
 

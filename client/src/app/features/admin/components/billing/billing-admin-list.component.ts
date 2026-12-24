@@ -113,6 +113,8 @@ export class BillingAdminListComponent implements OnInit {
   readonly invoices = this.#invoicesStore.invoices;
   readonly subscriptionsLoading = this.#subscriptionsStore.loading;
   readonly invoicesLoading = this.#invoicesStore.loading;
+  readonly subscriptionsFailed = this.#subscriptionsStore.loadFailed;
+  readonly invoicesFailed = this.#invoicesStore.loadFailed;
   readonly subscriptionsBusy = computed(
     () =>
       this.#subscriptionsStore.loading() ||
@@ -184,7 +186,15 @@ export class BillingAdminListComponent implements OnInit {
   );
 
   ngOnInit(): void {
+    this.reloadSubscriptions();
+    this.reloadInvoices();
+  }
+
+  reloadSubscriptions(): void {
     this.#subscriptionsStore.load();
+  }
+
+  reloadInvoices(): void {
     this.#invoicesStore.load();
   }
 

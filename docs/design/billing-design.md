@@ -1958,6 +1958,11 @@ card reads "Pay as you go" in place of the Free empty state. The usage meter sho
 metered uses took this calendar month; it shows when the caller has credits or spent some this
 month.
 
+A load that failed is not an empty state. If the plans or the subscription did not load, the current-plan
+card and the pricing page say so and have a "Retry" button. The invoices list does the same for the
+invoices. If the balance did not load, the page shows no credits card, because "0 credits" would be
+false.
+
 <a id="section-21-3"></a>
 
 ### 21.3 Change-plan dialog with a proration preview

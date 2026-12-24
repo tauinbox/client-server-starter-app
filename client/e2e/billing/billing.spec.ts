@@ -214,10 +214,10 @@ test.describe('Billing', () => {
     const snackbar = page.locator('mat-snack-bar-container');
 
     await expect(snackbar).toContainText(
-      'Чтобы сменить регион оплаты, сначала отмените текущую подписку.'
+      'Чтобы сменить регион оплаты, сначала отмените текущую подписку'
     );
     await expect(snackbar).not.toContainText(
-      'Не удалось изменить регион оплаты.'
+      'Не удалось изменить регион оплаты'
     );
     expect(
       await page.evaluate(() => (window as SnackbarCounter).snackbarsOpened)
@@ -313,7 +313,7 @@ test.describe('Billing', () => {
     expect((await refused).status()).toBe(403);
 
     await expect(page.locator('mat-snack-bar-container')).toContainText(
-      'Payments are not available in this billing region.'
+      'Payments are not available in this billing region'
     );
     await expect(region.getByRole('radio', { name: 'Auto' })).toBeChecked();
   });
@@ -404,7 +404,7 @@ test.describe('Billing', () => {
     const consent = page.locator('.terms-consent');
 
     await expect(consent).toContainText(
-      'To choose a paid plan or to buy, accept the terms of service.'
+      'To choose a paid plan or to buy, accept the terms of service'
     );
     await expect(choosePro).toBeDisabled();
 
@@ -694,7 +694,7 @@ test.describe('Billing', () => {
       page.getByText('Card removed. Automatic payments are off.')
     ).toBeVisible();
     await expect(page.locator('.payment-method')).toContainText(
-      'No payment method on file.'
+      'No payment method on file'
     );
     await expect(page.locator('.plan-summary')).toContainText('Cancels on');
     await expect(page.getByRole('button', { name: 'Remove card' })).toHaveCount(
@@ -704,7 +704,7 @@ test.describe('Billing', () => {
     // The refusal is stored: a reload shows the same state.
     await page.reload();
     await expect(page.locator('.payment-method')).toContainText(
-      'No payment method on file.'
+      'No payment method on file'
     );
     await expect(page.locator('.plan-summary')).toContainText('Cancels on');
   });

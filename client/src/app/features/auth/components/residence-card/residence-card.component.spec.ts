@@ -203,7 +203,7 @@ describe('ResidenceCardComponent', () => {
     );
 
     expect(component['error']()).toBe(
-      'Accounts for this country are not available yet.'
+      'Accounts for this country are not available yet'
     );
     expect(component['editing']()).toBe(true);
   });

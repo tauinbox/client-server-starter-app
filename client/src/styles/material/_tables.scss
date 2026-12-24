@@ -26,6 +26,21 @@
   &:last-of-type {
     padding-inline-end: vars.$spacing-md;
   }
+
+  @media (width < vars.$width-small) {
+    &:first-of-type {
+      padding-inline-start: vars.$spacing-xs;
+    }
+
+    &:last-of-type {
+      padding-inline-end: vars.$spacing-xs;
+    }
+  }
+}
+
+// The buttons of a row stay on one line; other columns give the room.
+.mat-mdc-table .mat-column-actions {
+  white-space: nowrap;
 }
 
 // Material gives no block padding, so a text of three lines touches the row

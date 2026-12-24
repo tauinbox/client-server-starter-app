@@ -38,8 +38,13 @@
   }
 
   @if (authStore.isAuthenticated()) {
-    <button matButton="text" [matMenuTriggerFor]="menu">
-      {{ authStore.user()?.name }}
+    <button
+      matButton="text"
+      class="user-menu"
+      [matMenuTriggerFor]="menu"
+      [matTooltip]="authStore.user()?.name"
+    >
+      <span class="user-name">{{ authStore.user()?.name }}</span>
       <mat-icon aria-hidden="true">expand_more</mat-icon>
     </button>
     <mat-menu #menu="matMenu">

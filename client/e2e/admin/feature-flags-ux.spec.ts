@@ -157,7 +157,7 @@ test.describe('Feature flags — admin UX fixes (FF-UX-007 / FF-UX-008)', () => 
     await page.getByRole('option', { name: 'before', exact: true }).click();
 
     // `before` with no date is a 400 on save, so the dialog blocks it first.
-    await expect(ruleRow.getByText('Pick a date.')).toBeVisible();
+    await expect(ruleRow.getByText('Pick a date')).toBeVisible();
     await expect(dialog.getByRole('button', { name: 'Save' })).toBeDisabled();
   });
 

@@ -146,7 +146,7 @@ describe('LoginComponent', () => {
       expect(component['resendCaptchaRequired']()).toBe(true);
       expect(component['canResend']()).toBe(false);
       expect(component['resendError']()).toBe(
-        'Please complete the CAPTCHA challenge to continue.'
+        'Please complete the CAPTCHA challenge to continue'
       );
       expect(component['verificationResent']()).toBe(false);
     });

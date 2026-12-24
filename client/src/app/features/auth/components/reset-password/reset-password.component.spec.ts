@@ -90,14 +90,14 @@ describe('ResetPasswordComponent', () => {
       createComponent(undefined);
       expect(component['invalidLink']()).not.toBeNull();
       expect(fixture.nativeElement.textContent).toContain(
-        'No reset token provided.'
+        'No reset token provided'
       );
     });
 
     it('shows the invalid-link message for a region that is not a region of the code', () => {
       createComponent('my-reset-token', 'mars');
       expect(fixture.nativeElement.textContent).toContain(
-        'This link names a region that this application does not serve.'
+        'This link names a region that this application does not serve'
       );
       expect(fixture.nativeElement.querySelector('form')).toBeNull();
     });

@@ -8,7 +8,7 @@
   </h2>
 
   <mat-dialog-content>
-    <form (submit)="$event.preventDefault(); submit()">
+    <form novalidate (submit)="$event.preventDefault(); submit()">
       <div class="form-grid">
         <nxs-form-field
           [field]="flagForm.key"

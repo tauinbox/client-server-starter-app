@@ -57,7 +57,7 @@
     "registering": "Registering...",
     "haveAccount": "Already have an account?",
     "login": "Login",
-    "errorEmailExists": "User with this email already exists.",
+    "errorEmailExists": "User with this email already exists",
     "errorFailed": "Registration failed. Please try again."
   },
   "forgotPassword": {
@@ -87,8 +87,8 @@
     "confirmPasswordRequired": "Confirm your new password",
     "resetting": "Resetting...",
     "submit": "Reset password",
-    "errorNoToken": "No reset token provided.",
-    "errorUnknownRegion": "This link names a region that this application does not serve.",
+    "errorNoToken": "No reset token provided",
+    "errorUnknownRegion": "This link names a region that this application does not serve",
     "errorFailed": "Password reset failed. The token may be invalid or expired."
   },
   "verifyEmail": {
@@ -98,8 +98,8 @@
     "successMessage": "Your email has been verified. You can now log in to your account.",
     "goToLogin": "Login",
     "failedTitle": "Verification failed",
-    "errorNoToken": "No verification token provided.",
-    "errorUnknownRegion": "This link names a region that this application does not serve.",
+    "errorNoToken": "No verification token provided",
+    "errorUnknownRegion": "This link names a region that this application does not serve",
     "errorFailed": "Email verification failed. The token may be invalid or expired."
   },
   "forbidden": {
@@ -167,7 +167,7 @@
     "reauthRedirecting": "Sending you to {{ provider }} to confirm it is you...",
     "errorReauthFailed": "We could not confirm it is you. Nothing was changed. Please try again.",
     "errorReauthNoProvider": "No sign-in provider is connected, so we cannot confirm it is you. Connect one first.",
-    "errorPasswordBeforeEmail": "Save your new password first, then change your email.",
+    "errorPasswordBeforeEmail": "Save your new password first, then change your email",
     "mfaRequiredTitle": "Two-factor authentication is required for your role",
     "mfaRequiredText": "Your account has administration rights. Turn two-factor authentication on below to use the administration pages again."
   },
@@ -178,8 +178,8 @@
     "successMessage": "Your account email has been updated. Please sign in again with your new email.",
     "goToLogin": "Login",
     "failedTitle": "Confirmation failed",
-    "errorNoToken": "No confirmation token provided.",
-    "errorUnknownRegion": "This link names a region that this application does not serve.",
+    "errorNoToken": "No confirmation token provided",
+    "errorUnknownRegion": "This link names a region that this application does not serve",
     "errorFailed": "Email change confirmation failed. The token may be invalid or expired."
   },
   "oauthCallback": {
@@ -213,7 +213,7 @@
     "codeRequired": "Authenticator code is required",
     "reauthNotice": "To confirm the change, you sign in again with {{ provider }}.",
     "needsFactor": "To change it, add a password, an authenticator or a sign-in provider to your account.",
-    "successChanged": "Your country of residence was changed.",
+    "successChanged": "Your country of residence was changed",
     "errorChangeFailed": "The country of residence could not be changed. Please try again."
   },
   "twoFactor": {

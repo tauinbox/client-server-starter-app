@@ -110,7 +110,7 @@ test.describe('A registration with a country of a region whose API has its own h
       // the country.
       expect(sent[0].origin).not.toBe(apiOrigin);
       await expect(page.getByRole('main')).toContainText(
-        'Accounts for this country are not available yet.'
+        'Accounts for this country are not available yet'
       );
       expect((await usersOf(url)).map((user) => user.email)).not.toContain(
         email
@@ -189,7 +189,7 @@ test.describe('A registration with a country of a region whose API has its own h
         body: expect.objectContaining({ captchaToken: 'test-token' })
       });
       await expect(page.getByRole('main')).toContainText(
-        'User with this email already exists.'
+        'User with this email already exists'
       );
     }
   });

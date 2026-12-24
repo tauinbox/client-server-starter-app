@@ -106,6 +106,9 @@ describe('BillingSettingsComponent', () => {
     plans: ReturnType<typeof signal<PlanResponse[]>>;
     region: ReturnType<typeof signal<BillingRegionResponse | null>>;
     pageLoading: ReturnType<typeof signal<boolean>>;
+    pageFailed: ReturnType<typeof signal<boolean>>;
+    creditsFailed: ReturnType<typeof signal<boolean>>;
+    loadFailed: ReturnType<typeof signal<boolean>>;
     loading: ReturnType<typeof signal<boolean>>;
     working: ReturnType<typeof signal<boolean>>;
     currentPlan: ReturnType<typeof signal<PlanResponse | null>>;
@@ -174,6 +177,9 @@ describe('BillingSettingsComponent', () => {
       plans: signal<PlanResponse[]>([proPlan]),
       region: signal<BillingRegionResponse | null>(null),
       pageLoading: signal(false),
+      pageFailed: signal(false),
+      creditsFailed: signal(false),
+      loadFailed: signal(false),
       loading: signal(false),
       working: signal(false),
       currentPlan: signal<PlanResponse | null>(hasSub ? proPlan : null),
@@ -234,6 +240,23 @@ describe('BillingSettingsComponent', () => {
 
     expect(text).toContain('Pro');
     expect(text).toContain('$12.00');
+  });
+
+  it('offers a retry after a failed load and does not claim "no subscription"', async () => {
+    await setup(false);
+    storeMock.pageFailed.set(true);
+    fixture.detectChanges();
+
+    const card = (fixture.nativeElement as HTMLElement).querySelector(
+      '.plan-summary'
+    );
+
+    expect(card?.textContent).toContain('Could not load the data');
+    expect(card?.textContent).not.toContain('No subscription yet');
+
+    card?.querySelector<HTMLButtonElement>('.empty-retry')?.click();
+
+    expect(storeMock.loadSettings).toHaveBeenCalledTimes(2);
   });
 
   it('shows the region control in the page header', async () => {
@@ -374,7 +397,7 @@ describe('BillingSettingsComponent', () => {
     await setup(false);
     const empty = fixture.nativeElement.querySelector('nxs-list-empty');
 
-    expect(empty?.textContent).toContain('No invoices yet.');
+    expect(empty?.textContent).toContain('No invoices yet');
   });
 
   it('confirms then cancels the subscription', async () => {
@@ -531,6 +554,17 @@ describe('BillingSettingsComponent', () => {
     expect(card.querySelector('.credits-units')?.textContent).toContain(
       '1,240'
     );
+  });
+
+  it('shows no credits card when the balance did not load', async () => {
+    await setup(true);
+    expect(
+      fixture.nativeElement.querySelector('.credits-units')?.textContent?.trim()
+    ).toBe('0');
+
+    storeMock.creditsFailed.set(true);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('nxs-credits-card')).toBeNull();
   });
 
   describe('with a Paddle transaction id from the default payment link', () => {

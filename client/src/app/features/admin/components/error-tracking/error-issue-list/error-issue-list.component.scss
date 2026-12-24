@@ -48,7 +48,8 @@
 }
 
 .issue-tag {
-  margin-inline-start: vars.$spacing-xs;
+  // After the tag, not before it: a tag that wraps starts at the text edge.
+  margin-inline-end: vars.$spacing-xs;
 }
 
 .issue-culprit {
@@ -75,6 +76,7 @@
 .issue-card {
   display: block;
   color: inherit;
+  overflow-wrap: anywhere;
   text-decoration: none;
 
   mat-card-content {

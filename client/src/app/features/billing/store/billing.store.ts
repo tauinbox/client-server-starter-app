@@ -54,6 +54,10 @@ type BillingState = {
   credits: CreditBalanceResponse | null;
   region: BillingRegionResponse | null;
   pageLoading: boolean;
+  /** The last page load missed the plans or the subscription it shows. */
+  pageFailed: boolean;
+  /** The balance did not load, so a null one does not mean "never bought". */
+  creditsFailed: boolean;
   working: boolean;
 };
 
@@ -66,6 +70,8 @@ const initialState: BillingState = {
   credits: null,
   region: null,
   pageLoading: false,
+  pageFailed: false,
+  creditsFailed: false,
   working: false
 };
 
@@ -112,16 +118,20 @@ export const BillingStore = signalStore(
     const billing = inject(BillingService);
     const notify = inject(NotifyService);
 
-    async function loadPlans(): Promise<void> {
+    async function loadPlans(): Promise<boolean> {
       try {
         const plans = await firstValueFrom(billing.getPlans());
 
         patchState(store, { plans });
+
+        return true;
       } catch (error) {
         notify.error(
           error as HttpErrorResponse,
           'billing.store.errorLoadFailed'
         );
+
+        return false;
       }
     }
 
@@ -172,14 +182,15 @@ export const BillingStore = signalStore(
      */
     async function loadPricing(authenticated: boolean): Promise<void> {
       patchState(store, { pageLoading: true });
-      await Promise.all([
+      const [plansLoaded] = await Promise.all([
         loadPlans(),
         authenticated ? loadRegion() : Promise.resolve(),
         authenticated ? refreshSubscription() : Promise.resolve(),
         authenticated ? loadCredits() : Promise.resolve(),
         authenticated ? loadProducts() : Promise.resolve()
       ]);
-      patchState(store, { pageLoading: false });
+
+      patchState(store, { pageLoading: false, pageFailed: !plansLoaded });
     }
 
     /**
@@ -202,7 +213,13 @@ export const BillingStore = signalStore(
       ]);
       const [subscription, paymentMethod, usage, credits, plans, region] =
         results;
-      const patch: Partial<BillingState> = { pageLoading: false };
+      const patch: Partial<BillingState> = {
+        pageLoading: false,
+        pageFailed: [subscription, plans].some(
+          ({ status }) => status === 'rejected'
+        ),
+        creditsFailed: credits.status === 'rejected'
+      };
 
       if (subscription.status === 'fulfilled')
         patch.subscription = subscription.value;
@@ -384,7 +401,7 @@ export const BillingStore = signalStore(
           refreshInvoices()
         ]);
 
-        patchState(store, { usage, credits });
+        patchState(store, { usage, credits, creditsFailed: false });
       } catch {
         // The switch itself succeeded and was reported; a stale slice
         // self-heals on the next settings load.

@@ -140,7 +140,7 @@ test.describe('Paddle checkout', () => {
     await expect.poll(() => openedTransactions(page)).toEqual(['txn_e2e04']);
     await emitPaddleEvent(page, 'checkout.completed');
 
-    await expect(page.getByText('Payment method updated.')).toBeVisible();
+    await expect(page.getByText('Payment method updated')).toBeVisible();
     await expect(page).toHaveURL(/\/billing\/settings$/);
     await expect(page.locator('.plan-summary')).toContainText('Pro');
   });

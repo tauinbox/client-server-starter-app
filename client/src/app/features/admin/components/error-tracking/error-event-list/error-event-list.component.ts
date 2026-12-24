@@ -73,6 +73,7 @@ export class ErrorEventListComponent {
   );
 
   readonly loading = this.#store.loading;
+  readonly loadFailed = this.#store.loadFailed;
   readonly hasMore = this.#store.hasMore;
   readonly isLoadingMore = this.#store.isLoadingMore;
   readonly busy = computed(
@@ -102,6 +103,10 @@ export class ErrorEventListComponent {
 
   sortData(sort: Sort): void {
     this.#list.setSort(sort.active, sort.direction);
+  }
+
+  reload(): void {
+    this.#store.load();
   }
 
   loadMore(): void {

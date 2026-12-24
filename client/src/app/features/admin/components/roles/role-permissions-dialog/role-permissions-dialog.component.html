@@ -106,7 +106,7 @@
               </p>
             </div>
 
-            <mat-accordion multi>
+            <mat-accordion multi displayMode="flat">
               @for (permission of checkedPermissions(); track permission.id) {
                 <mat-expansion-panel
                   [expanded]="isExpanded(permission.id)"

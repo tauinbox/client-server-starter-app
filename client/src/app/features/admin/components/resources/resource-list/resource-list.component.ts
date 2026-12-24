@@ -96,12 +96,17 @@ export class ResourceListComponent {
   protected readonly authStore = inject(AuthStore);
 
   readonly loading = this.#resourcesStore.loading;
+  readonly loadFailed = this.#resourcesStore.loadFailed;
   readonly resources = this.#resourcesStore.resources;
   readonly hasMore = this.#resourcesStore.hasMore;
   readonly isLoadingMore = this.#resourcesStore.isLoadingMore;
   readonly busy = computed(
     () => this.#resourcesStore.loading() || this.#resourcesStore.isLoadingMore()
   );
+
+  reload(): void {
+    this.#resourcesStore.load();
+  }
 
   loadMore(): void {
     this.#resourcesStore.loadMore();

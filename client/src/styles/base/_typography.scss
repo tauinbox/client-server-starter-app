@@ -18,6 +18,7 @@
 // Mat-icon sets this class by default. The package does not ship the rules.
 .material-icons {
   display: inline-block;
+  flex-shrink: 0;
   font-family: 'Material Icons', sans-serif;
   font-size: func.rem(24);
   font-style: normal;

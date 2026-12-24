@@ -24,6 +24,8 @@
         icon="shield"
         [message]="t('admin.roles.empty')"
         [filtered]="hasActiveFilters()"
+        [failed]="loadFailed()"
+        (retry)="reload()"
       />
     } @else {
       <div class="table-wrapper">
@@ -43,6 +45,11 @@
             </th>
             <td mat-cell *matCellDef="let role">
               <span class="role-name">{{ role.name }}</span>
+              @if (layout.isHandset()) {
+                <ng-container
+                  *ngTemplateOutlet="typeChip; context: { $implicit: role }"
+                />
+              }
             </td>
           </ng-container>
 
@@ -62,13 +69,9 @@
               {{ t('admin.roles.tableHeaderType') }}
             </th>
             <td mat-cell *matCellDef="let role">
-              @if (role.isSystem) {
-                <mat-chip highlighted>{{
-                  t('admin.roles.typeSystem')
-                }}</mat-chip>
-              } @else {
-                <mat-chip>{{ t('admin.roles.typeCustom') }}</mat-chip>
-              }
+              <ng-container
+                *ngTemplateOutlet="typeChip; context: { $implicit: role }"
+              />
             </td>
           </ng-container>
 
@@ -144,8 +147,8 @@
             </td>
           </ng-container>
 
-          <tr mat-header-row *matHeaderRowDef="displayedColumns"></tr>
-          <tr mat-row *matRowDef="let _; columns: displayedColumns"></tr>
+          <tr mat-header-row *matHeaderRowDef="displayedColumns()"></tr>
+          <tr mat-row *matRowDef="let _; columns: displayedColumns()"></tr>
         </table>
       </div>
     }
@@ -166,4 +169,12 @@
       </div>
     }
   </mat-card-content>
+
+  <ng-template #typeChip [nxsTemplateRowOf]="roles()" let-role>
+    @if (role.isSystem) {
+      <mat-chip highlighted>{{ t('admin.roles.typeSystem') }}</mat-chip>
+    } @else {
+      <mat-chip>{{ t('admin.roles.typeCustom') }}</mat-chip>
+    }
+  </ng-template>
 </mat-card>

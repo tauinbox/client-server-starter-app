@@ -147,6 +147,23 @@ describe('UserPermissionsComponent', () => {
       expect(component.loading()).toBe(false);
       expect(component.error()).toBe(true);
     });
+
+    it('should load again from the retry button', () => {
+      createComponent(null, true);
+      userServiceMock.getPermissions.mockReturnValue(
+        of({ roles: [mockRole], permissions: [], rules: [] })
+      );
+
+      const host = fixture.nativeElement as HTMLElement;
+
+      host.querySelector<HTMLButtonElement>('.error-container button')?.click();
+      fixture.detectChanges();
+
+      expect(component.error()).toBe(false);
+      expect(host.querySelector('.roles-section')?.textContent).toContain(
+        'user'
+      );
+    });
   });
 
   describe('roles', () => {
@@ -329,6 +346,26 @@ describe('UserPermissionsComponent', () => {
         conditional: 1
       });
     });
+
+    it.each([
+      [null, 0],
+      [{ effect: 'deny' } satisfies PermissionCondition, 1]
+    ])(
+      'should colour the deny chip only above zero (%o)',
+      (condition, count) => {
+        createComponent({
+          roles: [mockRole],
+          permissions: [buildPermission('User', 'delete', condition)],
+          rules: []
+        });
+
+        expect(
+          (fixture.nativeElement as HTMLElement).querySelectorAll(
+            '.summary-section .app-chip-danger'
+          )
+        ).toHaveLength(count);
+      }
+    );
 
     it('should not count effect-only conditions as conditional', () => {
       createComponent({

@@ -145,7 +145,7 @@
 - **Billing console.** The "Subscriptions" section of the admin menu is at `/admin/billing`. It needs `search:Billing`, and the
   public `billing` flag hides it. A cancel needs `update:Billing` and a refund needs
   `refund:Billing`, so a role can cancel subscriptions without the right to return money. It shows read-only tables of the subscriptions and the invoices of
-  each customer, as a table on a desktop and as cards on a handset.
+  each customer, as a table on a desktop and as cards on a handset. A tablet shows the cards too.
 
   It has the two M1 mutations. The first cancels a subscription, at the end of the period or
   immediately, through a confirmation dialog. If the subscription is no longer open, the server

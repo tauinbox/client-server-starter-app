@@ -15,7 +15,17 @@
         <mat-card-content>
           <h2 class="card-heading">{{ t('billing.settings.currentPlan') }}</h2>
 
-          @if (store.hasActiveSubscription() && store.currentPlan(); as plan) {
+          @if (store.pageFailed()) {
+            <nxs-list-empty
+              icon="workspace_premium"
+              [message]="t('billing.settings.noSubscription')"
+              [failed]="true"
+              (retry)="load()"
+            />
+          } @else if (
+            store.hasActiveSubscription() && store.currentPlan();
+            as plan
+          ) {
             <div class="plan-line">
               <span class="plan-name">{{
                 plan | catalogText: 'plans' : 'name'
@@ -104,11 +114,14 @@
         </mat-card-content>
       </mat-card>
 
-      <!-- Credits: the pay-as-you-go wallet (design §22.5) -->
-      <nxs-credits-card
-        [credits]="store.credits()"
-        [subscribed]="store.hasActiveSubscription()"
-      />
+      <!-- Credits: the pay-as-you-go wallet (design §22.5). Not shown when the
+           balance did not load: it would say 0. -->
+      @if (!store.creditsFailed()) {
+        <nxs-credits-card
+          [credits]="store.credits()"
+          [subscribed]="store.hasActiveSubscription()"
+        />
+      }
 
       <!-- Payment method -->
       @if (showPaymentMethodCard()) {
@@ -175,6 +188,8 @@
           <nxs-list-empty
             icon="receipt_long"
             [message]="t('billing.settings.noInvoices')"
+            [failed]="store.loadFailed()"
+            (retry)="reloadInvoices()"
           />
         } @else if (isHandset()) {
           <ul class="invoice-cards">

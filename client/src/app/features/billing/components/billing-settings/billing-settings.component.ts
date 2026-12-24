@@ -166,7 +166,7 @@ export class BillingSettingsComponent implements OnInit {
   );
 
   ngOnInit(): void {
-    void this.store.loadSettings();
+    this.load();
     void this.#entitlements.load();
     const transactionId = paddleTransactionId(this.#route);
 
@@ -189,6 +189,14 @@ export class BillingSettingsComponent implements OnInit {
     } else if (result === 'unavailable') {
       this.#notify.error('billing.settings.errorPaymentFormUnavailable');
     }
+  }
+
+  protected load(): void {
+    void this.store.loadSettings();
+  }
+
+  protected reloadInvoices(): void {
+    void this.store.refreshInvoices();
   }
 
   protected loadMoreInvoices(): void {

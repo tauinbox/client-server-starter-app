@@ -67,6 +67,19 @@ The title, the fields, the checkboxes and the buttons of a card or a dialog shar
   the fields.
 - An expansion panel in a form has an edge of its own.
 
+## Long values
+
+A name, an email address, a key and an ID can be long. The page shows each one in full.
+
+- Wrap a long value. Cut it with an ellipsis only when a tooltip gives the full text.
+- An icon or an avatar beside a long value keeps its size.
+- A table that is too wide for a tablet becomes a list of cards, or it hides its less important columns.
+
+## A load that failed
+
+A page that cannot load its data says so and has a "Retry" button. It does not show the text of an empty
+list. A list page gets this state from `<nxs-list-empty>`: bind `failed` and `retry`.
+
 ## Checks
 
 - `npm run lint` fails on a spacing or a background that this page does not permit
@@ -75,6 +88,10 @@ The title, the fields, the checkboxes and the buttons of a card or a dialog shar
   in the light theme and in the dark theme. It compares the left edges with a tolerance of 1 px. It also
   fails on a second filled button in a card or a dialog. A page that scrolls sideways and a text with too
   little contrast fail too.
+- `client/e2e/visual/long-text.spec.ts` opens the pages that show the longest values, at 1366 px, 768 px
+  and 375 px. It fails on a text or an icon that is cut without a tooltip. A control that covers a
+  different control and a page that scrolls sideways fail too. Add a page that shows a new long value to its
+  list `CASES`.
 
 Add each new form to `FORMS`. A form with more than one step is there with its first step. The permissions dialog of a role is not in the list, because its two columns
 have no common edge. No check judges a composition. A person does this in the review.
