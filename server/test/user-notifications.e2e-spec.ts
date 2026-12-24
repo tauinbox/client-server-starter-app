@@ -3,7 +3,7 @@
 
 import { DataSource } from 'typeorm';
 import { ErrorKeys } from '@app/shared/constants';
-import type { UserNotificationContent } from '@app/shared/types';
+import type { BillingNoticeContent } from '@app/shared/types';
 import { postgresConfig } from '../src/postgres.config';
 import { User } from '../src/modules/users/entities/user.entity';
 import { UserNotification } from '../src/modules/notifications/entities/user-notification.entity';
@@ -13,7 +13,7 @@ import type { UserNotificationCursorQueryDto } from '../src/modules/notification
 // Skips without DB_HOST (bare local run); CI provides a migrated Postgres.
 const runWithInfra = process.env['DB_HOST'] ? describe : describe.skip;
 
-const PAID: UserNotificationContent = {
+const PAID: BillingNoticeContent = {
   kind: 'invoice_paid',
   payload: {
     invoiceId: '00000000-0000-0000-0000-000000000001',

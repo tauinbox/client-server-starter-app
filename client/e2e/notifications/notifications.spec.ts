@@ -4,7 +4,8 @@ import {
   test,
   expect,
   loginViaApi,
-  loginViaUiKeepSse
+  loginViaUiKeepSse,
+  type MockServerApi
 } from '../fixtures/base.fixture';
 import { mockId } from '../fixtures/ids';
 
@@ -24,25 +25,58 @@ function bellIconColor(page: Page) {
   });
 }
 
+function turnBillingOff(mockServer: MockServerApi) {
+  return mockServer.seedFeatureFlags([
+    {
+      id: mockId(`flag-${BILLING_FLAG_KEY}`),
+      key: BILLING_FLAG_KEY,
+      description: null,
+      enabled: false,
+      environments: [],
+      public: true,
+      version: 2,
+      updatedByUserId: null,
+      createdAt: '2025-01-01T00:00:00.000Z',
+      updatedAt: '2025-01-01T00:00:00.000Z'
+    }
+  ]);
+}
+
 test.describe('Notices', () => {
+  test('with billing off, a password change waits behind the bell after the next sign-in', async ({
+    page,
+    _mockServer
+  }) => {
+    const newPassword = 'Quartz-Meadow-77';
+
+    await turnBillingOff(_mockServer);
+    await loginViaApi(page, _mockServer.url);
+
+    await page.getByLabel('New password (optional)').fill(newPassword);
+    await page.getByLabel('Current password').fill('Password1');
+    await page.getByLabel('Confirm new password').fill(newPassword);
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(page).toHaveURL(/\/login\?password_changed=1$/);
+
+    await page.getByLabel('Email').fill('testlogin@example.com');
+    await page.getByLabel('Password', { exact: true }).fill(newPassword);
+    await page.getByRole('main').getByRole('button', { name: 'Login' }).click();
+
+    await expect(bell(page)).toHaveAccessibleName('Notifications, 1 unread');
+    await bell(page).click();
+
+    await expect(page).toHaveURL('/notifications');
+    await expect(page.locator('.notice')).toHaveCount(1);
+    await expect(page.locator('.notice-text')).toHaveText(
+      'Your password was changed on the profile page. If this was not you, reset your password now.'
+    );
+  });
+
   test('with billing off, the bell shows and opens the notices page', async ({
     page,
     _mockServer
   }) => {
-    await _mockServer.seedFeatureFlags([
-      {
-        id: mockId(`flag-${BILLING_FLAG_KEY}`),
-        key: BILLING_FLAG_KEY,
-        description: null,
-        enabled: false,
-        environments: [],
-        public: true,
-        version: 2,
-        updatedByUserId: null,
-        createdAt: '2025-01-01T00:00:00.000Z',
-        updatedAt: '2025-01-01T00:00:00.000Z'
-      }
-    ]);
+    await turnBillingOff(_mockServer);
     await loginViaApi(page, _mockServer.url, { id: USER_ID, roles: ['user'] });
 
     // The guard of the billing pages proves that the flag is off.

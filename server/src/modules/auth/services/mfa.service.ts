@@ -1,5 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import { AccountSecurityChangedEvent } from '../events/account-security-changed.event';
 import { PurposeTokenService } from './purpose-token.service';
 import type { Cache } from 'cache-manager';
 import { InjectDataSource } from '@nestjs/typeorm';
@@ -120,6 +122,7 @@ export class MfaService {
     private readonly purposeTokens: PurposeTokenService,
     private readonly auditService: AuditService,
     private readonly mailService: MailService,
+    private readonly eventEmitter: EventEmitter2,
     private readonly encryption: SecretEncryptionService,
     private readonly metricsService: MetricsService,
     @Inject(CACHE_MANAGER) cache: Cache
@@ -245,6 +248,13 @@ export class MfaService {
       .catch((err) =>
         this.logger.error('Failed to send MFA enabled notification', err)
       );
+    this.eventEmitter.emit(
+      AccountSecurityChangedEvent.name,
+      new AccountSecurityChangedEvent(user.id, {
+        kind: 'mfa_enabled',
+        payload: {}
+      })
+    );
 
     return { recoveryCodes };
   }
@@ -287,8 +297,8 @@ export class MfaService {
       context
     });
 
-    // The replacement silently retires the codes the owner saved, so the notice
-    // is the only thing that tells them it happened.
+    // The replacement silently retires the codes the owner saved, so the mail
+    // and the stored notice are all that tells them it happened.
     this.mailService
       .sendMfaRecoveryCodesReplacedNotification(
         user.email,
@@ -301,6 +311,13 @@ export class MfaService {
           err
         )
       );
+    this.eventEmitter.emit(
+      AccountSecurityChangedEvent.name,
+      new AccountSecurityChangedEvent(user.id, {
+        kind: 'mfa_recovery_codes_replaced',
+        payload: {}
+      })
+    );
 
     return { recoveryCodes };
   }
@@ -343,6 +360,13 @@ export class MfaService {
       .catch((err) =>
         this.logger.error('Failed to send MFA disabled notification', err)
       );
+    this.eventEmitter.emit(
+      AccountSecurityChangedEvent.name,
+      new AccountSecurityChangedEvent(user.id, {
+        kind: 'mfa_disabled',
+        payload: { source: 'self' }
+      })
+    );
   }
 
   /**
@@ -412,6 +436,13 @@ export class MfaService {
       .catch((err) =>
         this.logger.error('Failed to send MFA reset notification', err)
       );
+    this.eventEmitter.emit(
+      AccountSecurityChangedEvent.name,
+      new AccountSecurityChangedEvent(target.id, {
+        kind: 'mfa_disabled',
+        payload: { source: 'admin' }
+      })
+    );
   }
 
   /**

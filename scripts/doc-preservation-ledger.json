@@ -1,47 +1,12 @@
 [
   {
-    "sentence": "**Coverage.** The Playwright tests cover auth, users, admin, billing, a11y, keyboard and visual.",
-    "kept": "**Coverage.** The Playwright tests cover auth, users, admin, billing, notifications, a11y, keyboard and visual.",
-    "file": "docs/client/testing.md"
+    "sentence": "The caller's stored billing notices, newest first (`USER_NOTIFICATION_LIST_QUERY`, cursor paginated)",
+    "kept": "The caller's stored notices of billing and of account security changes, newest first (`USER_NOTIFICATION_LIST_QUERY`, cursor paginated)",
+    "file": "docs/api.md"
   },
   {
-    "sentence": "- `billing/`: pricing, checkout return, billing settings, notices and the entitlements store.",
-    "kept": "- `billing/`: pricing, checkout return, billing settings and the entitlements store.",
-    "file": "client/README.md"
-  },
-  {
-    "sentence": "**Client.** `UnreadNoticesService` holds the count of the header bell; the bell shows only for a signed-in user while the `billing` flag is on, because every kind is a billing notice.",
-    "kept": "The bell shows for each signed-in user, and the `billing` flag has no effect on it.",
-    "file": "docs/design/billing-design.md"
-  },
-  {
-    "sentence": "It reloads on `notification_created` and on `reconnected$`.",
-    "kept": "The count reloads on `notification_created` and on `reconnected$`.",
-    "file": "docs/design/billing-design.md"
-  },
-  {
-    "sentence": "The page `/billing/notifications` is a list page (`UserNotificationsStore`, `withList`, URL key `notices`).",
-    "kept": "The page `/notifications` is a list page (`UserNotificationsStore`, `withList`, URL key `notices`).",
-    "file": "docs/design/billing-design.md"
-  },
-  {
-    "sentence": "The translations of a feature load on demand, for each scope: `auth`, `users` and `admin`.",
-    "kept": "The translations of a feature load on demand, for each scope: `auth`, `users`, `admin`, `billing` and `notifications`.",
+    "sentence": "A stored notice was added for the user (billing notices, see `GET /`).",
+    "kept": "A stored notice was added for the user (a billing notice or a notice of an account security change, see `GET /`).",
     "file": "docs/design/project-spec.md"
-  },
-  {
-    "sentence": "The notices page `/billing/notifications` is an `entry`: the bell of the header opens it.",
-    "kept": "The notices page `/notifications` is an `entry`: the bell of the header opens it.",
-    "file": "docs/design/project-spec.md"
-  },
-  {
-    "sentence": "It shows only for a signed-in user while the billing flag is on.",
-    "kept": "It shows for each signed-in user, with billing on or off.",
-    "file": "docs/features/notifications.md"
-  },
-  {
-    "sentence": "- **The notices page.** The bell opens `/billing/notifications`.",
-    "kept": "- **The notices page.** The bell opens `/notifications`.",
-    "file": "docs/features/notifications.md"
   }
 ]

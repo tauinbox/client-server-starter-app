@@ -12,6 +12,7 @@ import cookieParser from 'cookie-parser';
 import request from 'supertest';
 import { Strategy as OAuth2Strategy } from 'passport-oauth2';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { OAuthController } from './oauth.controller';
 import { RESPONSE_SERIALIZER } from '../../core/interceptors/response-serializer.provider';
 import { MetricsService } from '../../core/metrics/metrics.service';
@@ -195,6 +196,7 @@ describe('OAuth step-up re-authentication (real Passport pipeline)', () => {
         { provide: UsersService, useValue: { findById: jest.fn() } },
         { provide: SignInCompletionService, useValue: { complete: jest.fn() } },
         { provide: RegionRegistryService, useValue: {} },
+        { provide: EventEmitter2, useValue: { emit: jest.fn() } },
         {
           provide: MailService,
           useValue: { sendOAuthUnlinkedNotification: jest.fn() }

@@ -1,47 +1,7 @@
-import { randomUUID } from 'crypto';
-import type {
-  UserNotificationContent,
-  UserNotificationResponse
-} from '@app/shared/types';
 import { renewalAnchor } from '@app/shared/utils/billing-rules';
 import { getState } from '../state';
-import { pushToUser } from '../sse-hub';
-import type {
-  MockInvoice,
-  MockSubscription,
-  MockUserNotification
-} from '../types';
-
-/** Mirrors the stored row of `UserNotificationsService.notify`. */
-export function storeUserNotification(
-  userId: string,
-  content: UserNotificationContent
-): MockUserNotification {
-  const state = getState();
-  const user = state.users.get(userId);
-  const notice: MockUserNotification = {
-    ...content,
-    id: randomUUID(),
-    userId,
-    createdAt: new Date().toISOString(),
-    readAt: null
-  };
-
-  // A deleted user gets nothing. The mock sends no mail.
-  if (!user || user.deletedAt) return notice;
-
-  state.userNotifications.set(notice.id, notice);
-  pushToUser(userId, { type: 'notification_created' });
-
-  return notice;
-}
-
-export function toUserNotificationResponse({
-  userId: _userId,
-  ...notice
-}: MockUserNotification): UserNotificationResponse {
-  return notice;
-}
+import type { MockInvoice, MockSubscription } from '../types';
+import { storeUserNotification } from './user-notices.helpers';
 
 function ownerOf(customerId: string): string | undefined {
   return getState().billingCustomers.get(customerId)?.userId;

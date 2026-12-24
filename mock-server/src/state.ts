@@ -505,43 +505,6 @@ export function addOAuthAccounts(
   getState().oauthAccounts.set(userId, merged);
 }
 
-/**
- * Account recovery (a password reset, or an administrator who sets a new
- * password or address) removes every linked provider, as the server does: a
- * provider that the previous holder linked must not keep signing in. An owner
- * who replaces the password on the profile can ask for the same.
- */
-export function removeLinkedProviders(
-  user: Pick<MockUser, 'id' | 'email'>,
-  {
-    actor,
-    source,
-    context
-  }: {
-    actor: { id: string; email: string };
-    source: 'password_reset' | 'admin' | 'self';
-    context: AuditContext;
-  }
-): void {
-  const removed = getState().oauthAccounts.get(user.id) ?? [];
-
-  getState().oauthAccounts.delete(user.id);
-
-  for (const { provider } of removed) {
-    logAudit('OAUTH_UNLINK', {
-      actorId: actor.id,
-      actorEmail: actor.email,
-      targetId: user.id,
-      targetType: 'User',
-      details: { provider, source },
-      context
-    });
-    console.log(
-      `[PROVIDER UNLINKED] To: ${user.email}\n  Provider: ${provider} | IP: ${context.ip}`
-    );
-  }
-}
-
 export function logAudit(
   action: AuditActionName,
   opts: {

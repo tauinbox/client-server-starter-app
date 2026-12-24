@@ -24,6 +24,7 @@ import {
 import { Request as ExpressRequest, Response } from 'express';
 import { randomUUID } from 'crypto';
 import { CACHE_MANAGER } from '@nestjs/cache-manager';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import type { Cache } from 'cache-manager';
 import { Throttle } from '@nestjs/throttler';
 import { OAuthService } from '../services/oauth.service';
@@ -36,6 +37,7 @@ import { Public } from '../decorators/public.decorator';
 import { OAuthUserProfile } from '../types/oauth-profile';
 import { JwtAuthRequest } from '../types/auth.request';
 import { OAuthProvider } from '../enums/oauth-provider.enum';
+import { AccountSecurityChangedEvent } from '../events/account-security-changed.event';
 import { AuditService } from '../../audit/audit.service';
 import { MailService } from '../../mail/mail.service';
 import { AuditAction } from '@app/shared/enums/audit-action.enum';
@@ -201,6 +203,7 @@ export class OAuthController {
     private readonly purposeTokens: PurposeTokenService,
     private readonly auditService: AuditService,
     private readonly mailService: MailService,
+    private readonly eventEmitter: EventEmitter2,
     private readonly failureAudit: OAuthFailureAudit,
     private readonly usersService: UsersService,
     private readonly signIn: SignInCompletionService,
@@ -485,6 +488,13 @@ export class OAuthController {
       .catch((err) =>
         this.logger.error('Failed to send provider-unlinked notification', err)
       );
+    this.eventEmitter.emit(
+      AccountSecurityChangedEvent.name,
+      new AccountSecurityChangedEvent(userId, {
+        kind: 'provider_unlinked',
+        payload: { provider, source: 'self' }
+      })
+    );
 
     return { message: `${provider} account unlinked successfully` };
   }

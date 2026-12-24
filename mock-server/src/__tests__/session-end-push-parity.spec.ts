@@ -64,8 +64,12 @@ const USER_ID = mockId('user-2');
 // An action that ends the sessions of the user pushes nothing to that user:
 // the keep-alive check of the stream sends `session_invalidated`, as on the
 // server.
+function pushesToTarget(): unknown[] {
+  return push.mock.calls.filter(([userId]) => userId === USER_ID);
+}
+
 function expectNoPushToTarget(): void {
-  expect(push.mock.calls.filter(([userId]) => userId === USER_ID)).toEqual([]);
+  expect(pushesToTarget()).toEqual([]);
 }
 
 describe('session-ending actions push parity with server', () => {
@@ -94,7 +98,7 @@ describe('session-ending actions push parity with server', () => {
     expectNoPushToTarget();
   });
 
-  it('pushes nothing to the user on an admin password change', async () => {
+  it('pushes only the stored notice to the user on an admin password change', async () => {
     const token = await loginAsAdmin();
 
     const res = await fetch(`${baseUrl}/api/v1/users/${USER_ID}`, {
@@ -110,7 +114,9 @@ describe('session-ending actions push parity with server', () => {
     });
 
     expect(res.status).toBe(200);
-    expectNoPushToTarget();
+    expect(pushesToTarget()).toEqual([
+      [USER_ID, { type: 'notification_created' }]
+    ]);
   });
 
   it('pushes nothing to the user on delete', async () => {

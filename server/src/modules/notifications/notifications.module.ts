@@ -6,6 +6,7 @@ import { UserNotificationsService } from './user-notifications.service';
 import { NotificationsController } from './notifications.controller';
 import { NotificationsService } from './notifications.service';
 import { NotificationsListener } from './notifications.listener';
+import { SecurityNoticesListener } from './security-notices.listener';
 import { LocalNotificationsBus, NotificationsBus } from './notifications-bus';
 import { RedisNotificationsBus } from './redis-notifications-bus';
 import { CaslModule } from '../auth/casl/casl.module';
@@ -28,6 +29,7 @@ import {
     NotificationsService,
     UserNotificationsService,
     NotificationsListener,
+    SecurityNoticesListener,
     {
       provide: SSE_HEARTBEAT_INTERVAL_MS,
       useValue: DEFAULT_SSE_HEARTBEAT_INTERVAL_MS

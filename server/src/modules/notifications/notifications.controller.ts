@@ -49,7 +49,7 @@ export class NotificationsController {
   @ApiOperation({
     summary: "The caller's stored notices, newest first (cursor-paginated).",
     description:
-      "The caller's stored billing notices, newest first (`USER_NOTIFICATION_LIST_QUERY`, cursor paginated)"
+      "The caller's stored notices of billing and of account security changes, newest first (`USER_NOTIFICATION_LIST_QUERY`, cursor paginated)"
   })
   @ApiOkResponse({
     description: "Cursor-paginated list of the caller's notices"

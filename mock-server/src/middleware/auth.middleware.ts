@@ -56,7 +56,6 @@ import {
   isMfaMandatoryFor,
   logAudit,
   registerSession,
-  removeLinkedProviders,
   revokeUserSessions,
   sessionAgeMs,
   sessionRevoked,
@@ -81,6 +80,10 @@ import {
 } from '../helpers/captcha.helpers';
 import type { AuthenticatedRequest } from '../types';
 import { pushUserCrudEvent } from '../helpers/user-list-events.helpers';
+import {
+  removeLinkedProviders,
+  storeUserNotification
+} from '../helpers/user-notices.helpers';
 import {
   requireStepUpBody,
   sendValidationError
@@ -706,6 +709,10 @@ router.post('/reset-password', (req, res) => {
   console.log(
     `[PASSWORD CHANGED] To: ${user.email}\n  Source: reset link | IP: ${req.ip}`
   );
+  storeUserNotification(user.id, {
+    kind: 'password_changed',
+    payload: { source: 'reset' }
+  });
   removeLinkedProviders(user, {
     actor: user,
     source: 'password_reset',
@@ -1061,6 +1068,10 @@ router.patch(
             ? `\n  Still linked: ${stillLinked.join(', ')}`
             : '')
       );
+      storeUserNotification(user.id, {
+        kind: 'password_changed',
+        payload: { source: 'self' }
+      });
     }
 
     user.updatedAt = new Date().toISOString();
@@ -1186,6 +1197,7 @@ router.patch(
     console.log(
       `[RESIDENCE CHANGED] To: ${user.email}\n  From: ${previous ?? 'none'} | To: ${country} | IP: ${req.ip}`
     );
+    storeUserNotification(user.id, { kind: 'residence_changed', payload: {} });
     res.json(toUserResponse(user));
   }
 );
@@ -1425,6 +1437,10 @@ router.post('/profile/email/confirm', (req, res) => {
   console.log(
     `[EMAIL CHANGE COMPLETE] To: ${oldEmail}\n  New address: ${newEmail}`
   );
+  storeUserNotification(user.id, {
+    kind: 'email_changed',
+    payload: { source: 'self' }
+  });
 
   res.json({
     message: 'Email has been updated. Please sign in again with your new email.'

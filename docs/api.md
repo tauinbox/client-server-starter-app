@@ -121,7 +121,7 @@ The providers are google, facebook and vk.
 
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
-| GET | `/notifications` | Bearer | The caller's stored billing notices, newest first (`USER_NOTIFICATION_LIST_QUERY`, cursor paginated) |
+| GET | `/notifications` | Bearer | The caller's stored notices of billing and of account security changes, newest first (`USER_NOTIFICATION_LIST_QUERY`, cursor paginated) |
 | GET | `/notifications/unread-count` | Bearer | `{ unread }`, the number of the caller's unread notices |
 | POST | `/notifications/:id/read` | Bearer | Mark one notice of the caller as read (204); a notice of another user answers 404 `errors.notifications.notFound` |
 | GET | `/notifications/stream` | Bearer | The SSE stream. It pushes `session_invalidated`, `permissions_updated`, `user_crud_events`, `user_list_stale`, `feature_flags_updated` and `notification_created`. `user_crud_events` goes only to a client whose `users:search` covers the changed user; `user_list_stale` (a role rename or delete) goes to each client that may search users. One user can hold at most 10 open streams; the next one gets 429 |

@@ -13,7 +13,8 @@
   - A sign-in provider linked or unlinked. The body names the provider.
   - A changed country of residence.
   - A second factor enabled, disabled or reset by an administrator, and new recovery codes.
-  - A stored notice of `UserNotificationsService` (`sendUserNotice`).
+  - A stored notice of `UserNotificationsService` (`sendUserNotice`). Only a billing notice uses it:
+    a change of a credential or a sign-in method has its own message in this list.
 - Each `send*` method of `MailService` is one item of this list.
 - The notices of a change carry no action link. The unlink notice goes out after the transaction commits.
   Each message uses the language of `user.locale` (English or Russian).

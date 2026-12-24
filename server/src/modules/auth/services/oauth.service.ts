@@ -10,6 +10,7 @@ import {
   emailExistsConflict
 } from '../../users/utils/email-taken';
 import { OAuthAccount } from '../entities/oauth-account.entity';
+import { AccountSecurityChangedEvent } from '../events/account-security-changed.event';
 import { OAuthAccountService } from './oauth-account.service';
 import { RoleService } from './role.service';
 import { MfaService } from './mfa.service';
@@ -453,6 +454,13 @@ export class OAuthService {
       .catch((err) =>
         this.logger.error('Failed to send provider-linked notification', err)
       );
+    this.eventEmitter.emit(
+      AccountSecurityChangedEvent.name,
+      new AccountSecurityChangedEvent(userId, {
+        kind: 'provider_linked',
+        payload: { provider }
+      })
+    );
   }
 
   /**

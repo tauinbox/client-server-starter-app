@@ -184,7 +184,8 @@ NotificationsModule (notifications/)
 │     TypeOrmModule.forFeature([UserNotification])
 ├── controllers: NotificationsController
 ├── providers: NotificationsService, UserNotificationsService,
-│     NotificationsListener, SSE_HEARTBEAT_INTERVAL_MS,
+│     NotificationsListener, SecurityNoticesListener,
+│     SSE_HEARTBEAT_INTERVAL_MS,
 │     NotificationsBus → RedisNotificationsBus | LocalNotificationsBus
 └── exports: NotificationsService, UserNotificationsService
 

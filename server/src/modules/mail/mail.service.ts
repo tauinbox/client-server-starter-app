@@ -14,7 +14,10 @@ import {
 } from './mail-queue.constants';
 import { DEFAULT_LOCALE, normalizeLocale } from '@app/shared/constants';
 import type { SupportedLocale } from '@app/shared/constants';
-import type { UserNotificationContent } from '@app/shared/types';
+import type {
+  BillingNoticeContent,
+  CredentialChangeSource
+} from '@app/shared/types';
 import { mailedLink, type MailedLinkPath } from '@app/shared/utils/mailed-link';
 import { RegionService } from '../core/region/region.service';
 import { billingNoticeMessage } from './billing-notice-content';
@@ -27,7 +30,6 @@ import {
   MAIL_APP_NAME,
   MAIL_FOOTER,
   mailMessages,
-  PasswordChangeSource,
   ResidenceChange
 } from './mail-content';
 
@@ -222,7 +224,7 @@ export class MailService {
    */
   async sendPasswordChangedNotification(
     email: string,
-    source: PasswordChangeSource,
+    source: CredentialChangeSource,
     {
       locale = DEFAULT_LOCALE,
       ip,
@@ -334,10 +336,10 @@ export class MailService {
     await this.send(email, message, loc);
   }
 
-  /** The mail copy of a stored notice. The notice row is the record. */
+  /** The mail copy of a stored billing notice. The notice row is the record. */
   async sendUserNotice(
     email: string,
-    content: UserNotificationContent,
+    content: BillingNoticeContent,
     locale: string = DEFAULT_LOCALE
   ): Promise<void> {
     const loc = normalizeLocale(locale);

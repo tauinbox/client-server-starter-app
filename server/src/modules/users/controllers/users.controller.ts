@@ -49,6 +49,7 @@ import {
   extractAuditActor,
   extractAuditContext
 } from '../../../common/utils/audit-context.util';
+import { AccountSecurityChangedEvent } from '../../auth/events/account-security-changed.event';
 import { JwtAuthRequest } from '../../auth/types/auth.request';
 import { UserSessionRevocationRequiredEvent } from '../events/user-session-revocation-required.event';
 import { UserCreatedEvent } from '../events/user-created.event';
@@ -376,6 +377,13 @@ export class UsersController {
         .catch((err) =>
           this.logger.error('Failed to send password-changed notification', err)
         );
+      this.eventEmitter.emit(
+        AccountSecurityChangedEvent.name,
+        new AccountSecurityChangedEvent(id, {
+          kind: 'password_changed',
+          payload: { source: 'admin' }
+        })
+      );
     }
 
     if (previousEmail !== undefined && emailChanged) {
@@ -393,6 +401,13 @@ export class UsersController {
             err
           )
         );
+      this.eventEmitter.emit(
+        AccountSecurityChangedEvent.name,
+        new AccountSecurityChangedEvent(id, {
+          kind: 'email_changed',
+          payload: { source: 'admin' }
+        })
+      );
     }
 
     // An admin email change exists to recover an account whose address is

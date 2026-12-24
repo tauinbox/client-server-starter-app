@@ -2357,7 +2357,10 @@ soft-deleted user gets nothing. The mail is best effort: `MailService` logs a fa
 throw it. Production mail is down, so the row is the channel that reaches the user today.
 
 **Kinds.** `UserNotificationPayloads` (`shared/src/types/user-notification.types.ts`) is the closed
-list; `kind` and `payload` are written together. A payload holds only data of its user: no card
+list; `kind` and `payload` are written together. It joins two lists: `BillingNoticePayloads`, the
+table below, and `SecurityNoticePayloads`, the changes of a credential or a sign-in method.
+`notify` and the mail builders take a billing kind only. A security change has a mail of its own, so
+its notice goes through `UserNotificationsService.store`, which sends no mail. A payload holds only data of its user: no card
 data. It keeps the plan name of that moment, not a key, because a notice records one moment.
 
 | Kind | Event | Payload |
@@ -2407,6 +2410,8 @@ for each signed-in user, and the `billing` flag has no effect on it. The count r
 the matching points of the mock flows: the settlement of a checkout or a purchase, the renewal
 clock (a paid period, a failed one, the end of a cancel), both cancel routes, the card removal, the
 admin refund, the plan-change proration and the credit debit or clawback. The mock sends no mail.
+The row itself comes from `storeUserNotification` in `mock-server/src/helpers/user-notices.helpers.ts`,
+which the security changes also use.
 
 **The renewal notice (shipped 2026-11-15).** `RenewalNoticeService.sendRenewalNotices` runs on
 each tick of the renewal queue, after `runDueRenewals`, so a notice never names a boundary that
