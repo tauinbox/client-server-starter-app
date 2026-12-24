@@ -81,5 +81,11 @@ test.describe('Sidenav width tokens', () => {
     await expect(
       page.locator('.nav-label', { hasText: 'Admin panel' })
     ).toBeVisible();
+    // The choice of the rail has no effect here, so the drawer does not offer it.
+    await expect(
+      page.locator('mat-sidenav').getByRole('button', {
+        name: /^(Expand|Collapse)$/
+      })
+    ).toHaveCount(0);
   });
 });

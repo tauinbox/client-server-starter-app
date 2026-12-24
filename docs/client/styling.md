@@ -52,6 +52,7 @@ client/src/styles/
                       # filled danger button.
                       # _chips.scss holds .app-chip-danger, the destructive
                       # utility.
+                      # _tables.scss sets the side padding of the table cells.
 ```
 
 A style of one component stays in its component SCSS, and a mixin with one user goes into that

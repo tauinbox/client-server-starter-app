@@ -236,7 +236,8 @@ export class RoleListComponent {
           { name: role.name }
         ),
         confirmButton: this.#translocoService.translate('common.delete'),
-        cancelButton: this.#translocoService.translate('common.cancel')
+        cancelButton: this.#translocoService.translate('common.cancel'),
+        icon: 'warning'
       })
       .pipe(takeUntilDestroyed(this.#destroyRef))
       .subscribe((confirmed: boolean | undefined) => {
