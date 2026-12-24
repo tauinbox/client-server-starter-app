@@ -29,9 +29,10 @@ import {
   type Observable,
   type Observer
 } from 'rxjs';
-import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
+import { TranslocoDirective } from '@jsverse/transloco';
 import { submitRequest } from '@shared/utils/submit-request.utils';
 import { OAUTH_PROVIDER_FLAGS, STEP_UP_OPERATION } from '@app/shared/constants';
+import { oauthProviderLabel } from '@app/shared/utils/oauth-provider-label';
 import { NxsFormFieldComponent } from '@shared/forms/nxs-form-field/nxs-form-field.component';
 import { PasswordToggleComponent } from '@shared/components/password-toggle/password-toggle.component';
 import { LocalizedDatePipe } from '@shared/pipes/localized-date.pipe';
@@ -45,7 +46,6 @@ import {
 import type { StepUpFactorsRequest } from '../../models/auth.types';
 import {
   isOAuthProvider,
-  OAUTH_PROVIDER_LABEL_KEYS,
   type OAuthProvider
 } from '../../constants/auth-api.const';
 
@@ -87,7 +87,6 @@ export class LinkedProvidersComponent {
   readonly #authService = inject(AuthService);
   readonly #notify = inject(NotifyService);
   readonly #destroyRef = inject(DestroyRef);
-  readonly #transloco = inject(TranslocoService);
   readonly #flagsStore = inject(FeatureFlagsStore);
 
   /** The page owns the list, because its email and password flows read it too. */
@@ -110,6 +109,8 @@ export class LinkedProvidersComponent {
 
   /** The provider is gone from the account, so the page drops it from its list. */
   readonly unlinked = output<OAuthProvider>();
+
+  protected readonly providerLabel = oauthProviderLabel;
 
   // A provider is shown when its public flag resolves true (server-gated on the
   // provider being configured) OR the user already has it linked - so a stale
@@ -137,7 +138,7 @@ export class LinkedProvidersComponent {
   protected readonly stepUpPromptLabel = computed(() => {
     const prompt = this.stepUpPrompt();
 
-    return prompt ? this.#providerLabel(prompt.provider) : '';
+    return prompt ? oauthProviderLabel(prompt.provider) : '';
   });
 
   readonly #stepUp = createStepUpFactorForm(this.stepUpFactor, {
@@ -299,7 +300,7 @@ export class LinkedProvidersComponent {
         this.#closeStepUpPrompt();
         this.unlinked.emit(provider);
         this.#notify.success('auth.profile.oauthDisconnected', {
-          provider: this.#providerLabel(provider)
+          provider: oauthProviderLabel(provider)
         });
 
         return provider;
@@ -319,9 +320,5 @@ export class LinkedProvidersComponent {
             : 'auth.profile.errorDisconnectFailed'
         )
     };
-  }
-
-  #providerLabel(provider: OAuthProvider): string {
-    return this.#transloco.translate(OAUTH_PROVIDER_LABEL_KEYS[provider]);
   }
 }

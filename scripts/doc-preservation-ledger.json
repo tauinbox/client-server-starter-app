@@ -23,5 +23,15 @@
     "sentence": "The secret, the timestamp and the replay floor are untouched, the audit row is `MFA_RECOVERY_CODES_REGENERATED`, and the account address is mailed, because nothing else tells the owner their saved codes died.",
     "kept": "The mail and the stored notice are all that tells the owner their saved codes died.",
     "file": "docs/design/project-spec.md"
+  },
+  {
+    "sentence": "`mock-server/` prints the same three notices to stdout beside the audit calls that it already makes.",
+    "kept": "`mock-server/` prints these mails to stdout beside the audit calls that it already makes.",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "Five changes mail the account address after the fact: a self-service password change, an administrator password change, a completed password reset, a linked sign-in provider and an unlinked sign-in provider.",
+    "kept": "Each change of a credential or a sign-in method mails the account address after the fact.",
+    "file": "docs/design/project-spec.md"
   }
 ]

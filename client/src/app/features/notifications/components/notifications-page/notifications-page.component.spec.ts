@@ -200,6 +200,25 @@ describe('NotificationsPageComponent', () => {
     ]);
   });
 
+  it('leaves out a kind that this build does not know and shows the rest', async () => {
+    const known = notice({ kind: 'mfa_enabled', payload: {} });
+
+    list.mockReturnValue(
+      of({
+        data: [
+          { ...known, id: 'newer', kind: 'kind_of_a_newer_server' },
+          known
+        ],
+        meta: { nextCursor: null, hasMore: false }
+      })
+    );
+
+    const fixture = await render();
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.querySelectorAll('.notice')).toHaveLength(1);
+  });
+
   it('offers "mark as read" only on an unread notice and marks it', async () => {
     const fixture = await render();
     const element = fixture.nativeElement as HTMLElement;

@@ -554,7 +554,7 @@ The owner also gets a stored notice behind the bell for each change that sends s
 `AccountSecurityChangedEvent` carries it to the notifications module
 ([Notifications](../features/notifications.md)).
 
-`mock-server/` prints the same three notices to stdout beside the audit calls that it already makes.
+`mock-server/` prints these mails to stdout beside the audit calls that it already makes.
 The mock has no link path to mirror, because both provider halves answer 501.
 
 **Automatic linking is disabled.** When a local account already exists for the email address that

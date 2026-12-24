@@ -61,6 +61,7 @@ import {
   OAUTH_ERROR,
   OAUTH_PROVIDER_FLAGS
 } from '@app/shared/constants';
+import { oauthProviderLabel } from '@app/shared/utils/oauth-provider-label';
 
 type LoginData = {
   email: string;
@@ -123,7 +124,7 @@ export class LoginComponent implements OnInit, OnDestroy {
       (p) => ({
         id: p.provider,
         icon: p.provider,
-        labelKey: `auth.providers.${p.provider}`
+        label: oauthProviderLabel(p.provider)
       })
     );
   });

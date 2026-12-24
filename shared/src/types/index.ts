@@ -68,6 +68,7 @@ export type {
   CredentialChangeSource,
   BillingNoticePayloads,
   BillingNoticeContent,
+  SecurityNoticePayloads,
   SecurityNoticeContent,
   UserNotificationPayloads,
   UserNotificationKind,

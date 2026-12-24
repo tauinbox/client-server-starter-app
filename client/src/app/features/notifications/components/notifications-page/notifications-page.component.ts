@@ -106,7 +106,11 @@ export class NotificationsPageComponent {
   readonly rows = computed(() => {
     const lang = this.#language();
 
-    return this.#store.entities().map((notice) => toRow(notice, lang));
+    // A tab older than the server can get a kind that this build has no text for.
+    return this.#store
+      .entities()
+      .filter(({ kind }) => Object.hasOwn(KIND_ICONS, kind))
+      .map((notice) => toRow(notice, lang));
   });
 
   constructor() {

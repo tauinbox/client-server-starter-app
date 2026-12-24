@@ -65,7 +65,6 @@ import { concat, defer, EMPTY, NEVER, tap } from 'rxjs';
 import { submitRequest } from '@shared/utils/submit-request.utils';
 import {
   isOAuthProvider,
-  OAUTH_PROVIDER_LABEL_KEYS,
   type OAuthProvider
 } from '../../constants/auth-api.const';
 import { PasswordToggleComponent } from '@shared/components/password-toggle/password-toggle.component';
@@ -81,6 +80,7 @@ import {
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { parseHttpErrorMessage } from '@shared/utils/http-error.utils';
 import { normalizeEmail } from '@app/shared/utils/email';
+import { oauthProviderLabel } from '@app/shared/utils/oauth-provider-label';
 import { AppRouteSegmentEnum } from '../../../../app.route-segment.enum';
 import {
   PASSWORD_CHANGED,
@@ -342,7 +342,7 @@ export class ProfileComponent implements OnInit {
 
   protected readonly linkedProvidersLabel = computed(() =>
     this.oauthAccounts()
-      .map((account) => this.#providerLabel(account.provider))
+      .map((account) => oauthProviderLabel(account.provider))
       .join(', ')
   );
 
@@ -363,7 +363,7 @@ export class ProfileComponent implements OnInit {
   protected readonly reauthProviderLabel = computed(() => {
     const provider = this.reauthProvider();
 
-    return provider ? this.#providerLabel(provider) : '';
+    return provider ? oauthProviderLabel(provider) : '';
   });
 
   /**
@@ -639,7 +639,7 @@ export class ProfileComponent implements OnInit {
       // A forged ?oauth_linked= value never linked anything, so it gets no toast.
       if (isOAuthProvider(provider)) {
         this.#notify.success('auth.profile.oauthConnected', {
-          provider: this.#providerLabel(provider)
+          provider: oauthProviderLabel(provider)
         });
         this.offerSignOutOthers.set(true);
       }
@@ -688,13 +688,6 @@ export class ProfileComponent implements OnInit {
       default:
         return {};
     }
-  }
-
-  /** Unknown providers cannot reach a label key, so the raw name is the last resort. */
-  #providerLabel(provider: string): string {
-    return isOAuthProvider(provider)
-      ? this.#transloco.translate(OAUTH_PROVIDER_LABEL_KEYS[provider])
-      : provider;
   }
 
   loadProfile(): void {
