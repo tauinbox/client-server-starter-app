@@ -20,8 +20,8 @@
  * 5. No object of a language file holds a key twice. JSON.parse keeps the
  *    last value with no error, so the first text is lost.
  * 6. A short message (a failure, a success, an empty state) of one sentence
- *    has no period at the end; one of several sentences ends with a mark. A
- *    "Hint" key is not read: most of them name a paragraph.
+ *    has no period at the end; one of several sentences ends with a mark. The
+ *    same holds for a hint under a field: a key that a <mat-hint> shows.
  *
  * Usage: node check-i18n-keys.mjs [--self-test]
  * Exit code 1 if violations found.
@@ -151,7 +151,18 @@ export function endMarkDefect(path, text) {
   const leaf = path.split('.').at(-1);
   const isMessage = path.startsWith('errors.') || SHORT_MESSAGE.test(leaf);
   if (!isMessage || /Title$/.test(leaf) || NOT_A_MESSAGE.has(leaf)) return null;
-  if (/[.!?]\s+\S/.test(text)) {
+  return endMarkOf(text);
+}
+
+/** The keys that the <mat-hint> elements of a template show. */
+export function hintKeys(html) {
+  return [...html.matchAll(/<mat-hint\b[^>]*>([\s\S]*?)<\/mat-hint>/g)].flatMap(
+    ([, body]) => [...body.matchAll(LITERAL)].map(([, key]) => key)
+  );
+}
+
+export function endMarkOf(text) {
+  if (/[.!?]\s+\S/.test(text.replace(/(?:e\.g|i\.e|напр)\./g, ''))) {
     return /(?:[.!?]|\}\})$/.test(text) ? null : 'end the last sentence';
   }
   return /(?<!\.)\.$/.test(text) ? 'one sentence has no period' : null;
@@ -173,8 +184,21 @@ const END_MARK_CASES = [
   ['a.disableHint', 'Confirm your password to turn it off.', false]
 ];
 
+const HINT_CASES = [
+  ["<mat-hint>{{ t('a.xHint') }}</mat-hint>", 'Only the system does it.', true],
+  ["<mat-hint>{{ t('a.xHint') }}</mat-hint>", 'Only the system does it', false],
+  ["<mat-hint>{{\n  t('a.xExample')\n}}</mat-hint>", 'e.g. { "a": 1 }', false],
+  ["<p>{{ t('a.xHint') }}</p>", 'A paragraph keeps its period.', false]
+];
+
 function selfTest() {
   let failed = 0;
+  for (const [html, text, want] of HINT_CASES) {
+    if (hintKeys(html).some(() => endMarkOf(text) !== null) !== want) {
+      failed++;
+      console.error(`self-test FAIL: hint ${html} "${text}"`);
+    }
+  }
   for (const [path, text, want] of END_MARK_CASES) {
     if ((endMarkDefect(path, text) !== null) !== want) {
       failed++;
@@ -192,7 +216,7 @@ function selfTest() {
   }
   if (failed > 0) process.exit(1);
   console.log(
-    `check-i18n-keys self-test: ${SELF_TEST_CASES.length + END_MARK_CASES.length} cases OK`
+    `check-i18n-keys self-test: ${SELF_TEST_CASES.length + END_MARK_CASES.length + HINT_CASES.length} cases OK`
   );
 }
 
@@ -367,7 +391,17 @@ const recordUse = (literal) => {
 
 for (const file of files) {
   if (!/\.(ts|html)$/.test(file) || file.endsWith('.spec.ts')) continue;
-  const lines = readFileSync(resolve(srcDir, file), 'utf-8').split('\n');
+  const source = readFileSync(resolve(srcDir, file), 'utf-8');
+  const lines = source.split('\n');
+  for (const key of file.endsWith('.html') ? hintKeys(source) : []) {
+    const owner = scopeOf(key);
+    if (!owner) continue;
+    for (const lang of Object.values(scopes.get(owner.scope))) {
+      const text = lookup(lang.json, owner.path);
+      const defect = typeof text === 'string' ? endMarkOf(text) : null;
+      if (defect) violations.push(`  ${lang.file}  ${owner.path}: ${defect}`);
+    }
+  }
   lines.forEach((line, index) => {
     const literals = [
       ...line.matchAll(LITERAL),

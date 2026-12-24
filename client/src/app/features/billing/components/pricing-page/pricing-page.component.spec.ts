@@ -178,6 +178,16 @@ describe('PricingPageComponent', () => {
     expect(storeMock.loadPricing).toHaveBeenCalledTimes(2);
   });
 
+  it('keeps the "Top up credits" anchor on products that did not load', async () => {
+    await setup(true);
+    storeMock.productsFailed.set(true);
+    fixture.detectChanges();
+
+    expect(
+      fixture.nativeElement.querySelector('#one-time-purchases .empty-retry')
+    ).not.toBeNull();
+  });
+
   function renderedCards(): {
     name: string;
     current: boolean;

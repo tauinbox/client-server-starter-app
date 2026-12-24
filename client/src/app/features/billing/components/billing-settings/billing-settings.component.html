@@ -115,8 +115,20 @@
       </mat-card>
 
       <!-- Credits: the pay-as-you-go wallet (design §22.5). Not shown when the
-           balance or the plan is unknown: it would say 0, or that it is on. -->
-      @if (!store.creditsFailed() && !store.pageFailed()) {
+           plan is unknown: its text depends on the plan. -->
+      @if (store.creditsFailed()) {
+        <mat-card appearance="outlined" class="settings-card">
+          <mat-card-content>
+            <h2 class="card-heading">{{ t('billing.settings.credits') }}</h2>
+            <nxs-list-empty
+              icon="toll"
+              [message]="t('common.errorLoadFailed')"
+              [failed]="true"
+              (retry)="load()"
+            />
+          </mat-card-content>
+        </mat-card>
+      } @else if (!store.pageFailed()) {
         <nxs-credits-card
           [credits]="store.credits()"
           [subscribed]="store.hasActiveSubscription()"

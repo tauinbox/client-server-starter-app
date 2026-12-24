@@ -6,6 +6,11 @@
   } @else {
     @let u = user();
     @if (u) {
+      @let providerName =
+        oauthAccountsFailed()
+          ? t('auth.profile.unknownProvider')
+          : reauthProviderLabel();
+
       @if (mustEnrolMfa()) {
         <div class="mfa-required-notice" role="alert">
           <mat-icon>security</mat-icon>
@@ -93,7 +98,7 @@
 
                   @if (reauthNoticeKey(); as noticeKey) {
                     <div class="reauth-notice" role="note">
-                      {{ t(noticeKey, { provider: reauthProviderLabel() }) }}
+                      {{ t(noticeKey, { provider: providerName }) }}
                     </div>
                   }
 
@@ -190,7 +195,7 @@
 
           <nxs-active-sessions
             [user]="u"
-            [reauthProviderLabel]="reauthProviderLabel()"
+            [reauthProviderLabel]="providerName"
             [resumeRevoke]="resumeSessionRevoke()"
             [offerSignOutOthers]="offerSignOutOthers()"
             (reauthRequested)="startSessionsReauth($event)"
@@ -211,7 +216,7 @@
 
           <nxs-two-factor
             [user]="u"
-            [reauthProviderLabel]="reauthProviderLabel()"
+            [reauthProviderLabel]="providerName"
             [resumeSetup]="resumeMfaSetup()"
             (changed)="onTwoFactorChanged()"
             (reauthRequested)="startMfaReauth()"
@@ -226,7 +231,7 @@
           <nxs-residence-card
             [user]="u"
             [canChange]="canEditProfile()"
-            [reauthProviderLabel]="reauthProviderLabel()"
+            [reauthProviderLabel]="providerName"
             [resumeChange]="resumeResidenceChange()"
             (reauthRequested)="startResidenceReauth($event)"
             (userUpdated)="user.set($event)"

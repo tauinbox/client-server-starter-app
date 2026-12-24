@@ -174,7 +174,11 @@
         </div>
       </section>
     } @else if (store.productsFailed()) {
-      <section class="one-time" aria-labelledby="one-time-title">
+      <section
+        class="one-time"
+        [id]="oneTimeSectionId"
+        aria-labelledby="one-time-title"
+      >
         <header class="one-time-header">
           <h2 id="one-time-title">{{ t('billing.oneTime.title') }}</h2>
         </header>

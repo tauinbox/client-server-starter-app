@@ -168,6 +168,8 @@
     "reauthRedirecting": "Sending you to {{ provider }} to confirm it is you...",
     "errorReauthFailed": "We could not confirm it is you. Nothing was changed. Please try again.",
     "errorReauthNoProvider": "No sign-in provider is connected, so we cannot confirm it is you. Connect one first.",
+    "errorAccountsLoadFailed": "The connected accounts did not load, so we cannot confirm it is you. Load them again first.",
+    "unknownProvider": "your sign-in service",
     "errorPasswordBeforeEmail": "Save your new password first, then change your email",
     "mfaRequiredTitle": "Two-factor authentication is required for your role",
     "mfaRequiredText": "Your account has administration rights. Turn two-factor authentication on below to use the administration pages again."

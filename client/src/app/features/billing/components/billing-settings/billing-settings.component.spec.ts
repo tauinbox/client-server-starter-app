@@ -585,6 +585,9 @@ describe('BillingSettingsComponent', () => {
     storeMock.creditsFailed.set(true);
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('nxs-credits-card')).toBeNull();
+
+    fixture.nativeElement.querySelector('.empty-retry').click();
+    expect(storeMock.loadSettings).toHaveBeenCalledTimes(2);
   });
 
   describe('with a Paddle transaction id from the default payment link', () => {

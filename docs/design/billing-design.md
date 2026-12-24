@@ -1961,8 +1961,8 @@ month.
 A load that failed is not an empty state. If the plans or the subscription did not load, the current-plan
 card and the pricing page say so and have a "Retry" button. They do the same if the balance did not load
 and there is no entitled subscription, because pay as you go can be on. The invoices list, the
-payment-method card, the usage meter and the one-time section do the same for their own data. If the
-balance or the plan is not known, the page shows no credits card, because its text could be false.
+payment-method card, the credits card, the usage meter and the one-time section do the same for their
+own data. If the plan is not known, the page shows no balance, because the text beside it could be false.
 
 <a id="section-21-3"></a>
 

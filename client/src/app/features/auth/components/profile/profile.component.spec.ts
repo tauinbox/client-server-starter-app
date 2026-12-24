@@ -791,6 +791,44 @@ describe('ProfileComponent', () => {
       );
     });
 
+    it('does not claim "no provider" when the accounts did not load', async () => {
+      authServiceMock.getOAuthAccounts.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 500 }))
+      );
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector('nxs-two-factor')
+          ?.textContent
+      ).toContain('your sign-in service');
+
+      component['startMfaReauth']();
+
+      expect(notifyMock.error).toHaveBeenCalledWith(
+        'auth.profile.errorAccountsLoadFailed'
+      );
+    });
+
+    it('still resumes after a retry of a failed first load', async () => {
+      storePendingReauth({ operation: STEP_UP_OPERATION.MFA_SETUP });
+      activatedRouteMock.snapshot.queryParamMap.set('reauth', 'ok');
+      authServiceMock.getProfile.mockReturnValueOnce(
+        throwError(() => new HttpErrorResponse({ status: 500 }))
+      );
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(authServiceMock.startMfaSetup).not.toHaveBeenCalled();
+
+      (fixture.nativeElement as HTMLElement)
+        .querySelector<HTMLButtonElement>('.empty-retry')
+        ?.click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(authServiceMock.startMfaSetup).toHaveBeenCalledTimes(1);
+    });
+
     it('tells the card to resume on the load that follows the round trip', async () => {
       storePendingReauth({ operation: STEP_UP_OPERATION.MFA_SETUP });
       activatedRouteMock.snapshot.queryParamMap.set('reauth', 'ok');
