@@ -109,6 +109,14 @@ test.describe('Sidenav width tokens', () => {
       page.locator('a.nav-child').filter({ hasText: 'Roles' })
     ).toHaveCSS('background-color', fill);
     await expect(section).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+
+    // The hover layer is translucent, so it does not read as a second open page.
+    await section.hover();
+    await expect(section).toHaveCSS('background-color', / 0\.08\)$/);
+    await expect(section).toHaveCSS(
+      'color',
+      await tokenColor(page, '--mat-sys-primary')
+    );
   });
 
   test('the handset drawer is wide while the rail choice is narrow', async ({

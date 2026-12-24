@@ -124,14 +124,18 @@ $footer-height: $indicator-height + vars.$spacing-xs * 2;
 // In the tree only the open page has the fill; the links above it keep the
 // colour alone. A flyout can close, so its rail link keeps the fill.
 .nav-entry:has(> .nav-children .nav-child.active) {
-  > .nav-link.active:not(:hover),
-  > .nav-child-row > .nav-child.active:not(:hover) {
-    background-color: transparent;
-  }
-
   > .nav-link.active,
   > .nav-child-row > .nav-child.active {
     color: var(--mat-sys-primary);
+    background-color: transparent;
+
+    &:hover {
+      background-color: color-mix(
+        in srgb,
+        var(--mat-sys-on-surface) 8%,
+        transparent
+      );
+    }
   }
 }
 

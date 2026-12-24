@@ -121,6 +121,25 @@ for (const path of ['/users', '/admin/roles', '/admin/feature-flags']) {
   });
 }
 
+for (const theme of ['light', 'dark'] as const) {
+  test(`an expansion panel has the ground of its card in the ${theme} theme`, async ({
+    _mockServer,
+    page
+  }) => {
+    await seedTheme(page, theme);
+    await loginViaApi(page, _mockServer.url, { roles: ['admin'] });
+    await page.goto(`/admin/users/${mockId('user-3')}/permissions`);
+
+    const panel = page.locator('mat-expansion-panel').first();
+
+    await expect(panel).toBeVisible();
+    await expect(panel).toHaveCSS(
+      'background-color',
+      await tokenColor(page, '--app-card-background')
+    );
+  });
+}
+
 // The roles list keeps its table on a handset; at 320px it is wider than its card.
 test('the actions column stays in view when a table scrolls sideways', async ({
   _mockServer,

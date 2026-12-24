@@ -1,4 +1,5 @@
 import { expect, loginViaApi, test } from '../fixtures/base.fixture';
+import { mockId } from '../fixtures/ids';
 import { tokenColor } from '../fixtures/token-color';
 
 // Material loads its component styles after the global ones, and unit tests load
@@ -42,6 +43,28 @@ for (const theme of ['light', 'dark'] as const) {
     );
   });
 }
+
+test('the static email of the own record lines up with the fields below', async ({
+  _mockServer,
+  page
+}) => {
+  const id = mockId('user-1');
+
+  await loginViaApi(page, _mockServer.url, { id, roles: ['admin'] });
+  await page.goto(`/admin/users/${id}/edit`);
+  await expect(page.locator('.own-email-text')).toBeVisible();
+
+  const leftOf = (selector: string): Promise<number> =>
+    page
+      .locator(selector)
+      .first()
+      .evaluate((el) => el.getBoundingClientRect().left);
+  const text = await leftOf('.own-email-text');
+
+  expect(
+    Math.abs(text - (await leftOf('nxs-form-field input')))
+  ).toBeLessThanOrEqual(1);
+});
 
 test('the most compact density keeps the label of a filled field', async ({
   _mockServer,

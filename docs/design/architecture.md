@@ -2039,7 +2039,7 @@ flowchart TB
   effect["effect()"]
   html["&lt;html data-theme=&quot;&quot;&gt;"]
   scss["SCSS Themes: themes/_theme.scss<br>:root { --app-*: light-dark(...); mat.theme(...) }<br>:root[data-theme='dark'] { color-scheme: dark }"]
-  components["Components use M3 system tokens + app tokens<br>color: var(--mat-sys-on-surface)<br>background: var(--mat-sys-background)<br>status: var(--app-success / --app-info / --app-warning)"]
+  components["Components use M3 system tokens + app tokens<br>color: var(--mat-sys-on-surface)<br>background: var(--app-page-background)<br>status: var(--app-success / --app-info / --app-warning)"]
   signal --> effect --> html
   html -->|data-theme selects| scss
   scss --> components
@@ -2074,11 +2074,12 @@ src/styles/
 │                           headers)
 └── material/
     ├── _buttons.scss      (.app-btn-danger)
-    ├── _cards.scss        (Material card overrides)
+    ├── _cards.scss        (Material card and expansion panel overrides)
     ├── _chips.scss        (.app-chip-danger)
     ├── _dialogs.scss      (dialog overrides and panel classes)
+    ├── _form-fields.scss  (the fill, the focus ring and the error ring)
     ├── _select.scss       (the overlay pane of a select panel)
-    └── _tables.scss       (the padding of the table cells)
+    └── _tables.scss       (the ground, the row lines and the cell padding)
 ```
 
 `abstracts` emits no CSS. `material` holds the global overrides of Material components and the

@@ -27,6 +27,9 @@
   }
 
   .own-email-icon {
+    width: func.rem(20);
+    height: func.rem(20);
+    font-size: func.rem(20);
     color: var(--mat-sys-on-surface-variant);
   }
 

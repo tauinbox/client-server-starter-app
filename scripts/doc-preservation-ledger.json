@@ -1,5 +1,10 @@
 [
   {
+    "sentence": "This card is lifted and has the accent color.",
+    "kept": "This card has an outline in the primary color.",
+    "file": "docs/design/billing-design.md"
+  },
+  {
     "sentence": "That file holds the title padding, the `::before` reset and the correction for bug #26352 (Angular Material, a clipped floating label).",
     "kept": "That file holds the title padding, the `::before` reset and the room between the title and the first field.",
     "file": "docs/client/styling.md"

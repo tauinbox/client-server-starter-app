@@ -1910,7 +1910,7 @@ final styling.
 - Plan cards, in one row from left to right:
   - FREE: 0 RUB, "+ base", the button "Current".
   - PRO, with the "popular" badge: 990 RUB / mo, "+ reports", "+ API access", "+ data export",
-    the button "Choose". This card is lifted and has the accent color.
+    the button "Choose". This card has an outline in the primary color.
   - BUSINESS: 2 900 / mo, "+ all Pro", "+ priority", "+ limits", the button "Choose".
 
 The wireframe shows a Free user on the subscription tiers. With "Pay as you go" the paid block
