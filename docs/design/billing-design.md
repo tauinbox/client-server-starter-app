@@ -1959,9 +1959,10 @@ metered uses took this calendar month; it shows when the caller has credits or s
 month.
 
 A load that failed is not an empty state. If the plans or the subscription did not load, the current-plan
-card and the pricing page say so and have a "Retry" button. The invoices list does the same for the
-invoices. If the balance did not load, the page shows no credits card, because "0 credits" would be
-false.
+card and the pricing page say so and have a "Retry" button. They do the same if the balance did not load
+and there is no entitled subscription, because pay as you go can be on. The invoices list and the
+payment-method card do the same for their own data. If the balance did not load, the page shows no
+credits card, because "0 credits" would be false.
 
 <a id="section-21-3"></a>
 

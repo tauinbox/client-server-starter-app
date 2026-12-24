@@ -198,9 +198,11 @@
         <div class="profile-column">
           <nxs-linked-providers
             [accounts]="oauthAccounts()"
+            [accountsFailed]="oauthAccountsFailed()"
             [stepUpFactor]="stepUpFactor()"
             [resumeChange]="resumeProviderChange()"
             [(busy)]="providersBusy"
+            (retry)="loadOAuthAccounts()"
             (reauthRequested)="startProviderReauth($event)"
             (unlinked)="onProviderUnlinked($event)"
           />
@@ -229,6 +231,13 @@
           />
         </div>
       </div>
+    } @else {
+      <nxs-list-empty
+        icon="person"
+        [message]="t('common.errorLoadFailed')"
+        [failed]="true"
+        (retry)="loadProfile()"
+      />
     }
   }
 </div>

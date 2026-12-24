@@ -338,6 +338,35 @@ describe('ProfileComponent', () => {
       expect(component['error']()).toBe('User not found');
     });
 
+    it('shows the failure with a retry that loads the profile', () => {
+      const page = fixture.nativeElement as HTMLElement;
+
+      authServiceMock.getProfile.mockReturnValueOnce(
+        throwError(() => new HttpErrorResponse({ status: 500 }))
+      );
+      fixture.detectChanges();
+
+      expect(page.textContent).toContain('Could not load the data');
+
+      page.querySelector<HTMLButtonElement>('.empty-retry')?.click();
+      fixture.detectChanges();
+
+      expect(page.querySelector('.profile-name')?.textContent).toBe(
+        'Test User'
+      );
+    });
+
+    it('tells linked accounts that did not load from none linked', () => {
+      authServiceMock.getOAuthAccounts.mockReturnValueOnce(
+        throwError(() => new HttpErrorResponse({ status: 500 }))
+      );
+      fixture.detectChanges();
+      expect(component['oauthAccountsFailed']()).toBe(true);
+
+      component.loadOAuthAccounts();
+      expect(component['oauthAccountsFailed']()).toBe(false);
+    });
+
     it('should show fallback error message when no server message', () => {
       const httpError = new HttpErrorResponse({
         error: null,

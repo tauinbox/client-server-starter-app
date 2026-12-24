@@ -130,7 +130,14 @@
             <h2 class="card-heading">
               {{ t('billing.settings.paymentMethod') }}
             </h2>
-            @if (store.paymentMethod(); as method) {
+            @if (store.paymentMethodFailed()) {
+              <nxs-list-empty
+                icon="credit_card"
+                [message]="t('billing.settings.noPaymentMethod')"
+                [failed]="true"
+                (retry)="load()"
+              />
+            } @else if (store.paymentMethod(); as method) {
               <p class="payment-method">
                 <mat-icon aria-hidden="true">credit_card</mat-icon>
                 <span class="card-brand">{{ method.brand }}</span>

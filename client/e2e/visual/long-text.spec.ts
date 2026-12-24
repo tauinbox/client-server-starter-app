@@ -96,6 +96,18 @@ const CASES: LongCase[] = [
       ])
   },
   {
+    path: '/admin/billing',
+    text: 'business',
+    seed: async (mockServer) => {
+      await seedUser(mockServer);
+      await mockServer.activateBillingSubscription({
+        userId: user.id,
+        planKey: 'business',
+        status: 'past_due'
+      });
+    }
+  },
+  {
     path: '/admin/audit-log',
     text: 'MFA_RECOVERY_CODES_REGENERATED',
     seed: (mockServer) =>

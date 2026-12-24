@@ -67,6 +67,7 @@ import {
   isOAuthProvider,
   type OAuthProvider
 } from '../../constants/auth-api.const';
+import { ListEmptyComponent } from '@shared/components/list-empty/list-empty.component';
 import { PasswordToggleComponent } from '@shared/components/password-toggle/password-toggle.component';
 import { PasswordStrengthComponent } from '@shared/components/password-strength/password-strength.component';
 import { NxsFormFieldComponent } from '@shared/forms/nxs-form-field/nxs-form-field.component';
@@ -195,6 +196,7 @@ function canonicalEmail(value: string | undefined): string {
     MatCheckbox,
     MatIcon,
     LocalizedDatePipe,
+    ListEmptyComponent,
     PasswordToggleComponent,
     PasswordStrengthComponent,
     NxsFormFieldComponent,
@@ -248,6 +250,7 @@ export class ProfileComponent implements OnInit {
   protected readonly resumingEmailChange = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly oauthAccounts = signal<LinkedAccount[]>([]);
+  protected readonly oauthAccountsFailed = signal(false);
 
   /** Shared with the providers card, so a round trip it asks for disables it. */
   protected readonly providersBusy = signal(false);
@@ -732,8 +735,14 @@ export class ProfileComponent implements OnInit {
       .getOAuthAccounts()
       .pipe(takeUntilDestroyed(this.#destroyRef))
       .subscribe({
-        next: (accounts) => this.oauthAccounts.set(accounts),
-        error: () => this.oauthAccounts.set([])
+        next: (accounts) => {
+          this.oauthAccounts.set(accounts);
+          this.oauthAccountsFailed.set(false);
+        },
+        error: () => {
+          this.oauthAccounts.set([]);
+          this.oauthAccountsFailed.set(true);
+        }
       });
   }
 

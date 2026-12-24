@@ -162,7 +162,9 @@ export class BillingSettingsComponent implements OnInit {
   // reachable even before a method is on file (e.g. right after checkout).
   protected readonly showPaymentMethodCard = computed(
     () =>
-      this.store.paymentMethod() !== null || this.store.hasActiveSubscription()
+      this.store.paymentMethod() !== null ||
+      this.store.paymentMethodFailed() ||
+      this.store.hasActiveSubscription()
   );
 
   ngOnInit(): void {

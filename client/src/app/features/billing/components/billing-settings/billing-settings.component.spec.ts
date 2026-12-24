@@ -108,6 +108,7 @@ describe('BillingSettingsComponent', () => {
     pageLoading: ReturnType<typeof signal<boolean>>;
     pageFailed: ReturnType<typeof signal<boolean>>;
     creditsFailed: ReturnType<typeof signal<boolean>>;
+    paymentMethodFailed: ReturnType<typeof signal<boolean>>;
     loadFailed: ReturnType<typeof signal<boolean>>;
     loading: ReturnType<typeof signal<boolean>>;
     working: ReturnType<typeof signal<boolean>>;
@@ -179,6 +180,7 @@ describe('BillingSettingsComponent', () => {
       pageLoading: signal(false),
       pageFailed: signal(false),
       creditsFailed: signal(false),
+      paymentMethodFailed: signal(false),
       loadFailed: signal(false),
       loading: signal(false),
       working: signal(false),
@@ -255,6 +257,22 @@ describe('BillingSettingsComponent', () => {
     expect(card?.textContent).not.toContain('No subscription yet');
 
     card?.querySelector<HTMLButtonElement>('.empty-retry')?.click();
+
+    expect(storeMock.loadSettings).toHaveBeenCalledTimes(2);
+  });
+
+  it('offers a retry and does not claim "no payment method" when the card did not load', async () => {
+    await setup(true);
+    const page = fixture.nativeElement as HTMLElement;
+
+    expect(page.textContent).toContain('No payment method on file');
+
+    storeMock.paymentMethodFailed.set(true);
+    fixture.detectChanges();
+
+    expect(page.textContent).not.toContain('No payment method on file');
+
+    page.querySelector<HTMLButtonElement>('.empty-retry')?.click();
 
     expect(storeMock.loadSettings).toHaveBeenCalledTimes(2);
   });

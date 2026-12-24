@@ -89,6 +89,18 @@ describe('LegalDocumentComponent', () => {
     expect(el.querySelector('.legal-draft')?.textContent).toContain('Draft.');
   });
 
+  it('loads the document again after a retry', async () => {
+    const el = await flush(null);
+
+    [...el.querySelectorAll('button')]
+      .find((button) => button.textContent?.trim() === 'Retry')
+      ?.click();
+    await flush(CONTENT);
+
+    expect(el.querySelector('h1')?.textContent).toBe('Terms and conditions');
+    expect(el.querySelector('.legal-error')).toBeNull();
+  });
+
   it('shows a message when the document does not load', async () => {
     const el = await flush(null);
 

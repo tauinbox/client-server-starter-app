@@ -266,16 +266,47 @@ describe('BillingStore', () => {
     expect(store.credits()).toBeNull();
   });
 
-  it('loadPricing marks the page failed without the plans', async () => {
-    billingMock.getPlans.mockReturnValueOnce(serverError());
+  it.each(['loadSettings', 'loadPricing'] as const)(
+    '%s marks the page failed when only the balance could tell the plan',
+    async (load) => {
+      billingMock.getSubscription.mockReturnValue(of(null));
+      billingMock.getCredits.mockReturnValueOnce(serverError());
+      const store = createStore();
+
+      await store[load](true);
+      expect(store.pageFailed()).toBe(true);
+
+      await store[load](true);
+      expect(store.pageFailed()).toBe(false);
+      expect(store.payAsYouGoActive()).toBe(true);
+    }
+  );
+
+  it('tells a card that did not load from none on file', async () => {
+    billingMock.getPaymentMethod.mockReturnValueOnce(serverError());
     const store = createStore();
 
-    await store.loadPricing(true);
-    expect(store.pageFailed()).toBe(true);
-
-    await store.loadPricing(true);
+    await store.loadSettings();
+    expect(store.paymentMethodFailed()).toBe(true);
     expect(store.pageFailed()).toBe(false);
+
+    await store.loadSettings();
+    expect(store.paymentMethodFailed()).toBe(false);
   });
+
+  it.each(['getSubscription', 'getPlans'] as const)(
+    'loadPricing marks the page failed without %s, and a retry clears it',
+    async (request) => {
+      billingMock[request].mockReturnValueOnce(serverError());
+      const store = createStore();
+
+      await store.loadPricing(true);
+      expect(store.pageFailed()).toBe(true);
+
+      await store.loadPricing(true);
+      expect(store.pageFailed()).toBe(false);
+    }
+  );
 
   it('marks a failed invoice load until a load succeeds', async () => {
     billingMock.getInvoices.mockReturnValueOnce(serverError());

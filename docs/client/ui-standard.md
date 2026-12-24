@@ -78,7 +78,9 @@ A name, an email address, a key and an ID can be long. The page shows each one i
 ## A load that failed
 
 A page that cannot load its data says so and has a "Retry" button. It does not show the text of an empty
-list. A list page gets this state from `<nxs-list-empty>`: bind `failed` and `retry`.
+list. A list page gets this state from `<nxs-list-empty>`: bind `failed` and `retry`. A card with a request
+of its own obeys the same rule. A dialog and the summary beside an error event show the failure without
+the button.
 
 ## Checks
 
