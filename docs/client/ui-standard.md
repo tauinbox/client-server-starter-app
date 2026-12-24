@@ -71,8 +71,8 @@ The title, the fields, the checkboxes and the buttons of a card or a dialog shar
   (`declaration-property-value-disallowed-list` in `client/.stylelintrc.json`).
 - `client/e2e/visual/form-layout.spec.ts` opens each form of its list `FORMS`. It uses 1366 px and 375 px,
   in the light theme and in the dark theme. It compares the left edges with a tolerance of 1 px. It also
-  fails on a second filled button in a card or a dialog, on a page that scrolls sideways and on a text
-  with too little contrast.
+  fails on a second filled button in a card or a dialog. A page that scrolls sideways and a text with too
+  little contrast fail too.
 
 Add each new form to `FORMS`. The permissions dialog of a role is not in the list, because its two columns
 have no common edge. No check judges a composition. A person does this in the review.
