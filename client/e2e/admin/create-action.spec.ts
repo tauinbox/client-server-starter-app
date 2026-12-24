@@ -1,5 +1,6 @@
 import {
   expect,
+  expectNoSidewaysScroll,
   loginViaApi,
   openedDialog,
   test
@@ -47,23 +48,7 @@ test.describe('the create action of a list page', () => {
       await dialog.getByRole('button', { name: 'Cancel' }).click();
       await expect(dialog).toBeHidden();
 
-      for (const colorScheme of ['light', 'dark'] as const) {
-        await page.emulateMedia({ colorScheme });
-
-        for (const width of [375, 768, 1366]) {
-          await page.setViewportSize({ width, height: 900 });
-          const overflow = await page.evaluate(
-            () =>
-              document.documentElement.scrollWidth -
-              document.documentElement.clientWidth
-          );
-
-          expect(
-            overflow,
-            `horizontal overflow at ${width}px in ${colorScheme}`
-          ).toBeLessThanOrEqual(0);
-        }
-      }
+      await expectNoSidewaysScroll(page);
 
       await page.setViewportSize({ width: 375, height: 800 });
       const fab = page.locator('.create-fab');

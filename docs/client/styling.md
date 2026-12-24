@@ -11,11 +11,7 @@
   dark system shows no light flash before the app starts. Scrollbars, autofill and native controls
   follow it. A text colour on a `--mat-sys-primary` ground is `--mat-sys-on-primary`, never a
   fixed white.
-- **Grounds**: the page, the header and the sidenav use `--app-page-background`. A card, a table,
-  an expansion panel and a dialog use `--app-card-background`. A quiet block in a card uses `--app-inset-background`.
-  A form field uses `--app-field-background`. Use an inset block only on a card, because the light page has the
-  same colour. Do not put
-  a `--mat-sys-surface-container-low` block on a card, because the dark card has that colour.
+- The [UI standard](./ui-standard.md) states which ground, spacing, button and left edge a page uses.
 - **Form fields** are filled boxes with no outline. A ring shows the focus and the error. From
   density level 2, a field keeps the height of level 1, because Material hides its label there.
 - **Typography** comes from the M3 type scale of `mat.theme`: the body font, the heading sizes and
@@ -34,6 +30,8 @@
 - **Stylelint** rejects a literal border radius, font weight and app z-index
   (`declaration-property-value-disallowed-list`). Use `$border-radius-*` (the M3 shape scale),
   `$font-weight-*` and `$z-index-*`; a z-index of 1 or 2 inside one component stays local.
+  The same rule rejects a scale size in `func.rem()` as a margin, a padding or a gap, and a
+  `--mat-sys-surface*` background.
 - **Stylelint** rejects a `--mat-dialog-*` token outside `client/src/styles/material/_dialogs.scss`
   (`property-disallowed-list`). A dialog that needs other tokens gets an opt-in panelClass there,
   for example `app-dialog-tall` or `app-dialog-flush-content`.

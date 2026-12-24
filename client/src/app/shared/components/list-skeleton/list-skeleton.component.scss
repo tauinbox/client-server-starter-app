@@ -25,14 +25,14 @@
   height: func.rem(16);
   background: linear-gradient(
     90deg,
-    var(--mat-sys-surface-variant) 25%,
+    var(--app-inner-background) 25%,
     color-mix(
         in srgb,
-        var(--mat-sys-surface-variant) 50%,
-        var(--mat-sys-surface)
+        var(--app-inner-background) 50%,
+        var(--app-card-background)
       )
       50%,
-    var(--mat-sys-surface-variant) 75%
+    var(--app-inner-background) 75%
   );
   background-size: 200% 100%;
   border-radius: vars.$border-radius-sm;

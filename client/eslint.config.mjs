@@ -124,6 +124,13 @@ const restrictedSyntax = [
     selector: "Property[key.name='waitUntil'] > Literal[value='networkidle']",
     message:
       "Do not wait for 'networkidle'. Wait for the page content with a web assertion, for example expect(locator).toBeVisible()."
+  },
+  {
+    // The page scrolls inside the sidenav container, so this never overflows.
+    selector:
+      ":matches(MemberExpression[property.name='scrollWidth'][object.property.name='documentElement'], VariableDeclarator[init.property.name='documentElement'] > ObjectPattern > Property[key.name='scrollWidth'])",
+    message:
+      'The root element never shows a sideways scroll of the page. Use expectNoSidewaysScroll or sidewaysOverflow of e2e/fixtures/base.fixture.'
   }
 ];
 

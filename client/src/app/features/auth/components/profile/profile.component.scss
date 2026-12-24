@@ -139,6 +139,10 @@ form {
 
 .provider-removal {
   margin-bottom: vars.$space-form-row-gap;
+
+  mat-checkbox {
+    @include mix.checkbox-edge;
+  }
 }
 
 .provider-removal-hint {

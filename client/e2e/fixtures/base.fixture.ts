@@ -216,6 +216,7 @@ export {
   markOAuthRoundTripStarted,
   expectAuthRedirect,
   expectForbiddenRedirect,
+  expectNoSidewaysScroll,
   expectNoSnackbar,
   isListResponse,
   listResponse,
@@ -223,5 +224,8 @@ export {
   openedDialog,
   pauseClockSoon,
   recordApiCalls,
-  routeApiToMockServer
+  resizeTo,
+  routeApiToMockServer,
+  runningAnimations,
+  sidewaysOverflow
 } from './helpers';

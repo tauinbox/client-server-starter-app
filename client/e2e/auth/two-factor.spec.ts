@@ -1,4 +1,9 @@
-import { expect, loginViaApi, test } from '../fixtures/base.fixture';
+import {
+  expect,
+  expectNoSidewaysScroll,
+  loginViaApi,
+  test
+} from '../fixtures/base.fixture';
 import {
   MOCK_RECOVERY_CODES,
   MOCK_REGENERATED_RECOVERY_CODES,
@@ -12,29 +17,6 @@ const EMAIL = 'testlogin@example.com';
 const PASSWORD = 'Password1';
 /** The id `loginViaApi` seeds the account under. */
 const USER_ID = '100';
-
-/** Fails the run on a horizontal overflow, at every width and both schemes. */
-async function expectNoOverflow(page: Page, panel: string): Promise<void> {
-  for (const colorScheme of ['light', 'dark'] as const) {
-    await page.emulateMedia({ colorScheme });
-
-    for (const width of [375, 768, 1366]) {
-      await page.setViewportSize({ width, height: 900 });
-      const overflow = await page.evaluate(
-        () =>
-          document.documentElement.scrollWidth -
-          document.documentElement.clientWidth
-      );
-
-      expect(
-        overflow,
-        `horizontal overflow on ${panel} at ${width}px in ${colorScheme}`
-      ).toBeLessThanOrEqual(0);
-    }
-  }
-
-  await page.setViewportSize({ width: 1366, height: 900 });
-}
 
 async function logout(page: Page): Promise<void> {
   await page.getByRole('button', { name: /John Doe/i }).click();
@@ -291,7 +273,7 @@ test.describe('two-factor authentication', () => {
     await page.getByRole('button', { name: 'Turn on' }).click();
     await expect(page.getByText(MOCK_RECOVERY_CODES[0])).toBeVisible();
 
-    await expectNoOverflow(page, 'the codes panel');
+    await expectNoSidewaysScroll(page, 'the codes panel');
 
     await page.getByRole('button', { name: 'I saved them' }).click();
     // The card carries two buttons once the factor is on, and the narrow
@@ -299,10 +281,10 @@ test.describe('two-factor authentication', () => {
     await expect(
       page.getByRole('button', { name: 'New recovery codes' })
     ).toBeVisible();
-    await expectNoOverflow(page, 'the enabled card');
+    await expectNoSidewaysScroll(page, 'the enabled card');
 
     await page.getByRole('button', { name: 'New recovery codes' }).click();
     await expect(page.getByLabel('Current password')).toBeVisible();
-    await expectNoOverflow(page, 'the replacement panel');
+    await expectNoSidewaysScroll(page, 'the replacement panel');
   });
 });

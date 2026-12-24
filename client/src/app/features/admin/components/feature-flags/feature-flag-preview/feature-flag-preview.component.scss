@@ -1,4 +1,5 @@
 @use 'abstracts/variables' as vars;
+@use 'abstracts/mixins' as mix;
 
 :host {
   display: block;
@@ -13,6 +14,8 @@
 .advanced-toggle {
   display: block;
   margin-bottom: vars.$spacing-sm;
+
+  @include mix.checkbox-edge;
 }
 
 .structured-grid {

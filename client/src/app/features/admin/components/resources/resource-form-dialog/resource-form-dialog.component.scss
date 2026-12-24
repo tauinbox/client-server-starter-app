@@ -1,4 +1,5 @@
 @use 'abstracts/variables' as vars;
+@use 'abstracts/mixins' as mix;
 
 form {
   margin-top: vars.$spacing-md;
@@ -28,6 +29,8 @@ form {
     // with the dialog content's zero bottom padding it overflows by ~4px and
     // forces a scrollbar. Bottom padding lets the touch target clear the edge.
     padding-bottom: vars.$spacing-xs;
+
+    @include mix.checkbox-edge;
   }
 
   &__hint {

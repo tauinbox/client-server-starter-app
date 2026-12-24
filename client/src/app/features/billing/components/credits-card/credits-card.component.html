@@ -38,8 +38,9 @@
 
     <div class="credits-actions">
       @if (empty() || negative()) {
+        <!-- Without a plan the main action of the page is "Explore plans". -->
         <a
-          matButton="filled"
+          [matButton]="subscribed() ? 'filled' : 'outlined'"
           class="buy-credits-btn"
           [routerLink]="billingRoute"
         >

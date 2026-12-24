@@ -96,6 +96,7 @@ export default withMermaid({
           { text: 'Structure and routes', link: '/client/structure' },
           { text: 'State and services', link: '/client/state' },
           { text: 'Feature flags', link: '/client/feature-flags' },
+          { text: 'UI standard', link: '/client/ui-standard' },
           { text: 'Styling', link: '/client/styling' },
           { text: 'Tests', link: '/client/testing' },
           { text: 'Build size and budgets', link: '/client/build-size' }

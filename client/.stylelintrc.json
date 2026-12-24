@@ -53,10 +53,12 @@
       {
         "border-radius": ["/rem\\(/", "/%/", "/^[1-9]/"],
         "font-weight": ["/^\\d+$/", "bold", "bolder", "lighter"],
-        "z-index": ["/^([3-9]|\\d{2,})$/"]
+        "z-index": ["/^([3-9]|\\d{2,})$/"],
+        "/^(margin|padding|gap|row-gap|column-gap)/": ["/func\\.rem\\(-?(4|8|12|16|24|32|48)\\)/"],
+        "/^background/": ["/--mat-sys-surface/"]
       },
       {
-        "message": "Use a scale variable: vars.$border-radius-*, vars.$font-weight-* or vars.$z-index-* (a z-index below 3 stays local)"
+        "message": "Use a scale variable (vars.$border-radius-*, vars.$font-weight-*, vars.$z-index-* from 3, vars.$spacing-*) or a ground (var(--app-*-background)): docs/client/ui-standard.md"
       }
     ],
     "order/order": [

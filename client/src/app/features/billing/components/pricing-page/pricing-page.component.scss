@@ -162,6 +162,10 @@
   margin-bottom: vars.$spacing-lg;
   background: var(--app-card-background);
   border-radius: vars.$border-radius-md;
+
+  mat-checkbox {
+    @include mix.checkbox-edge;
+  }
 }
 
 .terms-hint {

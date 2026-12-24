@@ -59,7 +59,7 @@
 
 .notice-action {
   flex-shrink: 0;
-  margin-top: func.rem(-8);
+  margin-top: -(vars.$spacing-xs);
 }
 
 .load-more-container {

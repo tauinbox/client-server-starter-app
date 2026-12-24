@@ -26,6 +26,11 @@
     var(--mat-sys-surface-container-high)
   );
 
+  // Two surfaces beside the grounds: a small mark on a card or an inset (a tag,
+  // the track of a bar, raw details, a skeleton) and a panel over the page.
+  --app-inner-background: var(--mat-sys-surface-container-highest);
+  --app-flyout-background: var(--mat-sys-surface-container);
+
   color-scheme: light dark;
 
   // The density that the user picks is layered on top in _density.scss.

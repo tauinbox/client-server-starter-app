@@ -73,7 +73,7 @@
   font-size: vars.$font-size-sm;
   overflow-wrap: anywhere;
   white-space: pre-wrap;
-  background: var(--mat-sys-surface-container-high);
+  background: var(--app-inner-background);
   border-radius: vars.$border-radius-sm;
 }
 

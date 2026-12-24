@@ -133,6 +133,80 @@ export async function expectNoSnackbar(page: Page): Promise<void> {
   expect(await page.locator('mat-snack-bar-container').count()).toBe(0);
 }
 
+/**
+ * By how many pixels the page or an open dialog scrolls sideways. The content
+ * of the page scrolls inside the sidenav container, so the root element alone
+ * never shows it.
+ */
+export function sidewaysOverflow(page: Page): Promise<number> {
+  return page.evaluate(() =>
+    Math.max(
+      ...[
+        document.documentElement,
+        ...document.querySelectorAll(
+          '.mat-sidenav-content, .mat-mdc-dialog-content'
+        )
+      ].map(({ scrollWidth, clientWidth }) => scrollWidth - clientWidth)
+    )
+  );
+}
+
+/** The animations and transitions that still run, a pending one included. */
+export function runningAnimations(page: Page): Promise<number> {
+  // The shimmer of a skeleton never ends, so it does not count.
+  return page.evaluate(
+    () =>
+      document
+        .getAnimations()
+        .filter(
+          ({ playState, effect }) =>
+            playState === 'running' &&
+            effect?.getComputedTiming().endTime !== Infinity
+        ).length
+  );
+}
+
+/**
+ * Sets the width and waits for the final layout. The app changes the mode of
+ * the rail a moment after the resize, and the offset of the page then moves
+ * for 300 ms, so a check without this wait measures the layout in between.
+ */
+export async function resizeTo(page: Page, width: number): Promise<void> {
+  await page.setViewportSize({ width, height: 900 });
+  const rail = page.locator('mat-sidenav');
+
+  // A guest has no rail.
+  if ((await rail.count()) > 0) {
+    await expect(rail).toContainClass(
+      width < 600 ? 'mat-drawer-over' : 'mat-drawer-side'
+    );
+  }
+
+  await expect.poll(() => runningAnimations(page)).toBe(0);
+}
+
+/** Checks `place` at each width in both schemes, then restores the desktop. */
+export async function expectNoSidewaysScroll(
+  page: Page,
+  place = 'the page'
+): Promise<void> {
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+
+    for (const width of [375, 768, 1366]) {
+      await resizeTo(page, width);
+      await expect
+        .poll(() => sidewaysOverflow(page), {
+          message: `${place} scrolls sideways at ${width}px in ${colorScheme}`
+        })
+        .toBeLessThanOrEqual(0);
+    }
+  }
+
+  await page.emulateMedia({ colorScheme: 'light' });
+  await resizeTo(page, 1366);
+}
+
 /** Matches the list response whose request carries every one of `params`. */
 export function isListResponse(
   path: string,

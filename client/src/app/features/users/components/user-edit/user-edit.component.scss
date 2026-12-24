@@ -22,7 +22,7 @@
     display: flex;
     column-gap: vars.$spacing-md;
     align-items: center;
-    padding-inline: func.rem(12);
+    padding-inline: vars.$spacing-sm;
     margin-bottom: vars.$space-form-row-gap;
   }
 
@@ -63,13 +63,10 @@
     color: var(--mat-sys-error);
   }
 
-  // The box of the checkbox sits in the middle of its larger state layer; the
-  // offset puts the box, not the layer, on the left edge of the fields.
   .checkbox-group {
-    --layer-size: var(--mat-checkbox-state-layer-size, #{func.rem(40)});
-
     margin-block: vars.$spacing-xs;
-    margin-inline-start: calc(#{func.rem(9)} - var(--layer-size) / 2);
+
+    @include mix.checkbox-edge;
   }
 
   .account-status {

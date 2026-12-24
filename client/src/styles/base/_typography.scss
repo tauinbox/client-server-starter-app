@@ -140,7 +140,7 @@ pre {
 }
 
 code {
-  padding: func.rem(2) func.rem(4);
+  padding: func.rem(2) vars.$spacing-xxs;
 }
 
 pre {

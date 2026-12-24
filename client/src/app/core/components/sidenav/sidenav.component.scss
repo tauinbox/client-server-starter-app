@@ -168,7 +168,7 @@ $footer-height: $indicator-height + vars.$spacing-xs * 2;
 .nav-flyout {
   min-width: func.rem(200);
   padding: vars.$spacing-xs;
-  background-color: var(--mat-sys-surface-container);
+  background-color: var(--app-flyout-background);
   border-radius: vars.$border-radius-lg;
   box-shadow: var(--mat-sys-level2);
 

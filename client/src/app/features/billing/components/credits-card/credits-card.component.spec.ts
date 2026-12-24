@@ -70,6 +70,20 @@ describe('CreditsCardComponent', () => {
     );
   });
 
+  it.each([
+    { subscribed: true, button: 'mat-mdc-unelevated-button' },
+    { subscribed: false, button: 'mat-mdc-outlined-button' }
+  ])(
+    'shows the top-up as $button when subscribed is $subscribed',
+    async ({ subscribed, button }) => {
+      await setup(makeBalance(0), subscribed);
+
+      expect(el().querySelector('.buy-credits-btn')?.classList).toContain(
+        button
+      );
+    }
+  );
+
   it('flags an overdrawn balance and explains that usage is paused', async () => {
     await setup(makeBalance(-200));
 
