@@ -13,10 +13,8 @@
   </button>
   <button
     mat-flat-button
-    [color]="
+    [class.app-btn-danger]="
       data.icon === 'warning' || data.icon === 'error_outline'
-        ? 'warn'
-        : 'primary'
     "
     [mat-dialog-close]="true"
   >

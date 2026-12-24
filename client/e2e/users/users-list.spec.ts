@@ -56,6 +56,31 @@ test.describe('User List page', () => {
     ).toBeVisible();
   });
 
+  test('keeps the row actions in view when the table is wider than its card', async ({
+    _mockServer,
+    page
+  }) => {
+    await page.setViewportSize({ width: 1300, height: 900 });
+    await loginViaApi(page, _mockServer.url, { roles: ['admin'] });
+    await page.goto('/users');
+    await page.getByRole('button', { name: 'Expand' }).click();
+
+    const remove = page
+      .locator('table')
+      .getByRole('button', { name: /^Delete/ })
+      .first();
+
+    await expect(remove).toBeVisible();
+    await expect
+      .poll(() =>
+        page
+          .locator('.table-container')
+          .evaluate((el) => el.scrollWidth - el.clientWidth)
+      )
+      .toBeGreaterThan(0);
+    await expect(remove).toBeInViewport({ ratio: 1 });
+  });
+
   test('should display user data in table rows', async ({
     _mockServer,
     page

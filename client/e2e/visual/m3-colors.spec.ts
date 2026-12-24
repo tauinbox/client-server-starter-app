@@ -93,5 +93,27 @@ for (const theme of ['light', 'dark'] as const) {
 
       expect(normalise(buttonColor)).toBe(normalise(errorToken));
     });
+
+    // A handset opens the same confirmation as a bottom sheet.
+    for (const width of [1366, 375]) {
+      test(`delete confirmation at ${width}px is filled with --mat-sys-error in ${theme} mode`, async ({
+        _mockServer,
+        page
+      }) => {
+        await page.setViewportSize({ width, height: 800 });
+        await seedTheme(page, theme);
+        await loginViaApi(page, _mockServer.url, { roles: ['admin'] });
+        await page.goto(`/users/${mockId('user-3')}/edit`);
+        await page.getByRole('button', { name: 'Delete', exact: true }).click();
+
+        const errorToken = await resolveTokenColor(page, '--mat-sys-error');
+
+        await expect(
+          page
+            .getByRole('dialog')
+            .getByRole('button', { name: 'Delete', exact: true })
+        ).toHaveCSS('background-color', errorToken);
+      });
+    }
   });
 }

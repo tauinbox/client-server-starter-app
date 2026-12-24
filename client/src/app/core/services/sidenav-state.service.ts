@@ -28,11 +28,12 @@ export class SidenavStateService {
   readonly #isWide = signal(false);
   readonly #mobileOpen = signal(false);
 
-  readonly isWide = this.#isWide.asReadonly();
-
   // Delegate to LayoutService so all responsive logic funnels through a single
   // source. The API name stays `isMobile` to avoid churn in sidenav callers.
   readonly isMobile = computed(() => this.#layout.isHandset());
+
+  /** The handset drawer is always wide; the stored choice is for the rail. */
+  readonly isWide = computed(() => this.isMobile() || this.#isWide());
 
   readonly sidenavOpened = computed(() => {
     if (this.isMobile()) return this.#mobileOpen();
@@ -41,7 +42,7 @@ export class SidenavStateService {
   });
 
   readonly width = computed(() =>
-    this.#isWide() ? NAV_WIDTH_WIDE : NAV_WIDTH_NARROW
+    this.isWide() ? NAV_WIDTH_WIDE : NAV_WIDTH_NARROW
   );
 
   readonly #billingEnabled = this.#flagsStore.isEnabled(BILLING_FLAG_KEY);

@@ -246,7 +246,13 @@ describe('SidenavComponent - subpages of a link', () => {
 
   describe.each([
     ['wide rail', () => isWide.set(true)],
-    ['handset drawer', () => isMobile.set(true)]
+    [
+      'handset drawer',
+      () => {
+        isMobile.set(true);
+        isWide.set(true);
+      }
+    ]
   ])('tree in the %s', (_mode, apply) => {
     beforeEach(() => {
       apply();

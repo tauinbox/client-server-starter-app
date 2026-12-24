@@ -1,7 +1,6 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  computed,
   DestroyRef,
   effect,
   inject,
@@ -88,9 +87,7 @@ export class SidenavComponent {
    * Subpages are listed under their link as a tree in the wide rail and the
    * handset drawer; the narrow rail has no room and opens them in panels.
    */
-  protected readonly childrenInline = computed(
-    () => this.sidenavState.isWide() || this.sidenavState.isMobile()
-  );
+  protected readonly childrenInline = this.sidenavState.isWide;
 
   /** The routes of the open panels of the narrow rail, by depth. */
   protected readonly openTrail = signal<readonly string[]>([]);

@@ -170,6 +170,21 @@ describe('RoleFormDialogComponent', () => {
     expect(closeSpy).not.toHaveBeenCalled();
   });
 
+  it.each([
+    [true, 'Close'],
+    [false, 'Cancel']
+  ])(
+    'with isSystem: %s the dismiss button says %s',
+    async (isSystem, label) => {
+      const fixture = await setup({ role: { ...role, isSystem } });
+      const button: HTMLElement = fixture.nativeElement.querySelector(
+        'mat-dialog-actions button'
+      );
+
+      expect(button.textContent?.trim()).toBe(label);
+    }
+  );
+
   it('sends nothing for a system role', async () => {
     const fixture = await setup({ role: { ...role, isSystem: true } });
 

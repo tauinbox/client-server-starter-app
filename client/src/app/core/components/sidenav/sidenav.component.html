@@ -216,23 +216,25 @@
     </div>
   </div>
 
-  <button
-    class="toggle-btn"
-    type="button"
-    [class.wide]="sidenavState.isWide()"
-    matIconButton
-    (click)="sidenavState.toggleWide()"
-    [attr.aria-label]="
-      sidenavState.isWide() ? t('sidenav.collapse') : t('sidenav.expand')
-    "
-    [attr.aria-expanded]="sidenavState.isWide()"
-    [matTooltip]="
-      sidenavState.isWide() ? t('sidenav.collapse') : t('sidenav.expand')
-    "
-    matTooltipPosition="after"
-  >
-    <mat-icon aria-hidden="true">{{
-      sidenavState.isWide() ? 'chevron_left' : 'chevron_right'
-    }}</mat-icon>
-  </button>
+  @if (!sidenavState.isMobile()) {
+    <button
+      class="toggle-btn"
+      type="button"
+      [class.wide]="sidenavState.isWide()"
+      matIconButton
+      (click)="sidenavState.toggleWide()"
+      [attr.aria-label]="
+        sidenavState.isWide() ? t('sidenav.collapse') : t('sidenav.expand')
+      "
+      [attr.aria-expanded]="sidenavState.isWide()"
+      [matTooltip]="
+        sidenavState.isWide() ? t('sidenav.collapse') : t('sidenav.expand')
+      "
+      matTooltipPosition="after"
+    >
+      <mat-icon aria-hidden="true">{{
+        sidenavState.isWide() ? 'chevron_left' : 'chevron_right'
+      }}</mat-icon>
+    </button>
+  }
 </ng-container>

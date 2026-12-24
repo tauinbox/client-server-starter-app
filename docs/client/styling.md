@@ -104,7 +104,7 @@ build-time mixin only.
 
 **M3 color API.** The project uses an M3 theme through `@include mat.theme(...)`. The M2 attribute
 `color="primary|accent|warn"` does nothing. `lint:no-mat-color`
-(`client/scripts/lint-no-mat-color.mjs`) bans it, thus CI fails if a person adds it again.
+(`client/scripts/lint-no-mat-color.mjs`) bans it, thus CI fails if a person adds it again. The script also bans each `[color]` binding.
 
 For a destructive action, apply `class="app-btn-danger"` to a `matButton` or a `matIconButton`. For a
 `<mat-chip>`, apply `class="app-chip-danger"`. The two classes use tokens (`var(--mat-sys-error)` and
