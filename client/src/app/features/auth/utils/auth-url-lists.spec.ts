@@ -129,6 +129,15 @@ describe('matchesAnyPath', () => {
       expect(matches(request)).toBe(true);
     });
 
+    it('should return true for the unread count, but not for the notices list', () => {
+      expect(
+        matches(new HttpRequest('GET', '/api/v1/notifications/unread-count'))
+      ).toBe(true);
+      expect(matches(new HttpRequest('GET', '/api/v1/notifications'))).toBe(
+        false
+      );
+    });
+
     // A wrong enrolment code answers 422, so a 401 there is a session verdict.
     it('should return false for the two-factor enrolment URL', () => {
       const request = new HttpRequest('POST', '/api/v1/auth/mfa/enable', {});

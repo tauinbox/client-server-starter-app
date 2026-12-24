@@ -72,6 +72,54 @@ test.describe('Notices', () => {
     );
   });
 
+  test('a notice that arrives before the answer of the password change keeps the message of the sign-in page', async ({
+    page,
+    _mockServer
+  }) => {
+    const newPassword = 'Quartz-Meadow-77';
+
+    await page.unroute(/\/api\/.*\/notifications\/stream/);
+    const streamOpen = page.waitForResponse(
+      (r) => r.url().includes('/api/v1/notifications/stream'),
+      { timeout: 0 }
+    );
+
+    await loginViaUiKeepSse(page, _mockServer.url);
+    await streamOpen;
+    await expect(page).toHaveURL('/profile');
+
+    const refreshes: string[] = [];
+
+    page.on('request', (request) => {
+      if (request.url().includes('/refresh-token')) {
+        refreshes.push(request.url());
+      }
+    });
+
+    // The answer waits until the bell has read its count with the ended session.
+    await page.route('**/api/v1/auth/profile', async (route) => {
+      if (route.request().method() !== 'PATCH') return route.fallback();
+
+      const refusedCount = page.waitForResponse(
+        (r) => r.url().includes('/unread-count') && r.status() === 401
+      );
+      const response = await route.fetch({
+        url: `${_mockServer.url}/api/v1/auth/profile`
+      });
+
+      await refusedCount;
+      await route.fulfill({ response });
+    });
+
+    await page.getByLabel('New password (optional)').fill(newPassword);
+    await page.getByLabel('Current password').fill('Password1');
+    await page.getByLabel('Confirm new password').fill(newPassword);
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+
+    await expect(page).toHaveURL(/\/login\?password_changed=1$/);
+    expect(refreshes).toEqual([]);
+  });
+
   test('with billing off, the bell shows and opens the notices page', async ({
     page,
     _mockServer

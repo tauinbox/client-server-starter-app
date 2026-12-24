@@ -61,9 +61,8 @@ async function post(
 
 const USER_ID = mockId('user-2');
 
-// An action that ends the sessions of the user pushes nothing to that user:
-// the keep-alive check of the stream sends `session_invalidated`, as on the
-// server.
+// No action pushes the end of a session: the keep-alive check of the stream
+// sends `session_invalidated`, as on the server. A stored notice is pushed.
 function pushesToTarget(): unknown[] {
   return push.mock.calls.filter(([userId]) => userId === USER_ID);
 }

@@ -408,9 +408,11 @@ error reports, with the status and the `X-Request-Id`. It reports a call that go
    relative URL resolves against the origin of the app. An absolute cross-origin URL never gets the
    token, and its 401 does not start the refresh path. The interceptor handles a 401 with a token
    refresh and a retry of the request. It uses `shareReplay(1)`, thus two refreshes cannot run
-   together. `TOKEN_REFRESH_EXCLUDED_URLS` holds the session-guarded route whose 401 reports on the
-   request and not on the session: `POST /auth/logout`, which answers 401 for a session that already
-   ended. The route needs the `Authorization` header, thus it cannot move to `AUTH_EXCLUDED_URLS`,
+   together. `TOKEN_REFRESH_EXCLUDED_URLS` holds two session-guarded routes whose 401 must not end
+   the session in the client. `POST /auth/logout` answers 401 for a session that already ended.
+   `GET /notifications/unread-count` is a hint for the bell. A push can start it after a password
+   change ended the session. A forced sign-out there would replace the message of the sign-in page.
+   Each of the two routes needs the `Authorization` header, thus it cannot move to `AUTH_EXCLUDED_URLS`,
    which also removes that header. A wrong two-factor enrolment code answers 422, not 401, so
    `POST /auth/mfa/enable` needs no entry. `AUTH_EXCLUDED_URLS` also holds `POST /auth/oauth/exchange`
    and `POST /auth/oauth/signup`: their credential is a handoff cookie, and a missing or spent cookie

@@ -33,5 +33,25 @@
     "sentence": "Five changes mail the account address after the fact: a self-service password change, an administrator password change, a completed password reset, a linked sign-in provider and an unlinked sign-in provider.",
     "kept": "Each change of a credential or a sign-in method mails the account address after the fact.",
     "file": "docs/design/project-spec.md"
+  },
+  {
+    "sentence": "The message names what changed, the UTC time and the IP address of the request, and it tells the reader to reset the password and to review the connected accounts.",
+    "kept": "Each other mail also gives the UTC time and the IP address of the request.",
+    "file": "docs/design/project-spec.md"
+  },
+  {
+    "sentence": "`TOKEN_REFRESH_EXCLUDED_URLS` holds the session-guarded route whose 401 reports on the    request and not on the session: `POST /auth/logout`, which answers 401 for a session that already    ended.",
+    "kept": "`POST /auth/logout` answers 401 for a session that already ended.",
+    "file": "docs/client/state.md"
+  },
+  {
+    "sentence": "The route needs the `Authorization` header, thus it cannot move to `AUTH_EXCLUDED_URLS`,    which also removes that header.",
+    "kept": "Each of the two routes needs the `Authorization` header",
+    "file": "docs/client/state.md"
+  },
+  {
+    "sentence": "It carries no action link, because the mailbox can be the mailbox of the attacker.",
+    "kept": "No mail carries an action link, because the mailbox can be the mailbox of the attacker.",
+    "file": "docs/design/project-spec.md"
   }
 ]

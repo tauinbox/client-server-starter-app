@@ -1605,8 +1605,10 @@ jwtInterceptor
 └── On 401: calls tokenService.refreshTokens(); on failure/null calls
     tokenService.forceLogout(currentReturnUrl(...)); cross-origin 401s pass
     through without a refresh attempt. TOKEN_REFRESH_EXCLUDED_URLS holds
-    the session-guarded route whose 401 is a verdict on the request and
-    not on the session: POST /auth/logout. It needs the Authorization
+    two session-guarded routes whose 401 must not end the session in
+    the client: POST /auth/logout, and GET /notifications/unread-count,
+    a hint that a push can start after a password change ended the
+    session. Each needs the Authorization
     header, so it cannot move to AUTH_EXCLUDED_URLS, which also suppresses
     the header. A wrong enrolment code at POST /auth/mfa/enable answers 422
     (decided 2026-10-27), so that route needs no entry. AUTH_EXCLUDED_URLS
