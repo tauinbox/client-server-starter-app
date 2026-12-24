@@ -1,4 +1,5 @@
 import { expect, loginViaApi, test } from '../fixtures/base.fixture';
+import { tokenColor } from '../fixtures/token-color';
 import type { Page } from '@playwright/test';
 
 // An undeclared `--nav-width-*` custom property makes the service's
@@ -66,6 +67,55 @@ test.describe('Sidenav width tokens', () => {
     await expectSettled(
       () => marginLeftOf(page, 'mat-sidenav-content'),
       WIDE_PX
+    );
+  });
+
+  test('the toggle button is centered on the divider of the footer', async ({
+    _mockServer,
+    page
+  }) => {
+    await loginViaApi(page, _mockServer.url, { roles: ['admin'] });
+    await expect(page.locator('.nav-footer')).toBeVisible();
+
+    const offset = await page.evaluate(() => {
+      const rectOf = (s: string): DOMRect | undefined =>
+        document.querySelector(s)?.getBoundingClientRect();
+      const button = rectOf('.toggle-btn');
+      const footer = rectOf('.nav-footer');
+
+      if (!button || !footer) throw new Error('No toggle button or footer');
+
+      return Math.abs(button.top + button.height / 2 - footer.top);
+    });
+
+    expect(offset).toBeLessThanOrEqual(1);
+  });
+
+  test('only the open page has a fill in the wide rail', async ({
+    _mockServer,
+    page
+  }) => {
+    await loginViaApi(page, _mockServer.url, { roles: ['admin'] });
+    await page.goto('/admin/roles');
+
+    const section = page.locator('a.nav-link[aria-label="Admin panel"]');
+    const fill = await tokenColor(page, '--mat-sys-secondary-container');
+
+    // The narrow rail hides the pages, so the section marks the place.
+    await expect(section).toHaveCSS('background-color', fill);
+
+    await page.getByRole('button', { name: 'Expand' }).click();
+    await expect(
+      page.locator('a.nav-child').filter({ hasText: 'Roles' })
+    ).toHaveCSS('background-color', fill);
+    await expect(section).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+
+    // The hover layer is translucent, so it does not read as a second open page.
+    await section.hover();
+    await expect(section).toHaveCSS('background-color', / 0\.08\)$/);
+    await expect(section).toHaveCSS(
+      'color',
+      await tokenColor(page, '--mat-sys-primary')
     );
   });
 

@@ -2,8 +2,8 @@
 
 ## Self-service
 
-- **Pricing page** (`/billing/plans`; `/billing` redirects to it). The plan tiers are cards, and the recommended tier is lifted with a
-  raised elevation, a primary accent and a "Most popular" chip. The currency follows the resolved
+- **Pricing page** (`/billing/plans`; `/billing` redirects to it). The plan tiers are cards. The
+  recommended tier has an outline in the primary color and a "Most popular" chip. The currency follows the resolved
   provider. The page is public, and "Choose" sends an anonymous visitor to the login page.
 - **Checkout.** "Choose" starts a hosted-checkout session on the resolved provider and redirects the
   browser. The return route `/billing/success` polls the subscription until it is active. The return

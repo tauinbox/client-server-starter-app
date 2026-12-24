@@ -112,7 +112,7 @@
 
   .conditions {
     padding: vars.$spacing-xs vars.$spacing-sm;
-    background-color: var(--mat-sys-surface-container-low);
+    background-color: var(--app-inset-background);
     border-radius: vars.$border-radius-sm;
 
     summary {

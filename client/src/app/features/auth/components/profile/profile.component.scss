@@ -133,7 +133,7 @@ form {
   margin-bottom: vars.$space-form-row-gap;
   font-size: vars.$font-size-sm;
   color: var(--mat-sys-on-surface-variant);
-  background: var(--mat-sys-surface-container-low);
+  background: var(--app-inset-background);
   border-radius: vars.$border-radius-sm;
 }
 

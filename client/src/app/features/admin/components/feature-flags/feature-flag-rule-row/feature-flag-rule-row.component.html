@@ -5,7 +5,7 @@
 >
   <div class="rule-fields" [class.vertical]="layout.isHandset()">
     <mat-form-field
-      appearance="outline"
+      appearance="fill"
       class="rule-effect"
       subscriptSizing="dynamic"
       [matTooltip]="t('admin.featureFlagRule.effectHint')"
@@ -24,7 +24,7 @@
     </mat-form-field>
 
     <mat-form-field
-      appearance="outline"
+      appearance="fill"
       class="rule-type"
       subscriptSizing="dynamic"
     >
@@ -69,7 +69,7 @@
         @case ('percentage') {
           <div class="rule-percentage">
             <mat-form-field
-              appearance="outline"
+              appearance="fill"
               class="rule-bucket-by"
               subscriptSizing="dynamic"
               [matTooltip]="t('admin.featureFlagRule.bucketByHint')"
@@ -111,7 +111,7 @@
         }
         @case ('attribute') {
           <div class="rule-attribute">
-            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-form-field appearance="fill" subscriptSizing="dynamic">
               <mat-label>{{
                 t('admin.featureFlagRule.attributeField')
               }}</mat-label>
@@ -126,7 +126,7 @@
                 }
               </mat-select>
             </mat-form-field>
-            <mat-form-field appearance="outline" subscriptSizing="dynamic">
+            <mat-form-field appearance="fill" subscriptSizing="dynamic">
               <mat-label>{{
                 t('admin.featureFlagRule.attributeOp')
               }}</mat-label>
@@ -142,7 +142,7 @@
               </mat-select>
             </mat-form-field>
             @if (attributeField === 'custom') {
-              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-form-field appearance="fill" subscriptSizing="dynamic">
                 <mat-label>{{
                   t('admin.featureFlagRule.customKey')
                 }}</mat-label>
@@ -180,7 +180,7 @@
                 (selectedChange)="onAttributeChipsChange($event)"
               />
             } @else if (isDateOp()) {
-              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-form-field appearance="fill" subscriptSizing="dynamic">
                 <mat-label>{{
                   t('admin.featureFlagRule.attributeValue')
                 }}</mat-label>
@@ -200,7 +200,7 @@
                 <mat-datepicker #datepicker />
               </mat-form-field>
             } @else {
-              <mat-form-field appearance="outline" subscriptSizing="dynamic">
+              <mat-form-field appearance="fill" subscriptSizing="dynamic">
                 <mat-label>{{
                   t('admin.featureFlagRule.attributeValue')
                 }}</mat-label>

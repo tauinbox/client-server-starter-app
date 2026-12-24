@@ -1877,9 +1877,8 @@ translations. Add no new font and no palette that clashes.
 
 The distinctiveness comes from the composition and the clarity, and not from a new visual language:
 
-- **The featured plan gets the emphasis.** The recommended tier (Pro) is lifted. It has a raised
-  elevation, a top accent in the primary color, and a "Most popular" chip. Thus the eye finds it
-  first. The other tiers stay calm.
+- **The featured plan gets the emphasis.** The recommended tier (Pro) has an outline in the
+  primary color, a filled button and a "Most popular" chip. Thus the eye finds it first. The other tiers stay calm.
 - **The money is always unambiguous.** The currency follows the resolved provider of [section 19](#section-19). An
   amount is right-aligned and uses monospaced tabular figures. The proration shows as an itemized
   mini-ledger, with a credit line and a charge line, and it ends in a bold "Due now".
@@ -1911,7 +1910,7 @@ final styling.
 - Plan cards, in one row from left to right:
   - FREE: 0 RUB, "+ base", the button "Current".
   - PRO, with the "popular" badge: 990 RUB / mo, "+ reports", "+ API access", "+ data export",
-    the button "Choose". This card is lifted and has the accent color.
+    the button "Choose". This card has an outline in the primary color.
   - BUSINESS: 2 900 / mo, "+ all Pro", "+ priority", "+ limits", the button "Choose".
 
 The wireframe shows a Free user on the subscription tiers. With "Pay as you go" the paid block

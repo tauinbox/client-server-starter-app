@@ -39,7 +39,7 @@
   } @else {
     <!-- Raw JSON editor -->
     <div class="builder-raw">
-      <mat-form-field appearance="outline" class="raw-field">
+      <mat-form-field appearance="fill" class="raw-field">
         <mat-label>{{ t('admin.conditionBuilder.rawLabel') }}</mat-label>
         <textarea
           matInput
@@ -108,7 +108,7 @@
       ) {
         @if (child.type === 'rule') {
           <div class="rule-row">
-            <mat-form-field appearance="outline" class="field-input">
+            <mat-form-field appearance="fill" class="field-input">
               <mat-label>{{
                 t('admin.conditionBuilder.fieldLabel')
               }}</mat-label>
@@ -122,7 +122,7 @@
               />
             </mat-form-field>
 
-            <mat-form-field appearance="outline" class="operator-select">
+            <mat-form-field appearance="fill" class="operator-select">
               <mat-label>{{
                 t('admin.conditionBuilder.operatorLabel')
               }}</mat-label>
@@ -137,7 +137,7 @@
               </mat-select>
             </mat-form-field>
 
-            <mat-form-field appearance="outline" class="value-input">
+            <mat-form-field appearance="fill" class="value-input">
               <mat-label>{{
                 t('admin.conditionBuilder.valueLabel')
               }}</mat-label>

@@ -357,8 +357,8 @@ client/src/app/
 │       │   │                      # does not resolve to. A refused change
 │       │   │                      # returns the toggle to the stored region.
 │       │   ├── plan-card/         # PlanCardComponent is a presentational tier
-│       │   │                      # card. A featured card is raised, uses the
-│       │   │                      # accent color and shows a "Most popular"
+│       │   │                      # card. A featured card has an outline
+│       │   │                      # in the accent color and a "Most popular"
 │       │   │                      # chip. The component emits choose.
 │       │   ├── product-card/      # ProductCardComponent is the ticket card for
 │       │   │                      # a one-time sku or for credits. It has a

@@ -11,7 +11,7 @@
  *  - feature-flag-preview   — admin dry-run preview; standalone JSON/attribute inputs, no nxs-form-field siblings
  *  - auth/components/residence-country-field — mat-select for the country of residence; subscriptSizing="dynamic"
  *
- * Each <mat-form-field> opening tag also sets appearance="outline". The app
+ * Each <mat-form-field> opening tag also sets appearance="fill". The app
  * provides no MAT_FORM_FIELD_DEFAULT_OPTIONS: an import of that token from
  * app.config.ts pulls the form-field component and all of @angular/forms
  * into the initial bundle (about 140 kB raw, see docs/client/build-size.md).
@@ -37,11 +37,11 @@ const ALLOWED_PATTERNS = [
   /auth[\\/]components[\\/]residence-country-field[\\/]/
 ];
 
-/** Returns the 1-based line of each <mat-form-field> tag without appearance="outline". */
-function tagsWithoutOutline(content) {
+/** Returns the 1-based line of each <mat-form-field> tag without appearance="fill". */
+function tagsWithoutFill(content) {
   const lines = [];
   for (const match of content.matchAll(/<mat-form-field\b[^>]*>/g)) {
-    if (!/\sappearance="outline"/.test(match[0])) {
+    if (!/\sappearance="fill"/.test(match[0])) {
       lines.push(content.slice(0, match.index).split('\n').length);
     }
   }
@@ -50,17 +50,17 @@ function tagsWithoutOutline(content) {
 
 if (process.argv.includes('--self-test')) {
   const cases = [
-    ['<mat-form-field appearance="outline">', 0],
-    ['<mat-form-field\n  class="x"\n  appearance="outline"\n>', 0],
+    ['<mat-form-field appearance="fill">', 0],
+    ['<mat-form-field\n  class="x"\n  appearance="fill"\n>', 0],
     ['<mat-form-field>', 1],
     ['<mat-form-field class="x" subscriptSizing="dynamic">', 1],
-    ['<mat-form-field appearance="fill">', 1],
+    ['<mat-form-field appearance="outline">', 1],
     ['<mat-form-field [appearance]="a">', 1],
     ['<mat-card appearance="outlined">', 0]
   ];
   let failed = 0;
   for (const [input, expected] of cases) {
-    const got = tagsWithoutOutline(input).length;
+    const got = tagsWithoutFill(input).length;
     if (got !== expected) {
       failed++;
       console.error(`FAIL ${JSON.stringify(input)}: ${got} != ${expected}`);
@@ -90,15 +90,15 @@ try {
 }
 
 const violations = [];
-const withoutOutline = [];
+const withoutFill = [];
 
 for (const filePath of files) {
   const content = readFileSync(filePath, 'utf-8');
   if (!content.includes('<mat-form-field')) continue;
 
   const rel = relative(srcDir, filePath);
-  for (const line of tagsWithoutOutline(content)) {
-    withoutOutline.push(`  ${rel}:${line}`);
+  for (const line of tagsWithoutFill(content)) {
+    withoutFill.push(`  ${rel}:${line}`);
   }
   const isAllowed = ALLOWED_PATTERNS.some((p) => p.test(rel));
   if (!isAllowed) {
@@ -124,18 +124,18 @@ if (violations.length > 0) {
   }
 }
 
-if (withoutOutline.length > 0) {
+if (withoutFill.length > 0) {
   console.error(
-    'ERROR: <mat-form-field> without appearance="outline".\n' +
+    'ERROR: <mat-form-field> without appearance="fill".\n' +
       'The app has no global form-field default; set the attribute on the tag.\n'
   );
   console.error('Violations:');
-  for (const v of withoutOutline) {
+  for (const v of withoutFill) {
     console.error(v);
   }
 }
 
-if (violations.length > 0 || withoutOutline.length > 0) {
+if (violations.length > 0 || withoutFill.length > 0) {
   process.exit(1);
 } else {
   console.log('check-form-fields: OK — no violations found.');

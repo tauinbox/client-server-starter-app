@@ -8,6 +8,7 @@ import { MatIcon } from '@angular/material/icon';
 import { MatButton } from '@angular/material/button';
 import { KeyboardShortcutsService } from '@core/services/keyboard-shortcuts.service';
 import type { ConfirmDialogData } from './confirm-dialog.component';
+import { isDangerConfirm } from './confirm-dialog.component';
 
 @Component({
   selector: 'nxs-confirm-bottom-sheet',
@@ -22,6 +23,7 @@ export class ConfirmBottomSheetComponent implements OnInit, OnDestroy {
   );
 
   readonly data: ConfirmDialogData = inject(MAT_BOTTOM_SHEET_DATA);
+  readonly danger = isDangerConfirm(this.data);
   readonly #shortcuts = inject(KeyboardShortcutsService);
 
   #cleanupSave: (() => void) | null = null;

@@ -12,7 +12,7 @@
   </mat-checkbox>
 
   @if (useRawJson()) {
-    <mat-form-field appearance="outline" class="raw-json-field">
+    <mat-form-field appearance="fill" class="raw-json-field">
       <textarea
         #rawJsonInput
         matInput
@@ -45,7 +45,7 @@
         (selectedChange)="onRolesChange($event)"
       />
 
-      <mat-form-field appearance="outline">
+      <mat-form-field appearance="fill">
         <mat-label>{{
           t('admin.featureFlagPreview.environmentLabel')
         }}</mat-label>
@@ -59,7 +59,7 @@
         </mat-select>
       </mat-form-field>
 
-      <mat-form-field appearance="outline" class="attributes-field">
+      <mat-form-field appearance="fill" class="attributes-field">
         <mat-label>{{
           t('admin.featureFlagPreview.attributesLabel')
         }}</mat-label>

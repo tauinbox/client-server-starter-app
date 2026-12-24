@@ -1,5 +1,17 @@
+@use '@angular/material' as mat;
 @use 'abstracts/variables' as vars;
 @use 'abstracts/functions' as func;
+
+// The ground of the card, not transparent: a sticky actions cell inherits it
+// and covers the cells that scroll below it.
+:root {
+  @include mat.table-overrides(
+    (
+      background-color: var(--app-card-background),
+      row-item-outline-color: var(--mat-sys-outline-variant)
+    )
+  );
+}
 
 // Material gives each cell 16px of side padding and has no token for it. With
 // seven columns that alone makes a table wider than its card.

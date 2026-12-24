@@ -52,7 +52,7 @@ initial, even when the import is only an injection token. An import of
 form-field component, the option module and all of `@angular/forms`. For this reason:
 
 - The app provides no `MAT_FORM_FIELD_DEFAULT_OPTIONS`. Each `<mat-form-field>` sets
-  `appearance="outline"`. `npm run check:form-fields` refuses a tag without it.
+  `appearance="fill"`. `npm run check:form-fields` refuses a tag without it.
 - The app provides no `MAT_SELECT_CONFIG`. The global style in
   `client/src/styles/material/_select.scss` selects the overlay pane that holds a
   `.mat-mdc-select-panel`.

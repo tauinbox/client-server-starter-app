@@ -6,11 +6,18 @@
 - **One theme** (`client/src/styles/theme/_theme.scss`) serves light and dark. `mat.theme` with
   `theme-type: color-scheme` emits each Material M3 system token (`--mat-sys-*`) once as a
   `light-dark()` value. The semantic tokens of the app (`--app-*` for success, info, warning
-  and the header colours) use `light-dark()` too. The `color-scheme` property of `:root` picks the
+  and the grounds) use `light-dark()` too. The `color-scheme` property of `:root` picks the
   scheme: `light dark` (the system scheme) until `ThemeService` sets `data-theme` on `<html>`, so a
   dark system shows no light flash before the app starts. Scrollbars, autofill and native controls
   follow it. A text colour on a `--mat-sys-primary` ground is `--mat-sys-on-primary`, never a
   fixed white.
+- **Grounds**: the page, the header and the sidenav use `--app-page-background`. A card, a table,
+  an expansion panel and a dialog use `--app-card-background`. A quiet block in a card uses `--app-inset-background`.
+  A form field uses `--app-field-background`. Use an inset block only on a card, because the light page has the
+  same colour. Do not put
+  a `--mat-sys-surface-container-low` block on a card, because the dark card has that colour.
+- **Form fields** are filled boxes with no outline. A ring shows the focus and the error. From
+  density level 2, a field keeps the height of level 1, because Material hides its label there.
 - **Typography** comes from the M3 type scale of `mat.theme`: the body font, the heading sizes and
   the `$font-size-*` variables are `--mat-sys-*` tokens. `npm run check:styles` refuses a literal
   text size; a glyph box of an icon or an avatar may keep `func.rem()`.
@@ -53,6 +60,8 @@ client/src/styles/
                       # _chips.scss holds .app-chip-danger, the destructive
                       # utility.
                       # _tables.scss sets the padding of the table cells.
+                      # _form-fields.scss sets the fill and the ring of a
+                      # form field.
 ```
 
 A style of one component stays in its component SCSS, and a mixin with one user goes into that
@@ -78,7 +87,7 @@ a query uses the range form: `(width < vars.$width-small)` is the handset. So a 
 `BreakpointObserver` query agree at a fractional width.
 
 The global dialog styles are in `_dialogs.scss`. That file holds the title padding, the `::before`
-reset and the correction for bug #26352 (Angular Material, a clipped floating label). It also holds two panel classes that a dialog can select.
+reset and the room between the title and the first field. It also holds two panel classes that a dialog can select.
 `.app-dialog-fullscreen-mobile` gives an edge-to-edge dialog on a handset. `.app-dialog-tall`
 increases the `max-height` of the content from 65vh to 80vh.
 

@@ -54,6 +54,13 @@ describe('ConfirmBottomSheetComponent', () => {
     expect(component.data.icon).toBe('warning');
   });
 
+  it('marks the icon and the button of a destructive confirmation', () => {
+    const el = fixture.nativeElement as HTMLElement;
+
+    expect(el.querySelector('mat-icon.danger')).not.toBeNull();
+    expect(el.querySelector('button.app-btn-danger')).not.toBeNull();
+  });
+
   it('should dismiss with false on cancel', () => {
     component.cancel();
     expect(bottomSheetRefMock.dismiss).toHaveBeenCalledWith(false);

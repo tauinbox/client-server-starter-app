@@ -122,7 +122,7 @@
 
 .usage-how {
   padding: vars.$spacing-lg;
-  background: var(--mat-sys-surface-container-low);
+  background: var(--app-card-background);
   border-radius: vars.$border-radius-md;
 
   h3 {
@@ -160,7 +160,7 @@
   align-items: center;
   padding: vars.$spacing-sm vars.$spacing-md;
   margin-bottom: vars.$spacing-lg;
-  background: var(--mat-sys-surface-container-low);
+  background: var(--app-card-background);
   border-radius: vars.$border-radius-md;
 }
 
@@ -180,7 +180,7 @@
   margin-bottom: vars.$spacing-lg;
   font-size: vars.$font-size-sm;
   color: var(--mat-sys-on-surface-variant);
-  background: var(--mat-sys-surface-container-low);
+  background: var(--app-card-background);
   border-radius: vars.$border-radius-md;
 
   mat-icon {

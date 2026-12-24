@@ -1,4 +1,5 @@
 @use 'abstracts/variables' as vars;
+@use 'abstracts/functions' as func;
 
 :host {
   position: sticky;
@@ -10,26 +11,23 @@
 // Hide brand text on handset widths so toolbar items (lang + theme +
 // auth controls) fit within 320px without overflow.
 .app-brand {
+  font-weight: vars.$font-weight-medium;
+  color: var(--mat-sys-primary);
+
   @media (width < vars.$width-small) {
     display: none;
   }
 }
 
-// In M3 the color="primary" attribute on mat-toolbar is deprecated and ignored.
-// Set the primary background and text color via the CSS custom properties the
-// toolbar component actually reads (confirmed from toolbar.mjs source).
-// Material also auto-cascades --mat-toolbar-container-text-color into
-// mat-button label and outlined-button label colors for mat-unthemed buttons.
-// The theme files set --app-header-*: the light primary is a deep tone, the
-// dark one is a pale tone that would glare over a dark page.
 mat-toolbar {
-  --mat-toolbar-container-background-color: var(--app-header-background);
-  --mat-toolbar-container-text-color: var(--app-header-foreground);
+  --mat-toolbar-container-background-color: var(--app-page-background);
+  --mat-toolbar-container-text-color: var(--mat-sys-on-surface);
 
-  // Icon buttons (language switcher, theme toggle) don't receive the automatic
-  // toolbar text-color override — set explicitly.
-  --mat-icon-button-icon-color: var(--app-header-foreground);
-  --mat-icon-button-state-layer-color: var(--app-header-foreground);
+  // An icon button does not take the text colour of the toolbar.
+  --mat-icon-button-icon-color: var(--mat-sys-on-surface);
+  --mat-icon-button-state-layer-color: var(--mat-sys-on-surface);
+
+  border-bottom: func.rem(1) solid var(--mat-sys-outline-variant);
 }
 
 .active {

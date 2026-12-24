@@ -1,17 +1,14 @@
 @use 'abstracts/variables' as vars;
 @use 'abstracts/functions' as func;
 
-// footer height = padding-top(8px) + nav-link(56px) + padding-bottom(8px) = 72px
-// toggle btn center on border-top divider: bottom = footer-height - btn-half(12px) = 60px
-$footer-height: func.rem(72);
+$indicator-height: func.rem(44);
+$icon-size: func.rem(24);
+$child-height: func.rem(36);
 $toggle-btn-size: func.rem(24);
 
-// M3 navigation rail uses 56px indicator pill height, full width in narrow mode
-$indicator-height: func.rem(56);
-$indicator-radius: func.rem(28); // full pill
-$icon-size: func.rem(24);
-$child-height: func.rem(40);
-$child-radius: func.rem(20); // full pill
+// The link of the footer and its block padding. The toggle button is centered
+// on the divider above it.
+$footer-height: $indicator-height + vars.$spacing-xs * 2;
 
 :host {
   position: relative; // containing block for .toggle-btn
@@ -35,7 +32,7 @@ $child-radius: func.rem(20); // full pill
 
 .nav-items {
   flex: 1;
-  padding: vars.$spacing-xs vars.$spacing-xxs;
+  padding: vars.$spacing-sm vars.$spacing-xs;
   overflow: hidden auto;
 }
 
@@ -48,10 +45,12 @@ $child-radius: func.rem(20); // full pill
   height: $indicator-height;
   margin-bottom: vars.$spacing-xxs;
   overflow: hidden; // required for matRipple
+  font-size: vars.$font-size-sm;
+  font-weight: vars.$font-weight-medium;
   color: var(--mat-sys-on-surface-variant);
   text-decoration: none;
   cursor: pointer;
-  border-radius: $indicator-radius;
+  border-radius: vars.$border-radius-md;
 
   mat-icon {
     flex-shrink: 0;
@@ -104,7 +103,7 @@ $child-radius: func.rem(20); // full pill
   white-space: nowrap;
   text-decoration: none;
   cursor: pointer;
-  border-radius: $child-radius;
+  border-radius: vars.$border-radius-md;
 
   &:hover {
     color: var(--mat-sys-on-surface);
@@ -116,8 +115,27 @@ $child-radius: func.rem(20); // full pill
   }
 
   &.active {
+    font-weight: vars.$font-weight-medium;
     color: var(--mat-sys-on-secondary-container);
     background-color: var(--mat-sys-secondary-container);
+  }
+}
+
+// In the tree only the open page has the fill; the links above it keep the
+// colour alone. A flyout can close, so its rail link keeps the fill.
+.nav-entry:has(> .nav-children .nav-child.active) {
+  > .nav-link.active,
+  > .nav-child-row > .nav-child.active {
+    color: var(--mat-sys-primary);
+    background-color: transparent;
+
+    &:hover {
+      background-color: color-mix(
+        in srgb,
+        var(--mat-sys-on-surface) 8%,
+        transparent
+      );
+    }
   }
 }
 
@@ -173,7 +191,7 @@ $child-radius: func.rem(20); // full pill
   display: flex;
   flex-direction: column;
   align-items: center;
-  padding: vars.$spacing-xs vars.$spacing-xxs;
+  padding: vars.$spacing-xs;
   border-top: func.rem(1) solid var(--mat-sys-outline-variant);
 
   .nav-link {
@@ -194,13 +212,10 @@ $child-radius: func.rem(20); // full pill
   );
 
   position: absolute;
-  bottom: $footer-height - $toggle-btn-size * 0.5; // = 2.75rem
+  bottom: $footer-height - $toggle-btn-size * 0.5;
   left: calc(var(--nav-width-narrow) - #{$toggle-btn-size} * 0.5); // = 3.25rem
   z-index: vars.$z-index-sidenav-toggle;
-  background-color: var(
-    --mat-sidenav-container-background-color,
-    var(--mat-sys-surface-container)
-  );
+  background-color: var(--app-page-background);
 
   // A border would take room from the icon box; a shadow takes none.
   box-shadow: inset 0 0 0 func.rem(1) var(--mat-sys-outline-variant);

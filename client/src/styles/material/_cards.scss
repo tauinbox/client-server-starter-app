@@ -1,5 +1,29 @@
+@use '@angular/material' as mat;
 @use 'abstracts/variables' as vars;
 @use 'abstracts/functions' as func;
+
+// One flat card for both appearances. An elevated card has no border token, so
+// its hairline is an inset shadow.
+:root {
+  @include mat.card-overrides(
+    (
+      elevated-container-color: var(--app-card-background),
+      elevated-container-elevation: inset 0 0 0 func.rem(1)
+        var(--mat-sys-outline-variant),
+      outlined-container-color: var(--app-card-background)
+    )
+  );
+
+  // A panel is a card inside a card or a dialog. Its hairline is outside, because
+  // the hover fill of the panel header covers an inset shadow.
+  @include mat.expansion-overrides(
+    (
+      container-background-color: var(--app-card-background),
+      container-elevation-shadow: 0 0 0 func.rem(1)
+        var(--mat-sys-outline-variant)
+    )
+  );
+}
 
 // M3 card-header has padding: 16px 16px 0 (no bottom) and card-content has
 // padding: 0 16px (no top), so the title sits flush against content.

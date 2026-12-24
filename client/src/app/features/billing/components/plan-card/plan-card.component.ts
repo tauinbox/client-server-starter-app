@@ -15,7 +15,7 @@ import { CatalogTextPipe } from '../../pipes/catalog-text.pipe';
 
 /**
  * Presentational pricing-tier card. The recommended tier is
- * lifted via the `featured` flag (elevation + accent + "Most popular" chip).
+ * marked via the `featured` flag (accent outline + "Most popular" chip).
  * Emits `choose` when the call-to-action is pressed; the parent owns the
  * action, so the same card serves a checkout, a plan change and the way back
  * to Free.
