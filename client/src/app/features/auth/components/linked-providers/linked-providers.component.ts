@@ -123,7 +123,7 @@ export class LinkedProvidersComponent {
   // A provider is shown when its public flag resolves true (server-gated on the
   // provider being configured) OR the user already has it linked - so a stale
   // link to a now-unconfigured provider can still be removed. The whole card
-  // is hidden when none qualify.
+  // is hidden when none qualify, unless the linked accounts did not load.
   protected readonly visibleProviders = computed(() => {
     const flags = this.#flagsStore.flags();
     const linked = new Set(this.accounts().map((a) => a.provider));

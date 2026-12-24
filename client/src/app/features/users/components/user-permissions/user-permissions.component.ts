@@ -166,7 +166,6 @@ export class UserPermissionsComponent implements OnInit {
 
   ngOnInit(): void {
     this.load();
-    this.fetchResourceNames();
   }
 
   toggleAll(): void {
@@ -190,6 +189,7 @@ export class UserPermissionsComponent implements OnInit {
   load(): void {
     this.#loading.set(true);
     this.#error.set(false);
+    this.fetchResourceNames();
     this.#userService
       .getPermissions(this.id())
       .pipe(takeUntilDestroyed(this.#destroyRef))

@@ -324,10 +324,10 @@ describe('ProfileComponent', () => {
       expect(component.profileForm().dirty()).toBe(false);
     });
 
-    it('should show the translated server error on profile load failure', () => {
+    it('reports the refusal of a profile load with its own text', () => {
       const httpError = new HttpErrorResponse({
-        error: { errorKey: ErrorKeys.USERS.NOT_FOUND, message: 'Unauthorized' },
-        status: 401
+        error: { errorKey: ErrorKeys.USERS.NOT_FOUND, message: 'Not found' },
+        status: 404
       });
 
       authServiceMock.getProfile.mockReturnValue(throwError(() => httpError));
@@ -335,7 +335,34 @@ describe('ProfileComponent', () => {
       fixture.detectChanges();
 
       expect(component['loading']()).toBe(false);
-      expect(component['error']()).toBe('User not found');
+      expect(notifyMock.error).toHaveBeenCalledWith(
+        httpError,
+        'auth.profile.errorLoadFailed'
+      );
+    });
+
+    it('reports a resumed email change that failed beside a failed load', async () => {
+      const refusal = new HttpErrorResponse({ status: 409 });
+
+      storePendingReauth({
+        operation: STEP_UP_OPERATION.EMAIL_CHANGE,
+        email: 'new@example.com'
+      });
+      activatedRouteMock.snapshot.queryParamMap.set('reauth', 'ok');
+      authServiceMock.getProfile.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 500 }))
+      );
+      authServiceMock.initiateEmailChange.mockReturnValue(
+        throwError(() => refusal)
+      );
+
+      fixture.detectChanges();
+      await fixture.whenStable();
+
+      expect(notifyMock.error).toHaveBeenCalledWith(
+        refusal,
+        'auth.profile.errorEmailChangeFailed'
+      );
     });
 
     it('shows the failure with a retry that loads the profile', () => {
@@ -365,21 +392,6 @@ describe('ProfileComponent', () => {
 
       component.loadOAuthAccounts();
       expect(component['oauthAccountsFailed']()).toBe(false);
-    });
-
-    it('should show fallback error message when no server message', () => {
-      const httpError = new HttpErrorResponse({
-        error: null,
-        status: 500
-      });
-
-      authServiceMock.getProfile.mockReturnValue(throwError(() => httpError));
-
-      fixture.detectChanges();
-
-      expect(component['error']()).toBe(
-        'Failed to load profile. Please try again.'
-      );
     });
   });
 
@@ -929,6 +941,16 @@ describe('ProfileComponent', () => {
       component['onTwoFactorChanged']();
 
       expect(component['offerSignOutOthers']()).toBe(true);
+    });
+
+    it('drops a spent residence signal before the cards are built again', async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      component['resumeResidenceChange'].set('DE');
+
+      component['onTwoFactorChanged']();
+
+      expect(component['resumeResidenceChange']()).toBeNull();
     });
 
     it('opens after a provider link lands', async () => {

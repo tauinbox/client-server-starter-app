@@ -1,4 +1,4 @@
-@if (visibleProviders().length > 0) {
+@if (accountsFailed() || visibleProviders().length > 0) {
   <mat-card *transloco="let t; scope: 'auth'">
     <mat-card-header>
       <mat-card-title>{{ t('auth.profile.connectedAccounts') }}</mat-card-title>

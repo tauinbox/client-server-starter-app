@@ -148,10 +148,17 @@ describe('UserPermissionsComponent', () => {
       expect(component.error()).toBe(true);
     });
 
-    it('should load again from the retry button', () => {
+    it('should load again, the resource names included, from the retry button', () => {
+      rbacAdminServiceMock.getResources.mockReturnValueOnce(
+        throwError(() => new Error('fail'))
+      );
       createComponent(null, true);
       userServiceMock.getPermissions.mockReturnValue(
-        of({ roles: [mockRole], permissions: [], rules: [] })
+        of({
+          roles: [mockRole],
+          permissions: [buildPermission('User', 'read')],
+          rules: []
+        })
       );
 
       const host = fixture.nativeElement as HTMLElement;
@@ -160,6 +167,7 @@ describe('UserPermissionsComponent', () => {
       fixture.detectChanges();
 
       expect(component.error()).toBe(false);
+      expect(component.groups()[0]?.displayName).toBe('Users');
       expect(host.querySelector('.roles-section')?.textContent).toContain(
         'user'
       );

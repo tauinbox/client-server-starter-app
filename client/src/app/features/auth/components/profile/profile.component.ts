@@ -525,6 +525,7 @@ export class ProfileComponent implements OnInit {
     this.resumeMfaSetup.set(false);
     this.resumeSessionRevoke.set(null);
     this.resumeProviderChange.set(null);
+    this.resumeResidenceChange.set(null);
     this.loadProfile();
   }
 
@@ -636,13 +637,8 @@ export class ProfileComponent implements OnInit {
         },
         error: (err: HttpErrorResponse) => {
           this.resumingEmailChange.set(false);
-          this.error.set(
-            parseHttpErrorMessage(
-              err,
-              this.#transloco,
-              'auth.profile.errorEmailChangeFailed'
-            )
-          );
+          // In a snackbar: the form is not on screen when the profile failed.
+          this.#notify.error(err, 'auth.profile.errorEmailChangeFailed');
         }
       });
   }
@@ -726,13 +722,7 @@ export class ProfileComponent implements OnInit {
         },
         error: (err: HttpErrorResponse) => {
           this.loading.set(false);
-          this.error.set(
-            parseHttpErrorMessage(
-              err,
-              this.#transloco,
-              'auth.profile.errorLoadFailed'
-            )
-          );
+          this.#notify.error(err, 'auth.profile.errorLoadFailed');
         }
       });
   }
