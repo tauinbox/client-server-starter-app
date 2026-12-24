@@ -737,7 +737,7 @@ describe('AuthService', () => {
       expect(mockUsersService.resetLoginAttempts).toHaveBeenCalledTimes(2);
     });
 
-    it('should lock account after 5 failed attempts', async () => {
+    it('should lock account after 5 wrong passwords', async () => {
       const userNearLockout = { ...mockUser, failedLoginAttempts: 4 };
 
       mockUsersService.findByEmail.mockResolvedValue(userNearLockout);
