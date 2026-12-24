@@ -534,10 +534,9 @@ constraint on `oauth_accounts` enforces this for concurrent links too.
 
 **A credential change tells the owner.** An audit row is read by an operator during an investigation.
 A message is read by the owner in minutes, and that is what turns a silent takeover into a reported
-one. Five sites mail the account address: `AuthController.updateProfile` (self-service password
-change), `UsersController.update` (administrator password change), `AuthService.resetPassword` (a
-completed reset), `OAuthService.linkOAuthToUser` (a linked provider) and `OAuthController.unlinkOAuth`
-(an unlinked provider). Each send is fire-and-forget with a logged `.catch`, thus a mail outage never
+one. A password change mails the account address from `AuthController.updateProfile` (self-service),
+`UsersController.update` (administrator) and `AuthService.resetPassword` (a completed reset). A
+provider change mails it from `OAuthService.linkOAuthToUser` and `OAuthController.unlinkOAuth`. Each send is fire-and-forget with a logged `.catch`, thus a mail outage never
 turns a password change into a 500.
 
 The address always comes from the account row, never from the request. `unlinkProvider` returns the
@@ -548,6 +547,10 @@ The notices carry no action link. The recipient can be the victim of the change,
 control in a message that reaches a mailbox of the attacker is a new credential-bearing surface. The
 body names the change, the UTC time and the IP address, and it says to reset the password and to
 review the connected accounts. OWASP ASVS 5.0 requirement 6.3.7 asks for this notification.
+
+The owner also gets a stored notice behind the bell for each change that sends such a message.
+`AccountSecurityChangedEvent` carries it to the notifications module
+([Notifications](../features/notifications.md)).
 
 `mock-server/` prints the same three notices to stdout beside the audit calls that it already makes.
 The mock has no link path to mirror, because both provider halves answer 501.

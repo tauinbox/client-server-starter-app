@@ -8,5 +8,10 @@
     "sentence": "A stored notice was added for the user (billing notices, see `GET /`).",
     "kept": "A stored notice was added for the user (a billing notice or a notice of an account security change, see `GET /`).",
     "file": "docs/design/project-spec.md"
+  },
+  {
+    "sentence": "Five sites mail the account address: `AuthController.updateProfile` (self-service password change), `UsersController.update` (administrator password change), `AuthService.resetPassword` (a completed reset), `OAuthService.linkOAuthToUser` (a linked provider) and `OAuthController.unlinkOAuth` (an unlinked provider).",
+    "kept": "A password change mails the account address from `AuthController.updateProfile` (self-service), `UsersController.update` (administrator) and `AuthService.resetPassword` (a completed reset).",
+    "file": "docs/server/authentication.md"
   }
 ]
