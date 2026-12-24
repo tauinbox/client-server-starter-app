@@ -3,6 +3,7 @@
 
 import { randomBytes } from 'crypto';
 import { INestApplication } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { Test, TestingModule } from '@nestjs/testing';
 import cookieParser from 'cookie-parser';
 import { Server } from 'http';
@@ -15,6 +16,7 @@ import { ApiValidationPipe } from '../src/common/pipes/api-validation.pipe';
 import { hashToken } from '../src/common/utils/hash-token';
 import { OAuthAccount } from '../src/modules/auth/entities/oauth-account.entity';
 import { Role } from '../src/modules/auth/entities/role.entity';
+import { AccountSecurityChangedEvent } from '../src/modules/auth/events/account-security-changed.event';
 import { SYSTEM_ABILITY } from '../src/modules/auth/casl/app-ability';
 import { AuthService } from '../src/modules/auth/services/auth.service';
 import { OAuthService } from '../src/modules/auth/services/oauth.service';
@@ -25,7 +27,7 @@ import { UserNotification } from '../src/modules/notifications/entities/user-not
 import { User } from '../src/modules/users/entities/user.entity';
 import { UsersService } from '../src/modules/users/services/users.service';
 import { configureRouting } from '../src/openapi';
-import { waitUntil } from './eventually';
+import { eventually } from './eventually';
 import { withPrivateThrottlerStorage } from './private-throttler';
 import { settingsDataSourceOf } from './settings-data-source';
 
@@ -164,16 +166,15 @@ runWithInfra('Notices of account security changes (e2e)', () => {
   async function expectNotices(
     ...expected: SecurityNoticeContent[]
   ): Promise<void> {
-    const rows = await waitUntil(
-      `${expected.length} stored notices`,
-      async () => {
-        const stored = await dataSource
-          .getRepository(UserNotification)
-          .findBy({ userId: ownerId });
+    let rows: UserNotification[] = [];
 
-        return stored.length >= expected.length ? stored : null;
-      }
-    );
+    await eventually(async () => {
+      rows = await dataSource
+        .getRepository(UserNotification)
+        .findBy({ userId: ownerId });
+
+      return rows.length >= expected.length ? rows : null;
+    });
 
     expect(rows).toHaveLength(expected.length);
     expect(rows.map(({ kind, payload }) => ({ kind, payload }))).toEqual(
@@ -266,7 +267,15 @@ runWithInfra('Notices of account security changes (e2e)', () => {
         );
 
     await link();
+
+    const emit = jest.spyOn(app.get(EventEmitter2), 'emit');
+
     await link();
+    expect(emit).not.toHaveBeenCalledWith(
+      AccountSecurityChangedEvent.name,
+      expect.anything()
+    );
+    emit.mockRestore();
 
     await expectNotices({
       kind: 'provider_linked',
