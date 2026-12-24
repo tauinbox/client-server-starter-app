@@ -133,6 +133,46 @@ export async function expectNoSnackbar(page: Page): Promise<void> {
   expect(await page.locator('mat-snack-bar-container').count()).toBe(0);
 }
 
+/**
+ * By how many pixels the page or an open dialog scrolls sideways. The content
+ * of the page scrolls inside the sidenav container, so the root element alone
+ * never shows it.
+ */
+export function sidewaysOverflow(page: Page): Promise<number> {
+  return page.evaluate(() =>
+    Math.max(
+      ...[
+        document.documentElement,
+        ...document.querySelectorAll(
+          '.mat-sidenav-content, .mat-mdc-dialog-content'
+        )
+      ].map(({ scrollWidth, clientWidth }) => scrollWidth - clientWidth)
+    )
+  );
+}
+
+/** Checks `place` at each width in both schemes, then restores the desktop. */
+export async function expectNoSidewaysScroll(
+  page: Page,
+  place = 'the page'
+): Promise<void> {
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme });
+
+    for (const width of [375, 768, 1366]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect
+        .poll(() => sidewaysOverflow(page), {
+          message: `${place} scrolls sideways at ${width}px in ${colorScheme}`
+        })
+        .toBeLessThanOrEqual(0);
+    }
+  }
+
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.setViewportSize({ width: 1366, height: 900 });
+}
+
 /** Matches the list response whose request carries every one of `params`. */
 export function isListResponse(
   path: string,

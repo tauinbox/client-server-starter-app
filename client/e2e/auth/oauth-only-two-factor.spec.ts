@@ -1,4 +1,9 @@
-import { expect, loginViaApi, test } from '../fixtures/base.fixture';
+import {
+  expect,
+  expectNoSidewaysScroll,
+  loginViaApi,
+  test
+} from '../fixtures/base.fixture';
 import type { MockServerApi } from '../fixtures/base.fixture';
 import { createMockUser } from '../fixtures/mock-data';
 import {
@@ -247,26 +252,7 @@ test.describe('OAuth-only account turns two-factor on', () => {
     // The password field is the one this account can never fill.
     await expect(page.getByLabel('Current password')).toHaveCount(0);
 
-    for (const colorScheme of ['light', 'dark'] as const) {
-      await page.emulateMedia({ colorScheme });
-
-      for (const width of [375, 768, 1366]) {
-        await page.setViewportSize({ width, height: 900 });
-        const overflow = await page.evaluate(
-          () =>
-            document.documentElement.scrollWidth -
-            document.documentElement.clientWidth
-        );
-
-        expect(
-          overflow,
-          `horizontal overflow at ${width}px in ${colorScheme}`
-        ).toBeLessThanOrEqual(0);
-      }
-    }
-
-    await page.emulateMedia({ colorScheme: 'light' });
-    await page.setViewportSize({ width: 1366, height: 900 });
+    await expectNoSidewaysScroll(page);
 
     await page.getByLabel('Authentication code').fill(MOCK_TOTP_CODE);
     await card.getByRole('button', { name: 'Turn off' }).click();

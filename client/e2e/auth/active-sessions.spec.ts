@@ -1,6 +1,6 @@
-import type { Page } from '@playwright/test';
 import {
   expect,
+  expectNoSidewaysScroll,
   loginViaApi,
   routeApiToMockServer,
   test
@@ -8,29 +8,6 @@ import {
 import { MOCK_TOTP_CODE } from '../../../mock-server/src/constants';
 
 const PASSWORD = 'Password1';
-
-/** Fails the run on a horizontal overflow, at every width and both schemes. */
-async function expectNoOverflow(page: Page): Promise<void> {
-  for (const colorScheme of ['light', 'dark'] as const) {
-    await page.emulateMedia({ colorScheme });
-
-    for (const width of [375, 768, 1366]) {
-      await page.setViewportSize({ width, height: 900 });
-      const overflow = await page.evaluate(
-        () =>
-          document.documentElement.scrollWidth -
-          document.documentElement.clientWidth
-      );
-
-      expect(
-        overflow,
-        `horizontal overflow at ${width}px in ${colorScheme}`
-      ).toBeLessThanOrEqual(0);
-    }
-  }
-
-  await page.setViewportSize({ width: 1366, height: 900 });
-}
 
 // A second browser context is a second device, with a cookie jar of its own.
 test.describe('Signed-in devices', () => {
@@ -64,7 +41,7 @@ test.describe('Signed-in devices', () => {
     await other.getByRole('button', { name: 'Sign out' }).click();
 
     await card.getByLabel('Current password').fill(PASSWORD);
-    await expectNoOverflow(page);
+    await expectNoSidewaysScroll(page);
     await card
       .locator('.sessions-step-up')
       .getByRole('button', { name: 'Sign out', exact: true })
@@ -116,7 +93,7 @@ test.describe('Signed-in devices', () => {
     await twoFactor.getByRole('button', { name: 'I saved them' }).click();
 
     await expect(sessions.locator('.sessions-offer')).toBeVisible();
-    await expectNoOverflow(page);
+    await expectNoSidewaysScroll(page);
 
     await sessions
       .getByRole('button', { name: 'Sign out all other devices' })

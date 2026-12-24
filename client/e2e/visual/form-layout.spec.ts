@@ -5,6 +5,7 @@ import {
   loginViaApi,
   markOAuthRoundTripStarted,
   openedDialog,
+  sidewaysOverflow,
   test
 } from '../fixtures/base.fixture';
 import type { MockServerApi } from '../fixtures/base.fixture';
@@ -334,12 +335,6 @@ const layoutDefects = (page: Page): Promise<string[]> =>
       if (filled > 1) defects.push(`${filled} filled buttons in one view`);
     }
 
-    const { scrollWidth, clientWidth } = document.documentElement;
-
-    if (scrollWidth > clientWidth) {
-      defects.push(`the page overflows by ${scrollWidth - clientWidth}px`);
-    }
-
     return defects;
   });
 
@@ -386,6 +381,9 @@ test.describe('Forms keep the UI standard', () => {
           await test.step(`${width}px`, async () => {
             await page.setViewportSize({ width, height: 900 });
             await expect.poll(() => layoutDefects(page)).toEqual([]);
+            await expect
+              .poll(() => sidewaysOverflow(page))
+              .toBeLessThanOrEqual(0);
             expect(await contrastDefects(page)).toEqual([]);
           });
         }

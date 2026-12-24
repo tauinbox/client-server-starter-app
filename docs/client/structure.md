@@ -407,7 +407,10 @@ client/src/app/
 │       │   │                      # vocabulary of product-card and puts a
 │       │   │                      # dashed punch line before the action. The
 │       │   │                      # zero state shows "0 credits - top up" and a
-│       │   │                      # filled Top up button to the pricing page.
+│       │   │                      # Top up button to the pricing page. The
+│       │   │                      # button is filled with an active plan and
+│       │   │                      # outlined without one, because then the main
+│       │   │                      # action of the page is "Explore plans".
 │       │   │                      # The overdrawn state uses the error palette
 │       │   │                      # and shows a usage-paused hint. The positive
 │       │   │                      # state shows an outlined Buy credits button.

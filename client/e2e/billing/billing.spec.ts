@@ -1,5 +1,10 @@
 import type { Page } from '@playwright/test';
-import { test, expect, loginViaApi } from '../fixtures/base.fixture';
+import {
+  test,
+  expect,
+  expectNoSidewaysScroll,
+  loginViaApi
+} from '../fixtures/base.fixture';
 
 const USER_ID = '200';
 const MOCK_CHECKOUT_URL = /\/api\/__mock-checkout\//;
@@ -240,6 +245,33 @@ test.describe('Billing', () => {
     ).toContainText('Поддержите проект любой суммой');
     await expect(page.locator('main')).not.toContainText('Core access');
   });
+
+  for (const planKey of [null, 'pro']) {
+    test(`the settings page has one filled button and no sideways scroll with ${planKey ? 'a' : 'no'} plan`, async ({
+      page,
+      _mockServer
+    }) => {
+      await loginViaApi(page, _mockServer.url, {
+        id: USER_ID,
+        roles: ['user']
+      });
+
+      if (planKey) {
+        await _mockServer.activateBillingSubscription({
+          userId: USER_ID,
+          planKey
+        });
+      }
+
+      await page.goto('/billing/settings');
+      await expect(page.locator('.credits-units')).toHaveText('0');
+
+      await expect(
+        page.locator('.settings-grid .mat-mdc-unelevated-button')
+      ).toHaveText([planKey ? 'Top up' : 'Explore plans']);
+      await expectNoSidewaysScroll(page);
+    });
+  }
 
   test('the renewal date is formatted in Russian on the Russian interface', async ({
     page,
