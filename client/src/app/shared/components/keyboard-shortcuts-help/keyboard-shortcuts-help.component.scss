@@ -5,7 +5,7 @@
   margin: vars.$spacing-md 0 vars.$spacing-xs;
   font-size: vars.$font-size-sm;
   font-weight: vars.$font-weight-medium;
-  opacity: 0.7;
+  color: var(--mat-sys-on-surface-variant);
 
   &:first-child {
     margin-top: 0;
@@ -18,7 +18,7 @@
   border-collapse: collapse;
 
   td {
-    padding: vars.$spacing-xxs vars.$spacing-xs vars.$spacing-xxs 0;
+    padding: vars.$spacing-xxs vars.$spacing-md vars.$spacing-xxs 0;
     vertical-align: middle;
   }
 }
@@ -36,5 +36,5 @@
 
 .empty-state {
   padding: vars.$spacing-xs 0;
-  opacity: 0.6;
+  color: var(--mat-sys-on-surface-variant);
 }

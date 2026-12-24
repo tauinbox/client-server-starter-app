@@ -174,7 +174,7 @@ describe('OAuthResidenceComponent', () => {
     flushPublicRegions([]);
 
     expect(component['error']()).toBe(
-      'Accounts for this country are not available yet.'
+      'Accounts for this country are not available yet'
     );
     expect(failed).not.toHaveBeenCalled();
     await fixture.whenStable();

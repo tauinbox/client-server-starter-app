@@ -18,8 +18,10 @@
         icon="history"
         [message]="t('admin.auditLog.empty')"
         [filtered]="hasActiveFilters()"
+        [failed]="loadFailed()"
+        (retry)="reload()"
       />
-    } @else if (layout.isHandset()) {
+    } @else if (layout.isHandset() || layout.isTablet()) {
       <div class="audit-card-list">
         @for (row of rows(); track row.id) {
           <mat-card appearance="outlined" class="audit-card">

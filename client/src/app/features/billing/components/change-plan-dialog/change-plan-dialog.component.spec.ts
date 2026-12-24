@@ -241,7 +241,7 @@ describe('ChangePlanDialogComponent', () => {
 
     expect(
       fixture.nativeElement.querySelector('.proration-error').textContent
-    ).toContain('Could not calculate the proration.');
+    ).toContain('Could not calculate the proration');
     expect(confirmButton().disabled).toBe(true);
   });
 
@@ -295,7 +295,7 @@ describe('ChangePlanDialogComponent', () => {
     expect(
       fixture.nativeElement.querySelector('.proration-error').textContent.trim()
     ).toBe(
-      'A cancellation is scheduled for this subscription, so its plan can no longer be changed.'
+      'A cancellation is scheduled for this subscription, so its plan can no longer be changed'
     );
     expect(confirmButton().disabled).toBe(true);
   });

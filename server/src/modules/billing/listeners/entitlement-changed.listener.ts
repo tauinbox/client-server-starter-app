@@ -4,6 +4,7 @@ import {
   type OnApplicationBootstrap
 } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { ShutdownWaitService } from '../../core/shutdown-wait.service';
 import { NotificationsService } from '../../notifications/notifications.service';
 import { EntitlementService } from '../../entitlements/entitlement.service';
 import { ENTITLEMENT_CHANGING_EVENTS } from '../events/billing.events';
@@ -27,18 +28,21 @@ export class EntitlementChangedListener implements OnApplicationBootstrap {
   constructor(
     private readonly entitlements: EntitlementService,
     private readonly notifications: NotificationsService,
-    private readonly emitter: EventEmitter2
+    private readonly emitter: EventEmitter2,
+    private readonly shutdownWait: ShutdownWaitService
   ) {}
 
   onApplicationBootstrap(): void {
     for (const event of ENTITLEMENT_CHANGING_EVENTS) {
       this.emitter.on(event, (payload: { userId: string }) => {
-        void this.handleBillingChange(payload).catch((error) => {
+        const change = this.handleBillingChange(payload).catch((error) => {
           this.logger.error(
             `Failed to invalidate entitlements for user ${payload.userId}`,
             error as Error
           );
         });
+
+        this.shutdownWait.track(change);
       });
     }
   }

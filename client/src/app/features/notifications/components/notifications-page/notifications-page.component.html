@@ -12,6 +12,8 @@
       <nxs-list-empty
         icon="notifications_none"
         [message]="t('notifications.empty')"
+        [failed]="loadFailed()"
+        (retry)="reload()"
       />
     } @else {
       <ul class="notice-list">

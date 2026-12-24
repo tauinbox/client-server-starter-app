@@ -288,7 +288,7 @@ test.describe('OAuth-only account turns two-factor on', () => {
     await card.getByRole('button', { name: 'Turn off' }).click();
 
     await expect(page.locator('mat-snack-bar-container')).toContainText(
-      'That verification code is incorrect.'
+      'That verification code is incorrect'
     );
     const state = await _mockServer.getState();
     const user = (state.users as UserResponse[]).find((u) => u.id === userId);

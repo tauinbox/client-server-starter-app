@@ -1,4 +1,5 @@
 @use 'abstracts/variables' as vars;
+@use 'abstracts/functions' as func;
 @use 'abstracts/mixins' as mix;
 
 :host {
@@ -20,12 +21,24 @@
   td.mat-column-action {
     white-space: nowrap;
   }
+
+  // An id can break after any character, so the column would shrink to nothing.
+  td.mat-column-target {
+    min-width: func.rem(200);
+  }
+
+  // The same for an IPv6 address.
+  td.mat-column-ipAddress {
+    min-width: func.rem(136);
+    overflow-wrap: anywhere;
+  }
   /* stylelint-enable selector-class-pattern */
 }
 
 .audit-action {
   font-family: monospace;
   font-weight: vars.$font-weight-medium;
+  overflow-wrap: anywhere;
 }
 
 .audit-id {
@@ -51,7 +64,7 @@
 
 .audit-fields {
   display: grid;
-  grid-template-columns: max-content 1fr;
+  grid-template-columns: max-content minmax(0, 1fr);
   gap: vars.$spacing-xs vars.$spacing-md;
   margin: 0 0 vars.$spacing-sm;
 
@@ -63,6 +76,7 @@
 
   dd {
     margin: 0;
+    overflow-wrap: anywhere;
   }
 }
 

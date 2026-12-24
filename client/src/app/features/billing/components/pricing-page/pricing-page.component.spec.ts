@@ -94,6 +94,8 @@ describe('PricingPageComponent', () => {
     payAsYouGoActive: ReturnType<typeof signal<boolean>>;
     region: ReturnType<typeof signal<BillingRegionResponse | null>>;
     pageLoading: ReturnType<typeof signal<boolean>>;
+    pageFailed: ReturnType<typeof signal<boolean>>;
+    productsFailed: ReturnType<typeof signal<boolean>>;
     working: ReturnType<typeof signal<boolean>>;
     loadPricing: ReturnType<typeof vi.fn>;
     checkout: ReturnType<typeof vi.fn>;
@@ -124,6 +126,8 @@ describe('PricingPageComponent', () => {
       payAsYouGoActive: signal(false),
       region: signal<BillingRegionResponse | null>(null),
       pageLoading: signal(false),
+      pageFailed: signal(false),
+      productsFailed: signal(false),
       working: signal(false),
       loadPricing: vi.fn().mockResolvedValue(undefined),
       checkout: vi.fn().mockResolvedValue(null),
@@ -158,6 +162,30 @@ describe('PricingPageComponent', () => {
     const cards = fixture.nativeElement.querySelectorAll('nxs-plan-card');
 
     expect(cards.length).toBe(3);
+  });
+
+  it('shows a retry in place of the plans after a failed load', async () => {
+    await setup(true);
+    storeMock.pageFailed.set(true);
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.querySelectorAll('.plan-layout')).toHaveLength(
+      0
+    );
+
+    fixture.nativeElement.querySelector('.empty-retry').click();
+
+    expect(storeMock.loadPricing).toHaveBeenCalledTimes(2);
+  });
+
+  it('keeps the "Top up credits" anchor on products that did not load', async () => {
+    await setup(true);
+    storeMock.productsFailed.set(true);
+    fixture.detectChanges();
+
+    expect(
+      fixture.nativeElement.querySelector('#one-time-purchases .empty-retry')
+    ).not.toBeNull();
   });
 
   function renderedCards(): {

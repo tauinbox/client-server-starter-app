@@ -91,7 +91,7 @@ test.describe('Country of residence declaration at sign-in', () => {
     await page.getByRole('button', { name: 'Continue' }).click();
 
     await expect(page.getByRole('alert')).toHaveText(
-      'Accounts for this country are not available yet.'
+      'Accounts for this country are not available yet'
     );
     await expect(page).toHaveURL(/\/residence/);
 

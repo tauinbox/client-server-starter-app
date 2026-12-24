@@ -122,11 +122,16 @@ export class FeatureFlagListComponent {
   protected readonly authStore = inject(AuthStore);
 
   readonly loading = this.#store.loading;
+  readonly loadFailed = this.#store.loadFailed;
   readonly hasMore = this.#store.hasMore;
   readonly isLoadingMore = this.#store.isLoadingMore;
   readonly busy = computed(
     () => this.#store.loading() || this.#store.isLoadingMore()
   );
+
+  reload(): void {
+    this.#store.load();
+  }
 
   loadMore(): void {
     this.#store.loadMore();

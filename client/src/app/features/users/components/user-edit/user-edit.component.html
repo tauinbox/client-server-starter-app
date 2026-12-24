@@ -19,7 +19,7 @@
           <mat-spinner [attr.aria-label]="t('common.loading')"></mat-spinner>
         </div>
       } @else if (u) {
-        <form (submit)="$event.preventDefault(); onSubmit()">
+        <form novalidate (submit)="$event.preventDefault(); onSubmit()">
           @if (canChangeCredentials()) {
             <nxs-form-field
               [field]="userForm.email"
@@ -148,7 +148,7 @@
             <div class="account-status">
               <mat-chip-set role="list" aria-live="polite">
                 @if (!u.isEmailVerified) {
-                  <mat-chip disabled highlighted role="listitem">
+                  <mat-chip highlighted class="app-chip-danger" role="listitem">
                     <mat-icon matChipAvatar aria-hidden="true"
                       >mail_lock</mat-icon
                     >
@@ -156,13 +156,13 @@
                   </mat-chip>
                 }
                 @if (u.lockedUntil) {
-                  <mat-chip disabled highlighted role="listitem">
+                  <mat-chip highlighted class="app-chip-danger" role="listitem">
                     <mat-icon matChipAvatar aria-hidden="true">lock</mat-icon>
                     {{ t('users.edit.accountLocked') }}
                   </mat-chip>
                 }
                 @if (u.mfaEnabled) {
-                  <mat-chip disabled role="listitem">
+                  <mat-chip role="listitem">
                     <mat-icon matChipAvatar aria-hidden="true"
                       >verified_user</mat-icon
                     >
@@ -253,10 +253,10 @@
           <mat-icon class="error-icon">error_outline</mat-icon>
           <p>{{ t('users.edit.errorLoadFailed') }}</p>
           <div class="error-actions">
-            <button matButton="outlined" (click)="loadUser()">
+            <button matButton="filled" (click)="loadUser()">
               {{ t('common.retry') }}
             </button>
-            <button matButton="filled" routerLink="/admin/users">
+            <button matButton="outlined" routerLink="/admin/users">
               {{ t('common.back') }}
             </button>
           </div>

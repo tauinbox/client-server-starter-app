@@ -16,7 +16,7 @@
 - The list shows the newest entry first. A search finds the actor email, the target ID, the IP
   address or the request ID. A select filters the list by the action.
 - A desktop shows a table, and a row opens its details: the actor ID and the request ID. A handset
-  shows a list of cards.
+  shows a list of cards. A tablet shows the same list.
 - An error event of the error tracking screen links each of its requests to this search. The history
   of an error issue links to the entries of that issue. Refer to
   [Error tracking](error-tracking.md).

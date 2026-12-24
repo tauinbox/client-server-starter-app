@@ -6,6 +6,11 @@
   } @else {
     @let u = user();
     @if (u) {
+      @let providerName =
+        oauthAccountsFailed()
+          ? t('auth.profile.unknownProvider')
+          : reauthProviderLabel();
+
       @if (mustEnrolMfa()) {
         <div class="mfa-required-notice" role="alert">
           <mat-icon>security</mat-icon>
@@ -63,7 +68,7 @@
               </mat-card-header>
 
               <mat-card-content>
-                <form (submit)="$event.preventDefault(); onSubmit()">
+                <form novalidate (submit)="$event.preventDefault(); onSubmit()">
                   <nxs-form-field
                     [field]="profileForm.name"
                     label="auth.profile.name"
@@ -93,7 +98,7 @@
 
                   @if (reauthNoticeKey(); as noticeKey) {
                     <div class="reauth-notice" role="note">
-                      {{ t(noticeKey, { provider: reauthProviderLabel() }) }}
+                      {{ t(noticeKey, { provider: providerName }) }}
                     </div>
                   }
 
@@ -139,9 +144,11 @@
                         aria-describedby="provider-removal-hint"
                       >
                         {{
-                          t('auth.profile.removeProviders', {
-                            providers: linkedProvidersLabel()
-                          })
+                          oauthAccountsFailed()
+                            ? t('auth.profile.removeAllProviders')
+                            : t('auth.profile.removeProviders', {
+                                providers: linkedProvidersLabel()
+                              })
                         }}
                       </mat-checkbox>
                       <p
@@ -188,7 +195,7 @@
 
           <nxs-active-sessions
             [user]="u"
-            [reauthProviderLabel]="reauthProviderLabel()"
+            [reauthProviderLabel]="providerName"
             [resumeRevoke]="resumeSessionRevoke()"
             [offerSignOutOthers]="offerSignOutOthers()"
             (reauthRequested)="startSessionsReauth($event)"
@@ -198,16 +205,18 @@
         <div class="profile-column">
           <nxs-linked-providers
             [accounts]="oauthAccounts()"
+            [accountsFailed]="oauthAccountsFailed()"
             [stepUpFactor]="stepUpFactor()"
             [resumeChange]="resumeProviderChange()"
             [(busy)]="providersBusy"
+            (retry)="loadOAuthAccounts()"
             (reauthRequested)="startProviderReauth($event)"
             (unlinked)="onProviderUnlinked($event)"
           />
 
           <nxs-two-factor
             [user]="u"
-            [reauthProviderLabel]="reauthProviderLabel()"
+            [reauthProviderLabel]="providerName"
             [resumeSetup]="resumeMfaSetup()"
             (changed)="onTwoFactorChanged()"
             (reauthRequested)="startMfaReauth()"
@@ -222,13 +231,20 @@
           <nxs-residence-card
             [user]="u"
             [canChange]="canEditProfile()"
-            [reauthProviderLabel]="reauthProviderLabel()"
+            [reauthProviderLabel]="providerName"
             [resumeChange]="resumeResidenceChange()"
             (reauthRequested)="startResidenceReauth($event)"
             (userUpdated)="user.set($event)"
           />
         </div>
       </div>
+    } @else {
+      <nxs-list-empty
+        icon="person"
+        [message]="t('common.errorLoadFailed')"
+        [failed]="true"
+        (retry)="loadProfile()"
+      />
     }
   }
 </div>

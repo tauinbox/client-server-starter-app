@@ -17,6 +17,8 @@
         icon="category"
         [message]="t('admin.resources.empty')"
         [filtered]="hasActiveFilters()"
+        [failed]="loadFailed()"
+        (retry)="reload()"
       />
     } @else {
       <div class="table-wrapper">

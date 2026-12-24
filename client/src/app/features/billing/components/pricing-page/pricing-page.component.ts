@@ -30,6 +30,7 @@ import type {
   ProductResponse
 } from '@app/shared/types';
 import { renewalAnchor } from '@app/shared/utils/billing-rules';
+import { ListEmptyComponent } from '@shared/components/list-empty/list-empty.component';
 import { LocalizedDatePipe } from '@shared/pipes/localized-date.pipe';
 import { AuthStore } from '@features/auth/store/auth.store';
 import { AppRouteSegmentEnum } from '../../../../app.route-segment.enum';
@@ -92,7 +93,8 @@ type PricedProduct = {
     RegionControlComponent,
     ProductCardComponent,
     DonationCardComponent,
-    LegalLinksComponent
+    LegalLinksComponent,
+    ListEmptyComponent
   ],
   templateUrl: './pricing-page.component.html',
   styleUrl: './pricing-page.component.scss',
@@ -292,6 +294,10 @@ export class PricingPageComponent implements OnInit {
   );
 
   ngOnInit(): void {
+    this.load();
+  }
+
+  load(): void {
     void this.store.loadPricing(this.isAuthenticated());
   }
 

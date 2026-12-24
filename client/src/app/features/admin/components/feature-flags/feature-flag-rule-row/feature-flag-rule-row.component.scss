@@ -36,7 +36,8 @@
     minmax(func.rem(140), max-content) minmax(func.rem(140), max-content)
     1fr;
   column-gap: vars.$spacing-sm;
-  align-items: center;
+  align-items: start;
+  min-width: 0;
 
   &.vertical {
     grid-template-columns: 1fr;
@@ -79,7 +80,7 @@ nxs-chips-autocomplete {
 }
 
 .rule-bucket-by {
-  flex: 0 0 func.rem(140);
+  flex: 1 1 func.rem(190);
 }
 
 .rule-slider {

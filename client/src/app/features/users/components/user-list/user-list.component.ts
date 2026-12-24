@@ -177,6 +177,7 @@ export class UserListComponent implements OnInit {
   ];
 
   readonly loading = this.#usersStore.loading;
+  readonly loadFailed = this.#usersStore.loadFailed;
   readonly displayedUsers = this.#usersStore.displayedUsers;
   readonly hasMore = this.#usersStore.hasMore;
   readonly isLoadingMore = this.#usersStore.isLoadingMore;

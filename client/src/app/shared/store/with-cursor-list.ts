@@ -31,6 +31,8 @@ export type CursorListState = {
   hasMore: boolean;
   /** The loaded rows miss a change that only a reload can show. */
   stale: boolean;
+  /** The last first-page load failed, so an empty list does not mean "no rows". */
+  loadFailed: boolean;
   sortBy: string;
   sortOrder: SortOrder;
 };
@@ -41,6 +43,7 @@ const initialCursorListState: CursorListState = {
   nextCursor: null,
   hasMore: false,
   stale: false,
+  loadFailed: false,
   sortBy: DEFAULT_SORT_BY,
   sortOrder: DEFAULT_SORT_ORDER
 };
@@ -103,11 +106,13 @@ export function withCursorList<Entity extends { id: string }>(config: {
           patchState(store, {
             nextCursor: page.meta.nextCursor,
             hasMore: page.meta.hasMore,
-            stale: false
+            stale: false,
+            loadFailed: false
           });
         } catch (error) {
           if (token !== sequence) return;
 
+          patchState(store, { loadFailed: true });
           notify.error(error as HttpErrorResponse, config.fallbackKey);
         } finally {
           if (token === sequence) patchState(store, { loading: false });

@@ -134,7 +134,7 @@ test.describe('Notices', () => {
     await bell(page).click();
 
     await expect(page).toHaveURL('/notifications');
-    await expect(page.getByText('No notifications yet.')).toBeVisible();
+    await expect(page.getByText('No notifications yet')).toBeVisible();
   });
 
   test('a paid invoice shows in the bell and on the notices page, and reading it clears the count', async ({

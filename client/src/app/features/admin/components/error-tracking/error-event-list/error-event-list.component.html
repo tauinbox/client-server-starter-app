@@ -5,6 +5,8 @@
     <nxs-list-empty
       icon="event_busy"
       [message]="t('admin.errorTracking.events.empty')"
+      [failed]="loadFailed()"
+      (retry)="reload()"
     />
   } @else if (layout.isHandset() || layout.isTablet()) {
     <div class="event-card-list">

@@ -26,30 +26,31 @@ mat-card-header {
 
 .table-wrapper {
   overflow-x: auto;
-
-  @media (width < vars.$width-small) {
-    margin-right: -(vars.$spacing-xs);
-    margin-left: -(vars.$spacing-xs);
-  }
 }
 
 .resources-table {
   width: 100%;
 
+  /* stylelint-disable selector-class-pattern */
+  @media (width < vars.$width-medium) {
+    .mat-column-subject {
+      display: none;
+    }
+  }
+
   @media (width < vars.$width-small) {
-    /* stylelint-disable selector-class-pattern */
     .mat-column-description,
-    .mat-column-subject,
     .mat-column-status {
       display: none;
     }
-    /* stylelint-enable selector-class-pattern */
   }
+  /* stylelint-enable selector-class-pattern */
 }
 
 code {
   padding: func.rem(2) func.rem(6);
   font-family: monospace;
+  font-size: vars.$font-size-sm;
   background: color-mix(in srgb, var(--mat-sys-on-surface) 6%, transparent);
   border-radius: vars.$border-radius-sm;
 }

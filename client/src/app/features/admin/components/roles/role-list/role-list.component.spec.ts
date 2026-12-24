@@ -1,5 +1,7 @@
+import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideNoopMaterialAnimations } from '../../../../../../test-utils/material-animations';
+import type { WritableSignal } from '@angular/core';
 import { signal, ViewContainerRef } from '@angular/core';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { of } from 'rxjs';
@@ -9,6 +11,7 @@ import type { RoleAdminResponse } from '@app/shared/types';
 import { ROLE_LIST_QUERY, type RoleListQuery } from '@app/shared/constants';
 import { provideRouter } from '@angular/router';
 import { listUrlStoreMock } from '../../../../../../test-utils/list-store-mock';
+import { LayoutService } from '@core/services/layout.service';
 import { NotifyService } from '@core/services/notify.service';
 import { AuthStore } from '@features/auth/store/auth.store';
 import { RolesStore } from '../../../store/roles.store';
@@ -43,6 +46,7 @@ function createRolesStoreMock() {
     ...listUrlStoreMock(ROLE_LIST_QUERY, 'roles'),
     entities: signal<RoleAdminResponse[]>([]),
     loading: signal(false),
+    loadFailed: signal(false),
     isLoadingMore: signal(false),
     hasMore: signal(false),
     filters: signal<RoleListQuery>({}),
@@ -67,8 +71,11 @@ describe('RoleListComponent — openPermissionsDialog', () => {
     warn: ReturnType<typeof vi.fn>;
   };
 
+  let layoutMock: { isHandset: WritableSignal<boolean> };
+
   beforeEach(() => {
     rolesStoreMock = createRolesStoreMock();
+    layoutMock = { isHandset: signal(false) };
 
     authStoreMock = { hasPermissions: vi.fn().mockReturnValue(false) };
 
@@ -91,6 +98,12 @@ describe('RoleListComponent — openPermissionsDialog', () => {
   });
 
   async function setupComponent(): Promise<RoleListComponent> {
+    return (await renderComponent()).componentInstance;
+  }
+
+  async function renderComponent(): Promise<
+    ComponentFixture<RoleListComponent>
+  > {
     await TestBed.configureTestingModule({
       imports: [RoleListComponent, TranslocoTestingModuleWithLangs],
       providers: [
@@ -99,7 +112,8 @@ describe('RoleListComponent — openPermissionsDialog', () => {
         { provide: RolesStore, useValue: rolesStoreMock },
         { provide: AuthStore, useValue: authStoreMock },
         { provide: MatDialog, useValue: dialogMock },
-        { provide: NotifyService, useValue: notifyMock }
+        { provide: NotifyService, useValue: notifyMock },
+        { provide: LayoutService, useValue: layoutMock }
       ]
     }).compileComponents();
 
@@ -107,8 +121,42 @@ describe('RoleListComponent — openPermissionsDialog', () => {
 
     fixture.detectChanges();
 
-    return fixture.componentInstance;
+    return fixture;
   }
+
+  it('shows a failed load with a retry, not as an empty list', async () => {
+    rolesStoreMock.loadFailed.set(true);
+
+    const fixture = await renderComponent();
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(host.querySelector('.empty-message')?.textContent?.trim()).toBe(
+      'Could not load the data'
+    );
+
+    host.querySelector<HTMLButtonElement>('.empty-retry')?.click();
+
+    expect(rolesStoreMock.load).toHaveBeenCalled();
+  });
+
+  it.each([
+    [true, ['name', 'description', 'createdAt', 'actions'], 1],
+    [false, ['name', 'description', 'type', 'createdAt', 'actions'], 0]
+  ])(
+    'on a handset (%s) the type stands under the name',
+    async (handset, columns, chipsInName) => {
+      layoutMock.isHandset.set(handset);
+      rolesStoreMock.entities.set([mockRole]);
+
+      const fixture = await renderComponent();
+      const host = fixture.nativeElement as HTMLElement;
+
+      expect(fixture.componentInstance.displayedColumns()).toEqual(columns);
+      expect(host.querySelectorAll('td.mat-column-name mat-chip')).toHaveLength(
+        chipsInName
+      );
+    }
+  );
 
   it('opens RolePermissionsDialog with readonly: false when canUpdate() is true', async () => {
     authStoreMock.hasPermissions.mockReturnValue(true);

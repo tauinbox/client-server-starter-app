@@ -67,6 +67,7 @@ import {
   isOAuthProvider,
   type OAuthProvider
 } from '../../constants/auth-api.const';
+import { ListEmptyComponent } from '@shared/components/list-empty/list-empty.component';
 import { PasswordToggleComponent } from '@shared/components/password-toggle/password-toggle.component';
 import { PasswordStrengthComponent } from '@shared/components/password-strength/password-strength.component';
 import { NxsFormFieldComponent } from '@shared/forms/nxs-form-field/nxs-form-field.component';
@@ -195,6 +196,7 @@ function canonicalEmail(value: string | undefined): string {
     MatCheckbox,
     MatIcon,
     LocalizedDatePipe,
+    ListEmptyComponent,
     PasswordToggleComponent,
     PasswordStrengthComponent,
     NxsFormFieldComponent,
@@ -248,6 +250,7 @@ export class ProfileComponent implements OnInit {
   protected readonly resumingEmailChange = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly oauthAccounts = signal<LinkedAccount[]>([]);
+  protected readonly oauthAccountsFailed = signal(false);
 
   /** Shared with the providers card, so a round trip it asks for disables it. */
   protected readonly providersBusy = signal(false);
@@ -328,13 +331,14 @@ export class ProfileComponent implements OnInit {
    * A new password that replaces the old one can also disconnect the linked
    * providers: one that someone else linked while knowing the old password
    * would keep signing in. A first password replaces nothing, and the provider
-   * is how that account gets in, so it is not offered there.
+   * is how that account gets in, so it is not offered there. A list that did
+   * not load can hold one, so the offer stands without the names.
    */
   protected readonly offerProviderRemoval = computed(
     () =>
       this.passwordTyped() &&
       !!this.user()?.hasPassword &&
-      this.oauthAccounts().length > 0
+      (this.oauthAccounts().length > 0 || this.oauthAccountsFailed())
   );
 
   /** On by default; the owner turns it off to keep their own providers. */
@@ -365,6 +369,13 @@ export class ProfileComponent implements OnInit {
 
     return provider ? oauthProviderLabel(provider) : '';
   });
+
+  /** Why no round trip can start: no provider, or a list that did not load. */
+  readonly #noProviderKey = computed(() =>
+    this.oauthAccountsFailed()
+      ? 'auth.profile.errorAccountsLoadFailed'
+      : 'auth.profile.errorReauthNoProvider'
+  );
 
   /**
    * The factor field appears whenever a sensitive change is queued - either a
@@ -509,6 +520,12 @@ export class ProfileComponent implements OnInit {
   /** Every event of the two-factor card changes a sign-in factor. */
   protected onTwoFactorChanged(): void {
     this.offerSignOutOthers.set(true);
+    // The reload builds new cards, which would read a spent resume signal. A
+    // retry of a failed first load keeps the signals: no card has read them.
+    this.resumeMfaSetup.set(false);
+    this.resumeSessionRevoke.set(null);
+    this.resumeProviderChange.set(null);
+    this.resumeResidenceChange.set(null);
     this.loadProfile();
   }
 
@@ -556,7 +573,7 @@ export class ProfileComponent implements OnInit {
     const trip$ = this.#reauthTrip(pending);
 
     if (!trip$) {
-      this.#notify.error('auth.profile.errorReauthNoProvider');
+      this.#notify.error(this.#noProviderKey());
 
       return;
     }
@@ -620,13 +637,8 @@ export class ProfileComponent implements OnInit {
         },
         error: (err: HttpErrorResponse) => {
           this.resumingEmailChange.set(false);
-          this.error.set(
-            parseHttpErrorMessage(
-              err,
-              this.#transloco,
-              'auth.profile.errorEmailChangeFailed'
-            )
-          );
+          // In a snackbar: the form is not on screen when the profile failed.
+          this.#notify.error(err, 'auth.profile.errorEmailChangeFailed');
         }
       });
   }
@@ -693,12 +705,6 @@ export class ProfileComponent implements OnInit {
   loadProfile(): void {
     this.loading.set(true);
     this.error.set(null);
-    // A reload takes the two-factor card down and builds a new one, which
-    // would read a stale resume signal and ask for a second secret. The same
-    // holds for the sessions and providers cards and their spent proofs.
-    this.resumeMfaSetup.set(false);
-    this.resumeSessionRevoke.set(null);
-    this.resumeProviderChange.set(null);
 
     this.#authService
       .getProfile()
@@ -716,13 +722,7 @@ export class ProfileComponent implements OnInit {
         },
         error: (err: HttpErrorResponse) => {
           this.loading.set(false);
-          this.error.set(
-            parseHttpErrorMessage(
-              err,
-              this.#transloco,
-              'auth.profile.errorLoadFailed'
-            )
-          );
+          this.#notify.error(err, 'auth.profile.errorLoadFailed');
         }
       });
   }
@@ -732,8 +732,14 @@ export class ProfileComponent implements OnInit {
       .getOAuthAccounts()
       .pipe(takeUntilDestroyed(this.#destroyRef))
       .subscribe({
-        next: (accounts) => this.oauthAccounts.set(accounts),
-        error: () => this.oauthAccounts.set([])
+        next: (accounts) => {
+          this.oauthAccounts.set(accounts);
+          this.oauthAccountsFailed.set(false);
+        },
+        error: () => {
+          this.oauthAccounts.set([]);
+          this.oauthAccountsFailed.set(true);
+        }
       });
   }
 
@@ -915,9 +921,7 @@ export class ProfileComponent implements OnInit {
     );
 
     if (!trip$) {
-      this.error.set(
-        this.#transloco.translate('auth.profile.errorReauthNoProvider')
-      );
+      this.error.set(this.#transloco.translate(this.#noProviderKey()));
 
       return Promise.resolve(undefined);
     }
@@ -951,9 +955,7 @@ export class ProfileComponent implements OnInit {
     );
 
     if (!trip$) {
-      this.error.set(
-        this.#transloco.translate('auth.profile.errorReauthNoProvider')
-      );
+      this.error.set(this.#transloco.translate(this.#noProviderKey()));
 
       return Promise.resolve(undefined);
     }

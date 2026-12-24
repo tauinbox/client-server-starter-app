@@ -6,7 +6,10 @@ import {
   inject,
   ViewContainerRef
 } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { LayoutService } from '@core/services/layout.service';
+import { TemplateRowOfDirective } from '@shared/directives/template-row-of.directive';
 import { LocalizedDatePipe } from '@shared/pipes/localized-date.pipe';
 import {
   MatCard,
@@ -62,6 +65,8 @@ import { RolePermissionsDialogComponent } from '../role-permissions-dialog/role-
 @Component({
   selector: 'nxs-role-list',
   imports: [
+    NgTemplateOutlet,
+    TemplateRowOfDirective,
     LocalizedDatePipe,
     MatCard,
     MatCardHeader,
@@ -106,12 +111,19 @@ export class RoleListComponent {
   readonly #viewContainerRef = inject(ViewContainerRef);
   protected readonly authStore = inject(AuthStore);
 
+  protected readonly layout = inject(LayoutService);
+
   readonly loading = this.#rolesStore.loading;
+  readonly loadFailed = this.#rolesStore.loadFailed;
   readonly hasMore = this.#rolesStore.hasMore;
   readonly isLoadingMore = this.#rolesStore.isLoadingMore;
   readonly busy = computed(
     () => this.#rolesStore.loading() || this.#rolesStore.isLoadingMore()
   );
+
+  reload(): void {
+    this.#rolesStore.load();
+  }
 
   loadMore(): void {
     this.#rolesStore.loadMore();
@@ -153,13 +165,12 @@ export class RoleListComponent {
     'actions'
   ];
 
-  readonly displayedColumns = [
-    'name',
-    'description',
-    'type',
-    'createdAt',
-    'actions'
-  ];
+  /** On a handset the type stands under the name: three columns do not fit. */
+  readonly displayedColumns = computed(() =>
+    this.layout.isHandset()
+      ? ['name', 'description', 'createdAt', 'actions']
+      : ['name', 'description', 'type', 'createdAt', 'actions']
+  );
 
   readonly canCreate = computed(() =>
     this.authStore.hasPermissions({ action: 'create', subject: 'Role' })

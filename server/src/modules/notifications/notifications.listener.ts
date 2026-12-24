@@ -9,6 +9,7 @@ import { UserRestoredEvent } from '../users/events/user-restored.event';
 import { RolePermissionsChangedEvent } from '../auth/events/role-permissions-changed.event';
 import { SettingsChangedEvent } from '../core/settings-change-log/settings-changed.event';
 import { touches } from '../core/settings-change-log/settings-change.types';
+import { ShutdownWaitService } from '../core/shutdown-wait.service';
 import { UsersService } from '../users/services/users.service';
 import type { User } from '../users/entities/user.entity';
 import type { NotificationEvent } from '@app/shared/types';
@@ -20,16 +21,21 @@ type UserCrudAction = Extract<
 
 const SEARCH_USER = { action: 'search', subject: 'User' } as const;
 
-// user_crud_events only drive the admin user list, so they go only to the
-// clients whose list shows the user - a broadcast would leak user IDs and the
-// fact that an account was created/updated/deleted to every client.
+/**
+ * Turns the user, role and settings events into pushes. `user_crud_events`
+ * only drive the admin user list, so they go only to the clients whose list
+ * shows the user: a broadcast would leak user IDs and the fact that an account
+ * was created, updated or deleted to every client. A shutdown waits for each
+ * push, because it reads the database first.
+ */
 @Injectable()
 export class NotificationsListener {
   readonly #logger = new Logger(NotificationsListener.name);
 
   constructor(
     private readonly notificationsService: NotificationsService,
-    private readonly usersService: UsersService
+    private readonly usersService: UsersService,
+    private readonly shutdownWait: ShutdownWaitService
   ) {}
 
   @OnEvent(UserDeletedEvent.name)
@@ -70,7 +76,7 @@ export class NotificationsListener {
   }
 
   #pushUserListStale(): void {
-    this.notificationsService
+    const push = this.notificationsService
       .pushToAuthorized(
         { type: 'user_list_stale' },
         (ability) => ability.can('search', 'User'),
@@ -83,18 +89,34 @@ export class NotificationsListener {
           }`
         )
       );
+
+    this.shutdownWait.track(push);
   }
 
   @OnEvent(RolePermissionsChangedEvent.name)
   async handleRolePermissionsChanged(
     event: RolePermissionsChangedEvent
   ): Promise<void> {
-    await this.notificationsService.pushToUsers(event.userIds, {
+    const push = this.notificationsService.pushToUsers(event.userIds, {
       type: 'permissions_updated'
     });
+
+    this.shutdownWait.track(push);
+    await push;
   }
 
   async #pushUserCrudEvent(
+    action: UserCrudAction,
+    userId: string,
+    previous?: User
+  ): Promise<void> {
+    const push = this.#pushToViewers(action, userId, previous);
+
+    this.shutdownWait.track(push);
+    await push;
+  }
+
+  async #pushToViewers(
     action: UserCrudAction,
     userId: string,
     previous?: User

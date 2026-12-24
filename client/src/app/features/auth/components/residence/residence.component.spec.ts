@@ -130,7 +130,7 @@ describe('ResidenceComponent', () => {
     await submit('RU');
 
     expect(component['error']()).toBe(
-      'Accounts for this country are not available yet.'
+      'Accounts for this country are not available yet'
     );
     expect(component.residenceForm().submitting()).toBe(false);
     expect(navigateByUrl).not.toHaveBeenCalled();
@@ -145,7 +145,7 @@ describe('ResidenceComponent', () => {
     await submit('RU');
 
     expect(component['error']()).toBe(
-      'Accounts for this country are kept in another region.'
+      'Accounts for this country are kept in another region'
     );
     expect(navigateByUrl).not.toHaveBeenCalled();
   });

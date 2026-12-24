@@ -20,6 +20,7 @@ import { FixedRating } from '../src/modules/billing/rating/fixed-rating.strategy
 import { RenewalService } from '../src/modules/billing/renewals/renewal.service';
 import { DUNNING_MAX_ATTEMPTS } from '../src/modules/billing/renewals/renewal-queue.constants';
 import { EntitlementChangedListener } from '../src/modules/billing/listeners/entitlement-changed.listener';
+import { ShutdownWaitService } from '../src/modules/core/shutdown-wait.service';
 import { EntitlementService } from '../src/modules/entitlements/entitlement.service';
 import { NotificationsService } from '../src/modules/notifications/notifications.service';
 
@@ -260,6 +261,7 @@ describe('Billing renewal scheduler (e2e)', () => {
         RenewalService,
         FixedRating,
         EntitlementChangedListener,
+        ShutdownWaitService,
         {
           provide: repositoryToken(Subscription),
           useValue: subscriptionsRepo(store)

@@ -41,6 +41,7 @@ describe('ResourceListComponent', () => {
     return {
       ...listUrlStoreMock(RESOURCE_LIST_QUERY, 'resources'),
       loading: signal(false),
+      loadFailed: signal(false),
       isLoadingMore: signal(false),
       hasMore: signal(false),
       resources: signal<ResourceResponse[]>([mockResource]),

@@ -13,6 +13,7 @@ import { BillingAdminListComponent } from './billing-admin-list.component';
 
 type ListStoreMock<T> = {
   loading: ReturnType<typeof signal<boolean>>;
+  loadFailed: ReturnType<typeof signal<boolean>>;
   isLoadingMore: ReturnType<typeof signal<boolean>>;
   hasMore: ReturnType<typeof signal<boolean>>;
   working: ReturnType<typeof signal<boolean>>;
@@ -24,6 +25,7 @@ type ListStoreMock<T> = {
 function listStoreMock<T>(): ListStoreMock<T> {
   return {
     loading: signal(false),
+    loadFailed: signal(false),
     isLoadingMore: signal(false),
     hasMore: signal(false),
     working: signal(false),

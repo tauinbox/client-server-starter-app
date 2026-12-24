@@ -30,6 +30,21 @@ mat-toolbar {
   border-bottom: func.rem(1) solid var(--mat-sys-outline-variant);
 }
 
+// A long name ends with an ellipsis and never pushes the icons off the toolbar.
+.user-menu {
+  flex-shrink: 1;
+  min-width: func.rem(64);
+}
+
+.user-name {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+  white-space: nowrap;
+}
+
 .active {
   font-weight: vars.$font-weight-bold;
   text-decoration: underline;

@@ -54,6 +54,17 @@ type BillingState = {
   credits: CreditBalanceResponse | null;
   region: BillingRegionResponse | null;
   pageLoading: boolean;
+  /**
+   * The last page load cannot tell the plan of the caller: the plans or the
+   * subscription did not load, or the balance that turns pay as you go on.
+   */
+  pageFailed: boolean;
+  /** The balance did not load, so a null one does not mean "never bought". */
+  creditsFailed: boolean;
+  /** The card did not load, so a null one does not mean "none on file". */
+  paymentMethodFailed: boolean;
+  usageFailed: boolean;
+  productsFailed: boolean;
   working: boolean;
 };
 
@@ -66,6 +77,11 @@ const initialState: BillingState = {
   credits: null,
   region: null,
   pageLoading: false,
+  pageFailed: false,
+  creditsFailed: false,
+  paymentMethodFailed: false,
+  usageFailed: false,
+  productsFailed: false,
   working: false
 };
 
@@ -112,16 +128,20 @@ export const BillingStore = signalStore(
     const billing = inject(BillingService);
     const notify = inject(NotifyService);
 
-    async function loadPlans(): Promise<void> {
+    async function loadPlans(): Promise<boolean> {
       try {
         const plans = await firstValueFrom(billing.getPlans());
 
         patchState(store, { plans });
+
+        return true;
       } catch (error) {
         notify.error(
           error as HttpErrorResponse,
           'billing.store.errorLoadFailed'
         );
+
+        return false;
       }
     }
 
@@ -142,8 +162,9 @@ export const BillingStore = signalStore(
       try {
         const products = await firstValueFrom(billing.getProducts());
 
-        patchState(store, { products });
+        patchState(store, { products, productsFailed: false });
       } catch (error) {
+        patchState(store, { productsFailed: true });
         notify.error(
           error as HttpErrorResponse,
           'billing.store.errorLoadFailed'
@@ -151,17 +172,54 @@ export const BillingStore = signalStore(
       }
     }
 
-    async function loadCredits(): Promise<void> {
+    async function loadCredits(): Promise<boolean> {
       try {
         const credits = await firstValueFrom(billing.getCredits());
 
         patchState(store, { credits });
+
+        return true;
       } catch (error) {
         notify.error(
           error as HttpErrorResponse,
           'billing.store.errorLoadFailed'
         );
+
+        return false;
       }
+    }
+
+    async function loadSubscription(): Promise<boolean> {
+      try {
+        const subscription = await firstValueFrom(billing.getSubscription());
+
+        patchState(store, { subscription });
+
+        return true;
+      } catch (error) {
+        notify.error(
+          error as HttpErrorResponse,
+          'billing.store.errorLoadFailed'
+        );
+
+        return false;
+      }
+    }
+
+    /** Ends a page load; reads the subscription that the load has stored. */
+    function finishPageLoad(loaded: {
+      plans: boolean;
+      subscription: boolean;
+      credits: boolean;
+    }): void {
+      patchState(store, {
+        pageLoading: false,
+        creditsFailed: !loaded.credits,
+        pageFailed:
+          !loaded.plans ||
+          !loaded.subscription ||
+          (!loaded.credits && !store.hasActiveSubscription())
+      });
     }
 
     /**
@@ -172,14 +230,15 @@ export const BillingStore = signalStore(
      */
     async function loadPricing(authenticated: boolean): Promise<void> {
       patchState(store, { pageLoading: true });
-      await Promise.all([
+      const [plans, subscription, credits] = await Promise.all([
         loadPlans(),
+        authenticated ? loadSubscription() : Promise.resolve(true),
+        authenticated ? loadCredits() : Promise.resolve(true),
         authenticated ? loadRegion() : Promise.resolve(),
-        authenticated ? refreshSubscription() : Promise.resolve(),
-        authenticated ? loadCredits() : Promise.resolve(),
         authenticated ? loadProducts() : Promise.resolve()
       ]);
-      patchState(store, { pageLoading: false });
+
+      finishPageLoad({ plans, subscription, credits });
     }
 
     /**
@@ -202,13 +261,15 @@ export const BillingStore = signalStore(
       ]);
       const [subscription, paymentMethod, usage, credits, plans, region] =
         results;
-      const patch: Partial<BillingState> = { pageLoading: false };
+      const patch: Partial<BillingState> = {
+        usageFailed: usage.status === 'rejected',
+        paymentMethodFailed: paymentMethod.status === 'rejected',
+        paymentMethod:
+          paymentMethod.status === 'fulfilled' ? paymentMethod.value : null
+      };
 
       if (subscription.status === 'fulfilled')
         patch.subscription = subscription.value;
-
-      if (paymentMethod.status === 'fulfilled')
-        patch.paymentMethod = paymentMethod.value;
 
       if (usage.status === 'fulfilled') patch.usage = usage.value;
 
@@ -219,6 +280,11 @@ export const BillingStore = signalStore(
       if (region.status === 'fulfilled') patch.region = region.value;
 
       patchState(store, patch);
+      finishPageLoad({
+        plans: plans.status === 'fulfilled',
+        subscription: subscription.status === 'fulfilled',
+        credits: credits.status === 'fulfilled'
+      });
       const failed = results.find(
         (result): result is PromiseRejectedResult =>
           result.status === 'rejected'
@@ -234,20 +300,9 @@ export const BillingStore = signalStore(
 
     /** Refresh just the subscription (e.g. after a checkout return). */
     async function refreshSubscription(): Promise<SubscriptionResponse | null> {
-      try {
-        const subscription = await firstValueFrom(billing.getSubscription());
+      await loadSubscription();
 
-        patchState(store, { subscription });
-
-        return subscription;
-      } catch (error) {
-        notify.error(
-          error as HttpErrorResponse,
-          'billing.store.errorLoadFailed'
-        );
-
-        return store.subscription();
-      }
+      return store.subscription();
     }
 
     /**
@@ -384,7 +439,12 @@ export const BillingStore = signalStore(
           refreshInvoices()
         ]);
 
-        patchState(store, { usage, credits });
+        patchState(store, {
+          usage,
+          credits,
+          usageFailed: false,
+          creditsFailed: false
+        });
       } catch {
         // The switch itself succeeded and was reported; a stale slice
         // self-heals on the next settings load.

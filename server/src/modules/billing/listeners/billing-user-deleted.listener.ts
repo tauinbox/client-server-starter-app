@@ -6,6 +6,7 @@ import {
   ENTITLED_SUBSCRIPTION_STATUSES,
   OPEN_SUBSCRIPTION_STATUSES
 } from '@app/shared/constants';
+import { ShutdownWaitService } from '../../core/shutdown-wait.service';
 import { UserDeletedEvent } from '../../users/events/user-deleted.event';
 import { Customer } from '../entities/customer.entity';
 import { Subscription } from '../entities/subscription.entity';
@@ -22,7 +23,8 @@ import { cancelFields } from '../utils/cancel-fields.util';
  * renewal scheduler stops charging the deleted user's saved payment method.
  * Additive to the existing `UserDeletedEvent` consumers (notifications, auth,
  * feature-flags); those are untouched. Best-effort: a failure is logged, never
- * thrown, so account deletion cannot be blocked by a billing call.
+ * thrown, so account deletion cannot be blocked by a billing call. A shutdown
+ * waits for the cancels, because no later run repeats them.
  */
 @Injectable()
 export class BillingUserDeletedListener {
@@ -35,11 +37,20 @@ export class BillingUserDeletedListener {
     private readonly subscriptions: Repository<Subscription>,
     @Inject(BILLING_PROVIDERS)
     private readonly providers: PaymentProvider[],
-    private readonly events: EventEmitter2
+    private readonly events: EventEmitter2,
+    private readonly shutdownWait: ShutdownWaitService
   ) {}
 
   @OnEvent(UserDeletedEvent.name)
-  async handleUserDeleted(event: UserDeletedEvent): Promise<void> {
+  handleUserDeleted(event: UserDeletedEvent): Promise<void> {
+    const cancel = this.cancelAll(event);
+
+    this.shutdownWait.track(cancel);
+
+    return cancel;
+  }
+
+  private async cancelAll(event: UserDeletedEvent): Promise<void> {
     const customer = await this.customers.findOne({
       where: { userId: event.userId }
     });

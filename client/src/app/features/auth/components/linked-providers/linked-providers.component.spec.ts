@@ -100,6 +100,24 @@ describe('LinkedProvidersComponent', () => {
       expect(component['visibleProviders']()).toEqual([]);
     });
 
+    it.each([true, false])(
+      'offers a retry and no "Connect" when the accounts did not load (provider on: %s)',
+      async (enabled) => {
+        const retry = vi.fn();
+
+        component.retry.subscribe(retry);
+        fixture.componentRef.setInput('accounts', []);
+        fixture.componentRef.setInput('accountsFailed', true);
+        await loadFlags({ 'oauth-google': enabled });
+
+        expect(providerRowCount()).toBe(0);
+
+        fixture.nativeElement.querySelector('.empty-retry').click();
+
+        expect(retry).toHaveBeenCalledTimes(1);
+      }
+    );
+
     it('shows a row per provider when all flags are enabled', async () => {
       await loadFlags({
         'oauth-google': true,

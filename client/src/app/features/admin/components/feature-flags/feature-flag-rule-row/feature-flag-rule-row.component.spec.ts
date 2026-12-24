@@ -1166,7 +1166,7 @@ describe('FeatureFlagRuleRowComponent', () => {
       );
 
       expect(el).not.toBeNull();
-      expect(el!.textContent?.trim()).toBe('Pick a date.');
+      expect(el!.textContent?.trim()).toBe('Pick a date');
     });
   });
 });

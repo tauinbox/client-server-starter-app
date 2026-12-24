@@ -90,6 +90,7 @@ export class NotificationsPageComponent {
   readonly #language = inject(LanguageService).language;
 
   readonly loading = this.#store.loading;
+  readonly loadFailed = this.#store.loadFailed;
   readonly hasMore = this.#store.hasMore;
   readonly isLoadingMore = this.#store.isLoadingMore;
   readonly busy = computed(
@@ -121,7 +122,11 @@ export class NotificationsPageComponent {
     // A new notice goes on top, and a gap in the stream may have hidden one.
     merge(stream.notificationCreated$, stream.reconnected$)
       .pipe(takeUntilDestroyed())
-      .subscribe(() => this.#store.load());
+      .subscribe(() => this.reload());
+  }
+
+  reload(): void {
+    this.#store.load();
   }
 
   loadMore(): void {

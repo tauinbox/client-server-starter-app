@@ -334,7 +334,7 @@ describe('RegisterComponent', () => {
       await fixture.whenStable();
       await send();
 
-      expect(component['error']()).toBe('User with this email already exists.');
+      expect(component['error']()).toBe('User with this email already exists');
       expect(component.registerForm().submitting()).toBe(false);
     });
 
@@ -362,7 +362,7 @@ describe('RegisterComponent', () => {
         { captchaToken: null, region: HOME_DATA_REGION }
       );
       expect(component['error']()).toBe(
-        'Accounts for this country are not available yet.'
+        'Accounts for this country are not available yet'
       );
     });
 
@@ -386,7 +386,7 @@ describe('RegisterComponent', () => {
       flushPublicRegions(['intl']);
 
       expect(component['error']()).toBe(
-        'Accounts for this country are kept in another region.'
+        'Accounts for this country are kept in another region'
       );
     });
 
@@ -491,7 +491,7 @@ describe('RegisterComponent', () => {
       expect(component['captchaToken']()).toBeNull();
       expect(component['canSubmit']()).toBe(false);
       expect(component['error']()).toBe(
-        'Please complete the CAPTCHA challenge to continue.'
+        'Please complete the CAPTCHA challenge to continue'
       );
     });
 
@@ -604,7 +604,7 @@ describe('RegisterComponent', () => {
       await send();
 
       expect(component['error']()).toBe(
-        'Please complete the CAPTCHA challenge to continue.'
+        'Please complete the CAPTCHA challenge to continue'
       );
 
       component['onCaptchaToken']('turnstile-token');
@@ -631,7 +631,7 @@ describe('RegisterComponent', () => {
       component['onCaptchaToken'](null);
 
       expect(component['error']()).toBe(
-        'Please complete the CAPTCHA challenge to continue.'
+        'Please complete the CAPTCHA challenge to continue'
       );
       expect(component['captchaToken']()).toBeNull();
     });

@@ -39,6 +39,9 @@
     }
   } @else if (document.error()) {
     <p class="legal-error" role="alert">{{ t('legal.errorLoadFailed') }}</p>
+    <button matButton="outlined" type="button" (click)="document.reload()">
+      {{ t('common.retry') }}
+    </button>
   } @else {
     <div class="legal-loading">
       <mat-spinner [attr.aria-label]="t('common.loading')" diameter="40" />

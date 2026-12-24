@@ -1,4 +1,4 @@
-@if (visibleProviders().length > 0) {
+@if (accountsFailed() || visibleProviders().length > 0) {
   <mat-card *transloco="let t; scope: 'auth'">
     <mat-card-header>
       <mat-card-title>{{ t('auth.profile.connectedAccounts') }}</mat-card-title>
@@ -6,7 +6,19 @@
 
     <mat-card-content>
       <div class="oauth-providers">
-        @for (provider of visibleProviders(); track provider) {
+        @if (accountsFailed()) {
+          <nxs-list-empty
+            icon="link"
+            [message]="t('common.errorLoadFailed')"
+            [failed]="true"
+            (retry)="retry.emit()"
+          />
+        }
+
+        @for (
+          provider of accountsFailed() ? [] : visibleProviders();
+          track provider
+        ) {
           <div class="oauth-provider-row">
             <div class="oauth-provider-info">
               <mat-icon [svgIcon]="provider"></mat-icon>

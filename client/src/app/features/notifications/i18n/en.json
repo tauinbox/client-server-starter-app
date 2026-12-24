@@ -1,6 +1,6 @@
 {
   "title": "Notifications",
-  "empty": "No notifications yet.",
+  "empty": "No notifications yet",
   "markRead": "Mark as read",
   "kind": {
     "invoice_paid": "We received your payment of {{amount}}.",
@@ -29,7 +29,7 @@
     "residence_changed": "The country of residence of your account was changed. If this was not you, reset your password now."
   },
   "store": {
-    "errorLoadFailed": "Could not load the notifications.",
+    "errorLoadFailed": "Could not load the notifications",
     "errorMarkReadFailed": "Could not mark the notification as read. Please try again."
   }
 }

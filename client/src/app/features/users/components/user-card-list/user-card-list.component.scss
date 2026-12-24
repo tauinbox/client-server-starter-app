@@ -22,17 +22,18 @@
     gap: vars.$spacing-md;
     align-items: center;
     padding: vars.$spacing-md vars.$spacing-md 0;
+
+    // The side padding of the card content on a handset.
+    @media (width < vars.$width-small) {
+      column-gap: vars.$spacing-xs;
+      padding-inline: vars.$spacing-xs;
+    }
   }
 
+  // Wraps, never an ellipsis: a touch screen has no tooltip for the rest.
   .user-card-titles {
     min-width: 0;
-
-    mat-card-title,
-    mat-card-subtitle {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
+    overflow-wrap: anywhere;
   }
 
   .user-card-avatar {
@@ -71,10 +72,8 @@
   }
 
   .user-card-id {
-    overflow: hidden;
-    text-overflow: ellipsis;
     font-family: monospace;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
 
   .role-chips {

@@ -19,7 +19,7 @@
     "filterSignIn": "Sign-in",
     "signInPassword": "Has a password",
     "signInOAuthOnly": "Provider only",
-    "empty": "No users yet.",
+    "empty": "No users yet",
     "staleNotice": "The user list has changed.",
     "actionRefresh": "Refresh",
     "confirmDeleteTitle": "Confirm delete",
@@ -44,9 +44,9 @@
     "lastUpdated": "Last updated",
     "editNoPermission": "You do not have permission to edit this user",
     "notFoundTitle": "User not found",
-    "notFoundMessage": "The requested user could not be found.",
+    "notFoundMessage": "The requested user could not be found",
     "errorForbiddenTitle": "No access to this user",
-    "errorForbiddenMessage": "Your role does not allow you to view this user."
+    "errorForbiddenMessage": "Your role does not allow you to view this user"
   },
   "edit": {
     "title": "Edit user",
@@ -67,7 +67,7 @@
     "unlock": "Unlock",
     "saving": "Saving...",
     "notFoundTitle": "User not found",
-    "notFoundMessage": "The requested user could not be found.",
+    "notFoundMessage": "The requested user could not be found",
     "confirmDeleteTitle": "Confirm delete",
     "confirmDeleteMessage": "Are you sure you want to delete user {{ name }}?",
     "confirmEmailChangeTitle": "Confirm email change",

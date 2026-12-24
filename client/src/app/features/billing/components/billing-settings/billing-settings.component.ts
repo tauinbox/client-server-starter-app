@@ -162,11 +162,13 @@ export class BillingSettingsComponent implements OnInit {
   // reachable even before a method is on file (e.g. right after checkout).
   protected readonly showPaymentMethodCard = computed(
     () =>
-      this.store.paymentMethod() !== null || this.store.hasActiveSubscription()
+      this.store.paymentMethod() !== null ||
+      this.store.paymentMethodFailed() ||
+      this.store.hasActiveSubscription()
   );
 
   ngOnInit(): void {
-    void this.store.loadSettings();
+    this.load();
     void this.#entitlements.load();
     const transactionId = paddleTransactionId(this.#route);
 
@@ -189,6 +191,14 @@ export class BillingSettingsComponent implements OnInit {
     } else if (result === 'unavailable') {
       this.#notify.error('billing.settings.errorPaymentFormUnavailable');
     }
+  }
+
+  protected load(): void {
+    void this.store.loadSettings();
+  }
+
+  protected reloadInvoices(): void {
+    void this.store.refreshInvoices();
   }
 
   protected loadMoreInvoices(): void {

@@ -34,6 +34,7 @@ import { submitRequest } from '@shared/utils/submit-request.utils';
 import { OAUTH_PROVIDER_FLAGS, STEP_UP_OPERATION } from '@app/shared/constants';
 import { oauthProviderLabel } from '@app/shared/utils/oauth-provider-label';
 import { NxsFormFieldComponent } from '@shared/forms/nxs-form-field/nxs-form-field.component';
+import { ListEmptyComponent } from '@shared/components/list-empty/list-empty.component';
 import { PasswordToggleComponent } from '@shared/components/password-toggle/password-toggle.component';
 import { LocalizedDatePipe } from '@shared/pipes/localized-date.pipe';
 import { NotifyService } from '@core/services/notify.service';
@@ -77,6 +78,7 @@ type StepUpPromptMode = 'link' | 'unlink';
     NxsFormFieldComponent,
     PasswordToggleComponent,
     LocalizedDatePipe,
+    ListEmptyComponent,
     TranslocoDirective
   ],
   templateUrl: './linked-providers.component.html',
@@ -91,6 +93,9 @@ export class LinkedProvidersComponent {
 
   /** The page owns the list, because its email and password flows read it too. */
   readonly accounts = input<LinkedAccount[]>([]);
+
+  /** The list did not load, so an empty one does not mean "nothing linked". */
+  readonly accountsFailed = input(false);
 
   /** The factor the prompt asks for; `none` takes the page's provider round trip. */
   readonly stepUpFactor = input<StepUpFactor>('password');
@@ -110,12 +115,15 @@ export class LinkedProvidersComponent {
   /** The provider is gone from the account, so the page drops it from its list. */
   readonly unlinked = output<OAuthProvider>();
 
+  /** Asks the page to load the list again. */
+  readonly retry = output();
+
   protected readonly providerLabel = oauthProviderLabel;
 
   // A provider is shown when its public flag resolves true (server-gated on the
   // provider being configured) OR the user already has it linked - so a stale
   // link to a now-unconfigured provider can still be removed. The whole card
-  // is hidden when none qualify.
+  // is hidden when none qualify, unless the linked accounts did not load.
   protected readonly visibleProviders = computed(() => {
     const flags = this.#flagsStore.flags();
     const linked = new Set(this.accounts().map((a) => a.provider));

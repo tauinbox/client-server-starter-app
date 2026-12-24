@@ -19,6 +19,7 @@ import { WebhookEvent } from '../src/modules/billing/entities/webhook-event.enti
 import { BillingService } from '../src/modules/billing/billing.service';
 import { EntitlementService } from '../src/modules/entitlements/entitlement.service';
 import { MetricsService } from '../src/modules/core/metrics/metrics.service';
+import { ShutdownWaitService } from '../src/modules/core/shutdown-wait.service';
 import { FirstPaymentUnclaimedListener } from '../src/modules/billing/listeners/first-payment-unclaimed.listener';
 import type { NormalizedInvoicePayload } from '../src/modules/billing/providers/payment-provider.interface';
 import { RenewalService } from '../src/modules/billing/renewals/renewal.service';
@@ -80,6 +81,7 @@ runWithInfra('YooKassa first payment that activates nothing (e2e)', () => {
         BillingEventReducer,
         BillingAdminService,
         FirstPaymentUnclaimedListener,
+        ShutdownWaitService,
         { provide: getDataSourceToken(), useValue: ds },
         ...repositoryProviders({ regional: ds, settings: settingsDs }, [
           Subscription,

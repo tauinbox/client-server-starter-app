@@ -30,12 +30,22 @@ mat-card-header {
 .roles-table {
   width: 100%;
 
-  @media (width < vars.$width-small) {
-    /* stylelint-disable selector-class-pattern */
-    .mat-column-description,
+  /* stylelint-disable selector-class-pattern */
+  @media (width < vars.$width-medium) {
     .mat-column-createdAt {
       display: none;
     }
-    /* stylelint-enable selector-class-pattern */
   }
+
+  @media (width < vars.$width-small) {
+    .mat-column-description {
+      display: none;
+    }
+  }
+  /* stylelint-enable selector-class-pattern */
+}
+
+.role-name {
+  display: block;
+  overflow-wrap: anywhere;
 }

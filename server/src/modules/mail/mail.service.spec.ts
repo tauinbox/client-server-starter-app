@@ -13,6 +13,8 @@ import {
   MailJobData
 } from './mail-queue.constants';
 import { RegionService } from '../core/region/region.service';
+import { ShutdownWaitService } from '../core/shutdown-wait.service';
+import { expectShutdownWaits } from '../core/testing/expect-shutdown-waits';
 import { isolatedConfig } from '../../common/testing/isolated-config';
 import { DEFAULT_SMTP_PORT } from '../core/config-validation.schema';
 
@@ -33,17 +35,27 @@ function mailConfig(values: Record<string, unknown> = {}): ConfigService {
 
 describe('MailService', () => {
   let service: MailService;
+  let shutdownWait: ShutdownWaitService;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         MailService,
         regionProvider,
+        ShutdownWaitService,
         { provide: ConfigService, useValue: mailConfig() }
       ]
     }).compile();
 
     service = module.get<MailService>(MailService);
+    shutdownWait = module.get(ShutdownWaitService);
+  });
+
+  it('makes the shutdown wait for an open mail', async () => {
+    await expectShutdownWaits(shutdownWait, (delivery) => {
+      jest.spyOn(service, 'deliver').mockReturnValue(delivery);
+      void service.sendPasswordReset('user@example.com', 'tok');
+    });
   });
 
   it('should be defined', () => {
@@ -86,6 +98,7 @@ describe('MailService', () => {
         providers: [
           MailService,
           regionProvider,
+          ShutdownWaitService,
           {
             provide: ConfigService,
             useValue: mailConfig({ SMTP_HOST: 'smtp.example.com' })
@@ -106,6 +119,7 @@ describe('MailService', () => {
         providers: [
           MailService,
           regionProvider,
+          ShutdownWaitService,
           { provide: ConfigService, useValue: mailConfig(overrides) }
         ]
       }).compile();
@@ -337,6 +351,7 @@ describe('MailService', () => {
         providers: [
           MailService,
           regionProvider,
+          ShutdownWaitService,
           { provide: ConfigService, useValue: mailConfig() },
           { provide: getQueueToken(MAIL_QUEUE), useValue: { add } }
         ]

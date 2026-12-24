@@ -60,7 +60,7 @@ CoreModule.forRoot() (global dynamic module, core/core.module.ts)
 │     ├── APP_GUARD: JwtAuthGuard, LoginThrottlerGuard
 │     ├── APP_INTERCEPTOR: RESPONSE_SERIALIZER (ClassSerializerInterceptor)
 │     ├── OAuthProviderFlagAttributesRegistrar
-│     └── ShutdownWaitService
+│     └── ShutdownWaitService, HttpDrainService
 ├── exports: ShutdownWaitService
 └── middleware (configure, every route, in this order):
       RequestIdMiddleware, RequestLoggingMiddleware, HttpMetricsMiddleware,
@@ -966,8 +966,9 @@ to the page and not to a card inside it: `TwoFactorComponent` emits
 round trip on the page uses that one key, because one trip is bound to one
 operation. On the return load the page reads the record and hands the
 card a `resumeSetup` signal, which the card answers with a setup request that
-carries no factor of its own. `loadProfile` clears the signal, because a reload
-rebuilds the card and a stale signal would ask for a second secret. The disable
+carries no factor of its own. `onTwoFactorChanged` clears the resume signals of
+all cards before it loads the profile again, because a new card would use a spent
+signal. A retry of a failed first load keeps them. The disable
 step takes the code branch instead of a round trip: an account with no password
 holds the authenticator it just enrolled, so the card sends `{ code }` and
 `assertStepUp` accepts it before it looks for a password.
@@ -983,7 +984,8 @@ sessions. The `busy` model is two-way bound, so the card stays disabled while th
 page starts a trip for it. The return from a trip stays on the page:
 `?oauth_linked=` and `?oauth_error=` report the result of any trip, not only of a
 link. The card host is `display: contents`, so the card leaves no empty cell in
-the profile grid when no provider qualifies.
+the profile grid when no provider qualifies. If the accounts did not load, the card
+shows the failure and a retry.
 
 **The proof is single use since 2026-09-11.** `OAuthController` signs a `jti`
 into it, and `isValidReauthProof` claims that id in a `SingleUseTokenLedger`
@@ -1374,7 +1376,7 @@ AppComponent
 - `ConfirmBottomSheetComponent` is the handset variant of `ConfirmDialogComponent`, opened as a Material bottom sheet instead of a dialog. Shares `ConfirmDialogData` type. Used by `AdaptiveDialogService`
 - `ListSkeletonComponent` (`nxs-list-skeleton`) is the first-load placeholder of every cursor list: users, roles, resources, actions, feature flags, and the admin billing subscriptions and invoices. Inputs: `rows` (default 5), `cells`, one `ListSkeletonCell` width (`narrow`, `wide`, `medium`, `chip`, `actions`) for each column of the list, and `topBorder` (default true; the users list turns it off because its filter divider sits right above). Each list shows it under `loading() && list.length === 0`, so a reload keeps the rows on screen. The container has `role="status"`, `aria-busy="true"` and a visually hidden `common.loading` text; the rows are `aria-hidden`. Every cell has a flex basis and may shrink, so a handset width scales the row inside the card
 - `CreateButtonComponent` (`nxs-create-button`) is the create action of every list page that can create its entity (roles, feature flags). Input `label` (the translated `<list>.create` key, "New role" / "Новая роль"), output `pressed`. The page puts it in `mat-card-header` after the spacer, under its create permission. It renders a filled button with the `add` icon; on a handset (`LayoutService.isHandset()`) it renders an extended FAB fixed at the bottom right instead. A card that holds the FAB gets `padding-bottom: rem(80)` from `.mat-mdc-card:has(.create-fab)` in `client/src/styles/material/_cards.scss`, so the last row scrolls clear of it. `client/e2e/admin/create-action.spec.ts` checks both pages at 375, 768 and 1366 px in both schemes
-- `ListEmptyComponent` (`nxs-list-empty`) is the empty state of every list page: users, roles, resources, feature flags, the admin billing subscriptions and invoices, and the invoices of `/billing/settings`. Inputs: `icon` (a Material icon name), `message` (the translated `<list>.empty` key, "No roles yet." / "Пока нет ролей.") and `filtered` (default false). The page binds `filtered` to `hasActiveFilters()` of its list store. With `filtered` true the component shows `common.noFilterResults`, so an empty list and a filter with no match show different text. It uses the `empty-state` mixin: a centred 48 px icon above the text
+- `ListEmptyComponent` (`nxs-list-empty`) is the empty state of every list page: users, roles, resources, feature flags, the admin billing subscriptions and invoices, and the invoices of `/billing/settings`. Inputs: `icon` (a Material icon name), `message` (the translated `<list>.empty` key, "No roles yet" / "Пока нет ролей") and `filtered` (default false). The page binds `filtered` to `hasActiveFilters()` of its list store. With `filtered` true the component shows `common.noFilterResults`, so an empty list and a filter with no match show different text. The required input `failed` takes `loadFailed()` of the list store. With `failed` true the component shows `common.errorLoadFailed` and a "Retry" button. The output `retry` reports a press of it. Thus a load that failed never reads as an empty list. The plans page and the current plan card use the same state from `pageFailed()` of `BillingStore`. It uses the `empty-state` mixin: a centred 48 px icon above the text
 
 **Shared Services:**
 - `AdaptiveDialogService` opens a confirm dialog adaptively: `MatBottomSheet` on handset viewports (`LayoutService.isHandset()`), `MatDialog` on larger screens. Returns `Observable<boolean | undefined>` in both paths. All confirm-dialog callers use this service
@@ -1618,8 +1620,9 @@ jwtInterceptor
 UsersStore (signalStore, route-level at /users)
 │
 │  withList({ spec: USER_LIST_QUERY, urlKey: 'users' }) — withEntities +
-│    withCursorList (cursor, hasMore, loading, isLoadingMore, stale, sortBy,
-│    sortOrder; markStale(), and a first-page load clears stale) +
+│    withCursorList (cursor, hasMore, loading, loadFailed, isLoadingMore,
+│    stale, sortBy, sortOrder; markStale(), and a first-page load clears
+│    stale) +
 │    withListFilters (filters, hasActiveFilters) + load/loadMore
 │  state: { detailLoading, detailError }
 │    detailError is the HTTP status of a failed loadOne (0 when no response

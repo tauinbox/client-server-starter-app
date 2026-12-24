@@ -143,13 +143,13 @@
           }
           <div class="error-actions">
             @if (failure === 'failed') {
-              <button matButton="outlined" (click)="load()">
+              <button matButton="filled" (click)="load()">
                 {{ t('common.retry') }}
               </button>
             }
             <button
               *nxsRequirePermissions="{ action: 'search', subject: 'User' }"
-              matButton="filled"
+              [matButton]="failure === 'failed' ? 'outlined' : 'filled'"
               routerLink="/admin/users"
             >
               {{ t('common.back') }}

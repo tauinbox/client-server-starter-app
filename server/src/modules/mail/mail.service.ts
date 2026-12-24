@@ -20,6 +20,7 @@ import type {
 } from '@app/shared/types';
 import { mailedLink, type MailedLinkPath } from '@app/shared/utils/mailed-link';
 import { RegionService } from '../core/region/region.service';
+import { ShutdownWaitService } from '../core/shutdown-wait.service';
 import { billingNoticeMessage } from './billing-notice-content';
 import { maskEmail } from '@app/shared/utils/email';
 import { pemFromBase64 } from '../../common/utils/pem-setting';
@@ -71,6 +72,7 @@ export class MailService {
   constructor(
     private configService: ConfigService,
     private readonly region: RegionService,
+    private readonly shutdownWait: ShutdownWaitService,
     @Optional()
     @InjectQueue(MAIL_QUEUE)
     private readonly queue?: Queue<MailJobData>
@@ -379,7 +381,20 @@ export class MailService {
     });
   }
 
-  private async send(
+  /** Most callers do not wait for the mail, so a shutdown waits for it. */
+  private send(
+    to: string,
+    message: EmailMessage,
+    locale: SupportedLocale
+  ): Promise<void> {
+    const sending = this.dispatch(to, message, locale);
+
+    this.shutdownWait.track(sending);
+
+    return sending;
+  }
+
+  private async dispatch(
     to: string,
     message: EmailMessage,
     locale: SupportedLocale

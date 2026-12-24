@@ -7,17 +7,17 @@ test.describe('Mailed-token pages', () => {
     {
       path: '/verify-email',
       title: 'Verification failed',
-      noToken: 'No verification token provided.'
+      noToken: 'No verification token provided'
     },
     {
       path: '/confirm-email-change',
       title: 'Confirmation failed',
-      noToken: 'No confirmation token provided.'
+      noToken: 'No confirmation token provided'
     },
     {
       path: '/reset-password',
       title: 'Invalid reset link',
-      noToken: 'No reset token provided.'
+      noToken: 'No reset token provided'
     }
   ]) {
     test(`${path} with no token shows a translated message`, async ({

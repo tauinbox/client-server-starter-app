@@ -29,8 +29,14 @@
     align-items: center;
   }
 
+  .user-title {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
   .avatar {
     display: flex;
+    flex-shrink: 0;
     align-items: center;
     justify-content: center;
     width: func.rem(80);
@@ -60,11 +66,17 @@
 
   .detail-item {
     display: flex;
+    column-gap: vars.$spacing-md;
     margin-bottom: vars.$space-form-row-gap;
+
+    @media (width < vars.$width-small) {
+      flex-direction: column;
+    }
   }
 
   .detail-label {
-    min-width: func.rem(150);
+    flex-shrink: 0;
+    min-width: func.rem(180);
     font-weight: vars.$font-weight-medium;
 
     // 0.6 lands the label on 4.39:1 against the card surface, just under the
@@ -73,8 +85,7 @@
   }
 
   .detail-value {
-    word-break: break-all;
-    overflow-wrap: break-word;
+    overflow-wrap: anywhere;
   }
 
   mat-divider {

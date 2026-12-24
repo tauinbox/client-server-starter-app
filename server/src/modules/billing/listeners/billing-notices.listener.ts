@@ -5,6 +5,7 @@ import { Repository } from 'typeorm';
 import { SETTINGS_DATA_SOURCE } from '../../../data-sources';
 import type { BillingNoticeContent } from '@app/shared/types';
 import { renewalAnchor } from '@app/shared/utils/billing-rules';
+import { ShutdownWaitService } from '../../core/shutdown-wait.service';
 import { UserNotificationsService } from '../../notifications/user-notifications.service';
 import { Invoice } from '../entities/invoice.entity';
 import { Plan } from '../entities/plan.entity';
@@ -22,7 +23,8 @@ import {
 /**
  * Turns the billing events into stored notices for the user. Each handler
  * runs after the commit that emitted its event, and a failure here is only
- * logged: a notice never blocks or reverts the money operation.
+ * logged: a notice never blocks or reverts the money operation. A shutdown
+ * waits for the write.
  */
 @Injectable()
 export class BillingNoticesListener {
@@ -35,7 +37,8 @@ export class BillingNoticesListener {
     @InjectRepository(Subscription)
     private readonly subscriptions: Repository<Subscription>,
     @InjectRepository(Plan, SETTINGS_DATA_SOURCE)
-    private readonly plans: Repository<Plan>
+    private readonly plans: Repository<Plan>,
+    private readonly shutdownWait: ShutdownWaitService
   ) {}
 
   @OnEvent(InvoicePaidEvent.name)
@@ -197,7 +200,18 @@ export class BillingNoticesListener {
     return plan?.name ?? subscription.planKey;
   }
 
-  private async notify(
+  private notify(
+    userId: string,
+    build: () => Promise<BillingNoticeContent | null>
+  ): Promise<void> {
+    const write = this.store(userId, build);
+
+    this.shutdownWait.track(write);
+
+    return write;
+  }
+
+  private async store(
     userId: string,
     build: () => Promise<BillingNoticeContent | null>
   ): Promise<void> {

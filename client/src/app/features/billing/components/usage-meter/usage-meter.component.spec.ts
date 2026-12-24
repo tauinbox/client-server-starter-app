@@ -43,7 +43,7 @@ describe('UsageMeterComponent', () => {
     const el = await setup({ ...baseUsage, unitsSpent: 0 });
 
     expect(el.querySelector('.usage-empty')?.textContent).toContain(
-      'No usage yet this month.'
+      'No usage yet this month'
     );
     expect(el.querySelector('.usage-readout')).toBeNull();
   });

@@ -141,7 +141,7 @@ describe('CheckoutReturnComponent', () => {
     });
     const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
 
-    expect(text).toContain('Next billing on Jun 15, 2026.');
+    expect(text).toContain('Next billing on Jun 15, 2026');
     expect(text).not.toContain('Jul 1, 2026');
   });
 

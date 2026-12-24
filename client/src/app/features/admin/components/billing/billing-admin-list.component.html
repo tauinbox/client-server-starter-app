@@ -14,8 +14,10 @@
         <nxs-list-empty
           icon="workspace_premium"
           [message]="t('admin.billing.subscriptionsEmpty')"
+          [failed]="subscriptionsFailed()"
+          (retry)="reloadSubscriptions()"
         />
-      } @else if (layout.isHandset()) {
+      } @else if (layout.isHandset() || layout.isTablet()) {
         <div class="record-card-list">
           @for (sub of subscriptions(); track sub.id) {
             <mat-card appearance="outlined" class="record-card">
@@ -211,8 +213,10 @@
         <nxs-list-empty
           icon="receipt_long"
           [message]="t('admin.billing.invoicesEmpty')"
+          [failed]="invoicesFailed()"
+          (retry)="reloadInvoices()"
         />
-      } @else if (layout.isHandset()) {
+      } @else if (layout.isHandset() || layout.isTablet()) {
         <div class="record-card-list">
           @for (inv of invoices(); track inv.id) {
             <mat-card appearance="outlined" class="record-card">

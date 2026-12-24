@@ -223,7 +223,7 @@ test.describe('Register page', () => {
     await main.getByRole('button', { name: 'Register' }).click();
 
     await expect(
-      page.getByText('User with this email already exists.')
+      page.getByText('User with this email already exists')
     ).toBeVisible();
   });
 
@@ -359,7 +359,7 @@ test.describe('Register page', () => {
     await main.getByRole('button', { name: 'Register' }).click();
 
     await expect(page.locator('.error-message')).toHaveText(
-      'Accounts for this country are not available yet.'
+      'Accounts for this country are not available yet'
     );
     await expect(page).toHaveURL(/.*\/register$/);
   });

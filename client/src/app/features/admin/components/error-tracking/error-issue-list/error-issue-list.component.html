@@ -21,6 +21,8 @@
         icon="bug_report"
         [message]="t('admin.errorTracking.empty')"
         [filtered]="hasActiveFilters()"
+        [failed]="loadFailed()"
+        (retry)="reload()"
       />
     } @else if (layout.isHandset() || layout.isTablet()) {
       <div class="issue-card-list">

@@ -108,6 +108,9 @@ const usageSummary: UsageSummaryResponse = {
   unitsSpent: 142
 };
 
+const serverError = () =>
+  throwError(() => new HttpErrorResponse({ status: 500 }));
+
 describe('BillingStore', () => {
   let billingMock: {
     getPlans: ReturnType<typeof vi.fn>;
@@ -232,6 +235,89 @@ describe('BillingStore', () => {
     expect(store.currentPlan()?.key).toBe('pro');
     expect(store.hasActiveSubscription()).toBe(true);
     expect(store.pageLoading()).toBe(false);
+    expect(store.pageFailed()).toBe(false);
+  });
+
+  it.each(['getSubscription', 'getPlans'] as const)(
+    'loadSettings marks the page failed without %s, and a retry clears it',
+    async (request) => {
+      billingMock[request].mockReturnValueOnce(serverError());
+      const store = createStore();
+
+      await store.loadSettings();
+      expect(store.pageFailed()).toBe(true);
+
+      await store.loadSettings();
+      expect(store.pageFailed()).toBe(false);
+    }
+  );
+
+  it('tells a balance that did not load from one that was never bought', async () => {
+    billingMock.getCredits.mockReturnValueOnce(serverError());
+    const store = createStore();
+
+    await store.loadSettings();
+    expect(store.creditsFailed()).toBe(true);
+    expect(store.pageFailed()).toBe(false);
+
+    billingMock.getCredits.mockReturnValueOnce(of(null));
+    await store.loadSettings();
+    expect(store.creditsFailed()).toBe(false);
+    expect(store.credits()).toBeNull();
+  });
+
+  it.each(['loadSettings', 'loadPricing'] as const)(
+    '%s marks the page failed when only the balance could tell the plan',
+    async (load) => {
+      billingMock.getSubscription.mockReturnValue(of(null));
+      billingMock.getCredits.mockReturnValueOnce(serverError());
+      const store = createStore();
+
+      await store[load](true);
+      expect(store.pageFailed()).toBe(true);
+
+      await store[load](true);
+      expect(store.pageFailed()).toBe(false);
+      expect(store.payAsYouGoActive()).toBe(true);
+    }
+  );
+
+  it('tells a card that did not load from none on file', async () => {
+    billingMock.getPaymentMethod.mockReturnValueOnce(serverError());
+    const store = createStore();
+
+    await store.loadSettings();
+    expect(store.paymentMethodFailed()).toBe(true);
+    expect(store.pageFailed()).toBe(false);
+
+    await store.loadSettings();
+    expect(store.paymentMethodFailed()).toBe(false);
+  });
+
+  it.each(['getSubscription', 'getPlans'] as const)(
+    'loadPricing marks the page failed without %s, and a retry clears it',
+    async (request) => {
+      billingMock[request].mockReturnValueOnce(serverError());
+      const store = createStore();
+
+      await store.loadPricing(true);
+      expect(store.pageFailed()).toBe(true);
+
+      await store.loadPricing(true);
+      expect(store.pageFailed()).toBe(false);
+    }
+  );
+
+  it('marks a failed invoice load until a load succeeds', async () => {
+    billingMock.getInvoices.mockReturnValueOnce(serverError());
+    const store = createStore();
+
+    await store.refreshInvoices();
+    expect(store.loadFailed()).toBe(true);
+    expect(store.loading()).toBe(false);
+
+    await store.refreshInvoices();
+    expect(store.loadFailed()).toBe(false);
   });
 
   it.each([
@@ -814,7 +900,7 @@ describe('BillingStore refusal messages', () => {
     expect(ok).toBe(false);
     expect(snackBarMock.open).toHaveBeenCalledTimes(1);
     expect(snackBarMock.open).toHaveBeenCalledWith(
-      'Cancel your current subscription before you change the billing region.',
+      'Cancel your current subscription before you change the billing region',
       'Close'
     );
   });

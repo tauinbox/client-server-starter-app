@@ -31,6 +31,8 @@
           icon="people_outline"
           [message]="t('users.list.empty')"
           [filtered]="hasActiveFilters()"
+          [failed]="loadFailed()"
+          (retry)="refresh()"
         />
       } @else if (layout.isHandset() || layout.isTablet()) {
         <nxs-user-card-list

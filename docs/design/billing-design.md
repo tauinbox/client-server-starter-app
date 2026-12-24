@@ -700,6 +700,9 @@ soft-deleted user.
 This listener is additive to the three existing consumers, that is notifications, auth and feature
 flags. The side effect is desirable, and the three consumers do not change.
 
+A shutdown waits, for at most 5 seconds, for each billing listener that already started. Thus a
+deploy does not cut the cancel of a deleted user or the refund of an unclaimed first payment.
+
 <a id="section-11"></a>
 
 ## 11. API surface
@@ -1957,6 +1960,12 @@ credits take over when the plan ends). With pay as you go on and no subscription
 card reads "Pay as you go" in place of the Free empty state. The usage meter shows the units that
 metered uses took this calendar month; it shows when the caller has credits or spent some this
 month.
+
+A load that failed is not an empty state. If the plans or the subscription did not load, the current-plan
+card and the pricing page say so and have a "Retry" button. They do the same if the balance did not load
+and there is no entitled subscription, because pay as you go can be on. The invoices list, the
+payment-method card, the credits card, the usage meter and the one-time section do the same for their
+own data. If the plan is not known, the page shows no balance, because the text beside it could be false.
 
 <a id="section-21-3"></a>
 
