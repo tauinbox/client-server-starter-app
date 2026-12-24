@@ -5,6 +5,8 @@ import {
   loginViaApi,
   markOAuthRoundTripStarted,
   openedDialog,
+  resizeTo,
+  runningAnimations,
   sidewaysOverflow,
   test
 } from '../fixtures/base.fixture';
@@ -338,19 +340,6 @@ const layoutDefects = (page: Page): Promise<string[]> =>
     return defects;
   });
 
-// The shimmer of a skeleton never ends, so it does not count.
-const runningAnimations = (page: Page): Promise<number> =>
-  page.evaluate(
-    () =>
-      document
-        .getAnimations()
-        .filter(
-          ({ playState, effect }) =>
-            playState === 'running' &&
-            effect?.getComputedTiming().endTime !== Infinity
-        ).length
-  );
-
 const contrastDefects = async (page: Page): Promise<string[]> => {
   // Text that still fades in has a low contrast for a moment.
   await expect.poll(() => runningAnimations(page)).toBe(0);
@@ -379,7 +368,7 @@ test.describe('Forms keep the UI standard', () => {
 
         for (const width of [1366, 375]) {
           await test.step(`${width}px`, async () => {
-            await page.setViewportSize({ width, height: 900 });
+            await resizeTo(page, width);
             await expect.poll(() => layoutDefects(page)).toEqual([]);
             await expect
               .poll(() => sidewaysOverflow(page))

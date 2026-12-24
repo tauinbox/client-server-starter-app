@@ -50,6 +50,7 @@ or a `gap`. A size that is not on the scale can use `func.rem()`.
 | A second action, also one that opens another page | `matButton="outlined"` |
 | A destructive action | The class `app-btn-danger` on an outlined button. The button that confirms the action in a dialog is filled |
 | "Cancel" and a small action in a row of a list | `matButton="text"` |
+| An action that shows only an icon | `matIconButton`, with the class `app-btn-danger` for a destructive action |
 
 A view is a page, a card with its own form, or a dialog with all its panels. A card in a row of equal
 cards, such as a plan, is also a view. A destructive action deletes a record, a link or a payment method,

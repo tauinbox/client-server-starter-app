@@ -224,6 +224,8 @@ export {
   openedDialog,
   pauseClockSoon,
   recordApiCalls,
+  resizeTo,
   routeApiToMockServer,
+  runningAnimations,
   sidewaysOverflow
 } from './helpers';
