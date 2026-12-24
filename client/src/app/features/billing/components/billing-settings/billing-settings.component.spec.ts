@@ -455,6 +455,19 @@ describe('BillingSettingsComponent', () => {
       return fixture.nativeElement.querySelector('.remove-method-btn');
     }
 
+    it('marks the removal and the cancellation as destructive', async () => {
+      await setup(true, { paymentMethod: card });
+
+      const cancelButton: HTMLButtonElement =
+        fixture.nativeElement.querySelector('.cancel-btn');
+
+      for (const button of [cancelButton, removeButton()!]) {
+        expect([...button.classList]).toEqual(
+          expect.arrayContaining(['app-btn-danger', 'mat-mdc-outlined-button'])
+        );
+      }
+    });
+
     it('offers no removal without a saved card', async () => {
       await setup(true);
       expect(removeButton()).toBeNull();

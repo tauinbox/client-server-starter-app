@@ -52,7 +52,8 @@ or a `gap`. A size that is not on the scale can use `func.rem()`.
 | "Cancel" and a small action in a row of a list | `matButton="text"` |
 
 A view is a page, a card with its own form, or a dialog with all its panels. A card in a row of equal
-cards, such as a plan, is also a view.
+cards, such as a plan, is also a view. A destructive action deletes a record, a link or a payment method,
+or cancels a subscription. The end of a session is a second action.
 
 ## The left edge of a form
 
@@ -74,5 +75,5 @@ The title, the fields, the checkboxes and the buttons of a card or a dialog shar
   fails on a second filled button in a card or a dialog. A page that scrolls sideways and a text with too
   little contrast fail too.
 
-Add each new form to `FORMS`. The permissions dialog of a role is not in the list, because its two columns
+Add each new form to `FORMS`. A form with more than one step is there with its first step. The permissions dialog of a role is not in the list, because its two columns
 have no common edge. No check judges a composition. A person does this in the review.

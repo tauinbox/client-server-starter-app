@@ -58,6 +58,32 @@ const adminDialog = (path: string, button: string): FormCase => ({
   }
 });
 
+/** A form of a profile card that shows only after a press of `button`. */
+const profileCard = (card: string, button: string): FormCase => ({
+  name: `/profile, ${card} after "${button}"`,
+  open: async (page, { url }) => {
+    const email = 'form-layout@example.com';
+
+    await loginViaApi(page, url, { email, password: PASSWORD });
+    // A sign-in outside the browser is the second device of the sessions card.
+    const { ok } = await fetch(`${url}/api/v1/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password: PASSWORD })
+    });
+
+    expect(ok).toBe(true);
+    await page.goto('/profile');
+    await page
+      .locator(card)
+      .getByRole('button', { name: button, exact: true })
+      .first()
+      .click();
+
+    return page.locator(card).getByLabel('Current password', { exact: true });
+  }
+});
+
 const signIn = async (page: Page, email: string): Promise<void> => {
   await page.goto('/login');
   await page.getByLabel('Email').fill(email);
@@ -160,6 +186,10 @@ const FORMS: FormCase[] = [
       return page.getByLabel('New password');
     }
   },
+  profileCard('nxs-two-factor', 'Turn on'),
+  profileCard('nxs-residence-card', 'Change'),
+  profileCard('nxs-active-sessions', 'Sign out all other devices'),
+  profileCard('nxs-linked-providers', 'Connect'),
   {
     name: '/billing/plans',
     open: async (page, { url }) => {

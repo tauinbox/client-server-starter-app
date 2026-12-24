@@ -2086,7 +2086,9 @@ src/styles/
 `app-` variants of them; a style of one component stays in its component SCSS, and a mixin with
 one user goes into that user. The radius, weight and z-index variables are aliases of the M3
 shape scale (`--mat-sys-corner-*`) or a closed scale, and stylelint
-(`declaration-property-value-disallowed-list`) refuses a literal of the three.
+(`declaration-property-value-disallowed-list`) refuses a literal of the three. The same rule
+refuses a spacing that repeats a size of the scale, and a raw Material surface as a background
+([UI standard](../client/ui-standard.md)).
 
 Each folder has an `index.scss` that forwards its partials. A component loads a partial through
 `includePaths` (`@use 'abstracts/variables' as vars`), never through a relative path.

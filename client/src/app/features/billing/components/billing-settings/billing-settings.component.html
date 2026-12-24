@@ -65,9 +65,9 @@
               }
               @if (canCancel()) {
                 <button
-                  matButton="text"
+                  matButton="outlined"
                   type="button"
-                  class="cancel-btn"
+                  class="cancel-btn app-btn-danger"
                   [disabled]="store.working()"
                   (click)="onCancel()"
                 >
@@ -143,9 +143,9 @@
                 }
                 @if (store.paymentMethod()) {
                   <button
-                    matButton="text"
+                    matButton="outlined"
                     type="button"
-                    class="remove-method-btn"
+                    class="remove-method-btn app-btn-danger"
                     [disabled]="store.working()"
                     (click)="onRemovePaymentMethod()"
                   >
