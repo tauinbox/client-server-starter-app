@@ -343,7 +343,23 @@ const layoutDefects = (page: Page): Promise<string[]> =>
     return defects;
   });
 
+// The shimmer of a skeleton never ends, so it does not count.
+const runningAnimations = (page: Page): Promise<number> =>
+  page.evaluate(
+    () =>
+      document
+        .getAnimations()
+        .filter(
+          ({ playState, effect }) =>
+            playState === 'running' &&
+            effect?.getComputedTiming().endTime !== Infinity
+        ).length
+  );
+
 const contrastDefects = async (page: Page): Promise<string[]> => {
+  // Text that still fades in has a low contrast for a moment.
+  await expect.poll(() => runningAnimations(page)).toBe(0);
+
   const { violations } = await new AxeBuilder({ page })
     .withRules(['color-contrast'])
     .analyze();
