@@ -56,6 +56,19 @@ test.describe('User List page', () => {
     ).toBeVisible();
   });
 
+  for (const width of [1024, 1279]) {
+    test(`a portrait window of ${width}px shows the cards`, async ({
+      _mockServer,
+      page
+    }) => {
+      await page.setViewportSize({ width, height: 1920 });
+      await loginViaApi(page, _mockServer.url, { roles: ['admin'] });
+      await page.goto('/users');
+
+      await expect(page.locator('nxs-user-card-list')).toBeVisible();
+    });
+  }
+
   // 1280px is the narrowest screen that shows the table and not the cards.
   for (const language of ['en', 'ru']) {
     test(`the table fits its card at 1280px beside the wide rail (${language})`, async ({

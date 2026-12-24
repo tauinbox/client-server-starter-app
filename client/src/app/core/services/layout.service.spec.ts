@@ -92,9 +92,12 @@ describe('LayoutService', () => {
     expect(service.isWeb()).toBe(true);
   });
 
-  it('should observe Handset and Tablet breakpoints', () => {
+  it('should observe Handset, and Tablet with a portrait window below 1280px', () => {
     TestBed.inject(LayoutService);
     expect(observeSpy).toHaveBeenCalledWith(Breakpoints.Handset);
-    expect(observeSpy).toHaveBeenCalledWith(Breakpoints.Tablet);
+    expect(observeSpy).toHaveBeenCalledWith([
+      Breakpoints.Tablet,
+      '(min-width: 840px) and (max-width: 1279.98px) and (orientation: portrait)'
+    ]);
   });
 });

@@ -14,7 +14,8 @@ client/src/app/
 │                           # session-storage services, error interceptor, 404
 │                           # page, NotificationsService (SSE).
 │                           # LayoutService maps CDK Breakpoints to the
-│                           # isHandset, isTablet and isWeb signals.
+│                           # isHandset, isTablet and isWeb signals. A tablet
+│                           # ends at 1280 px in each orientation.
 │                           # RoleCatalogService reads GET /api/v1/roles. This
 │                           # is the unpaginated role catalog for each picker
 │                           # and filter. It stays out of features/admin, so
@@ -127,11 +128,11 @@ client/src/app/
 │   │   ├── components/
 │   │   │   ├── user-table/        # UserTableComponent is the shared table. It
 │   │   │   │                      # has sorting and actions, and no paginator.
-│   │   │   │                      # It shows on a tablet or a desktop.
+│   │   │   │                      # It shows on a desktop.
 │   │   │   ├── user-card-list/    # UserCardListComponent is a mat-card grid
 │   │   │   │                      # with an action menu for each user. It shows
-│   │   │   │                      # on a handset, through
-│   │   │   │                      # LayoutService.isHandset().
+│   │   │   │                      # on a handset or a tablet, through
+│   │   │   │                      # LayoutService.
 │   │   │   └── user-permissions/  # UserPermissionsComponent is a read-only
 │   │   │                          # preview of the effective permissions. It
 │   │   │                          # groups them by resource in a mat-accordion

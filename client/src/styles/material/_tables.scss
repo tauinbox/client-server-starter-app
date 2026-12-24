@@ -4,7 +4,7 @@
 // seven columns that alone makes a table wider than its card.
 .mat-mdc-table .mat-mdc-header-cell,
 .mat-mdc-table .mat-mdc-cell {
-  padding-inline: vars.$spacing-sm;
+  padding-inline: vars.$spacing-xs;
 
   &:first-of-type {
     padding-inline-start: vars.$spacing-md;
