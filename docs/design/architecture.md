@@ -1277,6 +1277,12 @@ AppComponent
     │                        (data.action: confirmEmailChange)
     ├── /profile          → ProfileComponent         [authGuard]
     │                        └── PasswordToggleComponent
+    ├── /residence        → ResidenceComponent       [residenceGuard]
+    ├── /notifications    → NotificationsPageComponent [authGuard]
+    │                        (opened by the bell of HeaderComponent)
+    ├── /billing          → the pages of `billingRoutes`
+    │                        [billingAvailableGuard]
+    │                        (features/billing/billing.routes.ts)
     ├── /users            → UserListComponent
     │                        [permissionGuard('search', 'User')]
     │                        (/users, /users/:id and /users/:id/edit come

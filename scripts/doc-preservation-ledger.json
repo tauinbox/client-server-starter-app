@@ -1,5 +1,10 @@
 [
   {
+    "sentence": "**Coverage.** The Playwright tests cover auth, users, admin, billing, a11y, keyboard and visual.",
+    "kept": "**Coverage.** The Playwright tests cover auth, users, admin, billing, notifications, a11y, keyboard and visual.",
+    "file": "docs/client/testing.md"
+  },
+  {
     "sentence": "- `billing/`: pricing, checkout return, billing settings, notices and the entitlements store.",
     "kept": "- `billing/`: pricing, checkout return, billing settings and the entitlements store.",
     "file": "client/README.md"
