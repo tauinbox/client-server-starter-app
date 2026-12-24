@@ -4,6 +4,8 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { repositoryToken } from '../../../common/testing/repository-token';
 import { In } from 'typeorm';
 import { OPEN_SUBSCRIPTION_STATUSES } from '@app/shared/constants';
+import { ShutdownWaitService } from '../../core/shutdown-wait.service';
+import { expectShutdownWaits } from '../../core/testing/expect-shutdown-waits';
 import { UserDeletedEvent } from '../../users/events/user-deleted.event';
 import { Customer } from '../entities/customer.entity';
 import { Subscription } from '../entities/subscription.entity';
@@ -22,6 +24,7 @@ describe('BillingUserDeletedListener', () => {
   let paddleCancel: jest.Mock;
   let yookassaCancel: jest.Mock;
   let emit: jest.Mock;
+  let shutdownWait: ShutdownWaitService;
 
   beforeEach(async () => {
     customers = { findOne: jest.fn().mockResolvedValue(null) };
@@ -48,11 +51,31 @@ describe('BillingUserDeletedListener', () => {
             { id: 'yookassa', cancel: yookassaCancel }
           ]
         },
-        { provide: EventEmitter2, useValue: { emit } }
+        { provide: EventEmitter2, useValue: { emit } },
+        ShutdownWaitService
       ]
     }).compile();
 
     listener = module.get(BillingUserDeletedListener);
+    shutdownWait = module.get(ShutdownWaitService);
+  });
+
+  it('makes the shutdown wait for an open provider cancel', async () => {
+    customers.findOne.mockResolvedValue({ id: 'cust-1', userId: 'user-1' });
+    subscriptions.find.mockResolvedValue([
+      {
+        id: 'sub-1',
+        provider: 'paddle',
+        status: 'active',
+        providerSubscriptionId: 'pad_123'
+      }
+    ]);
+
+    await expectShutdownWaits(shutdownWait, (cancel) => {
+      paddleCancel.mockReturnValue(cancel);
+      void listener.handleUserDeleted(new UserDeletedEvent('user-1'));
+    });
+    expect(paddleCancel).toHaveBeenCalledTimes(1);
   });
 
   it('does nothing when the user is not a billing customer', async () => {

@@ -1,5 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { AccountSecurityChangedEvent } from '../auth/events/account-security-changed.event';
+import { ShutdownWaitService } from '../core/shutdown-wait.service';
+import { expectShutdownWaits } from '../core/testing/expect-shutdown-waits';
 import { SecurityNoticesListener } from './security-notices.listener';
 
 const EVENT = new AccountSecurityChangedEvent('user-1', {
@@ -11,14 +13,16 @@ describe('SecurityNoticesListener', () => {
   let store: jest.Mock;
   let notify: jest.Mock;
   let error: jest.SpyInstance;
+  let shutdownWait: ShutdownWaitService;
   let listener: SecurityNoticesListener;
 
   beforeEach(() => {
     store = jest.fn().mockResolvedValue(null);
     notify = jest.fn();
     error = jest.spyOn(Logger.prototype, 'error').mockImplementation();
+    shutdownWait = new ShutdownWaitService();
     // @ts-expect-error only `store` and `notify` can be called
-    listener = new SecurityNoticesListener({ store, notify });
+    listener = new SecurityNoticesListener({ store, notify }, shutdownWait);
   });
 
   afterEach(() => {
@@ -39,5 +43,12 @@ describe('SecurityNoticesListener', () => {
       listener.onAccountSecurityChanged(EVENT)
     ).resolves.toBeUndefined();
     expect(error).toHaveBeenCalledTimes(1);
+  });
+
+  it('makes the shutdown wait for an open write', async () => {
+    await expectShutdownWaits(shutdownWait, (write) => {
+      store.mockReturnValue(write);
+      void listener.onAccountSecurityChanged(EVENT);
+    });
   });
 });

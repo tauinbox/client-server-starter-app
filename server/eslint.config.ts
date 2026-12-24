@@ -141,6 +141,17 @@ const settingsSqlSyntax: RestrictedSyntax[] = [
     'Name the schema of a settings table in SQL: "settings"."<table>". A connection that opened before the boot steps has no search path.'
 }));
 
+// No request awaits a listener of emit(), so a shutdown can close the database
+// under it. A handler with options runs under emitAsync(), which is awaited.
+const untrackedListenerSyntax: RestrictedSyntax[] = [
+  "MethodDefinition > Decorator[expression.callee.name='OnEvent'][expression.arguments.length=1]",
+  "CallExpression[callee.property.name='on'][callee.object.property.name=/^(emitter|events|eventEmitter)$/]"
+].map((listener) => ({
+  selector: `ClassDeclaration:has(${listener}):not(:has(CallExpression[callee.property.name='track']))`,
+  message:
+    'Give the work of each event listener to ShutdownWaitService.track(), so a shutdown waits for it.'
+}));
+
 export default defineConfig(
   eslint.configs.recommended,
   tseslint.configs.recommendedTypeChecked,
@@ -210,6 +221,7 @@ export default defineConfig(
       'no-restricted-syntax': [
         'error',
         ...restrictedSyntax,
+        ...untrackedListenerSyntax,
         ...keylessExceptionSyntax,
         ...handBuiltErrorSyntax,
         ...settingsSqlSyntax,

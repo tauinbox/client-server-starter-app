@@ -1,5 +1,7 @@
 import { Test } from '@nestjs/testing';
 import { EventEmitter2 } from '@nestjs/event-emitter';
+import { ShutdownWaitService } from '../../core/shutdown-wait.service';
+import { expectShutdownWaits } from '../../core/testing/expect-shutdown-waits';
 import { NotificationsService } from '../../notifications/notifications.service';
 import { EntitlementService } from '../../entitlements/entitlement.service';
 import { EntitlementChangedListener } from './entitlement-changed.listener';
@@ -11,6 +13,7 @@ import {
 } from '../events/billing.events';
 
 async function build(): Promise<{
+  shutdownWait: ShutdownWaitService;
   listener: EntitlementChangedListener;
   emitter: EventEmitter2;
   invalidateUser: jest.Mock;
@@ -23,11 +26,13 @@ async function build(): Promise<{
       EntitlementChangedListener,
       { provide: EntitlementService, useValue: { invalidateUser } },
       { provide: NotificationsService, useValue: { push } },
-      { provide: EventEmitter2, useValue: new EventEmitter2() }
+      { provide: EventEmitter2, useValue: new EventEmitter2() },
+      ShutdownWaitService
     ]
   }).compile();
 
   return {
+    shutdownWait: moduleRef.get(ShutdownWaitService),
     listener: moduleRef.get(EntitlementChangedListener),
     emitter: moduleRef.get(EventEmitter2),
     invalidateUser,
@@ -105,6 +110,20 @@ describe('EntitlementChangedListener', () => {
     await Promise.resolve();
 
     expect(invalidateUser).toHaveBeenCalledWith('user-3');
+  });
+
+  it('makes the shutdown wait for an open invalidation', async () => {
+    const { listener, emitter, invalidateUser, shutdownWait } = await build();
+
+    listener.onApplicationBootstrap();
+
+    await expectShutdownWaits(shutdownWait, (write) => {
+      invalidateUser.mockReturnValue(write);
+      emitter.emit(
+        InvoicePaidEvent.name,
+        new InvoicePaidEvent('user-6', 'inv-6')
+      );
+    });
   });
 
   it('covers the full shared event list', () => {

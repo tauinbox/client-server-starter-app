@@ -8,5 +8,10 @@
     "sentence": "`loadProfile` clears the signal, because a reload rebuilds the card and a stale signal would ask for a second secret.",
     "kept": "`onTwoFactorChanged` clears the resume signals of all cards before it loads the profile again, because a new card would use a spent signal.",
     "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "`track(work)` holds a write that no request awaits, and the close of each SSE response.",
+    "kept": "`track(work)` holds the work that no request awaits, and the close of each SSE response.",
+    "file": "docs/server/modules.md"
   }
 ]

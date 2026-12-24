@@ -7,6 +7,7 @@ import {
   Injectable,
   Logger
 } from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
 import { configureRouting } from '../src/openapi';
 import { Test } from '@nestjs/testing';
 import Redis from 'ioredis';
@@ -14,7 +15,9 @@ import { DataSource, EntityManager } from 'typeorm';
 import { CoreModule } from '../src/modules/core/core.module';
 import { AuditService } from '../src/modules/audit/audit.service';
 import { SYSTEM_ABILITY } from '../src/modules/auth/casl/app-ability';
+import { AccountSecurityChangedEvent } from '../src/modules/auth/events/account-security-changed.event';
 import { AuthService } from '../src/modules/auth/services/auth.service';
+import { UserNotification } from '../src/modules/notifications/entities/user-notification.entity';
 import { User } from '../src/modules/users/entities/user.entity';
 import { UsersService } from '../src/modules/users/services/users.service';
 import { CatalogWatchService } from '../src/modules/billing/services/catalog-watch.service';
@@ -25,6 +28,7 @@ import {
 import { SettingsChangeLogService } from '../src/modules/core/settings-change-log/settings-change-log.service';
 import { NotificationsBus } from '../src/modules/notifications/notifications-bus';
 import { RedisNotificationsBus } from '../src/modules/notifications/redis-notifications-bus';
+import { withAdminDataSource } from './admin-data-source';
 import { eventually } from './eventually';
 import { openEventStream } from './event-stream';
 import { stopSettingsPoll } from './settings-poll';
@@ -112,6 +116,77 @@ runWithInfra('Shutdown wait for scheduled jobs (e2e)', () => {
     },
     30000
   );
+});
+
+runWithInfra('Shutdown wait for event listeners (e2e)', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('stores the notice of an event that was emitted just before the shutdown', async () => {
+    const moduleRef = await Test.createTestingModule({
+      imports: [CoreModule.forRoot()]
+    }).compile();
+    const app = moduleRef.createNestApplication();
+
+    await app.init();
+    stopSettingsPoll(app);
+
+    const users = app.get(UsersService);
+    const findById = users.findById.bind(users);
+    const { promise: released, resolve: release } =
+      Promise.withResolvers<void>();
+
+    jest.spyOn(users, 'findById').mockImplementation(async (id) => {
+      await released;
+
+      return findById(id);
+    });
+
+    await withAdminDataSource(
+      async (admin) => {
+        const repository = admin.getRepository(User);
+        const user = await repository.save(
+          repository.create({
+            email: `shutdown-notice-${randomUUID()}@example.com`,
+            name: 'Shutdown Notice',
+            password: null
+          })
+        );
+
+        try {
+          app.get(EventEmitter2).emit(
+            AccountSecurityChangedEvent.name,
+            new AccountSecurityChangedEvent(user.id, {
+              kind: 'password_changed',
+              payload: { source: 'reset' }
+            })
+          );
+          let closed = false;
+          const closing = app.close().then(() => {
+            closed = true;
+          });
+
+          // The close must still wait for the held listener after this pause.
+          await new Promise((resolve) => setTimeout(resolve, 500));
+          const closedEarly = closed;
+
+          release();
+          await closing;
+
+          expect(closedEarly).toBe(false);
+          expect(
+            await admin
+              .getRepository(UserNotification)
+              .countBy({ userId: user.id })
+          ).toBe(1);
+        } finally {
+          await repository.delete({ id: user.id });
+        }
+      },
+      { source: 'regional' }
+    );
+  }, 30000);
 });
 
 // Without an end of the open SSE streams, the HTTP server never closes and

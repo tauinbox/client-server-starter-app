@@ -6,10 +6,11 @@ export const SHUTDOWN_WAIT_MS = 5000;
 
 /**
  * The work that a shutdown waits for: the runs of the scheduled jobs, the
- * writes that no request awaits and the end of each SSE response. Nest runs `beforeApplicationShutdown` of every
- * module before `onApplicationShutdown`, where TypeORM destroys the data
- * sources, so the open work can still use them. One wait with one limit for
- * all of the work keeps the shutdown inside the stop grace.
+ * writes that no request awaits (an event listener included) and the end of
+ * each SSE response. Nest runs `beforeApplicationShutdown` of every module
+ * before `onApplicationShutdown`, where TypeORM destroys the data sources, so
+ * the open work can still use them. One wait with one limit for all of the
+ * work keeps the shutdown inside the stop grace.
  */
 @Injectable()
 export class ShutdownWaitService implements BeforeApplicationShutdown {

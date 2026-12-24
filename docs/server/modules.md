@@ -225,7 +225,9 @@ that wait; the Redis bus publisher closes then too, so a push of the run still r
 nodes.
 
 `ShutdownWaitService` has three entry points. `run(job)` wraps each scheduled job. `track(work)`
-holds a write that no request awaits, and the close of each SSE response. `stopping$` emits once
+holds the work that no request awaits, and the close of each SSE response. Such work is an audit
+row, a mail or the work of an event listener. The server ESLint refuses a listener class with no `track` call, unless
+its handlers run under `emitAsync()`. `stopping$` emits once
 when the shutdown starts, and a late subscriber also gets the value. Each SSE stream completes on
 it. `beforeApplicationShutdown` emits `stopping$` first, then waits for all open work. The wait
 has a limit of `SHUTDOWN_WAIT_MS` (5 s), which is less than the Docker stop grace of 10 s.
@@ -237,7 +239,7 @@ effect that crosses a module boundary uses an event, not `forwardRef`. `UsersCon
 `AuthService.confirmEmailChange`, the residence write of `AuthService`, `PATCH /auth/profile` (a
 changed name) and `RolesController` also emit `UserUpdatedEvent`. `NotificationsListener` and `BillingUserDeletedListener` consume these
 events. The caller emits them with `emit()` and does not wait, because their effects are
-best-effort.
+best-effort. A shutdown waits for the listeners that already started.
 
 The two session-revocation events are the exception. `UsersController` emits
 `UserSessionRevocationRequiredEvent` for an administrator password change, an email move, a

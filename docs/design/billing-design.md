@@ -700,6 +700,9 @@ soft-deleted user.
 This listener is additive to the three existing consumers, that is notifications, auth and feature
 flags. The side effect is desirable, and the three consumers do not change.
 
+A shutdown waits, for at most 5 seconds, for each billing listener that already started. Thus a
+deploy does not cut the cancel of a deleted user or the refund of an unclaimed first payment.
+
 <a id="section-11"></a>
 
 ## 11. API surface

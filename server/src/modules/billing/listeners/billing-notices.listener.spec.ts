@@ -1,4 +1,6 @@
 import { Money } from '@app/shared/utils/money';
+import { ShutdownWaitService } from '../../core/shutdown-wait.service';
+import { expectShutdownWaits } from '../../core/testing/expect-shutdown-waits';
 import type { Invoice } from '../entities/invoice.entity';
 import type { Subscription } from '../entities/subscription.entity';
 import {
@@ -33,15 +35,17 @@ function build({
   sub = null
 }: { invoice?: Partial<Invoice> | null; sub?: Subscription | null } = {}) {
   const notify = jest.fn().mockResolvedValue(undefined);
+  const shutdownWait = new ShutdownWaitService();
   const listener = new BillingNoticesListener(
     // @ts-expect-error only `notify` is used
     { notify },
     { findOne: jest.fn().mockResolvedValue(invoice) },
     { findOne: jest.fn().mockResolvedValue(sub) },
-    { findOne: jest.fn().mockResolvedValue({ name: 'Pro' }) }
+    { findOne: jest.fn().mockResolvedValue({ name: 'Pro' }) },
+    shutdownWait
   );
 
-  return { listener, notify };
+  return { listener, notify, shutdownWait };
 }
 
 describe('BillingNoticesListener', () => {
@@ -257,6 +261,17 @@ describe('BillingNoticesListener', () => {
       expect(notify).toHaveBeenCalledTimes(calls);
     }
   );
+
+  it('makes the shutdown wait for an open notice', async () => {
+    const { listener, notify, shutdownWait } = build();
+
+    await expectShutdownWaits(shutdownWait, (write) => {
+      notify.mockReturnValue(write);
+      void listener.onCreditBalanceCrossed(
+        new CreditBalanceCrossedEvent('user-1', 0)
+      );
+    });
+  });
 
   it('logs a failed store and does not throw it to the emitter', async () => {
     const { listener, notify } = build();

@@ -8,6 +8,8 @@ import { UserUpdatedEvent } from '../users/events/user-updated.event';
 import { UserRestoredEvent } from '../users/events/user-restored.event';
 import { RolePermissionsChangedEvent } from '../auth/events/role-permissions-changed.event';
 import { settingsChangedEvent } from '../core/settings-change-log/testing/settings-changed-event';
+import { ShutdownWaitService } from '../core/shutdown-wait.service';
+import { expectShutdownWaits } from '../core/testing/expect-shutdown-waits';
 import { UsersService } from '../users/services/users.service';
 import type { AppAbility } from '../auth/casl/app-ability';
 
@@ -30,6 +32,7 @@ describe('NotificationsListener', () => {
     pushToUsers: jest.Mock;
   };
   let usersService: { findByIdWithDeleted: jest.Mock };
+  let shutdownWait: ShutdownWaitService;
 
   beforeEach(async () => {
     service = {
@@ -48,11 +51,38 @@ describe('NotificationsListener', () => {
       providers: [
         NotificationsListener,
         { provide: NotificationsService, useValue: service },
-        { provide: UsersService, useValue: usersService }
+        { provide: UsersService, useValue: usersService },
+        ShutdownWaitService
       ]
     }).compile();
 
     listener = module.get<NotificationsListener>(NotificationsListener);
+    shutdownWait = module.get(ShutdownWaitService);
+  });
+
+  it('makes the shutdown wait for an open user_crud_events push', async () => {
+    await expectShutdownWaits(shutdownWait, (push) => {
+      service.pushToAuthorized.mockReturnValue(push);
+      void listener.handleUserCreated(new UserCreatedEvent('user-1'));
+    });
+  });
+
+  it('makes the shutdown wait for an open user_list_stale push', async () => {
+    await expectShutdownWaits(shutdownWait, (push) => {
+      service.pushToAuthorized.mockReturnValue(push);
+      listener.handleSettingsChanged(
+        settingsChangedEvent({ tables: ['roles'] })
+      );
+    });
+  });
+
+  it('makes the shutdown wait for an open permissions_updated push', async () => {
+    await expectShutdownWaits(shutdownWait, (push) => {
+      service.pushToUsers.mockReturnValue(push);
+      void listener.handleRolePermissionsChanged(
+        new RolePermissionsChangedEvent(['user-1'])
+      );
+    });
   });
 
   it('should push user_crud_events deleted, and nothing to the deleted user, on UserDeletedEvent', async () => {
