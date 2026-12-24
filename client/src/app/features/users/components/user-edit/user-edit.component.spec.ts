@@ -866,7 +866,7 @@ describe('UserEditComponent', () => {
     function resetButton(): HTMLButtonElement | undefined {
       return Array.from(
         (fixture.nativeElement as HTMLElement).querySelectorAll('button')
-      ).find((b) => b.textContent?.trim() === 'Reset two-factor');
+      ).find((b) => b.textContent?.includes('Reset two-factor'));
     }
 
     it('offers the reset for an enrolled user who is not the current one', () => {
@@ -931,7 +931,7 @@ describe('UserEditComponent', () => {
     function revokeButton(): HTMLButtonElement | undefined {
       return Array.from(
         (fixture.nativeElement as HTMLElement).querySelectorAll('button')
-      ).find((b) => b.textContent?.trim() === 'Sign out everywhere');
+      ).find((b) => b.textContent?.includes('Sign out everywhere'));
     }
 
     it('offers the action for another user', () => {
@@ -1013,7 +1013,7 @@ describe('UserEditComponent', () => {
     function unlockButton(): HTMLButtonElement | undefined {
       return Array.from(
         (fixture.nativeElement as HTMLElement).querySelectorAll('button')
-      ).find((b) => b.textContent?.trim() === 'Unlock');
+      ).find((b) => b.textContent?.includes('Unlock'));
     }
 
     it('offers the active checkbox and the unlock on another record', () => {

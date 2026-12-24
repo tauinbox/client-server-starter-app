@@ -1,0 +1,42 @@
+@use '@angular/material' as mat;
+@use 'abstracts/variables' as vars;
+@use 'abstracts/functions' as func;
+
+// A field is a filled box with no line under it; the ring below shows focus and
+// error. In forced colors Material draws its own outline instead of the ring.
+:root {
+  @include mat.form-field-overrides(
+    (
+      filled-container-color: var(--app-field-background),
+      filled-container-shape: vars.$border-radius-md,
+      filled-active-indicator-height: 0,
+      filled-focus-active-indicator-height: 0
+    )
+  );
+}
+
+// Material rounds only the top corners of a filled field.
+/* stylelint-disable selector-class-pattern */
+.mat-mdc-form-field .mdc-text-field--filled {
+  border-radius: vars.$border-radius-md;
+  transition: box-shadow vars.$transition-fast ease;
+
+  &.mdc-text-field--focused {
+    box-shadow: inset 0 0 0 func.rem(2) var(--mat-sys-primary);
+  }
+
+  &.mdc-text-field--invalid {
+    box-shadow: inset 0 0 0 func.rem(1) var(--mat-sys-error);
+  }
+
+  &.mdc-text-field--invalid.mdc-text-field--focused {
+    box-shadow: inset 0 0 0 func.rem(2) var(--mat-sys-error);
+  }
+}
+/* stylelint-enable selector-class-pattern */
+
+.mat-mdc-form-field .mat-mdc-form-field-icon-prefix > .mat-icon {
+  width: func.rem(20);
+  height: func.rem(20);
+  font-size: func.rem(20);
+}

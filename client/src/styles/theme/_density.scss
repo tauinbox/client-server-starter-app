@@ -1,4 +1,5 @@
 @use '@angular/material' as mat;
+@use 'abstracts/functions' as func;
 
 // Levels of DENSITY_MIN/MAX (display-preferences.service.ts). Not
 // mat.all-component-densities: with a number it gives M2 sizes.
@@ -9,5 +10,19 @@
         density: -1 * $level
       )
     );
+
+    // From level 2 Material hides the label of a filled field, which leaves a
+    // field with no name on screen. The field keeps the sizes of level 1.
+    @if $level > 1 {
+      @include mat.form-field-overrides(
+        (
+          container-height: func.rem(52),
+          container-vertical-padding: func.rem(14),
+          filled-label-display: block,
+          filled-with-label-container-padding-top: func.rem(22),
+          filled-with-label-container-padding-bottom: func.rem(6)
+        )
+      );
+    }
   }
 }

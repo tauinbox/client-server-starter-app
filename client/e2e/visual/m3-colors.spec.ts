@@ -1,6 +1,7 @@
 import { expect, loginViaApi, test } from '../fixtures/base.fixture';
 import type { Page } from '@playwright/test';
 import { mockId } from '../fixtures/ids';
+import { tokenColor } from '../fixtures/token-color';
 
 // Visual regression spec for the M3 button colors.
 //
@@ -23,26 +24,6 @@ const seedTheme = async (
     localStorage.setItem('preferred-theme', t);
   }, theme);
 };
-
-// Resolve a CSS custom property to its canonical `rgb(r, g, b)` form via a
-// throw-away probe element. `getPropertyValue('--mat-sys-error')` returns the
-// raw token string (often `#ffb4ab`), while `getPropertyValue('color')`
-// always returns `rgb(...)`. Comparing through a probe normalises both sides.
-const resolveTokenColor = async (
-  page: Page,
-  tokenName: string
-): Promise<string> =>
-  page.evaluate((name) => {
-    const probe = document.createElement('div');
-
-    probe.style.color = `var(${name})`;
-    document.body.appendChild(probe);
-    const resolved = getComputedStyle(probe).color;
-
-    document.body.removeChild(probe);
-
-    return resolved;
-  }, tokenName);
 
 const computedProp = async (
   page: Page,
@@ -78,13 +59,11 @@ for (const theme of ['light', 'dark'] as const) {
         page.getByRole('button', { name: 'Delete', exact: true })
       ).toBeVisible();
 
-      const errorToken = await resolveTokenColor(page, '--mat-sys-error');
+      const errorToken = await tokenColor(page, '--mat-sys-error');
 
       expect(errorToken).toMatch(/^rgba?\(/);
 
-      // The delete button is a `matButton="text"` — the destructive tone is
-      // applied through `--mat-button-text-label-text-color` on the host,
-      // so the resolved `color` of the button matches `--mat-sys-error`.
+      // `app-btn-danger` sets the label colour token of the outlined button.
       const buttonColor = await computedProp(
         page,
         'button.app-btn-danger',
@@ -106,13 +85,17 @@ for (const theme of ['light', 'dark'] as const) {
         await page.goto(`/users/${mockId('user-3')}/edit`);
         await page.getByRole('button', { name: 'Delete', exact: true }).click();
 
-        const errorToken = await resolveTokenColor(page, '--mat-sys-error');
+        const errorToken = await tokenColor(page, '--mat-sys-error');
 
         await expect(
           page
             .getByRole('dialog')
             .getByRole('button', { name: 'Delete', exact: true })
         ).toHaveCSS('background-color', errorToken);
+        await expect(page.getByRole('dialog').locator('mat-icon')).toHaveCSS(
+          'color',
+          errorToken
+        );
       });
     }
   });
@@ -128,7 +111,7 @@ for (const path of ['/users', '/admin/roles', '/admin/feature-flags']) {
     await page.goto(path);
     await page.locator('table button.app-btn-danger:enabled').first().click();
 
-    const errorToken = await resolveTokenColor(page, '--mat-sys-error');
+    const errorToken = await tokenColor(page, '--mat-sys-error');
 
     await expect(
       page

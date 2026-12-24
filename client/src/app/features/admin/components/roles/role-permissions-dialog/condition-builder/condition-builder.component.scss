@@ -32,7 +32,7 @@
     padding: vars.$spacing-xs vars.$spacing-sm;
     background: color-mix(
       in srgb,
-      var(--mat-sys-surface-container-low) 50%,
+      var(--app-inset-background) 50%,
       transparent
     );
     border: func.rem(1) dashed var(--mat-sys-outline-variant);
@@ -116,7 +116,7 @@
   line-height: 1.4;
   word-break: break-all;
   white-space: pre-wrap;
-  background: var(--mat-sys-surface-container-low);
+  background: var(--app-inset-background);
   border-radius: vars.$border-radius-sm;
 }
 

@@ -20,6 +20,11 @@ export type ConfirmDialogData = {
   icon?: string;
 };
 
+/** The icon marks a confirmation of an action that destroys or stops something. */
+export function isDangerConfirm({ icon }: ConfirmDialogData): boolean {
+  return icon === 'warning' || icon === 'error_outline';
+}
+
 @Component({
   selector: 'nxs-confirm-dialog',
   imports: [
@@ -37,6 +42,7 @@ export type ConfirmDialogData = {
 export class ConfirmDialogComponent implements OnInit, OnDestroy {
   readonly dialogRef = inject(MatDialogRef<ConfirmDialogComponent>);
   readonly data: ConfirmDialogData = inject(MAT_DIALOG_DATA);
+  readonly danger = isDangerConfirm(this.data);
   readonly #shortcuts = inject(KeyboardShortcutsService);
 
   #cleanupSave: (() => void) | null = null;

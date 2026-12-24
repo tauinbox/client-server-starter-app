@@ -13,6 +13,10 @@
   width: 100%;
   overflow: visible;
 
+  &.featured {
+    --mat-card-outlined-outline-color: var(--mat-sys-primary);
+  }
+
   &:focus-visible {
     outline: func.rem(2) solid var(--mat-sys-primary);
     outline-offset: func.rem(2);

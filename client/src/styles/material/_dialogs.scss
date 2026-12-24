@@ -4,6 +4,13 @@
 // The single owner of --mat-dialog-* tokens; stylelint bans them elsewhere.
 /* stylelint-disable property-disallowed-list */
 
+// A handset shows a confirmation as a bottom sheet, so it has the same ground.
+:root {
+  --mat-dialog-container-color: var(--app-card-background);
+  --mat-dialog-container-shape: #{vars.$border-radius-lg};
+  --mat-bottom-sheet-container-background-color: var(--app-card-background);
+}
+
 // ── Standard dialog sizing ─────────────────────────────────────────────────
 // Sizes are defined in dialog.utils.ts (DialogSize enum + dialogSizeConfig()).
 // All presets use { width: '90vw', maxWidth } — never a fixed width alone,
@@ -12,12 +19,10 @@
 
 // ── Title ──────────────────────────────────────────────────────────────────
 
-// 1. Reduce headline padding: Material default is "6px 24px 13px" (asymmetric).
-//    Setting the CSS variable on .mat-mdc-dialog-container cascades to the title
-//    inside it through normal CSS inheritance.
+// 1. The title has the side padding of the content on top as well.
 .mat-mdc-dialog-container {
-  --mat-dialog-headline-padding: #{vars.$spacing-sm} #{func.rem(24)}
-    #{vars.$spacing-sm};
+  --mat-dialog-headline-padding: #{vars.$spacing-lg} #{vars.$spacing-lg}
+    #{vars.$spacing-xs};
 }
 
 // 2. Remove Material's 40px ::before spacer whole, not only its height: beside an
@@ -28,11 +33,8 @@
 
 // ── Content ────────────────────────────────────────────────────────────────
 
-// Workaround for Angular Material bug #26352: mat-form-field appearance="outline"
-// floats its label ~12px above the field boundary. Material hardcodes padding-top: 0
-// on dialog content that follows a title (no CSS variable for this specific rule).
-// Specificity (0,3,0) beats Material's (0,2,0) — wins regardless of injection order.
-// See: https://github.com/angular/components/issues/26352
+// Material sets padding-top: 0 on content that follows a title and has no token
+// for it. The room keeps the first field and its focus ring off the title.
 .mat-mdc-dialog-container
   .mat-mdc-dialog-surface
   .mat-mdc-dialog-title
@@ -50,8 +52,7 @@
 }
 
 // Opt-in panelClass for dialogs whose panels pad themselves; padding-top still
-// comes from the workaround above for
-// https://github.com/angular/components/issues/26352
+// comes from the rule above.
 .app-dialog-flush-content .mat-mdc-dialog-content {
   --mat-dialog-content-padding: 0;
   --mat-dialog-with-actions-content-padding: 0;
@@ -98,7 +99,7 @@
     position: sticky;
     top: 0;
     z-index: 2;
-    background: var(--mat-sys-surface);
+    background: var(--app-card-background);
   }
 
   .app-dialog-fullscreen-mobile .mat-mdc-dialog-actions {
@@ -113,6 +114,6 @@
       #{vars.$spacing-md} + env(safe-area-inset-bottom, 0px)
     );
     /* stylelint-enable unit-disallowed-list */
-    background: var(--mat-sys-surface);
+    background: var(--app-card-background);
   }
 }

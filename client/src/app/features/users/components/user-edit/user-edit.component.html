@@ -105,7 +105,7 @@
               on a multi-role chip, so dynamic mode never produces CLS).
             -->
             <mat-form-field
-              appearance="outline"
+              appearance="fill"
               class="roles-field"
               subscriptSizing="dynamic"
             >
@@ -172,31 +172,34 @@
               </mat-chip-set>
               @if (u.lockedUntil && canModerate()) {
                 <button
-                  matButton="text"
+                  matButton="outlined"
                   type="button"
                   (click)="unlockAccount()"
                   [disabled]="busy()"
                 >
+                  <mat-icon aria-hidden="true">lock_open</mat-icon>
                   {{ t('users.edit.unlock') }}
                 </button>
               }
               @if (canResetMfa()) {
                 <button
-                  matButton="text"
+                  matButton="outlined"
                   type="button"
                   (click)="openMfaReset()"
                   [disabled]="busy()"
                 >
+                  <mat-icon aria-hidden="true">lock_reset</mat-icon>
                   {{ t('users.edit.resetMfa') }}
                 </button>
               }
               @if (canModerate()) {
                 <button
-                  matButton="text"
+                  matButton="outlined"
                   type="button"
                   (click)="confirmRevokeSessions()"
                   [disabled]="busy()"
                 >
+                  <mat-icon aria-hidden="true">logout</mat-icon>
                   {{ t('users.edit.revokeSessions') }}
                 </button>
               }
@@ -212,7 +215,7 @@
           <div class="form-actions">
             @if (canDelete()) {
               <button
-                matButton="text"
+                matButton="outlined"
                 class="app-btn-danger"
                 type="button"
                 (click)="confirmDelete()"

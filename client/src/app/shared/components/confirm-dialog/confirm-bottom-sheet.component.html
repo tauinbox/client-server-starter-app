@@ -1,6 +1,8 @@
 <div class="bottom-sheet-content">
   @if (data.icon) {
-    <mat-icon class="bottom-sheet-icon">{{ data.icon }}</mat-icon>
+    <mat-icon class="bottom-sheet-icon" [class.danger]="danger">{{
+      data.icon
+    }}</mat-icon>
   }
   <h2 class="bottom-sheet-title">{{ data.title }}</h2>
   <p class="bottom-sheet-message">{{ data.message }}</p>
@@ -9,13 +11,7 @@
   <button mat-button (click)="cancel()">
     {{ data.cancelButton }}
   </button>
-  <button
-    mat-flat-button
-    [class.app-btn-danger]="
-      data.icon === 'warning' || data.icon === 'error_outline'
-    "
-    (click)="confirm()"
-  >
+  <button mat-flat-button [class.app-btn-danger]="danger" (click)="confirm()">
     {{ data.confirmButton }}
   </button>
 </div>

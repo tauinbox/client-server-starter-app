@@ -1,9 +1,10 @@
 @use 'abstracts/functions' as func;
+@use 'abstracts/variables' as vars;
 
 .dialog-content {
   display: flex;
-  align-items: center;
-  padding: func.rem(20) 0;
+  align-items: flex-start;
+  padding-bottom: vars.$spacing-xs;
 }
 
 .dialog-icon {
@@ -13,4 +14,8 @@
   margin-right: func.rem(16);
   overflow: visible;
   font-size: func.rem(24);
+
+  &.danger {
+    color: var(--mat-sys-error);
+  }
 }

@@ -1,57 +1,32 @@
 [
   {
-    "sentence": "**Logs:** the Docker daemon sends the stdout of each server node (`fluentd` log driver of `server`, async) to `log-collector` (Fluent Bit `fluent/fluent-bit:5.2.1`, `monitoring/fluent-bit/fluent-bit.yaml`) on `127.0.0.1:${LOG_FORWARD_PORT:-24224}` of the host.",
-    "kept": "**Logs:** the Docker daemon sends the stdout of each server node (`fluentd` log driver of `server`, async) to `log-collector` (Fluent Bit `fluent/fluent-bit:5.2.2`, `monitoring/fluent-bit/fluent-bit.yaml`) on `127.0.0.1:${LOG_FORWARD_PORT:-24224}` of the host.",
-    "file": "docs/design/architecture.md"
+    "sentence": "That file holds the title padding, the `::before` reset and the correction for bug #26352 (Angular Material, a clipped floating label).",
+    "kept": "That file holds the title padding, the `::before` reset and the room between the title and the first field.",
+    "file": "docs/client/styling.md"
   },
   {
-    "sentence": "prom-client default, `monitorEventLoopDelay` with `EVENT_LOOP_RESOLUTION_MS` = 10; each statistic includes the 10 ms timer interval",
-    "kept": "client default, `monitorEventLoopDelay` with `EVENT_LOOP_RESOLUTION_MS` = 10; each statistic includes the 10 ms timer interval",
-    "file": "docs/design/architecture.md"
+    "sentence": "The semantic tokens of the app (`--app-*` for success, info, warning and the header colours) use `light-dark()` too.",
+    "kept": "The semantic tokens of the app (`--app-*` for success, info, warning and the grounds) use `light-dark()` too.",
+    "file": "docs/client/styling.md"
   },
   {
-    "sentence": "The `Server – Tests & Build` job in `ci.yml` configures the same daemon mirror on the runner in its first step, and then starts `postgres:18-alpine`, `axllent/mailpit:v1.30.0` and two `redis:7.4-alpine` containers (`redis`, and `redis-full` with an 8 MB `maxmemory`) with `docker run`.",
-    "kept": "The `Server – Tests & Build` job in `ci.yml` configures the same daemon mirror on the runner in its first step, and then starts `postgres:18-alpine`, `axllent/mailpit:v1.35.1` and two `redis:7.4-alpine` containers (`redis`, and `redis-full` with an 8 MB `maxmemory`) with `docker run`.",
-    "file": "docs/design/architecture.md"
+    "sentence": "- **The featured plan gets the emphasis.** The recommended tier (Pro) is lifted.",
+    "kept": "The recommended tier (Pro) has an outline in the primary color, a filled button and a \"Most popular\" chip.",
+    "file": "docs/design/billing-design.md"
   },
   {
-    "sentence": "- **prometheus** is prom/prometheus:v3.12.0.",
-    "kept": "- **prometheus** is prom/prometheus:v3.17.0.",
-    "file": "docs/operations/deployment.md"
+    "sentence": "It has a raised elevation, a top accent in the primary color, and a \"Most popular\" chip.",
+    "kept": "The recommended tier (Pro) has an outline in the primary color, a filled button and a \"Most popular\" chip.",
+    "file": "docs/design/billing-design.md"
   },
   {
-    "sentence": "- **grafana** is grafana/grafana:13.0.1 on `127.0.0.1:3001` of the host only (`GRAFANA_HOST_PORT`).",
-    "kept": "- **grafana** is grafana/grafana:13.4.1 on `127.0.0.1:3001` of the host only (`GRAFANA_HOST_PORT`).",
-    "file": "docs/operations/deployment.md"
+    "sentence": "The plan tiers are cards, and the recommended tier is lifted with a raised elevation, a primary accent and a \"Most popular\" chip.",
+    "kept": "The recommended tier has an outline in the primary color and a \"Most popular\" chip.",
+    "file": "docs/features/billing.md"
   },
   {
-    "sentence": "`prom-client` also supplies the default Node.js process metrics.",
-    "kept": "`@prometheus-io/client` also supplies the default Node.js process metrics.",
-    "file": "docs/operations/observability.md"
-  },
-  {
-    "sentence": "`isValidEmail` (`mock-server/src/utils/validation.ts`) calls `validator.isEmail` with the default options, which is what `@IsEmail()` calls on the server.",
-    "kept": "`isValidEmail` (`mock-server/src/utils/validation.ts`) calls `validator.isEmail` with the default options, which is what `@IsMailAddress()` calls on the server.",
-    "file": "docs/design/architecture.md"
-  },
-  {
-    "sentence": "The contract is shared instead: `shared/src/test-fixtures/email-address-corpus.ts` holds twenty addresses with the verdict both backends must return, and `server/src/common/utils/email-format.spec.ts` and `mock-server/src/__tests__/email-format-parity.spec.ts` run the same corpus, so a validator.js release that moves a verdict fails a test instead of splitting the two backends",
-    "kept": "The contract is shared instead: `shared/src/test-fixtures/email-address-corpus.ts` holds addresses with the verdict both backends must return.",
-    "file": "docs/design/architecture.md"
-  },
-  {
-    "sentence": "`emailErrors` mirrors `@Transform(normalizeEmail) @IsEmail() @MaxLength(MAX_EMAIL_LENGTH)`, so an absent, null or non-string address gives two messages, and a malformed string gives one.",
-    "kept": "`emailErrors` mirrors `@Transform(normalizeEmail) @IsMailAddress() @MaxLength(MAX_EMAIL_LENGTH)`, so an absent, null or non-string address gives two messages, and a malformed string gives one.",
-    "file": "README.md"
-  },
-  {
-    "sentence": "The format itself comes from `validator.isEmail` with the default options, the function `@IsEmail()` calls, because a regular expression here accepted thirteen shapes that the server answers with 422.",
-    "kept": "The format itself comes from `validator.isEmail` with the default options, the function `@IsMailAddress()` calls, because a regular expression here accepted thirteen shapes that the server answers with 422.",
-    "file": "README.md"
-  },
-  {
-    "sentence": "An absent, null or non-string value fails `@MaxLength(MAX_EMAIL_LENGTH)` (255) as well as `@IsEmail()` and gives two messages in `errors`",
-    "kept": "An absent, null or non-string value fails `@MaxLength(MAX_EMAIL_LENGTH)` (255) as well as `@IsMailAddress()` and gives two messages in `errors`",
-    "file": "docs/design/project-spec.md"
+    "sentence": "The project uses the `mat.theme()` API with the Azure and Violet palette, the M3 design tokens (`--mat-sys-*`), and pill-shaped active indicators in the navigation.",
+    "kept": "The project uses the `mat.theme()` API with the Azure and Violet palette and the M3 design tokens (`--mat-sys-*`).",
+    "file": "docs/features/interface.md"
   }
 ]

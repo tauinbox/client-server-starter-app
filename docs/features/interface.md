@@ -1,8 +1,8 @@
 # Interface
 
 - The Angular Material M3 component library. The project uses the `mat.theme()` API with the Azure and
-  Violet palette, the M3 design tokens (`--mat-sys-*`), and pill-shaped active indicators in the
-  navigation.
+  Violet palette and the M3 design tokens (`--mat-sys-*`). A filled indicator marks the open page in
+  the navigation.
 - A light theme and a dark theme, with detection of the system preference. A person verified the
   contrast ratios of the dark mode, which are 7.9:1 to 14.4:1.
 - **WCAG 2.1 AA.** The app has a skip link. The sidenav has `aria-label`, `aria-current` and

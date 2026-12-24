@@ -20,6 +20,10 @@
   margin-bottom: vars.$spacing-sm;
   overflow: visible;
   font-size: func.rem(32);
+
+  &.danger {
+    color: var(--mat-sys-error);
+  }
 }
 
 .bottom-sheet-title {

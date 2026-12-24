@@ -17,7 +17,7 @@
   }
 
   // Icon and text line up with the prefix icon and the value of the
-  // outlined fields below.
+  // fields below.
   .own-email {
     display: flex;
     column-gap: vars.$spacing-md;
@@ -60,8 +60,13 @@
     color: var(--mat-sys-error);
   }
 
+  // The box of the checkbox sits in the middle of its larger state layer; the
+  // offset puts the box, not the layer, on the left edge of the fields.
   .checkbox-group {
-    margin: vars.$spacing-xs 0;
+    --layer-size: var(--mat-checkbox-state-layer-size, #{func.rem(40)});
+
+    margin-block: vars.$spacing-xs;
+    margin-inline-start: calc(#{func.rem(9)} - var(--layer-size) / 2);
   }
 
   .account-status {
@@ -70,6 +75,12 @@
     gap: vars.$spacing-sm;
     align-items: center;
     margin: vars.$spacing-xs 0 vars.$spacing-md;
+  }
+
+  // The live region stays in the page with no chip in it, so it takes back the
+  // gap that would move the first button off the edge.
+  mat-chip-set:not(:has(mat-chip)) {
+    margin-inline-end: -(vars.$spacing-sm);
   }
 
   .error-container {
