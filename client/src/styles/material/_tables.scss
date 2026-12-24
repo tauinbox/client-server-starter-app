@@ -1,4 +1,5 @@
 @use 'abstracts/variables' as vars;
+@use 'abstracts/functions' as func;
 
 // Material gives each cell 16px of side padding and has no token for it. With
 // seven columns that alone makes a table wider than its card.
@@ -13,4 +14,10 @@
   &:last-of-type {
     padding-inline-end: vars.$spacing-md;
   }
+}
+
+// Material gives no block padding, so a text of three lines touches the row
+// lines. Two lines with this padding still fit the 52px row.
+.mat-mdc-table .mat-mdc-cell:not(.mat-column-actions) {
+  padding-block: func.rem(6);
 }

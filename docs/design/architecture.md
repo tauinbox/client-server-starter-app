@@ -2078,7 +2078,7 @@ src/styles/
     ├── _chips.scss        (.app-chip-danger)
     ├── _dialogs.scss      (dialog overrides and panel classes)
     ├── _select.scss       (the overlay pane of a select panel)
-    └── _tables.scss       (the side padding of the table cells)
+    └── _tables.scss       (the padding of the table cells)
 ```
 
 `abstracts` emits no CSS. `material` holds the global overrides of Material components and the
