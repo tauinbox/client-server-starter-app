@@ -219,8 +219,9 @@ export class MailService {
 
   /**
    * Notifications below tell the account owner that a credential changed. They
-   * are the only signal a victim of a takeover receives, so they always go to
-   * the account address and never to an address supplied by the request.
+   * are the only signal outside the account, where an intruder can mark the
+   * stored notice as read, so they always go to the account address and never
+   * to an address supplied by the request.
    */
   async sendPasswordChangedNotification(
     email: string,

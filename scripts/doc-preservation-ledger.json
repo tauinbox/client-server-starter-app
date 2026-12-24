@@ -13,5 +13,15 @@
     "sentence": "Five sites mail the account address: `AuthController.updateProfile` (self-service password change), `UsersController.update` (administrator password change), `AuthService.resetPassword` (a completed reset), `OAuthService.linkOAuthToUser` (a linked provider) and `OAuthController.unlinkOAuth` (an unlinked provider).",
     "kept": "A password change mails the account address from `AuthController.updateProfile` (self-service), `UsersController.update` (administrator) and `AuthService.resetPassword` (a completed reset).",
     "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "A disable is loud on its own - the card shows the factor off - while a replacement leaves every visible thing as it was and silently retires the codes the owner saved, so the notice is the only signal they get.",
+    "kept": "A replacement leaves every visible thing as it was and silently retires the codes the owner saved.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "The secret, the timestamp and the replay floor are untouched, the audit row is `MFA_RECOVERY_CODES_REGENERATED`, and the account address is mailed, because nothing else tells the owner their saved codes died.",
+    "kept": "The mail and the stored notice are all that tells the owner their saved codes died.",
+    "file": "docs/design/project-spec.md"
   }
 ]

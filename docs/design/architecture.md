@@ -529,9 +529,8 @@ change, which one provider round trip must never authorise. It writes
 `totp_recovery_codes` and nothing else, which leaves the secret, the enrolment
 timestamp and the replay floor as they were, and it audits
 `MFA_RECOVERY_CODES_REGENERATED`. It also mails the account address. A disable
-is loud on its own - the card shows the factor off - while a replacement leaves
-every visible thing as it was and silently retires the codes the owner saved, so
-the notice is the only signal they get.
+is loud on its own: the card shows the factor off. A replacement leaves every
+visible thing as it was and silently retires the codes the owner saved. The mail and the stored notice are the only signals they get.
 
 **The administrator reset is the way back when the recovery codes are gone
 too.** `POST /users/:id/mfa/reset` lives in `UsersController` and calls

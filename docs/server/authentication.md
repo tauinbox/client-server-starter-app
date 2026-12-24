@@ -536,8 +536,10 @@ constraint on `oauth_accounts` enforces this for concurrent links too.
 A message is read by the owner in minutes, and that is what turns a silent takeover into a reported
 one. A password change mails the account address from `AuthController.updateProfile` (self-service),
 `UsersController.update` (administrator) and `AuthService.resetPassword` (a completed reset). A
-provider change mails it from `OAuthService.linkOAuthToUser` and `OAuthController.unlinkOAuth`. Each send is fire-and-forget with a logged `.catch`, thus a mail outage never
-turns a password change into a 500.
+provider change mails it from `OAuthService.linkOAuthToUser` and `OAuthController.unlinkOAuth`. When a
+password or email change removes the linked providers, `AuthService` mails it for each one. Each send
+is fire-and-forget with a logged `.catch`, thus a mail outage never turns a password change into a
+500.
 
 The address always comes from the account row, never from the request. `unlinkProvider` returns the
 address and the locale that it read under the row lock, and the controller sends after that

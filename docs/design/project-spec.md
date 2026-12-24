@@ -459,7 +459,7 @@ Database errors are automatically mapped to user-friendly responses:
 - **Request Body:** `{ "currentPassword"?: "...", "code"?: "123456" }`
 - **Response (200):** `{ recoveryCodes: string[] }` - ten new single-use codes, readable only here
 - **Error (409):** `{ errorKey: "errors.auth.mfaNotEnabled" }`
-- **Side effect:** replaces every stored hash, so each code the enrolment issued stops working. The secret, the timestamp and the replay floor are untouched, the audit row is `MFA_RECOVERY_CODES_REGENERATED`, and the account address is mailed, because nothing else tells the owner their saved codes died. The write is conditional on the factor being on: a request that a concurrent disable or reset overtook gets the 409 `errors.auth.mfaNotEnabled` and stores nothing
+- **Side effect:** replaces every stored hash, so each code the enrolment issued stops working. The secret, the timestamp and the replay floor are untouched, the audit row is `MFA_RECOVERY_CODES_REGENERATED`, and the account address is mailed. The mail and the stored notice are all that tells the owner their saved codes died. The write is conditional on the factor being on: a request that a concurrent disable or reset overtook gets the 409 `errors.auth.mfaNotEnabled` and stores nothing
 
 #### POST `/mfa/verify`
 - **Auth:** None
