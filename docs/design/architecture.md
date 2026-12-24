@@ -966,8 +966,9 @@ to the page and not to a card inside it: `TwoFactorComponent` emits
 round trip on the page uses that one key, because one trip is bound to one
 operation. On the return load the page reads the record and hands the
 card a `resumeSetup` signal, which the card answers with a setup request that
-carries no factor of its own. `loadProfile` clears the signal, because a reload
-rebuilds the card and a stale signal would ask for a second secret. The disable
+carries no factor of its own. `onTwoFactorChanged` clears the resume signals of
+all cards before it loads the profile again, because a new card would use a spent
+signal. A retry of a failed first load keeps them. The disable
 step takes the code branch instead of a round trip: an account with no password
 holds the authenticator it just enrolled, so the card sends `{ code }` and
 `assertStepUp` accepts it before it looks for a password.
@@ -983,7 +984,8 @@ sessions. The `busy` model is two-way bound, so the card stays disabled while th
 page starts a trip for it. The return from a trip stays on the page:
 `?oauth_linked=` and `?oauth_error=` report the result of any trip, not only of a
 link. The card host is `display: contents`, so the card leaves no empty cell in
-the profile grid when no provider qualifies.
+the profile grid when no provider qualifies. If the accounts did not load, the card
+shows the failure and a retry.
 
 **The proof is single use since 2026-09-11.** `OAuthController` signs a `jti`
 into it, and `isValidReauthProof` claims that id in a `SingleUseTokenLedger`
