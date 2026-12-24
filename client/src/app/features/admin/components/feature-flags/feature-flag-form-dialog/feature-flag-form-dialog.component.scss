@@ -55,8 +55,7 @@
 .preview-panel {
   margin-top: vars.$spacing-md;
 
-  // The dialog content is an overflow:auto scroll area; sitting flush at its
-  // bottom edge clips this panel's Material elevation shadow. A small bottom
-  // margin extends the content box so the shadow renders inside the clip.
+  // The hairline of the panel is an outside shadow. Without this room the scroll
+  // area of the dialog clips it at the bottom.
   margin-bottom: vars.$spacing-xs;
 }

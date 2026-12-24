@@ -4,7 +4,10 @@ import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { provideNoopMaterialAnimations } from '../../../../test-utils/material-animations';
 import { TranslocoTestingModuleWithLangs } from '../../../../test-utils/transloco-testing';
 
-import { ConfirmDialogComponent } from './confirm-dialog.component';
+import {
+  ConfirmDialogComponent,
+  isDangerConfirm
+} from './confirm-dialog.component';
 import type { ConfirmDialogData } from './confirm-dialog.component';
 
 const mockDialogData: ConfirmDialogData = {
@@ -14,6 +17,17 @@ const mockDialogData: ConfirmDialogData = {
   cancelButton: 'Cancel',
   icon: 'warning'
 };
+
+describe('isDangerConfirm', () => {
+  it.each([
+    ['warning', true],
+    ['error_outline', true],
+    ['logout', false],
+    [undefined, false]
+  ])('icon %s gives %s', (icon, danger) => {
+    expect(isDangerConfirm({ ...mockDialogData, icon })).toBe(danger);
+  });
+});
 
 describe('ConfirmDialogComponent', () => {
   let component: ConfirmDialogComponent;

@@ -3,8 +3,8 @@
 - The Angular Material M3 component library. The project uses the `mat.theme()` API with the Azure and
   Violet palette and the M3 design tokens (`--mat-sys-*`). A filled indicator marks the open page in
   the navigation.
-- A light theme and a dark theme, with detection of the system preference. A person verified the
-  contrast ratios of the dark mode, which are 7.9:1 to 14.4:1.
+- A light theme and a dark theme, with detection of the system preference. In both themes, text has a
+  contrast ratio of 4.5:1 or more on its ground.
 - **WCAG 2.1 AA.** The app has a skip link. The sidenav has `aria-label`, `aria-current` and
   `aria-expanded`. A decorative icon has `aria-hidden`. Each `aria-label` of a toolbar control binds
   to a Transloco string.

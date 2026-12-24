@@ -13,7 +13,8 @@
   fixed white.
 - **Grounds**: the page, the header and the sidenav use `--app-page-background`. A card, a table,
   an expansion panel and a dialog use `--app-card-background`. A quiet block in a card uses `--app-inset-background`.
-  A form field uses `--app-field-background`. These four colours differ in each theme. Do not put
+  A form field uses `--app-field-background`. Use an inset block only on a card, because the light page has the
+  same colour. Do not put
   a `--mat-sys-surface-container-low` block on a card, because the dark card has that colour.
 - **Form fields** are filled boxes with no outline. A ring shows the focus and the error. From
   density level 2, a field keeps the height of level 1, because Material hides its label there.
