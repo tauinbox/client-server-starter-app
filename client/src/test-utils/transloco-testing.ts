@@ -6,6 +6,7 @@ import enAuth from '../app/features/auth/i18n/en.json';
 import enUsers from '../app/features/users/i18n/en.json';
 import enAdmin from '../app/features/admin/i18n/en.json';
 import enBilling from '../app/features/billing/i18n/en.json';
+import enNotifications from '../app/features/notifications/i18n/en.json';
 
 const testing = TranslocoTestingModule.forRoot({
   langs: {
@@ -14,7 +15,8 @@ const testing = TranslocoTestingModule.forRoot({
     'auth/en': enAuth,
     'users/en': enUsers,
     'admin/en': enAdmin,
-    'billing/en': enBilling
+    'billing/en': enBilling,
+    'notifications/en': enNotifications
   },
   translocoConfig: {
     availableLangs: ['en', 'ru'],

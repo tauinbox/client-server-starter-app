@@ -42,9 +42,10 @@ directives, pipes, stores and utilities that two or more features use.
 <!-- doc-inventory: list dir=client/src/app/features -->
 - `admin/`: the admin panel with roles, resources, users, feature flags, billing, the audit log and error tracking.
 - `auth/`: sign-in, registration, profile, OAuth, two-factor, CASL permissions, guards and the auth store.
-- `billing/`: pricing, checkout return, billing settings, notices and the entitlements store.
+- `billing/`: pricing, checkout return, billing settings and the entitlements store.
 - `feature-flags/`: the store, guard, directive and pipe that read the evaluated flags.
 - `legal/`: the legal documents of each jurisdiction and the links to them.
+- `notifications/`: the notices page and the unread count of the header bell.
 - `users/`: the user list, detail, edit and the effective permissions.
 
 ## Documentation

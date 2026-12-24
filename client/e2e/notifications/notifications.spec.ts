@@ -1,10 +1,12 @@
 import type { Page } from '@playwright/test';
+import { BILLING_FLAG_KEY } from '@app/shared/constants';
 import {
   test,
   expect,
   loginViaApi,
   loginViaUiKeepSse
 } from '../fixtures/base.fixture';
+import { mockId } from '../fixtures/ids';
 
 const USER_ID = '200';
 
@@ -22,7 +24,37 @@ function bellIconColor(page: Page) {
   });
 }
 
-test.describe('Billing notices', () => {
+test.describe('Notices', () => {
+  test('with billing off, the bell shows and opens the notices page', async ({
+    page,
+    _mockServer
+  }) => {
+    await _mockServer.seedFeatureFlags([
+      {
+        id: mockId(`flag-${BILLING_FLAG_KEY}`),
+        key: BILLING_FLAG_KEY,
+        description: null,
+        enabled: false,
+        environments: [],
+        public: true,
+        version: 2,
+        updatedByUserId: null,
+        createdAt: '2025-01-01T00:00:00.000Z',
+        updatedAt: '2025-01-01T00:00:00.000Z'
+      }
+    ]);
+    await loginViaApi(page, _mockServer.url, { id: USER_ID, roles: ['user'] });
+
+    // The guard of the billing pages proves that the flag is off.
+    await page.goto('/billing/plans');
+    await expect(page).not.toHaveURL(/\/billing/);
+
+    await bell(page).click();
+
+    await expect(page).toHaveURL('/notifications');
+    await expect(page.getByText('No notifications yet.')).toBeVisible();
+  });
+
   test('a paid invoice shows in the bell and on the notices page, and reading it clears the count', async ({
     page,
     _mockServer
@@ -38,7 +70,7 @@ test.describe('Billing notices', () => {
 
     await bell(page).click();
 
-    await expect(page).toHaveURL(/\/billing\/notifications$/);
+    await expect(page).toHaveURL('/notifications');
     const notice = page.locator('.notice');
 
     await expect(notice).toHaveCount(1);
@@ -97,7 +129,7 @@ test.describe('Billing notices', () => {
       await _mockServer.sendBillingRenewalNotice({ userId: USER_ID })
     ).toEqual({ sent: false });
 
-    await page.goto('/billing/notifications');
+    await page.goto('/notifications');
 
     const notices = page.locator('.notice');
 

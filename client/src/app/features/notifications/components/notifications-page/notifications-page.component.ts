@@ -32,8 +32,8 @@ import {
 } from '@shared/components/list-skeleton/list-skeleton.component';
 import { ListEmptyComponent } from '@shared/components/list-empty/list-empty.component';
 import { LocalizedDatePipe } from '@shared/pipes/localized-date.pipe';
+import { formatMoney } from '@features/billing/utils/billing-format';
 import { UserNotificationsStore } from '../../store/user-notifications.store';
-import { formatMoney } from '../../utils/billing-format';
 
 const KIND_ICONS: Record<UserNotificationKind, string> = {
   invoice_paid: 'receipt_long',

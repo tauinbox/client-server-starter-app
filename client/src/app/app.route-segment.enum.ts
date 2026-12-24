@@ -14,7 +14,7 @@ export enum AppRouteSegmentEnum {
   BillingSettings = 'settings',
   BillingSuccess = 'success',
   BillingCancel = 'cancel',
-  BillingNotifications = 'notifications',
+  Notifications = 'notifications',
   OAuthCallback = 'oauth/callback',
   Forbidden = 'forbidden',
   ForgotPassword = 'forgot-password',

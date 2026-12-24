@@ -139,8 +139,10 @@ flowchart TB
   feature_billing["billing"]
   feature_feature_flags["feature-flags"]
   feature_legal["legal"]
+  feature_notifications["notifications"]
   feature_users["users"]
-  feature_admin ~~~ feature_users
+  feature_admin ~~~ feature_notifications
+  feature_auth ~~~ feature_users
 ```
 
 ## Entities

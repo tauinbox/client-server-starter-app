@@ -310,6 +310,18 @@ client/src/app/
 │   │                       # region that BillingStore loads or sets); an
 │   │                       # anonymous visitor follows the UI language.
 │   │                       # LegalDocumentsService loads one document asset.
+│   ├── notifications/      # The stored notices of the signed-in user. They do
+│   │   │                   # not depend on the billing flag.
+│   │   ├── components/     # NotificationsPageComponent (/notifications): the
+│   │   │                   # notices, newest first, with "Mark as read" on an
+│   │   │                   # unread notice. It reloads on notification_created
+│   │   │                   # and reconnected$.
+│   │   ├── services/       # UserNotificationsService reads
+│   │   │                   # /api/v1/notifications. UnreadNoticesService holds
+│   │   │                   # the count of the header bell, which shows for each
+│   │   │                   # signed-in user.
+│   │   └── store/          # UserNotificationsStore (withList, URL key
+│   │                       # `notices`), provided by the page.
 │   └── billing/            # Self-service billing: pricing, checkout return and
 │       │                   # settings. The routes and the navigation entry are
 │       │                   # gated on the public `billing` flag, thus they stay
@@ -374,14 +386,6 @@ client/src/app/
 │       │   │                      # optional note goes to the receipt. The pay
 │       │   │                      # button shows the live amount. The component
 │       │   │                      # emits donate.
-│       │   ├── notifications-page/
-│       │   │     # NotificationsPageComponent (/billing/notifications): the
-│       │   │     # stored notices of the user, newest first, through
-│       │   │     # UserNotificationsStore (withList, URL key `notices`), with
-│       │   │     # "Mark as read" on an unread notice. It reloads on
-│       │   │     # notification_created and reconnected$. UnreadNoticesService
-│       │   │     # (services/) holds the count of the header bell, which shows
-│       │   │     # only for a signed-in user while the billing flag is on.
 │       │   ├── billing-settings/  # BillingSettingsComponent shows the region
 │       │   │                      # control in the header, and the current plan
 │       │   │                      # and a status chip. It opens the change-plan
@@ -646,10 +650,11 @@ client/src/app/
 | `/admin/billing` | BillingAdminListComponent | permissionGuard('search', 'Billing') |
 | `/admin/audit-log` | AuditLogListComponent | permissionGuard('search', 'AuditLog') |
 | `/admin/error-tracking` | ErrorIssueListComponent | permissionGuard('search', 'ErrorTracking') + listUrlDefaultsGuard |
-| `/admin/error-tracking/:id/(stack\|actions\|context\|events)` | ErrorIssuePageComponent with one tab child | permissionGuard('search', 'ErrorTracking') || `/billing` | redirect to `/billing/plans` | billingAvailableGuard |
+| `/admin/error-tracking/:id/(stack\|actions\|context\|events)` | ErrorIssuePageComponent with one tab child | permissionGuard('search', 'ErrorTracking') |
+| `/notifications` | NotificationsPageComponent (opened by the bell of the header) | authGuard |
+| `/billing` | redirect to `/billing/plans` | billingAvailableGuard |
 | `/billing/plans` | PricingPageComponent | billingAvailableGuard (public: anonymous pricing) |
 | `/billing/settings` | BillingSettingsComponent | billingAvailableGuard + authGuard |
-| `/billing/notifications` | NotificationsPageComponent (opened by the bell of the header) | billingAvailableGuard + authGuard |
 | `/billing/success` | CheckoutReturnComponent | billingAvailableGuard + authGuard |
 | `/billing/cancel` | CheckoutReturnComponent | billingAvailableGuard + authGuard |
 | `/verify-email` | MailedTokenComponent (`data.action: verifyEmail`) | - |

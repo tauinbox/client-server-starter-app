@@ -120,7 +120,8 @@ fullstack-starter-app/
 │   │   │   ├── billing/    # Pricing, checkout, plan change, credits, usage,
 │   │   │   │               # billing settings
 │   │   │   ├── feature-flags/ # Feature flag administration
-│   │   │   └── legal/      # Legal documents
+│   │   │   ├── legal/      # Legal documents
+│   │   │   └── notifications/ # Notices page, unread count of the header bell
 │   │   └── shared/         # Shared components, directives, forms, pipes,
 │   │                       # services, stores
 │   ├── src/styles/         # SCSS architecture (themes, utilities, components)

@@ -12,7 +12,7 @@ import { NotifyService } from '@core/services/notify.service';
 import { TranslocoTestingModuleWithLangs } from '../../../../../test-utils/transloco-testing';
 import { UserNotificationsService } from '../../services/user-notifications.service';
 import { UnreadNoticesService } from '../../services/unread-notices.service';
-import ruBilling from '../../i18n/ru.json';
+import ruNotifications from '../../i18n/ru.json';
 import { NotificationsPageComponent } from './notifications-page.component';
 
 const AT = '2026-11-14T10:00:00.000Z';
@@ -136,7 +136,7 @@ describe('NotificationsPageComponent', () => {
       dateStyle: 'long',
       timeZone: 'UTC'
     }).format(new Date(AT));
-    const texts = Object.values(ruBilling.notifications.kind).map((value) =>
+    const texts = Object.values(ruNotifications.kind).map((value) =>
       value.replace('{{date}}', date)
     );
 

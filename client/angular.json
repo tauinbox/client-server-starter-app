@@ -53,6 +53,11 @@
                 "glob": "**/*.json",
                 "input": "src/app/features/billing/i18n",
                 "output": "app/features/billing/i18n"
+              },
+              {
+                "glob": "**/*.json",
+                "input": "src/app/features/notifications/i18n",
+                "output": "app/features/notifications/i18n"
               }
             ],
             "styles": [

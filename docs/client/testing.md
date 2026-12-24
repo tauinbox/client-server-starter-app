@@ -176,7 +176,7 @@ and the content offset resolve to the `--nav-width-*` custom properties. An unde
 the layout silently. `client/e2e/visual/form-layout.spec.ts` compares each form with the
 [UI standard](./ui-standard.md).
 
-**Coverage.** The Playwright tests cover auth, users, admin, billing, a11y,
+**Coverage.** The Playwright tests cover auth, users, admin, billing, notifications, a11y,
 keyboard and visual. The Vitest unit tests cover login, register and profile.
 The profile tests include the self-service email change, which shares one submit with the name edit
 and the password edit. An account created through a provider holds no password. When it carries an

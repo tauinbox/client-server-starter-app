@@ -13,6 +13,8 @@ import enAuth from '../features/auth/i18n/en.json';
 import ruAuth from '../features/auth/i18n/ru.json';
 import enBilling from '../features/billing/i18n/en.json';
 import ruBilling from '../features/billing/i18n/ru.json';
+import enNotifications from '../features/notifications/i18n/en.json';
+import ruNotifications from '../features/notifications/i18n/ru.json';
 import enUsers from '../features/users/i18n/en.json';
 import ruUsers from '../features/users/i18n/ru.json';
 import {
@@ -30,6 +32,8 @@ const LANG_FILES = [
   ['ru', 'auth', ruAuth],
   ['en', 'billing', enBilling],
   ['ru', 'billing', ruBilling],
+  ['en', 'notifications', enNotifications],
+  ['ru', 'notifications', ruNotifications],
   ['en', 'users', enUsers],
   ['ru', 'users', ruUsers]
 ] as const;

@@ -1,42 +1,47 @@
 [
   {
-    "sentence": "A person verified the contrast ratios of the dark mode, which are 7.9:1 to 14.4:1.",
-    "kept": "In both themes, text has a contrast ratio of 4.5:1 or more on its ground.",
-    "file": "docs/features/interface.md"
+    "sentence": "**Coverage.** The Playwright tests cover auth, users, admin, billing, a11y, keyboard and visual.",
+    "kept": "**Coverage.** The Playwright tests cover auth, users, admin, billing, notifications, a11y, keyboard and visual.",
+    "file": "docs/client/testing.md"
   },
   {
-    "sentence": "This card is lifted and has the accent color.",
-    "kept": "This card has an outline in the primary color.",
+    "sentence": "- `billing/`: pricing, checkout return, billing settings, notices and the entitlements store.",
+    "kept": "- `billing/`: pricing, checkout return, billing settings and the entitlements store.",
+    "file": "client/README.md"
+  },
+  {
+    "sentence": "**Client.** `UnreadNoticesService` holds the count of the header bell; the bell shows only for a signed-in user while the `billing` flag is on, because every kind is a billing notice.",
+    "kept": "The bell shows for each signed-in user, and the `billing` flag has no effect on it.",
     "file": "docs/design/billing-design.md"
   },
   {
-    "sentence": "That file holds the title padding, the `::before` reset and the correction for bug #26352 (Angular Material, a clipped floating label).",
-    "kept": "That file holds the title padding, the `::before` reset and the room between the title and the first field.",
-    "file": "docs/client/styling.md"
-  },
-  {
-    "sentence": "The semantic tokens of the app (`--app-*` for success, info, warning and the header colours) use `light-dark()` too.",
-    "kept": "The semantic tokens of the app (`--app-*` for success, info, warning and the grounds) use `light-dark()` too.",
-    "file": "docs/client/styling.md"
-  },
-  {
-    "sentence": "- **The featured plan gets the emphasis.** The recommended tier (Pro) is lifted.",
-    "kept": "The recommended tier (Pro) has an outline in the primary color, a filled button and a \"Most popular\" chip.",
+    "sentence": "It reloads on `notification_created` and on `reconnected$`.",
+    "kept": "The count reloads on `notification_created` and on `reconnected$`.",
     "file": "docs/design/billing-design.md"
   },
   {
-    "sentence": "It has a raised elevation, a top accent in the primary color, and a \"Most popular\" chip.",
-    "kept": "The recommended tier (Pro) has an outline in the primary color, a filled button and a \"Most popular\" chip.",
+    "sentence": "The page `/billing/notifications` is a list page (`UserNotificationsStore`, `withList`, URL key `notices`).",
+    "kept": "The page `/notifications` is a list page (`UserNotificationsStore`, `withList`, URL key `notices`).",
     "file": "docs/design/billing-design.md"
   },
   {
-    "sentence": "The plan tiers are cards, and the recommended tier is lifted with a raised elevation, a primary accent and a \"Most popular\" chip.",
-    "kept": "The recommended tier has an outline in the primary color and a \"Most popular\" chip.",
-    "file": "docs/features/billing.md"
+    "sentence": "The translations of a feature load on demand, for each scope: `auth`, `users` and `admin`.",
+    "kept": "The translations of a feature load on demand, for each scope: `auth`, `users`, `admin`, `billing` and `notifications`.",
+    "file": "docs/design/project-spec.md"
   },
   {
-    "sentence": "The project uses the `mat.theme()` API with the Azure and Violet palette, the M3 design tokens (`--mat-sys-*`), and pill-shaped active indicators in the navigation.",
-    "kept": "The project uses the `mat.theme()` API with the Azure and Violet palette and the M3 design tokens (`--mat-sys-*`).",
-    "file": "docs/features/interface.md"
+    "sentence": "The notices page `/billing/notifications` is an `entry`: the bell of the header opens it.",
+    "kept": "The notices page `/notifications` is an `entry`: the bell of the header opens it.",
+    "file": "docs/design/project-spec.md"
+  },
+  {
+    "sentence": "It shows only for a signed-in user while the billing flag is on.",
+    "kept": "It shows for each signed-in user, with billing on or off.",
+    "file": "docs/features/notifications.md"
+  },
+  {
+    "sentence": "- **The notices page.** The bell opens `/billing/notifications`.",
+    "kept": "- **The notices page.** The bell opens `/notifications`.",
+    "file": "docs/features/notifications.md"
   }
 ]

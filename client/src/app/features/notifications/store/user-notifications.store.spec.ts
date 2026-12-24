@@ -73,7 +73,7 @@ describe('UserNotificationsStore', () => {
 
     expect(error).toHaveBeenCalledWith(
       refusal,
-      'billing.notifications.store.errorMarkReadFailed'
+      'notifications.store.errorMarkReadFailed'
     );
     expect(store.entities()[0]?.readAt).toBeNull();
     expect(refresh).not.toHaveBeenCalled();
