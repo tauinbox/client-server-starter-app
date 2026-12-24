@@ -1,7 +1,8 @@
 /**
- * Unconditional ban on the M2 `color="primary|accent|warn"` attribute in
- * Angular Material templates. The project uses an M3 theme (`mat.theme(...)`
- * in `styles/theme/_theme.scss`) where this attribute is a silent no-op.
+ * Unconditional ban on the M2 `color="primary|accent|warn"` attribute and on
+ * each `[color]` binding in Angular Material templates. The project uses an M3
+ * theme (`mat.theme(...)` in `styles/theme/_theme.scss`) where both are a
+ * silent no-op.
  *
  * Use one of:
  *   - drop the attribute (primary is the default in M3)
@@ -19,7 +20,7 @@ import { fileURLToPath } from 'node:url';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const srcDir = resolve(__dirname, '..', 'src');
 
-const PATTERN = /\bcolor="(?:primary|accent|warn)"/;
+const PATTERN = /\bcolor="(?:primary|accent|warn)"|\[color\]=/;
 
 const output = execFileSync(
   'git',
@@ -45,7 +46,7 @@ for (const rel of files) {
 
 if (violations.length > 0) {
   console.error(
-    'ERROR: M2-style color="primary|accent|warn" attribute detected.\n' +
+    'ERROR: M2-style color="primary|accent|warn" or [color] detected.\n' +
       'M3 themes do not honour this attribute (silent no-op). Use one of:\n' +
       '  - drop the attribute (primary is the default)\n' +
       '  - apply class="app-btn-danger" for destructive buttons\n' +

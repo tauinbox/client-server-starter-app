@@ -280,7 +280,8 @@ export class FeatureFlagListComponent {
           { key: flag.key }
         ),
         confirmButton: this.#transloco.translate('common.delete'),
-        cancelButton: this.#transloco.translate('common.cancel')
+        cancelButton: this.#transloco.translate('common.cancel'),
+        icon: 'warning'
       })
       .pipe(takeUntilDestroyed(this.#destroyRef))
       .subscribe((confirmed: boolean | undefined) => {

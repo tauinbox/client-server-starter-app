@@ -68,4 +68,24 @@ test.describe('Sidenav width tokens', () => {
       WIDE_PX
     );
   });
+
+  test('the handset drawer is wide while the rail choice is narrow', async ({
+    _mockServer,
+    page
+  }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await loginViaApi(page, _mockServer.url, { roles: ['admin'] });
+    await page.getByRole('button', { name: 'Open navigation' }).click();
+
+    await expectSettled(() => widthOf(page, 'mat-sidenav'), WIDE_PX);
+    await expect(
+      page.locator('.nav-label', { hasText: 'Admin panel' })
+    ).toBeVisible();
+    // The choice of the rail has no effect here, so the drawer does not offer it.
+    await expect(
+      page.locator('mat-sidenav').getByRole('button', {
+        name: /^(Expand|Collapse)$/
+      })
+    ).toHaveCount(0);
+  });
 });

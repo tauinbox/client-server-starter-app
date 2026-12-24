@@ -36,7 +36,7 @@
       [disabled]="saving"
       (click)="cancel()"
     >
-      {{ t('common.cancel') }}
+      {{ isSystemRole ? t('common.close') : t('common.cancel') }}
     </button>
     @if (!isSystemRole) {
       @let submitLabel =

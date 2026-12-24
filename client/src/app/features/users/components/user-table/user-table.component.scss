@@ -26,6 +26,13 @@
   .mat-column-actions {
     white-space: nowrap;
   }
+
+  // A long address wraps, so it cannot make the table wider than its card; the
+  // minimum width keeps an address of a usual length on one line.
+  td.mat-column-email {
+    min-width: func.rem(240);
+    overflow-wrap: anywhere;
+  }
   /* stylelint-enable selector-class-pattern */
 
   // Keep the primary role chip and the "+N" overflow chip on a single row so

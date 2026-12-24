@@ -550,6 +550,18 @@ describe('RolePermissionsDialogComponent', () => {
       expect(saveButton).toBeNull();
     });
 
+    it.each([
+      [true, 'Close'],
+      [false, 'Cancel']
+    ])('with readonly: %s the dismiss button says %s', (readonly, label) => {
+      const { fixture } = setup([makeRolePermItem('perm-a')], { readonly });
+      const button: HTMLElement = fixture.nativeElement.querySelector(
+        'mat-dialog-actions button'
+      );
+
+      expect(button.textContent?.trim()).toBe(label);
+    });
+
     it('readonly notice is present in DOM when readonly: true', () => {
       const { fixture } = setup([makeRolePermItem('perm-a')], {
         readonly: true

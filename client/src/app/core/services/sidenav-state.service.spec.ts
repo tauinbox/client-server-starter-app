@@ -12,11 +12,13 @@ describe('SidenavStateService — nav-link source and defaultRoute', () => {
   let adminAccessSignal: ReturnType<typeof signal<boolean>>;
   let billingSignal: ReturnType<typeof signal<boolean>>;
   let userSignal: ReturnType<typeof signal<{ id: string } | null>>;
+  let handsetSignal: ReturnType<typeof signal<boolean>>;
 
   function setup(storedWide: unknown = null): SidenavStateService {
     adminAccessSignal = signal(false);
     billingSignal = signal(false);
     userSignal = signal<{ id: string } | null>(null);
+    handsetSignal = signal(false);
 
     const authStoreMock = {
       hasPermissions: vi.fn(() => adminAccessSignal()),
@@ -31,7 +33,7 @@ describe('SidenavStateService — nav-link source and defaultRoute', () => {
     };
 
     const layoutMock = {
-      isHandset: signal(false),
+      isHandset: handsetSignal,
       isTablet: signal(false),
       isWeb: signal(true)
     };
@@ -227,6 +229,21 @@ describe('SidenavStateService — nav-link source and defaultRoute', () => {
       TestBed.tick();
 
       expect(service.isWide()).toBe(true);
+    });
+
+    it('is wide on a handset and keeps the narrow choice for the rail', () => {
+      const service = setup(false);
+
+      userSignal.set({ id: 'u1' });
+      TestBed.tick();
+      handsetSignal.set(true);
+
+      expect(service.isWide()).toBe(true);
+      expect(service.width()).toBe('var(--nav-width-wide)');
+
+      handsetSignal.set(false);
+
+      expect(service.isWide()).toBe(false);
     });
 
     it('ignores a stored value that is not a boolean', () => {

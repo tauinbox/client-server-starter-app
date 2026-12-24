@@ -1283,9 +1283,9 @@ AppComponent
     │                        from `userRoutes` in
     │                        `features/users/users.routes.ts`; /admin/users
     │                        uses the same array)
-    │                        ├── UserTableComponent    (shown on tablet/desktop)
+    │                        ├── UserTableComponent    (shown on desktop)
     │                        └── UserCardListComponent (shown on handset
-    │                            via LayoutService.isHandset())
+    │                            and tablet via LayoutService)
     ├── /users/:id        → UserDetailComponent
     │                        [permissionGuard('read', 'User')]
     ├── /users/:id/edit   → UserEditComponent
@@ -2077,7 +2077,8 @@ src/styles/
     ├── _cards.scss        (Material card overrides)
     ├── _chips.scss        (.app-chip-danger)
     ├── _dialogs.scss      (dialog overrides and panel classes)
-    └── _select.scss       (the overlay pane of a select panel)
+    ├── _select.scss       (the overlay pane of a select panel)
+    └── _tables.scss       (the padding of the table cells)
 ```
 
 `abstracts` emits no CSS. `material` holds the global overrides of Material components and the

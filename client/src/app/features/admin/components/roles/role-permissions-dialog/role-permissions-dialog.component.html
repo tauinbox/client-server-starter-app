@@ -376,10 +376,11 @@
   </mat-dialog-content>
 
   <mat-dialog-actions align="end">
+    @let editable = !role.isSystem && !isReadonly();
     <button matButton="text" type="button" (click)="cancel()">
-      {{ t('common.cancel') }}
+      {{ editable ? t('common.cancel') : t('common.close') }}
     </button>
-    @if (!role.isSystem && !isReadonly()) {
+    @if (editable) {
       <button
         matButton="filled"
         type="button"
