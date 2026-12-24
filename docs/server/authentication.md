@@ -537,7 +537,9 @@ A message is read by the owner in minutes, and that is what turns a silent takeo
 one. A password change mails the account address from `AuthController.updateProfile` (self-service),
 `UsersController.update` (administrator) and `AuthService.resetPassword` (a completed reset). A
 provider change mails it from `OAuthService.linkOAuthToUser` and `OAuthController.unlinkOAuth`. When a
-password or email change removes the linked providers, `AuthService` mails it for each one. Each send
+password or email change removes the linked providers, `AuthService` mails it for each one. The other
+changes that mail the owner are an email change, a two-factor change and a change of the country of
+residence. The full set of the messages is in [Email](email.md). Each send
 is fire-and-forget with a logged `.catch`, thus a mail outage never turns a password change into a
 500.
 
@@ -548,7 +550,8 @@ transaction commits. Thus a rejected unlink sends no message.
 The notices carry no action link. The recipient can be the victim of the change, and a clickable
 control in a message that reaches a mailbox of the attacker is a new credential-bearing surface. The
 body names the change, the UTC time and the IP address, and it says to reset the password and to
-review the connected accounts. OWASP ASVS 5.0 requirement 6.3.7 asks for this notification.
+review the connected accounts. The message of an email change goes to the old address. It names the
+new address and says to contact support. OWASP ASVS 5.0 requirement 6.3.7 asks for this notification.
 
 The owner also gets a stored notice behind the bell for each change that sends such a message.
 `AccountSecurityChangedEvent` carries it to the notifications module

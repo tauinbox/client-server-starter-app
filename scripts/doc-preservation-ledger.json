@@ -53,5 +53,25 @@
     "sentence": "It carries no action link, because the mailbox can be the mailbox of the attacker.",
     "kept": "No mail carries an action link, because the mailbox can be the mailbox of the attacker.",
     "file": "docs/design/project-spec.md"
+  },
+  {
+    "sentence": "The server pushes three events.",
+    "kept": "The events are in the table of [GET `/stream`](#get-stream).",
+    "file": "docs/design/project-spec.md"
+  },
+  {
+    "sentence": "This is the one source: a user delete, an admin password change and a role assign or remove end the sessions and push nothing directly",
+    "kept": "A user delete, an admin password change and a role assign or remove end the sessions, but they do not push this event",
+    "file": "docs/design/project-spec.md"
+  },
+  {
+    "sentence": "- **Notification of a credential change.** The owner of the account gets a message after a   self-service password change, an administrator password change, a completed password reset, and a   link or an unlink of a sign-in provider.",
+    "kept": "The owner of the account gets a message after each   change of a credential or a sign-in method.",
+    "file": "docs/features/authentication.md"
+  },
+  {
+    "sentence": "The message and its delivery are in   [Server authentication](../server/authentication.md), \"A credential change tells the owner\".",
+    "kept": "and their delivery is in   [Server authentication](../server/authentication.md), \"A credential change tells the owner\".",
+    "file": "docs/features/authentication.md"
   }
 ]
