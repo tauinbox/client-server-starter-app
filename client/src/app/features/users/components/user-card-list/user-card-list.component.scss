@@ -80,7 +80,7 @@
   .role-chips {
     display: flex;
     flex-wrap: wrap;
-    gap: func.rem(4);
+    gap: vars.$spacing-xxs;
     align-items: center;
   }
 }

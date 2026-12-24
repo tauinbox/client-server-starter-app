@@ -22,6 +22,14 @@
   margin-top: vars.$space-section-gap;
 }
 
+// The box of a checkbox sits in the middle of its larger state layer; the
+// offset puts the box, not the layer, on the left edge of the fields.
+@mixin checkbox-edge {
+  --layer-size: var(--mat-checkbox-state-layer-size, #{func.rem(40)});
+
+  margin-inline-start: calc(#{func.rem(9)} - var(--layer-size) / 2);
+}
+
 // A centred line of text in mat-card-actions, which is a flex row.
 @mixin card-actions-note {
   width: 100%;

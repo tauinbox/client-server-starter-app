@@ -11,7 +11,7 @@
   flex-shrink: 0;
   width: func.rem(24);
   height: func.rem(24);
-  margin-right: func.rem(16);
+  margin-right: vars.$spacing-md;
   overflow: visible;
   font-size: func.rem(24);
 

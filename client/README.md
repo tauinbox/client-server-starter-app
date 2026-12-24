@@ -56,6 +56,7 @@ The detail of the client is on the pages of the documentation site:
 | The component tree, the routes and the path aliases | [Client structure](../docs/client/structure.md) |
 | The signal stores, the services and the HTTP interceptors | [State Management](../docs/client/state.md) |
 | The use of the feature flags in the client | [Feature flags](../docs/client/feature-flags.md) |
+| The grounds, the spacing, the buttons and the left edge of a form | [UI standard](../docs/client/ui-standard.md) |
 | The SCSS layer, the theme, the Stylelint rules and the i18n key checks | [Styling](../docs/client/styling.md) |
 | The Vitest unit tests and the Playwright e2e tests | [Testing](../docs/client/testing.md) |
 | The size of the build and the reason of each budget limit | [Build size and budgets](../docs/client/build-size.md) |

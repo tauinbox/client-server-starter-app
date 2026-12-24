@@ -2,7 +2,7 @@
 @use 'abstracts/variables' as vars;
 
 .group-heading {
-  margin: func.rem(16) 0 func.rem(8);
+  margin: vars.$spacing-md 0 vars.$spacing-xs;
   font-size: vars.$font-size-sm;
   font-weight: vars.$font-weight-medium;
   opacity: 0.7;
@@ -14,11 +14,11 @@
 
 .shortcuts-table {
   width: 100%;
-  margin-bottom: func.rem(8);
+  margin-bottom: vars.$spacing-xs;
   border-collapse: collapse;
 
   td {
-    padding: func.rem(4) func.rem(8) func.rem(4) 0;
+    padding: vars.$spacing-xxs vars.$spacing-xs vars.$spacing-xxs 0;
     vertical-align: middle;
   }
 }
@@ -35,6 +35,6 @@
 }
 
 .empty-state {
-  padding: func.rem(8) 0;
+  padding: vars.$spacing-xs 0;
   opacity: 0.6;
 }

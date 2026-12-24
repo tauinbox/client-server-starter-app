@@ -171,7 +171,8 @@ no indicator or no `aria-busy`, and on a `[disabled]` that the busy value turns 
 **Design-token regression net.** `client/e2e/visual/m3-colors.spec.ts` asserts that each destructive utility
 resolves to `--mat-sys-error`. `client/e2e/visual/sidenav-width.spec.ts` asserts that the drawer, the rail
 and the content offset resolve to the `--nav-width-*` custom properties. An undeclared token collapses
-the layout silently.
+the layout silently. `client/e2e/visual/form-layout.spec.ts` compares each form with the
+[UI standard](./ui-standard.md).
 
 **Coverage.** The Playwright tests cover auth, users, admin, billing, a11y,
 keyboard and visual. The Vitest unit tests cover login, register and profile.

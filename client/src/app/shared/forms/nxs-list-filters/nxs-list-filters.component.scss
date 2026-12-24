@@ -1,5 +1,6 @@
 @use 'abstracts/variables' as vars;
 @use 'abstracts/functions' as func;
+@use 'abstracts/mixins' as mix;
 
 :host {
   display: block;
@@ -42,4 +43,6 @@
   flex-wrap: wrap;
   column-gap: vars.$spacing-md;
   margin-bottom: vars.$space-form-row-gap;
+
+  @include mix.checkbox-edge;
 }

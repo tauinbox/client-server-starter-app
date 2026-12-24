@@ -69,7 +69,7 @@ h4 {
 .bar {
   height: func.rem(8);
   overflow: hidden;
-  background: var(--mat-sys-surface-container-highest);
+  background: var(--app-inner-background);
   border-radius: vars.$border-radius-full;
 }
 

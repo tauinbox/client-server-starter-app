@@ -1,5 +1,4 @@
 @use 'abstracts/variables' as vars;
-@use 'abstracts/functions' as func;
 
 // The single owner of --mat-dialog-* tokens; stylelint bans them elsewhere.
 /* stylelint-disable property-disallowed-list */
@@ -39,7 +38,7 @@
   .mat-mdc-dialog-surface
   .mat-mdc-dialog-title
   + .mat-mdc-dialog-content {
-  padding-top: func.rem(12);
+  padding-top: vars.$spacing-sm;
 }
 
 // Opt-in panelClass that raises Material's structural 65vh content cap to 80vh.
