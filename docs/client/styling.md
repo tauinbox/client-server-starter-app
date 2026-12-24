@@ -30,6 +30,8 @@
 - **Stylelint** rejects a literal border radius, font weight and app z-index
   (`declaration-property-value-disallowed-list`). Use `$border-radius-*` (the M3 shape scale),
   `$font-weight-*` and `$z-index-*`; a z-index of 1 or 2 inside one component stays local.
+  The same rule rejects a scale size in `func.rem()` as a margin, a padding or a gap, and a
+  `--mat-sys-surface*` background.
 - **Stylelint** rejects a `--mat-dialog-*` token outside `client/src/styles/material/_dialogs.scss`
   (`property-disallowed-list`). A dialog that needs other tokens gets an opt-in panelClass there,
   for example `app-dialog-tall` or `app-dialog-flush-content`.

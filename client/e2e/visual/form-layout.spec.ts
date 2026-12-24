@@ -1,18 +1,20 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page } from '@playwright/test';
-import { createMockUser } from '../../../mock-server/src/factories';
 import {
   expect,
   loginViaApi,
+  markOAuthRoundTripStarted,
   openedDialog,
   test
 } from '../fixtures/base.fixture';
 import type { MockServerApi } from '../fixtures/base.fixture';
 import { mockId } from '../fixtures/ids';
+import { createMockUser, createOAuthAccount } from '../fixtures/mock-data';
 
 /**
- * The measurable part of docs/client/ui-standard.md, on each page and dialog
- * with a form. A new form gets a line in FORMS.
+ * The measurable part of docs/client/ui-standard.md, on each form of FORMS. A
+ * new form gets a line there. The permissions dialog of a role is left out: its
+ * two columns have no common edge.
  */
 
 type FormCase = {
@@ -22,6 +24,7 @@ type FormCase = {
 };
 
 const PASSWORD = 'Password1';
+const ENROLLED_AT = '2026-01-01T00:00:00.000Z';
 
 const guestForm = (path: string, label: string): FormCase => ({
   name: path,
@@ -55,6 +58,13 @@ const adminDialog = (path: string, button: string): FormCase => ({
   }
 });
 
+const signIn = async (page: Page, email: string): Promise<void> => {
+  await page.goto('/login');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
+  await page.getByRole('main').getByRole('button', { name: 'Login' }).click();
+};
+
 const firstRow = (page: Page): Locator => page.locator('tbody tr').first();
 
 const FORMS: FormCase[] = [
@@ -83,16 +93,63 @@ const FORMS: FormCase[] = [
       await mockServer.seedUsers([
         createMockUser({ email, password: PASSWORD, residenceCountry: null })
       ]);
-      await page.goto('/login');
-      await page.getByLabel('Email').fill(email);
-      await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-      await page
-        .getByRole('main')
-        .getByRole('button', { name: 'Login' })
-        .click();
+      await signIn(page, email);
       await expect(page).toHaveURL(/\/residence/);
 
       return page.getByLabel('Country of residence');
+    }
+  },
+  {
+    name: '/login, the second factor',
+    open: async (page, mockServer) => {
+      const email = 'enrolled@example.com';
+
+      await mockServer.seedUsers([
+        createMockUser({
+          email,
+          password: PASSWORD,
+          totpEnabledAt: ENROLLED_AT
+        })
+      ]);
+      await signIn(page, email);
+
+      return page.getByLabel('Authentication code');
+    }
+  },
+  {
+    name: '/oauth/callback, the country of a new account',
+    open: async (page, mockServer) => {
+      const { token, signupToken } = await mockServer.issueOAuthSignup({
+        email: 'new-identity@example.com',
+        name: 'New Provider User'
+      });
+
+      await page.goto('/login');
+      await markOAuthRoundTripStarted(page, '/profile');
+      const { origin: url } = new URL(page.url());
+
+      await page.context().addCookies([
+        { name: 'oauth_data', value: token, url },
+        { name: 'oauth_signup', value: signupToken, url }
+      ]);
+      await page.goto('/oauth/callback');
+
+      return page.getByLabel('Country of residence');
+    }
+  },
+  {
+    name: '/profile, a new password with a linked provider',
+    open: async (page, mockServer) => {
+      const id = mockId('form-layout');
+
+      await loginViaApi(page, mockServer.url, { id });
+      await mockServer.seedOAuthAccounts(id, [
+        createOAuthAccount({ provider: 'google' })
+      ]);
+      await page.goto('/profile');
+      await page.getByLabel('New password').fill('Quiet-Harbor-58');
+
+      return page.locator('.provider-removal mat-checkbox');
     }
   },
   {
@@ -140,19 +197,53 @@ const FORMS: FormCase[] = [
       return page.getByRole('dialog').getByRole('checkbox').first();
     }
   },
-  adminDialog('/admin/feature-flags', 'New flag')
+  adminDialog('/admin/feature-flags', 'New flag'),
+  {
+    name: '/admin/feature-flags, the preview of a flag',
+    open: async (page, mockServer) => {
+      await adminDialog('/admin/feature-flags', 'Edit flag beta-export').open(
+        page,
+        mockServer
+      );
+      const dialog = page.getByRole('dialog');
+
+      await dialog.getByRole('button', { name: 'Preview' }).click();
+
+      return dialog.getByRole('button', { name: 'Run preview' });
+    }
+  },
+  {
+    name: '/admin/users/:id/edit, "Reset two-factor"',
+    open: async (page, mockServer) => {
+      const id = mockId('enrolled');
+
+      await mockServer.seedUsers([
+        createMockUser({
+          id,
+          email: 'enrolled@example.com',
+          totpEnabledAt: ENROLLED_AT
+        })
+      ]);
+
+      return adminDialog(`/admin/users/${id}/edit`, 'Reset two-factor').open(
+        page,
+        mockServer
+      );
+    }
+  }
 ];
 
-/** What stands off the edges of the fields of its card or dialog. */
+/** What breaks the layout rules in the cards or the dialog on screen. */
 const layoutDefects = (page: Page): Promise<string[]> =>
   page.evaluate(() => {
     const TOLERANCE = 1;
-    const BOX = 'mat-card, mat-dialog-container';
+    const BOX = 'mat-card, mat-dialog-container, mat-expansion-panel';
+    const FILLED = '.mat-mdc-unelevated-button';
     const all = (root: Element, selector: string): Element[] =>
       [...root.querySelectorAll(selector)].filter(
         (el) => el.checkVisibility() && el.getBoundingClientRect().width > 0
       );
-    // A card inside a card has edges of its own.
+    // A card or a panel inside another one has edges of its own.
     const own = (box: Element, selector: string): Element[] =>
       all(box, selector).filter((el) => el.closest(BOX) === box);
     const textLeft = (el: Element): number => {
@@ -162,8 +253,9 @@ const layoutDefects = (page: Page): Promise<string[]> =>
 
       return Math.min(...[...range.getClientRects()].map(({ left }) => left));
     };
-    const dialogs = all(document.body, 'mat-dialog-container');
-    const boxes = (dialogs.length ? dialogs : all(document.body, 'mat-card'))
+    const [dialog] = all(document.body, 'mat-dialog-container');
+    const boxes = all(document.body, BOX)
+      .filter((box) => !dialog || dialog.contains(box))
       .map((box) => ({ box, fields: own(box, 'mat-form-field') }))
       .filter(({ fields }) => fields.length > 0);
     const defects: string[] = [];
@@ -198,14 +290,18 @@ const layoutDefects = (page: Page): Promise<string[]> =>
 
       for (const button of own(
         box,
-        'form .mat-mdc-outlined-button, form .mat-mdc-unelevated-button'
-      )) {
+        `.mat-mdc-outlined-button, ${FILLED}`
+      ).filter((el) => !el.closest('mat-card-header'))) {
         const rect = button.getBoundingClientRect();
 
         if (rect.left < left - TOLERANCE || rect.right > right + TOLERANCE) {
           defects.push(`button "${button.textContent?.trim()}" is outside`);
         }
       }
+
+      const filled = all(box, FILLED).length;
+
+      if (filled > 1) defects.push(`${filled} filled buttons in one view`);
     }
 
     const { scrollWidth, clientWidth } = document.documentElement;
@@ -250,4 +346,25 @@ test.describe('Forms keep the UI standard', () => {
       });
     }
   }
+
+  // The consent stands in no card and has no field, so its hint gives the edge.
+  test('the box of the terms consent stands above its hint', async ({
+    _mockServer,
+    page
+  }) => {
+    await _mockServer.setTermsVersion('intl', '2030-01-01');
+    await loginViaApi(page, _mockServer.url);
+    await page.goto('/billing/plans');
+
+    const leftOf = (selector: string): Promise<number> =>
+      page
+        .locator(`.terms-consent ${selector}`)
+        .evaluate((el) => el.getBoundingClientRect().left);
+
+    await expect(page.locator('.terms-hint')).toBeVisible();
+    expect(await leftOf('.mdc-checkbox__background')).toBeCloseTo(
+      await leftOf('.terms-hint'),
+      0
+    );
+  });
 });

@@ -47,12 +47,12 @@ or a `gap`. A size that is not on the scale can use `func.rem()`.
 | Action | Button |
 |--------|--------|
 | The main action of a view | `matButton="filled"`, one in a view |
-| A second action | `matButton="outlined"` |
+| A second action, also one that opens another page | `matButton="outlined"` |
 | A destructive action | The class `app-btn-danger` on an outlined button. The button that confirms the action in a dialog is filled |
-| "Cancel" and a link to a related page | `matButton="text"` |
+| "Cancel" and a small action in a row of a list | `matButton="text"` |
 
-A view is a page, a card with its own form, or a dialog. A card in a row of equal cards, such as a plan,
-is also a view.
+A view is a page, a card with its own form, or a dialog with all its panels. A card in a row of equal
+cards, such as a plan, is also a view.
 
 ## The left edge of a form
 
@@ -63,14 +63,16 @@ The title, the fields, the checkboxes and the buttons of a card or a dialog shar
 - On a handset, the header and the content of a card have the same smaller side padding.
 - A group of buttons can stand at the right edge. No filled or outlined button goes past the edges of
   the fields.
+- An expansion panel in a form has an edge of its own.
 
 ## Checks
 
 - `npm run lint` fails on a spacing or a background that this page does not permit
   (`declaration-property-value-disallowed-list` in `client/.stylelintrc.json`).
-- `client/e2e/visual/form-layout.spec.ts` opens each page and the main dialogs that have a form. It uses
-  1366 px and 375 px, in the light theme and in the dark theme. It compares the left edges with a
-  tolerance of 1 px. It also fails on a page that scrolls sideways and on a text with too little contrast.
+- `client/e2e/visual/form-layout.spec.ts` opens each form of its list `FORMS`. It uses 1366 px and 375 px,
+  in the light theme and in the dark theme. It compares the left edges with a tolerance of 1 px. It also
+  fails on a second filled button in a card or a dialog, on a page that scrolls sideways and on a text
+  with too little contrast.
 
-Add each new form to the list `FORMS` of that spec. No check counts the filled buttons of a view or judges
-a composition. A person does this in the review.
+Add each new form to `FORMS`. The permissions dialog of a role is not in the list, because its two columns
+have no common edge. No check judges a composition. A person does this in the review.
