@@ -568,9 +568,9 @@ payment reference onto that row; a throw flips it to `failed`. A scan that finds
 polls it, so a row that a crashed scan planted is the ordinary pending case. A planted zero-amount
 row never reaches the provider and settles at once.
 
-A throw goes to the log by its cause. A decline of the payment method (`ChargeDeclinedError`) is a
-warning. Any other error is a fault of the provider or of the server, and it is logged as an error.
-Both start the dunning.
+A throw goes to the log by its status. A status below 500 is a refusal, for example a declined charge
+or no saved payment method, and it is a warning. Any other throw is a fault of the provider or of the
+server, and it is logged as an error. Both start the dunning.
 
 The pending row resolves in one of two ways, and the first way to land wins. Both ways have a status
 gate, thus the effect runs exactly one time.
@@ -1206,6 +1206,7 @@ the changelog entry of 2026-08-24.
 
 - **Webhook verification.** For YooKassa, `verifyAndParseWebhook` reads the object again by id and
   does not check a signature. For Paddle it uses `webhooks.unmarshal`.
+  `webhooks.isSignatureValid` runs before that call and decides if the delivery is authentic.
 - **YooKassa trial and idempotency.** The trial uses a zero-amount binding. Each charge and each refund sends an
   `Idempotence-Key`. The code handles the `pending` status of a payment after a receipt.
 - **Paddle usage (superseded 2026-11-13 by [section 22](#section-22): no Paddle usage charge exists).** For Paddle usage, we aggregate the data and use `createOneTimeCharge`. We do not

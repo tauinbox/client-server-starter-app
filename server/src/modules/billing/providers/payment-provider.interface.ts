@@ -382,7 +382,9 @@ export interface PaymentProvider {
    * `null` when the payload is not authentic (bad/absent signature, an object
    * the provider's API does not confirm, an unparseable body) — the seam
    * answers Bad Request — and `WEBHOOK_IGNORED` when the delivery is authentic
-   * but carries nothing to reduce, which is acked.
+   * but carries nothing to reduce, which is acked. A throw is a fault of the
+   * provider or of ours: the seam answers with a server error, so the provider
+   * sends the delivery again.
    */
   verifyAndParseWebhook(
     rawBody: Buffer,

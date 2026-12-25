@@ -970,9 +970,10 @@ a 502, or a 504 after the deadline. The provider then sends the delivery again.
 
 `PaddleProvider` is the true Paddle client:
 
-- `verifyAndParseWebhook` uses `webhooks.unmarshal` for the HMAC verification, and it makes a
-  `NormalizedEvent` object. A subscription event and a one-time transaction carry the paid `items[].price.id`
-  values as `providerPriceIds`. The reducer finds the plan or the product from them, never from the
+- `verifyAndParseWebhook` uses `webhooks.isSignatureValid` for the HMAC verification. Then
+  `webhooks.unmarshal` reads the event, and the provider makes a `NormalizedEvent` object.
+  A subscription event and a one-time transaction carry the paid `items[].price.id` values as
+  `providerPriceIds`. The reducer finds the plan or the product from them, never from the
   transaction custom data, which a Paddle.js checkout in the browser can set.
 - `startCheckout` creates a transaction whose `checkout.url` is `/billing/success`. Paddle adds
   `?_ptxn=<transaction id>` to it, and the client opens the Paddle.js overlay of that transaction.

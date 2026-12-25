@@ -128,7 +128,7 @@ function refFromCustomData(
  * Paddle (Merchant-of-Record, rest-of-world). Provider-managed lifecycle:
  * checkout opens a hosted Paddle transaction; renewals/dunning/proration happen
  * at Paddle and arrive as webhooks, which `verifyAndParseWebhook` (HMAC via
- * `webhooks.unmarshal`) turns into a provider-agnostic `NormalizedEvent` for the
+ * `webhooks.isSignatureValid`) turns into a provider-agnostic `NormalizedEvent` for the
  * core reducer. Cancel/refund proxy the Paddle subscription/adjustment APIs.
  */
 @Injectable()

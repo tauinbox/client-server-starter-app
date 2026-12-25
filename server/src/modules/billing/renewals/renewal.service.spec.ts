@@ -3,7 +3,9 @@ import { Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { getDataSourceToken } from '@nestjs/typeorm';
+import { ApiError } from '../../../common/errors/api-error';
 import { repositoryToken } from '../../../common/testing/repository-token';
+import { ErrorKeys } from '@app/shared/constants';
 import type { BillingProviderId } from '@app/shared/types';
 import { Money } from '@app/shared/utils/money';
 import { Customer } from '../entities/customer.entity';
@@ -978,18 +980,24 @@ describe('RenewalService', () => {
     );
   });
 
-  it('logs a declined charge as a refusal, with no stack', async () => {
+  it.each<[string, Error]>([
+    ['a declined charge', new ChargeDeclinedError()],
+    [
+      'a missing payment method',
+      new ApiError(ErrorKeys.BILLING.PAYMENT_METHOD_MISSING, 'No saved card')
+    ]
+  ])('logs %s as a refusal, with no stack', async (_label, refusal) => {
     const warn = jest.spyOn(Logger.prototype, 'warn').mockReturnValue();
     const error = jest.spyOn(Logger.prototype, 'error').mockReturnValue();
     const { service } = await build(
       baseStore(makeSub()),
-      jest.fn().mockRejectedValue(new ChargeDeclinedError())
+      jest.fn().mockRejectedValue(refusal)
     );
 
     await service.runDueRenewals(NOW);
 
     expect(warn).toHaveBeenCalledWith(
-      'Renewal charge declined for subscription sub-1'
+      `Renewal charge refused for subscription sub-1: ${refusal.message}`
     );
     expect(error).not.toHaveBeenCalled();
     warn.mockRestore();

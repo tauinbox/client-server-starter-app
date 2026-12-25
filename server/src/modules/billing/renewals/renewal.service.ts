@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { HttpException, Inject, Injectable, Logger } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { InjectDataSource, InjectRepository } from '@nestjs/typeorm';
 import {
@@ -30,7 +30,6 @@ import {
 } from '../events/billing.events';
 import {
   BILLING_PROVIDERS,
-  ChargeDeclinedError,
   type ChargeResult,
   type PaymentProvider
 } from '../providers/payment-provider.interface';
@@ -452,10 +451,10 @@ export class RenewalService {
         idempotencyKey
       });
     } catch (error) {
-      if (error instanceof ChargeDeclinedError) {
-        // eslint-disable-next-line no-restricted-syntax -- a refusal: the provider declined the payment method
+      if (error instanceof HttpException && error.getStatus() < 500) {
+        // eslint-disable-next-line no-restricted-syntax -- a refusal: a declined charge or no saved payment method
         this.logger.warn(
-          `Renewal charge declined for subscription ${subscription.id}`
+          `Renewal charge refused for subscription ${subscription.id}: ${error.message}`
         );
       } else {
         this.logger.error(
