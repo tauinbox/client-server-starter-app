@@ -185,6 +185,17 @@ describe('RoleFormDialogComponent', () => {
     }
   );
 
+  it.each([true, false])(
+    'with isSystem: %s both fields have the same readonly state',
+    async (isSystem) => {
+      const fixture = await setup({ role: { ...role, isSystem } });
+      const host = fixture.nativeElement as HTMLElement;
+
+      expect(host.querySelector('input')?.readOnly).toBe(isSystem);
+      expect(host.querySelector('textarea')?.readOnly).toBe(isSystem);
+    }
+  );
+
   it('sends nothing for a system role', async () => {
     const fixture = await setup({ role: { ...role, isSystem: true } });
 
