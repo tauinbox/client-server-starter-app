@@ -131,9 +131,12 @@ function commentErrors(rows) {
 
   for (const level of levels.values()) {
     const usual = usualColumn(level.map(({ column }) => column));
+    const inUsual = level.filter(({ column }) => column === usual);
+    // One comment right after its name sets no column for the longer names.
+    const isSet = inUsual.length > 1 || !inUsual[0].oneSpace;
 
     for (const { line, column, oneSpace } of level)
-      if (column !== usual && !(column > usual && oneSpace))
+      if (column !== usual && !(isSet && column > usual && oneSpace))
         errors.push({
           line,
           text: `the comment is in column ${column + 1}, not in column ${usual + 1} of its level; only a name that is too long puts it further right, after one space`
@@ -276,6 +279,16 @@ function selfTest() {
       'a long name with two spaces fails',
       block('src/', '├── a/   # x', '├── b/   # y', '└── long-name/  # z'),
       1
+    ],
+    [
+      'a level with no common column fails',
+      block('src/', '├── a/ # x', '├── bbb/ # y', '└── ccccc/ # z'),
+      2
+    ],
+    [
+      'a long name beside one short name passes',
+      block('src/', '├── a/   # x', '└── long-name/ # y'),
+      0
     ],
     [
       'each level has its own column',
