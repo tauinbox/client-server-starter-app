@@ -363,6 +363,30 @@ export function assertCanWriteUser(
 }
 
 /**
+ * Mirrors `AccessRefusalService.refuseOwnRecord`: an administrator write that
+ * the caller sent for its own account.
+ */
+export function refuseOwnRecord(
+  req: Request,
+  res: Response,
+  { key, message }: { key: ErrorKey; message: string }
+): void {
+  const { id } = (req as AuthenticatedRequest).user;
+
+  logRefusal(req, id, {
+    targetId: id,
+    targetType: 'User',
+    details: {
+      instanceCheck: true,
+      deniedAction: 'update',
+      subject: 'User',
+      ownRecord: true
+    }
+  });
+  sendError(res, key, message);
+}
+
+/**
  * Concurrent-session cap, applied wherever a session is created. The oldest
  * sessions end whole, with their rotated ancestors, as
  * `RefreshTokenService.pruneOldestTokens` does.

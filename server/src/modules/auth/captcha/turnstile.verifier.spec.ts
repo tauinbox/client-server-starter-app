@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { TurnstileVerifier } from './turnstile.verifier';
 
 describe('TurnstileVerifier', () => {
@@ -58,18 +59,52 @@ describe('TurnstileVerifier', () => {
           'error-codes': ['invalid-input-response']
         })
     });
+    const error = jest.spyOn(Logger.prototype, 'error').mockReturnValue();
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockReturnValue();
+
     await expect(verifier.verify('bad')).resolves.toBe(false);
+    expect(warn).toHaveBeenCalledWith(
+      'Turnstile rejected token: invalid-input-response'
+    );
+    expect(error).not.toHaveBeenCalled();
   });
 
-  it('returns false on non-2xx siteverify HTTP response', async () => {
-    mockFetch.mockResolvedValueOnce({
-      ok: false,
-      status: 500,
-      statusText: 'Internal Server Error',
-      json: () => Promise.resolve({})
-    });
-    await expect(verifier.verify('token')).resolves.toBe(false);
-  });
+  // Cloudflare answers a wrong secret with 400, and a wrong token with 200.
+  it.each([
+    ['a wrong secret', { ok: false, status: 400 }, 'HTTP 400'],
+    ['an outage', { ok: false, status: 500 }, 'HTTP 500'],
+    [
+      'an internal error',
+      {
+        ok: true,
+        json: () =>
+          Promise.resolve({
+            success: false,
+            'error-codes': ['internal-error']
+          })
+      },
+      'internal-error'
+    ],
+    [
+      'a refusal with no code',
+      { ok: true, json: () => Promise.resolve({ success: false }) },
+      'siteverify failed'
+    ]
+  ])(
+    'fails closed and logs %s as a fault',
+    async (_label, response, message) => {
+      const error = jest.spyOn(Logger.prototype, 'error').mockReturnValue();
+
+      mockFetch.mockResolvedValueOnce(response);
+
+      await expect(verifier.verify('token')).resolves.toBe(false);
+      expect(error).toHaveBeenCalledTimes(1);
+      const [[, fault]] = error.mock.calls as [[string, Error]];
+
+      expect(fault).toBeInstanceOf(Error);
+      expect(fault.message).toContain(message);
+    }
+  );
 
   it('fails closed (returns false) on network error', async () => {
     mockFetch.mockRejectedValueOnce(new Error('ECONNRESET'));

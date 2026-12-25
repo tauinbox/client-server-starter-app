@@ -29,9 +29,9 @@ export class SessionLimitService {
         MAX_CONCURRENT_SESSIONS
       );
     } catch (error) {
-      this.logger.warn(
+      this.logger.error(
         `Falling back to the default session limit for user ${userId}`,
-        error as Error
+        error
       );
 
       return MAX_CONCURRENT_SESSIONS;

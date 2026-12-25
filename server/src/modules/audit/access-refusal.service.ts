@@ -1,5 +1,5 @@
 import { type HttpException, Injectable } from '@nestjs/common';
-import { ErrorKeys } from '@app/shared/constants';
+import { ErrorKeys, type ErrorKey } from '@app/shared/constants';
 import { AuditAction } from '@app/shared/enums/audit-action.enum';
 import { ApiError } from '../../common/errors/api-error';
 import type { AppAbility, Subjects } from '../auth/casl/app-ability';
@@ -38,6 +38,12 @@ export interface SuperTargetCheck {
   actorId?: string;
 }
 
+export interface OwnRecordRefusal {
+  actorId: string;
+  key: ErrorKey;
+  message: string;
+}
+
 @Injectable()
 export class AccessRefusalService {
   constructor(
@@ -68,6 +74,33 @@ export class AccessRefusalService {
     }
 
     throw exception;
+  }
+
+  /**
+   * Refuses an administrator write that a caller sent for its own account,
+   * which the ability allows and only the profile flows may do.
+   */
+  refuseOwnRecord(
+    ability: AppAbility,
+    { actorId, key, message }: OwnRecordRefusal
+  ): never {
+    this.refuse(
+      {
+        actorId,
+        targetId: actorId,
+        targetType: 'User',
+        details: {
+          instanceCheck: true,
+          deniedAction: 'update',
+          subject: 'User',
+          ownRecord: true
+        },
+        context: auditContextOf(ability),
+        level: 'instance',
+        denied: [{ action: 'update', subject: 'User' }]
+      },
+      new ApiError(key, message)
+    );
   }
 
   /**

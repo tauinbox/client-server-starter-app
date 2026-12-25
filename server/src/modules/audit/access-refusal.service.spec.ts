@@ -22,6 +22,42 @@ describe('AccessRefusalService.assertCan', () => {
     );
   });
 
+  it('audits and counts a refusal on the own record of the caller', () => {
+    // @ts-expect-error partial mock
+    const ability: AppAbility = { can: jest.fn() };
+
+    bindAuditContext(ability, { ip: '203.0.113.7', requestId: 'req-1' });
+
+    expectApiError(
+      thrownBy(() =>
+        refusals.refuseOwnRecord(ability, {
+          actorId: 'actor-1',
+          key: ErrorKeys.USERS.MODERATION_SELF,
+          message: 'refused'
+        })
+      ),
+      ErrorKeys.USERS.MODERATION_SELF
+    );
+    expect(auditService.logFireAndForget).toHaveBeenCalledWith({
+      action: AuditAction.PERMISSION_CHECK_FAILURE,
+      actorId: 'actor-1',
+      targetId: 'actor-1',
+      targetType: 'User',
+      details: {
+        instanceCheck: true,
+        deniedAction: 'update',
+        subject: 'User',
+        ownRecord: true
+      },
+      context: { ip: '203.0.113.7', requestId: 'req-1' }
+    });
+    expect(metricsService.recordPermissionDenied).toHaveBeenCalledWith(
+      'instance',
+      'update',
+      'User'
+    );
+  });
+
   it('should not throw when ability allows the action', () => {
     const ability = { can: jest.fn().mockReturnValue(true) };
 

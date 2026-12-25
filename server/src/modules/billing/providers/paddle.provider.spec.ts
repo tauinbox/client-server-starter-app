@@ -1,7 +1,7 @@
 import { Test } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
 import { NotImplementedException } from '@nestjs/common';
-import { EventName } from '@paddle/paddle-node-sdk';
+import { EventName, Paddle } from '@paddle/paddle-node-sdk';
 import { ErrorKeys } from '@app/shared/constants';
 import { expectApiRejection } from '../../../common/testing/api-error.expect';
 import { PaddleProvider } from './paddle.provider';
@@ -33,7 +33,10 @@ function reducible(result: WebhookVerificationResult): NormalizedEvent {
 
 function paddleMock() {
   return {
-    webhooks: { unmarshal: jest.fn() },
+    webhooks: {
+      isSignatureValid: jest.fn().mockResolvedValue(true),
+      unmarshal: jest.fn()
+    },
     transactions: { create: jest.fn(), get: jest.fn() },
     subscriptions: {
       cancel: jest.fn(),
@@ -128,15 +131,63 @@ describe('PaddleProvider', () => {
       expect(result).toBeNull();
     });
 
-    it('returns null when unmarshal throws (invalid signature)', async () => {
+    it('returns null for a signature that does not verify', async () => {
       const { provider, client } = await build({});
 
-      client!.webhooks.unmarshal.mockRejectedValue(new Error('bad signature'));
+      client!.webhooks.isSignatureValid.mockResolvedValue(false);
       const result = await provider.verifyAndParseWebhook(Buffer.from('{}'), {
         'paddle-signature': 'sig'
       });
 
       expect(result).toBeNull();
+      expect(client!.webhooks.unmarshal).not.toHaveBeenCalled();
+    });
+
+    it('returns null for a signature header that the SDK cannot read', async () => {
+      const { provider, client } = await build({});
+
+      client!.webhooks.isSignatureValid.mockRejectedValue(
+        new Error('[Paddle] Invalid webhook signature')
+      );
+      const result = await provider.verifyAndParseWebhook(Buffer.from('{}'), {
+        'paddle-signature': 'sig'
+      });
+
+      expect(result).toBeNull();
+    });
+
+    it('reports a signed event that it cannot map as a fault', async () => {
+      const { provider, client } = await build({});
+
+      client!.webhooks.unmarshal.mockResolvedValue({
+        eventId: 'evt_1',
+        eventType: EventName.SubscriptionActivated,
+        data: { ...subscriptionData, items: undefined }
+      });
+
+      await expect(
+        provider.verifyAndParseWebhook(Buffer.from('{}'), {
+          'paddle-signature': 'sig'
+        })
+      ).rejects.toThrow(TypeError);
+    });
+
+    // The real SDK, so the order of its checks is not an assumption of a mock.
+    it.each([
+      ['a forged signature', (ts: number) => `ts=${ts};h1=${'0'.repeat(64)}`],
+      ['a header with no fields', () => 'garbage']
+    ])('refuses %s with the real SDK', async (_label, header) => {
+      const { webhooks } = new Paddle('test-key');
+      const { provider } = await build({
+        // @ts-expect-error only the webhooks of the SDK client are real
+        client: { ...paddleMock(), webhooks }
+      });
+
+      expect(
+        await provider.verifyAndParseWebhook(Buffer.from('{}'), {
+          'paddle-signature': header(Math.floor(Date.now() / 1000))
+        })
+      ).toBeNull();
     });
 
     it('verifies with the raw body, secret and signature', async () => {

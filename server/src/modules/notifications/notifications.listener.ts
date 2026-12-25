@@ -83,11 +83,7 @@ export class NotificationsListener {
         SEARCH_USER
       )
       .catch((error: unknown) =>
-        this.#logger.warn(
-          `user_list_stale push failed: ${
-            error instanceof Error ? error.message : String(error)
-          }`
-        )
+        this.#logger.error('user_list_stale push failed', error)
       );
 
     this.shutdownWait.track(push);

@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { AbilityBuilder, createMongoAbility } from '@casl/ability';
 import { NotificationsListener } from './notifications.listener';
@@ -249,14 +250,20 @@ describe('NotificationsListener', () => {
     });
 
     it('should not fail the apply when the push fails', async () => {
-      service.pushToAuthorized.mockRejectedValue(new Error('redis down'));
+      const fault = new Error('redis down');
+      const error = jest.spyOn(Logger.prototype, 'error').mockReturnValue();
+
+      service.pushToAuthorized.mockRejectedValue(fault);
 
       expect(() =>
         listener.handleSettingsChanged(
           settingsChangedEvent({ tables: ['roles'] })
         )
       ).not.toThrow();
-      await Promise.resolve();
+      // The shutdown waits for the push, and so for its error handler.
+      await shutdownWait.beforeApplicationShutdown();
+      expect(error).toHaveBeenCalledWith('user_list_stale push failed', fault);
+      error.mockRestore();
     });
   });
 });

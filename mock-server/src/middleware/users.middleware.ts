@@ -39,7 +39,8 @@ import {
   assertCanWriteUser,
   assertInstancePermission,
   clearMailedProofs,
-  permissionGuard
+  permissionGuard,
+  refuseOwnRecord
 } from '../helpers/auth.helpers';
 import {
   buildMockUser,
@@ -275,11 +276,11 @@ router.patch(
       id === (req as AuthenticatedRequest).user.id &&
       (isActive !== undefined || unlockAccount !== undefined)
     ) {
-      sendError(
-        res,
-        ErrorKeys.USERS.MODERATION_SELF,
-        'You cannot deactivate or unlock your own account. Ask another administrator.'
-      );
+      refuseOwnRecord(req, res, {
+        key: ErrorKeys.USERS.MODERATION_SELF,
+        message:
+          'You cannot deactivate or unlock your own account. Ask another administrator.'
+      });
 
       return;
     }
@@ -299,11 +300,10 @@ router.patch(
       id === (req as AuthenticatedRequest).user.id &&
       (password !== undefined || (email !== undefined && email !== user.email))
     ) {
-      sendError(
-        res,
-        ErrorKeys.USERS.CREDENTIAL_SELF,
-        'Change your own email and password on your profile page'
-      );
+      refuseOwnRecord(req, res, {
+        key: ErrorKeys.USERS.CREDENTIAL_SELF,
+        message: 'Change your own email and password on your profile page'
+      });
 
       return;
     }
@@ -626,11 +626,10 @@ router.post(
     const actor = (req as AuthenticatedRequest).user;
 
     if (id === actor.id) {
-      sendError(
-        res,
-        ErrorKeys.USERS.MFA_RESET_SELF,
-        'Turn off your own two-factor authentication from your profile'
-      );
+      refuseOwnRecord(req, res, {
+        key: ErrorKeys.USERS.MFA_RESET_SELF,
+        message: 'Turn off your own two-factor authentication from your profile'
+      });
 
       return;
     }
@@ -707,11 +706,10 @@ router.post(
     const actor = (req as AuthenticatedRequest).user;
 
     if (id === actor.id) {
-      sendError(
-        res,
-        ErrorKeys.USERS.SESSION_REVOKE_SELF,
-        'End your own sessions from your profile'
-      );
+      refuseOwnRecord(req, res, {
+        key: ErrorKeys.USERS.SESSION_REVOKE_SELF,
+        message: 'End your own sessions from your profile'
+      });
 
       return;
     }

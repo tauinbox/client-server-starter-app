@@ -273,10 +273,12 @@ export class UsersController {
       id === req.user.userId &&
       (changes.isActive !== undefined || changes.unlockAccount !== undefined)
     ) {
-      throw new ApiError(
-        ErrorKeys.USERS.MODERATION_SELF,
-        'You cannot deactivate or unlock your own account. Ask another administrator.'
-      );
+      this.usersService.refuseOwnRecord(ability, {
+        actorId: id,
+        key: ErrorKeys.USERS.MODERATION_SELF,
+        message:
+          'You cannot deactivate or unlock your own account. Ask another administrator.'
+      });
     }
 
     // The service rewrites the address only when it actually differs, so the
@@ -298,10 +300,11 @@ export class UsersController {
         id === req.user.userId &&
         (changes.password !== undefined || changes.email !== target.email)
       ) {
-        throw new ApiError(
-          ErrorKeys.USERS.CREDENTIAL_SELF,
-          'Change your own email and password on your profile page'
-        );
+        this.usersService.refuseOwnRecord(ability, {
+          actorId: id,
+          key: ErrorKeys.USERS.CREDENTIAL_SELF,
+          message: 'Change your own email and password on your profile page'
+        });
       }
 
       if (changes.password !== undefined || changes.email !== target.email) {
@@ -469,10 +472,11 @@ export class UsersController {
     @CurrentAbility() ability: AppAbility
   ) {
     if (id === req.user.userId) {
-      throw new ApiError(
-        ErrorKeys.USERS.MFA_RESET_SELF,
-        'Turn off your own two-factor authentication from your profile'
-      );
+      this.usersService.refuseOwnRecord(ability, {
+        actorId: id,
+        key: ErrorKeys.USERS.MFA_RESET_SELF,
+        message: 'Turn off your own two-factor authentication from your profile'
+      });
     }
 
     const target = await this.usersService.findOne(id, SYSTEM_ABILITY);
@@ -543,10 +547,11 @@ export class UsersController {
     @CurrentAbility() ability: AppAbility
   ): Promise<{ message: string }> {
     if (id === req.user.userId) {
-      throw new ApiError(
-        ErrorKeys.USERS.SESSION_REVOKE_SELF,
-        'End your own sessions from your profile'
-      );
+      this.usersService.refuseOwnRecord(ability, {
+        actorId: id,
+        key: ErrorKeys.USERS.SESSION_REVOKE_SELF,
+        message: 'End your own sessions from your profile'
+      });
     }
 
     const target = await this.usersService.findOne(id, SYSTEM_ABILITY);

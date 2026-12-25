@@ -231,6 +231,7 @@ export class ErrorCaptureService
 
       if (this.#buffer.length >= ERROR_FLUSH_THRESHOLD) void this.flush();
     } catch (failure) {
+      // eslint-disable-next-line no-restricted-syntax -- an error line of the capture is one more event to capture
       this.#logger.warn(`Error capture failed: ${String(failure)}`);
     }
   }
@@ -310,6 +311,7 @@ export class ErrorCaptureService
 
       if (error) this.capture(error);
     } catch (failed) {
+      // eslint-disable-next-line no-restricted-syntax -- an error line of the capture is one more event to capture
       this.#logger.warn(`Error capture failed: ${String(failed)}`);
     }
   }

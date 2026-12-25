@@ -1517,14 +1517,34 @@ describe('YooKassaProvider', () => {
       ).toBe(WEBHOOK_IGNORED);
     });
 
-    it('returns null when the re-fetch throws', async () => {
+    it.each([400, 404])(
+      'returns null for a payment id that the API refuses with %d',
+      async (status) => {
+        const { provider, client } = await build();
+
+        client!.getPayment.mockRejectedValue({ response: { status } });
+
+        expect(
+          await provider.verifyAndParseWebhook(
+            notification('payment.succeeded')
+          )
+        ).toBeNull();
+      }
+    );
+
+    it.each([
+      ['no answer', new Error('network')],
+      ['refused credentials', { response: { status: 401 } }],
+      ['a rate limit', { response: { status: 429 } }],
+      ['a server error', { response: { status: 503 } }]
+    ])('passes on a re-fetch that fails with %s', async (_label, failure) => {
       const { provider, client } = await build();
 
-      client!.getPayment.mockRejectedValue(new Error('network'));
+      client!.getPayment.mockRejectedValue(failure);
 
-      expect(
-        await provider.verifyAndParseWebhook(notification('payment.succeeded'))
-      ).toBeNull();
+      await expect(
+        provider.verifyAndParseWebhook(notification('payment.succeeded'))
+      ).rejects.toBe(failure);
     });
 
     it('maps a succeeded off-session charge to invoice.paid with the reconcile key and no saved method', async () => {
