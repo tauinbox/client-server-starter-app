@@ -30,10 +30,10 @@
  */
 
 import { writeFileSync } from 'node:fs';
-import { dirname, join, relative, resolve, sep } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { docsOfTree, fenceStates } from './check-doc-preservation.mjs';
+import { docsNamed, fenceStates } from './check-doc-preservation.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SKIPPED = new Set(['mermaid']);
@@ -275,19 +275,6 @@ export function checkDocs(files) {
   return errors;
 }
 
-/** The public docs, or those of them that `paths` name. */
-function docsToRead(paths) {
-  const docs = docsOfTree();
-
-  if (paths.length === 0) return docs;
-
-  const named = new Set(
-    paths.map((path) => relative(ROOT, resolve(path)).split(sep).join('/'))
-  );
-
-  return new Map([...docs].filter(([path]) => named.has(path)));
-}
-
 function fix(files) {
   for (const [path, text] of files) {
     const fixed = fixDoc(text);
@@ -302,7 +289,7 @@ function fix(files) {
 
 function run() {
   const isFix = process.argv.includes('--fix');
-  const files = docsToRead(
+  const files = docsNamed(
     process.argv.slice(2).filter((arg) => arg !== '--fix')
   );
 

@@ -182,6 +182,9 @@ jobs:
       # repository root. It reads tracked files only.
       - run: node ../scripts/check-doc-paths.mjs --self-test
       - run: npm run check:doc-paths
+      # The pre-commit hook selects the generators to run with this script; no
+      # other step runs it.
+      - run: node ../scripts/regenerate-staged.mjs --self-test
       # The CVE patcher of the weekly rebuild writes the Dockerfiles; it runs
       # only when a scan fails, so its self-test runs here.
       - run: node ../scripts/patch-dockerfile.mjs --self-test

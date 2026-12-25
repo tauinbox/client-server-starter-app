@@ -18,16 +18,20 @@
  * with its file and reason. An entry that matches no failed span fails, so a
  * fixed span leaves the list.
  *
+ * `--fix [doc ...]` writes the full path when a span has one candidate, in the
+ * named docs or in all public docs, and reports what is left. The pre-commit
+ * hook runs it on the staged docs.
+ *
  * `--self-test` runs the check on planted docs and tracked paths.
  * Exit code 1 if a span is not a root path or an allow entry is unused.
  */
 
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { docsOfTree, fenceStates } from './check-doc-preservation.mjs';
+import { docsNamed, fenceStates } from './check-doc-preservation.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -132,6 +136,32 @@ export function checkDocs({ docs, index, allowed }) {
   return errors;
 }
 
+/** The text of a doc with the full path in each span that has one candidate. */
+export function fixDoc({ file, text, index, allowed }) {
+  // The odd parts are the line ends, which stay as they are.
+  const parts = text.split(/(\r?\n)/);
+  const states = fenceStates(parts.filter((_, i) => i % 2 === 0));
+
+  for (const [i, { state }] of states.entries()) {
+    if (state !== 'text') continue;
+
+    parts[i * 2] = parts[i * 2].replaceAll(CODE_SPAN, (whole, _, span) => {
+      const path = pathOf(span);
+      const candidates = index.bySuffix.get(path) ?? [];
+      const isKept = allowed.some(
+        (a) => a.span === span.trim() && a.file === file
+      );
+
+      if (isKept || index.tracked.has(path) || candidates.length !== 1)
+        return whole;
+
+      return whole.replace(path, () => candidates[0]);
+    });
+  }
+
+  return parts.join('');
+}
+
 function trackedFiles() {
   return execFileSync('git', ['ls-files'], {
     cwd: ROOT,
@@ -143,12 +173,25 @@ function trackedFiles() {
 }
 
 function run() {
-  const docs = docsOfTree();
-  const errors = checkDocs({
-    docs,
-    index: pathIndex(trackedFiles()),
-    allowed: ALLOWED
-  });
+  const isFix = process.argv.includes('--fix');
+  const docs = docsNamed(
+    process.argv.slice(2).filter((arg) => arg !== '--fix')
+  );
+  const index = pathIndex(trackedFiles());
+  const allowed = ALLOWED.filter(({ file }) => docs.has(file) || !isFix);
+
+  if (isFix)
+    for (const [file, text] of docs) {
+      const fixed = fixDoc({ file, text, index, allowed });
+
+      if (fixed === text) continue;
+
+      writeFileSync(join(ROOT, file), fixed);
+      docs.set(file, fixed);
+      console.log(`check-doc-paths: wrote the full paths of ${file}.`);
+    }
+
+  const errors = checkDocs({ docs, index, allowed });
 
   for (const error of errors) console.error(error);
 
@@ -230,6 +273,46 @@ function selfTest() {
       failed.push(`${name} (${length} errors, want ${want})`);
   }
 
+  const fixes = [
+    [
+      '--fix writes the only candidate',
+      'See `modules/users/users.service.ts`.\r\n',
+      'See `server/src/modules/users/users.service.ts`.\r\n'
+    ],
+    [
+      '--fix writes the folder of a glob',
+      '`scripts/*.mjs` and ``modules/users/``',
+      '`client/scripts/*.mjs` and ``server/src/modules/users/``'
+    ],
+    ['--fix leaves two candidates', '`src/main.ts`', '`src/main.ts`'],
+    [
+      '--fix leaves a root path',
+      '`client/src/main.ts`',
+      '`client/src/main.ts`'
+    ],
+    [
+      '--fix leaves a code block',
+      '```\n`scripts/at-mentions.mjs`\n```',
+      '```\n`scripts/at-mentions.mjs`\n```'
+    ]
+  ];
+
+  for (const [name, text, want] of fixes) {
+    const got = fixDoc({ file: 'docs/a.md', text, index, allowed: [] });
+
+    if (got !== want) failed.push(`${name} (got ${JSON.stringify(got)})`);
+  }
+
+  const span = 'scripts/at-mentions.mjs';
+  const kept = fixDoc({
+    file: 'docs/a.md',
+    text: `\`${span}\``,
+    index,
+    allowed: [{ file: 'docs/a.md', span }]
+  });
+
+  if (kept !== `\`${span}\``) failed.push('--fix leaves an allowed span');
+
   const [error] = checkDocs({
     docs: doc('`src/main.ts`'),
     index,
@@ -255,7 +338,9 @@ function selfTest() {
 
   if (failed.length > 0) process.exit(1);
 
-  console.log(`check-doc-paths: self-test OK - ${cases.length + 2} cases.`);
+  console.log(
+    `check-doc-paths: self-test OK - ${cases.length + fixes.length + 3} cases.`
+  );
 }
 
 const isMain =

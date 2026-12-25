@@ -2394,8 +2394,10 @@ Husky + lint-staged
 │     #   - Stylelint (client SCSS)
 │     #   - Prettier (all), after the linters, so a fix of a linter
 │     #     is formatted
-│     #   - scripts/check-doc-diagrams.mjs --fix (Markdown) aligns
-│     #     the comments of the text trees
+│     #   - check-doc-diagrams, check-doc-paths and check-doc-links
+│     #     of scripts/ with --fix (Markdown)
+│     # Then scripts/regenerate-staged.mjs writes the generated files
+│     # (graph, docs/api.md, the hook table) whose inputs are staged
 │     #   - scripts/check-lint-staged.mjs (CI) keeps these globs equal to
 │     #     the lint and format gates, the ESLint rules equal, and
 │     #     Prettier last in each entry

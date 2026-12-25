@@ -41,7 +41,7 @@
 
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -375,6 +375,19 @@ export function docsOfTree() {
     lines(git(['ls-files'])).filter((file) => existsSync(join(ROOT, file))),
     (file) => readFileSync(join(ROOT, file), 'utf8')
   );
+}
+
+/** The public docs, or those of them that `paths` (from the shell) name. */
+export function docsNamed(paths) {
+  const docs = docsOfTree();
+
+  if (paths.length === 0) return docs;
+
+  const named = new Set(
+    paths.map((path) => relative(ROOT, resolve(path)).split(sep).join('/'))
+  );
+
+  return new Map([...docs].filter(([path]) => named.has(path)));
 }
 
 function run(ref, { prune }) {
