@@ -11,6 +11,10 @@
  *   first character of a parent label, and the character below each `├` and
  *   `│` must be `│`, `├` or `└`. Thus a branch has no gap, no open end and no
  *   line below its last `└`.
+ * - A `# comment` of a tree out of its column. The branches of one column are
+ *   one level, and the column of its comments is the most frequent one. A name
+ *   that is too long for it puts its comment after one space. A comment that
+ *   goes on in the next line stays in its column.
  *
  * The public docs are those of `docsOfTree` of `check-doc-preservation.mjs`,
  * and the code blocks are those of its `fenceStates`. A column is a code
@@ -82,6 +86,63 @@ function treeErrors(rows) {
   return errors;
 }
 
+const commentColumn = (cells) =>
+  cells.findIndex(
+    (cell, i) => cell === '#' && cells[i - 1] === ' ' && cells[i + 1] === ' '
+  );
+
+/** The most frequent of `columns`; the leftmost one when two are equal. */
+function usualColumn(columns) {
+  const counts = new Map();
+
+  for (const column of columns)
+    counts.set(column, (counts.get(column) ?? 0) + 1);
+
+  return [...counts].toSorted(([a, m], [b, n]) => n - m || a - b)[0][0];
+}
+
+function commentErrors(rows) {
+  const errors = [];
+  const levels = new Map();
+  let above = -1;
+
+  for (const { cells, line } of rows) {
+    const column = commentColumn(cells);
+    const branch = cells.findLastIndex((cell) => cell === '├' || cell === '└');
+    const goesOn =
+      column !== -1 &&
+      cells.slice(0, column).every((cell) => cell === ' ' || cell === '│');
+
+    if (goesOn && above !== -1 && column !== above)
+      errors.push({
+        line,
+        text: `the comment goes on in column ${column + 1}, not in column ${above + 1} of the line above`
+      });
+
+    if (branch !== -1 && column > branch) {
+      const level = levels.get(branch) ?? [];
+
+      level.push({ line, column, oneSpace: cells[column - 2] !== ' ' });
+      levels.set(branch, level);
+    }
+
+    if (!goesOn || above === -1) above = column;
+  }
+
+  for (const level of levels.values()) {
+    const usual = usualColumn(level.map(({ column }) => column));
+
+    for (const { line, column, oneSpace } of level)
+      if (column !== usual && !(column > usual && oneSpace))
+        errors.push({
+          line,
+          text: `the comment is in column ${column + 1}, not in column ${usual + 1} of its level; only a name that is too long puts it further right, after one space`
+        });
+  }
+
+  return errors;
+}
+
 /** The error of each broken diagram of `files` (a map of path to text). */
 export function checkDocs(files) {
   const errors = [];
@@ -111,7 +172,7 @@ export function checkDocs(files) {
           });
 
       if (rows.some(({ cells }) => TREE_BRANCH.test(cells.join(''))))
-        found.push(...treeErrors(rows));
+        found.push(...treeErrors(rows), ...commentErrors(rows));
 
       for (const { line, text: message } of found)
         errors.push(`${path}:${line}: ${message}`);
@@ -189,6 +250,46 @@ function selfTest() {
     [
       'a trunk that starts below a comment fails',
       block('src/', '└── a', '    # x', '       │', '       └── b'),
+      1
+    ],
+    [
+      'comments in one column pass',
+      block('src/', '├── a/   # x', '├── bcd/ # y', '└── e/   # z'),
+      0
+    ],
+    [
+      'a shifted comment fails',
+      block('src/', '├── a/   # x', '├── b/     # y', '└── c/   # z'),
+      1
+    ],
+    [
+      'a comment to the left of the column fails',
+      block('src/', '├── a/   # x', '├── b/ # y', '└── c/   # z'),
+      1
+    ],
+    [
+      'a long name with one space passes',
+      block('src/', '├── a/   # x', '├── b/   # y', '└── long-name/ # z'),
+      0
+    ],
+    [
+      'a long name with two spaces fails',
+      block('src/', '├── a/   # x', '├── b/   # y', '└── long-name/  # z'),
+      1
+    ],
+    [
+      'each level has its own column',
+      block('src/', '├── a/   # x', '│   └── b     # y', '└── c/   # z'),
+      0
+    ],
+    [
+      'a comment that goes on in its column passes',
+      block('src/', '├── a/   # x', '│        # y', '└── c/   # z'),
+      0
+    ],
+    [
+      'a comment that goes on in another column fails',
+      block('src/', '├── a/   # x', '│         # y', '└── c/   # z'),
       1
     ],
     ['a vertical bar in a table passes', block('a │ b', 'c │ d'), 0],
