@@ -1,6 +1,7 @@
 import type {
   AuditActor,
-  AuditContext
+  AuditContext,
+  SignedInActor
 } from '../../modules/audit/audit.service';
 
 /**
@@ -16,6 +17,10 @@ interface AuditActorRequest extends AuditRequest {
   user?: { userId?: string; email?: string };
 }
 
+interface SignedInRequest extends AuditRequest {
+  user: { userId: string; email: string };
+}
+
 export function extractAuditContext(req: AuditRequest): AuditContext {
   return {
     ip: req.ip,
@@ -24,6 +29,8 @@ export function extractAuditContext(req: AuditRequest): AuditContext {
 }
 
 /** The signed-in account of the request and its audit context. */
+export function extractAuditActor(req: SignedInRequest): SignedInActor;
+export function extractAuditActor(req: AuditActorRequest): AuditActor;
 export function extractAuditActor(req: AuditActorRequest): AuditActor {
   return {
     actorId: req.user?.userId ?? null,

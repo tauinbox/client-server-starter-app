@@ -30,6 +30,7 @@ import { RESPONSE_SERIALIZER } from '../src/modules/core/interceptors/response-s
 import { RolesController } from '../src/modules/auth/controllers/roles.controller';
 import { RbacController } from '../src/modules/auth/controllers/rbac.controller';
 import { UsersService } from '../src/modules/users/services/users.service';
+import { UserAdminService } from '../src/modules/users/services/user-admin.service';
 import { RoleService } from '../src/modules/auth/services/role.service';
 import { ResourceService } from '../src/modules/auth/services/resource.service';
 import { ResourceRegistryService } from '../src/modules/auth/services/resource-registry.service';
@@ -161,6 +162,7 @@ describe('Instance-level @Authorize re-check', () => {
       providers: [
         RESPONSE_SERIALIZER,
         UsersService,
+        UserAdminService,
         RoleService,
         ResourceService,
         // Stubbed: the step-up has its own suite, user-credential-step-up.

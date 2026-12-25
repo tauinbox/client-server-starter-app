@@ -1,7 +1,197 @@
 [
   {
-    "sentence": "It is a hardening layer over a credential that is already signed and short-lived, thus a cache outage lets the exchange through and writes a warning rather than refusing the sign-in.",
-    "kept": "When the cache cannot record the id, the exchange refuses the sign-in and logs a warning.",
-    "file": "docs/design/project-spec.md"
+    "sentence": "**The administrator reset is the way back when the recovery codes are gone too.** `POST /users/:id/mfa/reset` lives in `UsersController` and calls `MfaService.resetByAdmin`, which `AuthModule` already exports, so no module edge changes.",
+    "kept": "**The administrator reset is the way back when the recovery codes are gone too.** `POST /users/:id/mfa/reset` runs `UserAdminService.resetMfa`, which calls `MfaService.resetByAdmin`, which `AuthModule` already exports, so no module edge changes.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "Two writes count as recovery: a password reset (`AuthService.resetPassword`, in its own transaction) and an administrator who sets a new password or a new address (`UsersController.update` calls `AuthService.removeLinkedProviders` after the session revocation).",
+    "kept": "Two writes count as recovery: a password reset (`AuthService.resetPassword`, in its own transaction) and an administrator who sets a new password or a new address (`UserAdminService.update` calls `AuthService.removeLinkedProviders` after the session revocation).",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "`logCallbackFailure` (`oauth.controller.ts`) applies the level rule of that filter: a refusal (an `HttpException` below 500, an `OAuthAuthenticationFailedException`, an intent that does not verify) is a warning with its message, and any other error is an error with its stack.",
+    "kept": "`logCallbackFailure` (`oauth-flow.service.ts`) applies the level rule of that filter: a refusal (an `HttpException` below 500, an `OAuthAuthenticationFailedException`, an intent that does not verify) is a warning with its message, and any other error is an error with its stack.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "**The proof is single use since 2026-09-11.** `OAuthController` signs a `jti` into it, and `isValidReauthProof` claims that id in a `SingleUseTokenLedger` under the prefix `reauth-proof:spent:`, for the 300 seconds of the proof.",
+    "kept": "**The proof is single use since 2026-09-11.** `OAuthFlowService` signs a `jti` into it, and `isValidReauthProof` claims that id in a `SingleUseTokenLedger` under the prefix `reauth-proof:spent:`, for the 300 seconds of the proof.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "Thus the server ESLint `no-restricted-syntax` refuses a call of these methods in a `*.controller.ts` file; a call whose key the server chose disables the line and gives the reason (the OAuth exchange in `oauth.controller.ts` reads the id from the signed, single-use `oauth_data` cookie).",
+    "kept": "Thus the server ESLint `no-restricted-syntax` refuses a call of these methods in a `*.controller.ts` file.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "A new moderation field on `UpdateUserDto` MUST be added to the refusal in `UsersController.update` and in the mock handler.",
+    "kept": "A new moderation field on `UpdateUserDto` MUST be added to the refusal in `UserAdminService.update` and in the mock handler.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "step-up `auth.controller.ts` (`assertStepUpForUser(req.user.userId`) -> `auth.service.ts` (`private async stepUpFailure(`) (the code never replaces the current password of a `password_set` step-up); `PATCH /users/:id` step-up of the caller on another record (`users.controller.ts` (`private async assertCredentialStepUp(`), called by `update`)",
+    "kept": "step-up `profile.service.ts` (`assertStepUpForUser(userId`) -> `auth.service.ts` (`private async stepUpFailure(`) (the code never replaces the current password of a `password_set` step-up); `PATCH /users/:id` step-up of the caller on another record (`user-admin.service.ts` (`private async assertCredentialStepUp(`), called by `update`)",
+    "file": "docs/design/asvs-auth-coverage.md"
+  },
+  {
+    "sentence": "`auth.service.ts` `stepUpFailure`, `users.controller.ts` update",
+    "kept": "`auth.service.ts` `stepUpFailure`, `profile.service.ts`, `user-admin.service.ts` update",
+    "file": "docs/design/asvs-auth-coverage.md"
+  },
+  {
+    "sentence": "every sign-in path applies the same email-verification gate: the password path in `auth.service.ts` (`async validateUser(`); the callback of a linked provider identity in `oauth.service.ts` (`OAUTH_ERROR.EMAIL_NOT_VERIFIED,`), after the provider upgrade of the address and before the second-factor challenge, so the session at `POST /auth/oauth/exchange` and `POST /auth/mfa/verify` comes only after it; the provider sign-up in `oauth.controller.ts` (`async signUpWithOAuth(`), which creates the account and mails the link but answers `errors.auth.emailNotVerified` with no session when the provider did not assert the address.",
+    "kept": "every sign-in path applies the same email-verification gate: the password path in `auth.service.ts` (`async validateUser(`); the callback of a linked provider identity in `oauth.service.ts` (`OAUTH_ERROR.EMAIL_NOT_VERIFIED,`), after the provider upgrade of the address and before the second-factor challenge, so the session at `POST /auth/oauth/exchange` and `POST /auth/mfa/verify` comes only after it; the provider sign-up in `oauth-flow.service.ts` (`async signUp(`), which creates the account and mails the link but answers `errors.auth.emailNotVerified` with no session when the provider did not assert the address.",
+    "file": "docs/design/asvs-auth-coverage.md"
+  },
+  {
+    "sentence": "`oauth.service.ts`, `oauth.controller.ts`, `auth.service.ts` `validateUser`, the strategies",
+    "kept": "`oauth.service.ts`, `oauth-flow.service.ts`, `auth.service.ts` `validateUser`, the strategies",
+    "file": "docs/design/asvs-auth-coverage.md"
+  },
+  {
+    "sentence": "`POST /users/:id/mfa/reset`, `users.controller.ts` (`async resetMfa(`); identity check outside the system (an accepted human process, 2026-09); the instance check of the caller runs again on the target row locked in the transaction of the reset (`MfaService.resetByAdmin`, option `check`)",
+    "kept": "`POST /users/:id/mfa/reset`, `user-admin.service.ts` (`async resetMfa(`); identity check outside the system (an accepted human process, 2026-09); the instance check of the caller runs again on the target row locked in the transaction of the reset (`MfaService.resetByAdmin`, option `check`)",
+    "file": "docs/design/asvs-auth-coverage.md"
+  },
+  {
+    "sentence": "`users.controller.ts`, `mfa.service.ts` `resetByAdmin`",
+    "kept": "`users.controller.ts`, `user-admin.service.ts`, `mfa.service.ts` `resetByAdmin`",
+    "file": "docs/design/asvs-auth-coverage.md"
+  },
+  {
+    "sentence": "revocation event on deactivation and delete, `UserSessionRevocationRequiredEvent` in `users.controller.ts` (`async update(`) and `users.controller.ts` (`async remove(`); listener `session-revocation.listener.ts` (`@OnEvent(UserSessionRevocationRequiredEvent.name`), which calls `auth.service.ts` (`async revokeAllUserSessions(`).",
+    "kept": "revocation event on deactivation and delete, `UserSessionRevocationRequiredEvent` in `user-admin.service.ts` (`private async endSessions(`), called by `update`, and `users.controller.ts` (`async remove(`); listener `session-revocation.listener.ts` (`@OnEvent(UserSessionRevocationRequiredEvent.name`), which calls `auth.service.ts` (`async revokeAllUserSessions(`).",
+    "file": "docs/design/asvs-auth-coverage.md"
+  },
+  {
+    "sentence": "`users.controller.ts`, the listener, `notifications.controller.ts`, `notifications.service.ts`, `auth.service.ts`, `refresh-token.service.ts`, `token-revocation.ts`, `purpose-token.service.ts`",
+    "kept": "`users.controller.ts`, `user-admin.service.ts`, the listener, `notifications.controller.ts`, `notifications.service.ts`, `auth.service.ts`, `refresh-token.service.ts`, `token-revocation.ts`, `purpose-token.service.ts`",
+    "file": "docs/design/asvs-auth-coverage.md"
+  },
+  {
+    "sentence": "password change and reset end every session (`auth.controller.ts` (`revokeAllUserSessions(req.user.userId)`), `auth.service.ts` (`manager.delete(RefreshToken`)); an account recovery also removes every linked provider, a factor that the previous holder could have added: the reset in its transaction (`auth.service.ts` (`oauthAccountService.removeAllForUser(`)), an administrator password or address change after the revocation (`users.controller.ts` (`removeLinkedProviders(updatedUser`) -> `auth.service.ts` (`async removeLinkedProviders(`)), and a profile password change when the owner leaves the offer on (`auth.controller.ts` (`updateProfileDto.removeLinkedProviders && verified?.password`); the mail names the providers that still sign in, `auth.controller.ts` (`sendPasswordChangedNotification(updatedUser.email, 'self'`)), and a link callback that runs at the same time is serialized by a `FOR SHARE` lock (`oauth.service.ts` `insertLink`); offer after a factor change (`profile.component.ts` (`offerSignOutOthers = signal(false)`), set by a two-factor change (`onTwoFactorChanged`), an unlink reported by the providers card (`onProviderUnlinked`) and a landed link (`#checkOAuthLinkedParam`); `active-sessions` card).",
+    "kept": "password change and reset end every session (`profile.service.ts` (`revokeAllUserSessions(userId)`), `auth.service.ts` (`manager.delete(RefreshToken`)); an account recovery also removes every linked provider, a factor that the previous holder could have added: the reset in its transaction (`auth.service.ts` (`oauthAccountService.removeAllForUser(`)), an administrator password or address change after the revocation (`user-admin.service.ts` (`removeLinkedProviders(updatedUser`) -> `auth.service.ts` (`async removeLinkedProviders(`)), and a profile password change when the owner leaves the offer on (`profile.service.ts` (`removeLinkedProviders && verified?.password`); the mail names the providers that still sign in, `profile.service.ts` (`sendPasswordChangedNotification(user.email, 'self'`)), and a link callback that runs at the same time is serialized by a `FOR SHARE` lock (`oauth.service.ts` `insertLink`); offer after a factor change (`profile.component.ts` (`offerSignOutOthers = signal(false)`), set by a two-factor change (`onTwoFactorChanged`), an unlink reported by the providers card (`onProviderUnlinked`) and a landed link (`#checkOAuthLinkedParam`); `active-sessions` card).",
+    "file": "docs/design/asvs-auth-coverage.md"
+  },
+  {
+    "sentence": "A provider sign-in that the previous holder finished before the recovery gets no session: `OAuthController.exchangeOAuthData` refuses an `oauth_data` cookie issued before `tokenRevokedAt`, with the refusal of a bad cookie: `signedTokenAccount` compares its `iatMs` through `stampedBeforeRevocation`, with no whole-second floor.",
+    "kept": "A provider sign-in that the previous holder finished before the recovery gets no session: `OAuthFlowService.exchange` refuses an `oauth_data` cookie issued before `tokenRevokedAt`, with the refusal of a bad cookie: `signedTokenAccount` compares its `iatMs` through `stampedBeforeRevocation`, with no whole-second floor.",
+    "file": "docs/design/asvs-auth-coverage.md"
+  },
+  {
+    "sentence": "profile, providers card, sessions card, `notifications.controller.ts`, `notifications.service.ts`, `oauth.controller.ts`",
+    "kept": "profile, providers card, sessions card, `notifications.controller.ts`, `notifications.service.ts`, `oauth-flow.service.ts`, `profile.service.ts`, `user-admin.service.ts`",
+    "file": "docs/design/asvs-auth-coverage.md"
+  },
+  {
+    "sentence": "one user: `POST /users/:id/sessions/revoke`, `users.controller.ts` (`async revokeSessions(`) (`update:User`, super-target rule, self refused), client action on the user edit page; all users of one region: `.github/workflows/rotate-keys.yml` (one pool for each run) with the refusal `session_invalidated_by_rotation` in `auth.service.ts` (`async refreshTokens(`).",
+    "kept": "one user: `POST /users/:id/sessions/revoke`, `user-admin.service.ts` (`async revokeSessions(`) (`update:User`, super-target rule, self refused), client action on the user edit page; all users of one region: `.github/workflows/rotate-keys.yml` (one pool for each run) with the refusal `session_invalidated_by_rotation` in `auth.service.ts` (`async refreshTokens(`).",
+    "file": "docs/design/asvs-auth-coverage.md"
+  },
+  {
+    "sentence": "`users.controller.ts`, `session-revocation.listener.ts`, `auth.service.ts` `refreshTokens`, `notifications.controller.ts`, `notifications.service.ts`",
+    "kept": "`users.controller.ts`, `user-admin.service.ts`, `session-revocation.listener.ts`, `auth.service.ts` `refreshTokens`, `notifications.controller.ts`, `notifications.service.ts`",
+    "file": "docs/design/asvs-auth-coverage.md"
+  },
+  {
+    "sentence": "email `auth.service.ts` (`async initiateEmailChange(`); MFA `mfa.controller.ts` (`async setup(`), `async disable(`, `async regenerateRecoveryCodes(`; providers `oauth.controller.ts` (`async initOAuthLink(`), `async unlinkOAuth(`; password `auth.controller.ts` (`assertStepUpForUser(req.user.userId`); sessions `sessions.controller.ts` (`private async assertStepUp(`); country of residence `auth.service.ts` (`async changeResidence(`, operation `residence_change`; a first declaration needs no step-up because it grants nothing and only a country of this region is accepted).",
+    "kept": "email `auth.service.ts` (`async initiateEmailChange(`); MFA `mfa.controller.ts` (`async setup(`), `async disable(`, `async regenerateRecoveryCodes(`; providers `oauth-flow.service.ts` (`async startLink(`), `async unlink(`; password `profile.service.ts` (`assertStepUpForUser(userId`); sessions `own-sessions.service.ts` (`private async assertStepUp(`); country of residence `auth.service.ts` (`async changeResidence(`, operation `residence_change`; a first declaration needs no step-up because it grants nothing and only a country of this region is accepted).",
+    "file": "docs/design/asvs-auth-coverage.md"
+  },
+  {
+    "sentence": "`sessions.controller.ts` (`async list(`), `async revokeOne(`, `async revokeOthers(`; the delete is the existence check, `refresh-token.service.ts` (`async deleteUserSession(`)",
+    "kept": "`sessions.controller.ts` (`async list(`), `own-sessions.service.ts` (`async revokeOne(`), `async revokeOthers(`; the delete is the existence check, `refresh-token.service.ts` (`async deleteUserSession(`)",
+    "file": "docs/design/asvs-auth-coverage.md"
+  },
+  {
+    "sentence": "`sessions.controller.ts`, `refresh-token.service.ts`",
+    "kept": "`sessions.controller.ts`, `own-sessions.service.ts`, `refresh-token.service.ts`",
+    "file": "docs/design/asvs-auth-coverage.md"
+  },
+  {
+    "sentence": "`users.controller.ts` (`ErrorKeys.USERS.MODERATION_SELF`) refuses `isActive` and `unlockAccount` on the caller's own record with 403 `errors.users.moderationSelf`, before the step-up; `users.controller.ts` (`ErrorKeys.USERS.CREDENTIAL_SELF`) refuses `password` and a changed `email` there with 403 `errors.users.credentialSelf`, before the step-up, so the own credentials change only through `/auth/profile`; mock `users.middleware.ts` (`ErrorKeys.USERS.MODERATION_SELF`) and `users.middleware.ts` (`ErrorKeys.USERS.CREDENTIAL_SELF`); `/auth/profile` is safe by DTO (`server/test/auth-profile-mass-assignment.e2e-spec.ts`); `POST /auth/profile/residence` takes `residenceCountry` only (`ResidenceDeclarationDto`; another property or code answers 422) and writes that one column only while it is empty; `PATCH /auth/profile/residence` takes `residenceCountry` and the step-up factors only (`ChangeResidenceDto`) and writes that one column.",
+    "kept": "`user-admin.service.ts` (`ErrorKeys.USERS.MODERATION_SELF`) refuses `isActive` and `unlockAccount` on the caller's own record with 403 `errors.users.moderationSelf`, before the step-up; `user-admin.service.ts` (`ErrorKeys.USERS.CREDENTIAL_SELF`) refuses `password` and a changed `email` there with 403 `errors.users.credentialSelf`, before the step-up, so the own credentials change only through `/auth/profile`; mock `users.middleware.ts` (`ErrorKeys.USERS.MODERATION_SELF`) and `users.middleware.ts` (`ErrorKeys.USERS.CREDENTIAL_SELF`); `/auth/profile` is safe by DTO (`server/test/auth-profile-mass-assignment.e2e-spec.ts`); `POST /auth/profile/residence` takes `residenceCountry` only (`ResidenceDeclarationDto`; another property or code answers 422) and writes that one column only while it is empty; `PATCH /auth/profile/residence` takes `residenceCountry` and the step-up factors only (`ChangeResidenceDto`) and writes that one column.",
+    "file": "docs/design/asvs-auth-coverage.md"
+  },
+  {
+    "sentence": "`update-user.dto.ts`, `users.controller.ts`, `users.service.ts`, seeder",
+    "kept": "`update-user.dto.ts`, `users.controller.ts`, `user-admin.service.ts`, `users.service.ts`, seeder",
+    "file": "docs/design/asvs-auth-coverage.md"
+  },
+  {
+    "sentence": "Callers: `mfa.service.ts` (`private async signInFromPendingToken(`), `auth.service.ts` (`private async isValidReauthProof(`), `oauth.controller.ts` (`async exchangeOAuthData(`) (`oauth_data`), `async signUpWithOAuth(` (`oauth_signup`, new 2026-11-15), `private async handleOAuthReauth(` (`oauth_reauth`), `private async handleOAuthLink(` (`oauth_link`), and `oauth-failure-audit.ts` (`this.purposeTokens.verify<T>(token, purpose)`), which reads the actor of a link or re-authentication intent for its audit row with the purpose of that intent: `grep -rn \"purposeTokens.verify\" server/src --include=*.ts --exclude=*.spec.ts` returns 7.",
+    "kept": "Callers: `mfa.service.ts` (`private async signInFromPendingToken(`), `auth.service.ts` (`private async isValidReauthProof(`), `oauth-flow.service.ts` (`private async spendData(`) (`oauth_data`), `async signUp(` (`oauth_signup`, new 2026-11-15), `private async completeReauth(` (`oauth_reauth`), `private async completeLink(` (`oauth_link`), and `oauth-failure-audit.ts` (`this.purposeTokens.verify<T>(token, purpose)`), which reads the actor of a link or re-authentication intent for its audit row with the purpose of that intent: `grep -rn \"purposeTokens.verify\" server/src --include=*.ts --exclude=*.spec.ts` returns 7.",
+    "file": "docs/design/asvs-auth-coverage.md"
+  },
+  {
+    "sentence": "grep clientUrl` returns 7, one for each `res.redirect(` of `handleOAuthCallback`, `handleOAuthReauth` and `handleOAuthLink`",
+    "kept": "grep clientUrl` returns 1, the one `res.redirect(` of `handleOAuthCallback`; the path after the host is a constant of `oauth-flow.service.ts` (`async completeCallback(`)",
+    "file": "docs/design/asvs-auth-coverage.md"
+  },
+  {
+    "sentence": "success and failure on every path: `sign-in-completion.service.ts` (`this.auditService.logFireAndForget({`) (password, second-factor and provider sign-in, the provider sign-up `POST /auth/oauth/signup` included: it writes `USER_REGISTER` and then `USER_LOGIN_SUCCESS`; an address taken after the callback writes `USER_LOGIN_FAILURE` with `reason: 'email_already_registered'` and no target, `OAuthController.signUpWithOAuth`; an address that the provider did not assert writes `USER_REGISTER` and then `USER_LOGIN_FAILURE` with `reason: 'email_not_verified'` and the new account as the target; a refused country writes no row, as at registration, and a missing, spent or forged `oauth_signup` cookie writes none, as at the exchange), `oauth.controller.ts` (`private async handleOAuthCallback(`) (provider failure; a refusal for an account found by its linked identity, `AccountRefusedException`, names it as the target, a soft-deleted owner included, with `reason` `account_not_found` or `account_deactivated`, and so does an unverified address, `accountId` of `OAuthAuthenticationFailedException`, with `reason` `email_not_verified`), `oauth.controller.ts` (`async exchangeOAuthData(`) (`USER_LOGIN_FAILURE` with the account of the signed `oauth_data` cookie as the target and `reason` `account_not_found`, `account_deactivated` or `session_revoked`, for an exchange that the account state refuses), `mfa.service.ts` (`private refusedPendingSignIn(`: the same row with `factor: 'mfa'` for a valid pending token whose account is refused, and `reason: 'mfa_not_enabled'` too; a token that does not verify names no account and writes no row), `oauth.controller.ts` (`private async handleOAuthReauth(`) (`STEP_UP_FAILURE` for a refused provider step-up) and `oauth.controller.ts` (`private async handleOAuthLink(`) (`OAUTH_LINK_FAILURE` for a refused link); both write `account_not_found`, `account_deactivated` or `session_revoked` for an account that the intent names and its state refuses (`AccountRefusedException` of `oauth.service.ts` (`private validIntentHolder(`)), `identity_not_linked` for a step-up with an identity of another account, `identity_linked_elsewhere` or `provider_already_linked` for a refused link (`OAUTH_REFUSAL_REASONS` of `oauth.controller.ts`), with the actor id and email that a verified intent carries, with no actor and `reason: 'intent_invalid'` for an intent that does not verify, and with no provider id; a failure at the Passport guard, written by `oauth-authentication-exception.filter.ts` (`this.failureAudit.guardFailure(request, exception)`) through the same `OAuthFailureAudit` (`server/src/modules/auth/utils/oauth-failure-audit.ts` (`guardFailure(`), routed by `claimedFlow` of `auth-cookies.ts`, which also selects the redirect and the error key of `oauth-provider.guard.ts`): the step-up or link row of an intent that this flow claimed, with the actor when the intent verifies, else `USER_LOGIN_FAILURE` with no actor; its reason is the `oauth_error` code for a refusal and `unexpected_error` for a provider fault (`fault` of `oauth-authentication-failed.exception.ts`, set by the guard from `providerFault` of `server/src/modules/auth/utils/oauth-provider-fault.ts`: any Passport error but a failure that the browser causes, which `BROWSER_REFUSALS` lists for each provider: a `TokenError` with `invalid_grant` at every provider, and at Facebook also a `FacebookTokenError` with code 100 and the message \"This authorization code has been used.\" or \"This authorization code has expired.\"; an error redirect (`AuthorizationError`, `FacebookAuthorizationError`) is a fault only when its state matches a flow that this browser started, `CookieStateStore.issued`); `EMAIL_VERIFIED` for each completed email verification, by the mailed link (`auth.service.ts` (`async verifyEmail(`), `details.source: 'link'`) by a provider that vouches for the address (`oauth.service.ts` (`private async findUserForOAuth(`), `details.source: 'oauth'` with the provider), by a password reset (`auth.service.ts` (`async resetPassword(`), `details.source: 'reset'`) and by a self-service email-change confirmation (`auth.service.ts` (`async confirmEmailChange(`), `details.source: 'email_change'`), written only when the conditional verification write changed the row (for the reset and the confirmation, a write keyed on `isEmailVerified: false` in the same transaction); `STEP_UP_FAILURE` of `assertStepUp` on every refused factor, the attempt that bars the code or the password included, and every attempt on an account that is already barred (`isValidStepUpCode` and `stepUpFailure` return `lockedMs` rather than throwing); `MFA_CHALLENGE_FAILURE` with the attempt number for every refused sign-in or step-up code, also on a barred account (`verifyChallenge`, `isValidStepUpCode`); `USER_LOGIN_FAILURE` with `reason: 'email_not_verified'` for a correct password on an unverified account (`validateUser`); `auth.service.ts` (`private invalidCredentials(`, `private lockedLogin(`), refresh failures `auth.service.ts` (`async refreshTokens(`) (every refusal but reuse through `refreshRefusal`).",
+    "kept": "success and failure on every path: `sign-in-completion.service.ts` (`this.auditService.logFireAndForget({`) (password, second-factor and provider sign-in, the provider sign-up `POST /auth/oauth/signup` included: it writes `USER_REGISTER` and then `USER_LOGIN_SUCCESS`; an address taken after the callback writes `USER_LOGIN_FAILURE` with `reason: 'email_already_registered'` and no target, `OAuthFlowService.signUp`; an address that the provider did not assert writes `USER_REGISTER` and then `USER_LOGIN_FAILURE` with `reason: 'email_not_verified'` and the new account as the target; a refused country writes no row, as at registration, and a missing, spent or forged `oauth_signup` cookie writes none, as at the exchange), `oauth-flow.service.ts` (`private async completeSignIn(`) (provider failure; a refusal for an account found by its linked identity, `AccountRefusedException`, names it as the target, a soft-deleted owner included, with `reason` `account_not_found` or `account_deactivated`, and so does an unverified address, `accountId` of `OAuthAuthenticationFailedException`, with `reason` `email_not_verified`), `oauth-flow.service.ts` (`async exchange(`) (`USER_LOGIN_FAILURE` with the account of the signed `oauth_data` cookie as the target and `reason` `account_not_found`, `account_deactivated` or `session_revoked`, for an exchange that the account state refuses), `mfa.service.ts` (`private refusedPendingSignIn(`: the same row with `factor: 'mfa'` for a valid pending token whose account is refused, and `reason: 'mfa_not_enabled'` too; a token that does not verify names no account and writes no row), `oauth-flow.service.ts` (`private async completeReauth(`) (`STEP_UP_FAILURE` for a refused provider step-up) and `oauth-flow.service.ts` (`private async completeLink(`) (`OAUTH_LINK_FAILURE` for a refused link); both write `account_not_found`, `account_deactivated` or `session_revoked` for an account that the intent names and its state refuses (`AccountRefusedException` of `oauth.service.ts` (`private validIntentHolder(`)), `identity_not_linked` for a step-up with an identity of another account, `identity_linked_elsewhere` or `provider_already_linked` for a refused link (`OAUTH_REFUSAL_REASONS` of `oauth-flow.service.ts`), with the actor id and email that a verified intent carries, with no actor and `reason: 'intent_invalid'` for an intent that does not verify, and with no provider id; a failure at the Passport guard, written by `oauth-authentication-exception.filter.ts` (`this.failureAudit.guardFailure(request, exception)`) through the same `OAuthFailureAudit` (`server/src/modules/auth/utils/oauth-failure-audit.ts` (`guardFailure(`), routed by `claimedFlow` of `auth-cookies.ts`, which also selects the redirect and the error key of `oauth-provider.guard.ts`): the step-up or link row of an intent that this flow claimed, with the actor when the intent verifies, else `USER_LOGIN_FAILURE` with no actor; its reason is the `oauth_error` code for a refusal and `unexpected_error` for a provider fault (`fault` of `oauth-authentication-failed.exception.ts`, set by the guard from `providerFault` of `server/src/modules/auth/utils/oauth-provider-fault.ts`: any Passport error but a failure that the browser causes, which `BROWSER_REFUSALS` lists for each provider: a `TokenError` with `invalid_grant` at every provider, and at Facebook also a `FacebookTokenError` with code 100 and the message \"This authorization code has been used.\" or \"This authorization code has expired.\"; an error redirect (`AuthorizationError`, `FacebookAuthorizationError`) is a fault only when its state matches a flow that this browser started, `CookieStateStore.issued`); `EMAIL_VERIFIED` for each completed email verification, by the mailed link (`auth.service.ts` (`async verifyEmail(`), `details.source: 'link'`) by a provider that vouches for the address (`oauth.service.ts` (`private async findUserForOAuth(`), `details.source: 'oauth'` with the provider), by a password reset (`auth.service.ts` (`async resetPassword(`), `details.source: 'reset'`) and by a self-service email-change confirmation (`auth.service.ts` (`async confirmEmailChange(`), `details.source: 'email_change'`), written only when the conditional verification write changed the row (for the reset and the confirmation, a write keyed on `isEmailVerified: false` in the same transaction); `STEP_UP_FAILURE` of `assertStepUp` on every refused factor, the attempt that bars the code or the password included, and every attempt on an account that is already barred (`isValidStepUpCode` and `stepUpFailure` return `lockedMs` rather than throwing); `MFA_CHALLENGE_FAILURE` with the attempt number for every refused sign-in or step-up code, also on a barred account (`verifyChallenge`, `isValidStepUpCode`); `USER_LOGIN_FAILURE` with `reason: 'email_not_verified'` for a correct password on an unverified account (`validateUser`); `auth.service.ts` (`private invalidCredentials(`, `private lockedLogin(`), refresh failures `auth.service.ts` (`async refreshTokens(`) (every refusal but reuse through `refreshRefusal`).",
+    "file": "docs/design/asvs-auth-coverage.md"
+  },
+  {
+    "sentence": "the controllers, `auth.service.ts`, `mfa.service.ts`, `oauth-provider-fault.ts`",
+    "kept": "the controllers, `oauth-flow.service.ts`, `auth.service.ts`, `mfa.service.ts`, `oauth-provider-fault.ts`",
+    "file": "docs/design/asvs-auth-coverage.md"
+  },
+  {
+    "sentence": "`permissions.guard.ts`, `mfa-required.guard.ts`, `access-refusal.service.ts`, `ability-context.ts`, `role.service.ts`, `resource.service.ts`, `users.controller.ts`",
+    "kept": "`permissions.guard.ts`, `mfa-required.guard.ts`, `access-refusal.service.ts`, `ability-context.ts`, `role.service.ts`, `resource.service.ts`, `user-admin.service.ts`",
+    "file": "docs/design/asvs-auth-coverage.md"
+  },
+  {
+    "sentence": "every 4xx, 429 included, is a warning in `global-exception.filter.ts` (`const fault = statusCode >= 500;`), in `catch`; the provider callback answers with a redirect, and `logCallbackFailure` (`oauth.controller.ts` (`function logCallbackFailure(`)) applies the same rule to a refusal of the sign-in, link and step-up halves; a failure at the Passport guard also answers with a redirect, and `oauth-authentication-exception.filter.ts` (`catch(`) logs a refusal at warn and a provider fault (`exception.fault`, which `oauth-provider.guard.ts` sets from `providerFault` of `oauth-provider-fault.ts`) at error with its reason; a replayed or expired code at each provider and an error redirect with no issued state are refusals.",
+    "kept": "every 4xx, 429 included, is a warning in `global-exception.filter.ts` (`const fault = statusCode >= 500;`), in `catch`; the provider callback answers with a redirect, and `logCallbackFailure` (`oauth-flow.service.ts` (`function logCallbackFailure(`)) applies the same rule to a refusal of the sign-in, link and step-up halves; a failure at the Passport guard also answers with a redirect, and `oauth-authentication-exception.filter.ts` (`catch(`) logs a refusal at warn and a provider fault (`exception.fault`, which `oauth-provider.guard.ts` sets from `providerFault` of `oauth-provider-fault.ts`) at error with its reason; a replayed or expired code at each provider and an error redirect with no issued state are refusals.",
+    "file": "docs/design/asvs-auth-coverage.md"
+  },
+  {
+    "sentence": "the filter, `oauth.controller.ts`, `oauth-authentication-exception.filter.ts`, `oauth-authentication-failed.exception.ts`, `oauth-provider.guard.ts`, `oauth-provider-fault.ts`, `cookie-state-store.ts`, `turnstile.verifier.ts`",
+    "kept": "the filter, `oauth-flow.service.ts`, `oauth-authentication-exception.filter.ts`, `oauth-authentication-failed.exception.ts`, `oauth-provider.guard.ts`, `oauth-provider-fault.ts`, `cookie-state-store.ts`, `turnstile.verifier.ts`",
+    "file": "docs/design/asvs-auth-coverage.md"
+  },
+  {
+    "sentence": "`UsersController.update` calls it before the credential step-up, so a refused request spends no code of the caller.",
+    "kept": "`UserAdminService.update` calls it before the credential step-up, so a refused request spends no code of the caller.",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "A password change mails the account address from `AuthController.updateProfile` (self-service), `UsersController.update` (administrator) and `AuthService.resetPassword` (a completed reset).",
+    "kept": "A password change mails the account address from `ProfileService.update` (self-service), `UserAdminService.update` (administrator) and `AuthService.resetPassword` (a completed reset).",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "A provider change mails it from `OAuthService.linkOAuthToUser` and `OAuthController.unlinkOAuth`.",
+    "kept": "A provider change mails it from `OAuthService.linkOAuthToUser` and `OAuthFlowService.unlink`.",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "`UsersController` emits `UserDeletedEvent`, `UserCreatedEvent`, `UserUpdatedEvent` and `UserRestoredEvent`.",
+    "kept": "`UsersController` emits `UserDeletedEvent`, `UserCreatedEvent` and `UserRestoredEvent`.",
+    "file": "docs/server/modules.md"
+  },
+  {
+    "sentence": "`UsersController` emits `UserSessionRevocationRequiredEvent` for an administrator password change, an email move, a deactivation, a soft delete, a second-factor reset and a session revocation.",
+    "kept": "`UserAdminService` emits `UserSessionRevocationRequiredEvent` for an administrator password change, an email move, a deactivation, a second-factor reset and a session revocation.",
+    "file": "docs/server/modules.md"
+  },
+  {
+    "sentence": "Both callers use `emitAsync()` and wait for the result.",
+    "kept": "Each caller uses `emitAsync()` and waits for the result.",
+    "file": "docs/server/modules.md"
+  },
+  {
+    "sentence": "`services/` holds `AuthService`, `OAuthService`, `TokenGeneratorService`, `RefreshTokenService`, `SessionIssuerService`, `SignInCompletionService`, `SessionLimitService`, `OAuthAccountService`, `TokenCleanupService`, `ResourceService` and `ResourceSyncService`.",
+    "kept": "`services/` holds `AuthService`, `OAuthService`, `OAuthFlowService`, `ProfileService`, `OwnSessionsService`, `TokenGeneratorService`, `RefreshTokenService`, `SessionIssuerService`, `SignInCompletionService`, `SessionLimitService`, `OAuthAccountService`, `TokenCleanupService`, `ResourceService` and `ResourceSyncService`.",
+    "file": "docs/server/modules.md"
+  },
+  {
+    "sentence": "`UsersApiModule` hosts `UsersController`, because the controller injects `AuthService` for the step-up, and `AuthModule` imports `UsersModule` for `UsersService`.",
+    "kept": "`UsersApiModule` hosts `UsersController` and `UserAdminService`, because the service injects `AuthService` for the step-up, and `AuthModule` imports `UsersModule` for `UsersService`.",
+    "file": "docs/server/modules.md"
   }
 ]

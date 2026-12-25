@@ -5,7 +5,6 @@ import {
   Get,
   HttpCode,
   HttpStatus,
-  Logger,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -16,8 +15,7 @@ import {
 } from '@nestjs/common';
 import { packRules } from '@casl/ability/extra';
 import { UsersService } from '../services/users.service';
-import { MailService } from '../../mail/mail.service';
-import { ApiError } from '../../../common/errors/api-error';
+import { UserAdminService } from '../services/user-admin.service';
 import { CreateUserDto } from '../dtos/create-user.dto';
 import { UpdateUserDto } from '../dtos/update-user.dto';
 import { SearchUsersCursorQueryDto } from '../dtos/search-users-cursor-query.dto';
@@ -39,33 +37,20 @@ import { AdminUserResponseDto } from '../dtos/admin-user-response.dto';
 import { Authorize } from '../../auth/decorators/authorize.decorator';
 import { CurrentAbility } from '../../auth/decorators/current-ability.decorator';
 import { RegisterResource } from '../../auth/decorators/register-resource.decorator';
-import { SYSTEM_ABILITY } from '../../auth/casl/app-ability';
 import type { AppAbility } from '../../auth/casl/app-ability';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { UserDeletedEvent } from '../events/user-deleted.event';
-import { AuditService } from '../../audit/audit.service';
 import { AuditAction } from '@app/shared/enums/audit-action.enum';
-import {
-  extractAuditActor,
-  extractAuditContext
-} from '../../../common/utils/audit-context.util';
-import { AccountSecurityChangedEvent } from '../../auth/events/account-security-changed.event';
+import { extractAuditActor } from '../../../common/utils/audit-context.util';
 import { JwtAuthRequest } from '../../auth/types/auth.request';
 import { UserSessionRevocationRequiredEvent } from '../events/user-session-revocation-required.event';
 import { UserCreatedEvent } from '../events/user-created.event';
-import { UserUpdatedEvent } from '../events/user-updated.event';
 import { UserRestoredEvent } from '../events/user-restored.event';
-import { User } from '../entities/user.entity';
-import { AuthService } from '../../auth/services/auth.service';
 import { CHALLENGE_THROTTLE } from '../../auth/constants/throttle.constants';
 import { CountFailuresOnlyWhenBody } from '../../core/failure-counter.decorator';
 import { StepUpRoute } from '../../auth/decorators/step-up-route.decorator';
-import { ErrorKeys, STEP_UP_OPERATION } from '@app/shared/constants';
-import { changedFields } from '@app/shared/utils/changed-fields';
 import { Throttle } from '@nestjs/throttler';
-import { MfaService } from '../../auth/services/mfa.service';
 import { StepUpFactorsDto } from '../../auth/dtos/step-up-factors.dto';
-import { maskEmail } from '@app/shared/utils/email';
 
 @ApiTags('Users API')
 @Controller({
@@ -82,16 +67,11 @@ import { maskEmail } from '@app/shared/utils/email';
 })
 @SerializeOptions({ groups: ['privileged'] })
 export class UsersController {
-  private readonly logger = new Logger(UsersController.name);
-
   constructor(
     private readonly usersService: UsersService,
-    private readonly mailService: MailService,
+    private readonly userAdmin: UserAdminService,
     private readonly eventEmitter: EventEmitter2,
-    private readonly auditService: AuditService,
-    private readonly caslAbilityFactory: CaslAbilityFactory,
-    private readonly authService: AuthService,
-    private readonly mfaService: MfaService
+    private readonly caslAbilityFactory: CaslAbilityFactory
   ) {}
 
   @Post()
@@ -266,185 +246,13 @@ export class UsersController {
   ) {
     const { currentPassword, code, ...changes } = updateUserDto;
 
-    // The ownership grant of the seeded `user` role reaches this route, and a
-    // bare access token must not lock its owner out or lift a login lock.
-    // Before the step-up, so a refused request spends no factor.
-    if (
-      id === req.user.userId &&
-      (changes.isActive !== undefined || changes.unlockAccount !== undefined)
-    ) {
-      this.usersService.refuseOwnRecord(ability, {
-        actorId: id,
-        key: ErrorKeys.USERS.MODERATION_SELF,
-        message:
-          'You cannot deactivate or unlock your own account. Ask another administrator.'
-      });
-    }
-
-    // The service rewrites the address only when it actually differs, so the
-    // pre-image is the only way to tell a real change from a form resubmit -
-    // and revoking on a resubmit would log the target out for nothing.
-    const target = await this.usersService.findOne(id, SYSTEM_ABILITY);
-    let previousEmail: string | undefined;
-
-    if (changes.email !== undefined || changes.password !== undefined) {
-      if (changes.email !== undefined) {
-        previousEmail = target.email;
-      }
-
-      // The profile flows own these for the caller: the address change waits
-      // for a link from the new mailbox and alerts the old one, and neither
-      // happens here. Compared with the stored address because the editor
-      // resubmits it on every save.
-      if (
-        id === req.user.userId &&
-        (changes.password !== undefined || changes.email !== target.email)
-      ) {
-        this.usersService.refuseOwnRecord(ability, {
-          actorId: id,
-          key: ErrorKeys.USERS.CREDENTIAL_SELF,
-          message: 'Change your own email and password on your profile page'
-        });
-      }
-
-      if (changes.password !== undefined || changes.email !== target.email) {
-        await this.assertCredentialStepUp(req, ability, {
-          target,
-          currentPassword,
-          code
-        });
-      }
-    }
-
-    const { password, unlockAccount, ...fields } = changes;
-    const changed = changedFields(target, fields);
-
-    if (
-      unlockAccount &&
-      (target.failedLoginAttempts !== 0 || target.lockedUntil !== null)
-    ) {
-      changed.push('unlockAccount');
-    }
-
-    const rowFields = {
-      ...extractAuditActor(req),
-      targetId: id,
-      targetType: 'User'
-    };
-    const updatedUser = await this.usersService.update(id, changes, {
+    return this.userAdmin.update(id, changes, {
       ability,
-      actorId: req.user.userId,
-      audit: (user) => [
-        {
-          ...rowFields,
-          action: AuditAction.USER_UPDATE,
-          details: { changedFields: changed }
-        },
-        ...(password
-          ? [
-              {
-                ...rowFields,
-                action: AuditAction.PASSWORD_CHANGE,
-                details: { source: 'admin' }
-              }
-            ]
-          : []),
-        // The USER_UPDATE row carries field names only, on purpose, so the
-        // address the account moved to would otherwise be unrecoverable. This
-        // is the administrator counterpart of the self-service confirm row,
-        // and `source` is what separates the two.
-        ...(previousEmail !== undefined && user.email !== previousEmail
-          ? [
-              {
-                ...rowFields,
-                action: AuditAction.USER_EMAIL_CHANGE_COMPLETE,
-                details: {
-                  oldEmail: previousEmail,
-                  newEmail: user.email,
-                  source: 'admin'
-                }
-              }
-            ]
-          : [])
-      ]
+      actor: extractAuditActor(req),
+      stepUp: { currentPassword, code }
     });
-    const emailChanged =
-      previousEmail !== undefined && updatedUser.email !== previousEmail;
-
-    if (password) {
-      this.mailService
-        .sendPasswordChangedNotification(updatedUser.email, 'admin', {
-          locale: updatedUser.locale,
-          ip: req.ip
-        })
-        .catch((err) =>
-          this.logger.error('Failed to send password-changed notification', err)
-        );
-      this.eventEmitter.emit(
-        AccountSecurityChangedEvent.name,
-        new AccountSecurityChangedEvent(id, {
-          kind: 'password_changed',
-          payload: { source: 'admin' }
-        })
-      );
-    }
-
-    if (previousEmail !== undefined && emailChanged) {
-      // Masked: the case this route exists for is an old mailbox that an
-      // attacker holds, and it must not learn the recovered address.
-      this.mailService
-        .sendEmailChangeCompletedNotification(
-          previousEmail,
-          maskEmail(updatedUser.email),
-          updatedUser.locale
-        )
-        .catch((err) =>
-          this.logger.error(
-            'Failed to send email-change notification to the old address',
-            err
-          )
-        );
-      this.eventEmitter.emit(
-        AccountSecurityChangedEvent.name,
-        new AccountSecurityChangedEvent(id, {
-          kind: 'email_changed',
-          payload: { source: 'admin' }
-        })
-      );
-    }
-
-    // An admin email change exists to recover an account whose address is
-    // attacker-controlled; leaving the holder's issued tokens alive would
-    // defeat it. Mirrors the self-service confirm path, which revokes too.
-    // Deactivation too: a surviving refresh row mints tokens on re-activation.
-    if (changes.password || emailChanged || changes.isActive === false) {
-      await this.eventEmitter.emitAsync(
-        UserSessionRevocationRequiredEvent.name,
-        new UserSessionRevocationRequiredEvent(id)
-      );
-    }
-
-    // After the revocation: a link callback that starts later is refused by
-    // the new revocation time, and one already running holds the user row,
-    // so its row is committed before this delete runs.
-    if (changes.password || emailChanged) {
-      await this.authService.removeLinkedProviders(updatedUser, {
-        source: 'admin',
-        actor: { actorId: rowFields.actorId, actorEmail: rowFields.actorEmail },
-        auditContext: rowFields.context
-      });
-    }
-
-    this.eventEmitter.emit(
-      UserUpdatedEvent.name,
-      new UserUpdatedEvent(id, target)
-    );
-
-    return updatedUser;
   }
 
-  // For an owner who lost the authenticator and every recovery code. A self
-  // target is refused: `POST /auth/mfa/disable` demands the owner's factor.
   @StepUpRoute(StepUpFactorsDto, {
     'login-long-window': CHALLENGE_THROTTLE['login-long-window']
   })
@@ -471,62 +279,13 @@ export class UsersController {
     @Request() req: JwtAuthRequest,
     @CurrentAbility() ability: AppAbility
   ) {
-    if (id === req.user.userId) {
-      this.usersService.refuseOwnRecord(ability, {
-        actorId: id,
-        key: ErrorKeys.USERS.MFA_RESET_SELF,
-        message: 'Turn off your own two-factor authentication from your profile'
-      });
-    }
-
-    const target = await this.usersService.findOne(id, SYSTEM_ABILITY);
-
-    // Before the step-up, so a request refused anyway spends no code; the
-    // instance check leads so an outsider cannot probe for the factor.
-    this.usersService.assertCanWrite(ability, {
-      action: 'update',
-      target,
-      actorId: req.user.userId
+    return this.userAdmin.resetMfa(id, {
+      ability,
+      actor: extractAuditActor(req),
+      stepUp: dto
     });
-
-    if (!target.mfaEnabled) {
-      throw new ApiError(
-        ErrorKeys.AUTH.MFA_NOT_ENABLED,
-        'Two-factor authentication is not enabled'
-      );
-    }
-
-    await this.assertCredentialStepUp(req, ability, {
-      target,
-      currentPassword: dto.currentPassword,
-      code: dto.code
-    });
-
-    await this.mfaService.resetByAdmin(target, {
-      actor: { id: req.user.userId, email: req.user.email },
-      context: extractAuditContext(req),
-      check: (locked) =>
-        this.usersService.assertCanWrite(ability, {
-          action: 'update',
-          target: locked,
-          actorId: req.user.userId
-        })
-    });
-
-    // The sessions were opened with the factor the owner no longer holds, and
-    // one of them may be the reason the owner asked for a reset.
-    await this.eventEmitter.emitAsync(
-      UserSessionRevocationRequiredEvent.name,
-      new UserSessionRevocationRequiredEvent(id)
-    );
-    this.eventEmitter.emit(UserUpdatedEvent.name, new UserUpdatedEvent(id));
-
-    return this.usersService.findOne(id, SYSTEM_ABILITY);
   }
 
-  // No step-up: the same permission deactivates the account without one, and
-  // a deactivation ends the sessions too. A self target is refused: it would
-  // sign the caller out, and `DELETE /auth/sessions` keeps this device.
   @Post(':id/sessions/revoke')
   @HttpCode(HttpStatus.OK)
   @Authorize(['update', 'User'])
@@ -546,73 +305,12 @@ export class UsersController {
     @Request() req: JwtAuthRequest,
     @CurrentAbility() ability: AppAbility
   ): Promise<{ message: string }> {
-    if (id === req.user.userId) {
-      this.usersService.refuseOwnRecord(ability, {
-        actorId: id,
-        key: ErrorKeys.USERS.SESSION_REVOKE_SELF,
-        message: 'End your own sessions from your profile'
-      });
-    }
-
-    const target = await this.usersService.findOne(id, SYSTEM_ABILITY);
-
-    this.usersService.assertCanWrite(ability, {
-      action: 'update',
-      target,
-      actorId: req.user.userId
+    await this.userAdmin.revokeSessions(id, {
+      ability,
+      actor: extractAuditActor(req)
     });
-
-    // The row goes first: the revocation runs in the auth module and cannot
-    // share its transaction. A revocation never happens without its row; a
-    // row whose revocation failed gets a server error and the admin retries.
-    await this.auditService.log({
-      action: AuditAction.SESSION_REVOKE,
-      ...extractAuditActor(req),
-      targetId: id,
-      targetType: 'User',
-      details: { scope: 'all', source: 'admin' }
-    });
-    await this.eventEmitter.emitAsync(
-      UserSessionRevocationRequiredEvent.name,
-      new UserSessionRevocationRequiredEvent(id)
-    );
 
     return { message: 'Every session of the user has ended' };
-  }
-
-  /**
-   * A stolen access token must not set a password or move the address of any
-   * account, the caller's own included, so the factor is the CALLER's. The
-   * instance check runs first: a request refused anyway must not spend a
-   * single-use code or the step-up budget of the caller.
-   *
-   * The provider proof cookie is not accepted here, so an actor with neither a
-   * password nor an authenticator is refused and sets one on its profile
-   * first.
-   */
-  private async assertCredentialStepUp(
-    req: JwtAuthRequest,
-    ability: AppAbility,
-    {
-      target,
-      currentPassword,
-      code
-    }: { target: User; currentPassword?: string; code?: string }
-  ): Promise<void> {
-    this.usersService.assertCanWrite(ability, {
-      action: 'update',
-      target,
-      actorId: req.user.userId
-    });
-    await this.authService.assertStepUp(
-      await this.usersService.findOne(req.user.userId, SYSTEM_ABILITY),
-      {
-        currentPassword,
-        operation: STEP_UP_OPERATION.USER_CREDENTIAL_CHANGE,
-        totpCode: code,
-        auditContext: extractAuditContext(req)
-      }
-    );
   }
 
   @Delete(':id')

@@ -15,6 +15,7 @@ import { SETTINGS_DATA_SOURCE } from '../src/data-sources';
 import { AuthService } from '../src/modules/auth/services/auth.service';
 import { MfaService } from '../src/modules/auth/services/mfa.service';
 import { UsersController } from '../src/modules/users/controllers/users.controller';
+import { UserAdminService } from '../src/modules/users/services/user-admin.service';
 import { MfaRequiredGuard } from '../src/modules/auth/guards/mfa-required.guard';
 import { UsersService } from '../src/modules/users/services/users.service';
 import { MailService } from '../src/modules/mail/mail.service';
@@ -389,6 +390,7 @@ describe('Admin email change - session revocation through the real event bus', (
           useValue: { assertNotBreached: jest.fn() }
         },
         UsersService,
+        UserAdminService,
         SessionRevocationListener,
         { provide: repositoryToken(User), useValue: userRepo },
         { provide: DataSource, useValue: dataSource },

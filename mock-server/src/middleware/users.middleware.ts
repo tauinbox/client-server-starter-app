@@ -270,7 +270,7 @@ router.patch(
         ? undefined
         : (normalizeEmail(req.body.email) ?? req.body.email);
 
-    // Mirrors UsersController.update: a moderation field on the caller's own
+    // Mirrors UserAdminService.update: a moderation field on the caller's own
     // record is refused before the lookup and the step-up.
     if (
       id === (req as AuthenticatedRequest).user.id &&
@@ -293,9 +293,8 @@ router.patch(
       return;
     }
 
-    // Mirrors UsersController.update: the credentials of the caller's own
-    // record change only through the profile flows. After the lookup, since
-    // a resubmitted address is compared with the stored one.
+    // Mirrors UserAdminService.update. After the lookup, since a resubmitted
+    // address is compared with the stored one.
     if (
       id === (req as AuthenticatedRequest).user.id &&
       (password !== undefined || (email !== undefined && email !== user.email))
@@ -319,9 +318,8 @@ router.patch(
       return;
     }
 
-    // Mirrors UsersController.assertCredentialStepUp: the factor is the
-    // CALLER's, whatever the target, and the provider proof never reaches
-    // this route.
+    // Mirrors UserAdminService.assertCredentialStepUp: the factor is the
+    // CALLER's, and the provider proof is not accepted.
     if (
       password !== undefined ||
       (email !== undefined && email !== user.email)
@@ -613,7 +611,7 @@ router.post(
 );
 
 // POST /api/v1/users/:id/mfa/reset
-// Mirrors UsersController.resetMfa, check for check and in the same order.
+// Mirrors UserAdminService.resetMfa, check for check and in the same order.
 router.post(
   '/:id/mfa/reset',
   permissionGuard('update', 'User'),
@@ -696,7 +694,7 @@ router.post(
 );
 
 // POST /api/v1/users/:id/sessions/revoke
-// Mirrors UsersController.revokeSessions, check for check and in the same order.
+// Mirrors UserAdminService.revokeSessions, check for check and in the same order.
 router.post(
   '/:id/sessions/revoke',
   permissionGuard('update', 'User'),

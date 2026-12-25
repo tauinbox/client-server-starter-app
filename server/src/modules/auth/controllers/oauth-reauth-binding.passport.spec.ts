@@ -17,6 +17,7 @@ import { OAuthController } from './oauth.controller';
 import { RESPONSE_SERIALIZER } from '../../core/interceptors/response-serializer.provider';
 import { MetricsService } from '../../core/metrics/metrics.service';
 import { OAuthService } from '../services/oauth.service';
+import { OAuthFlowService } from '../services/oauth-flow.service';
 import { OAuthAccountService } from '../services/oauth-account.service';
 import { PurposeTokenService } from '../services/purpose-token.service';
 import { AuditService } from '../../audit/audit.service';
@@ -173,6 +174,7 @@ describe('OAuth step-up re-authentication (real Passport pipeline)', () => {
         RESPONSE_SERIALIZER,
         AuthCookies,
         OAuthFailureAudit,
+        OAuthFlowService,
         { provide: ErrorCaptureService, useValue: { captureHttp: jest.fn() } },
         { provide: CACHE_MANAGER, useValue: createMockCache() },
         {

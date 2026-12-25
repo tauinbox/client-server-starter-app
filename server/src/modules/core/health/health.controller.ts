@@ -29,6 +29,7 @@ export class HealthController {
     private readonly db: TypeOrmHealthIndicator,
     private readonly smtp: SmtpHealthIndicator,
     private readonly redis: RedisHealthIndicator,
+    // eslint-disable-next-line no-restricted-syntax -- reads the state of the mail transport and sends nothing
     private readonly mailService: MailService,
     private readonly config: ConfigService,
     @InjectDataSource(SETTINGS_DATA_SOURCE)

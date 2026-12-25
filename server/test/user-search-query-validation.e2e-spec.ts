@@ -16,6 +16,7 @@ import { MfaService } from '../src/modules/auth/services/mfa.service';
 import { UsersController } from '../src/modules/users/controllers/users.controller';
 import { RESPONSE_SERIALIZER } from '../src/modules/core/interceptors/response-serializer.provider';
 import { UsersService } from '../src/modules/users/services/users.service';
+import { UserAdminService } from '../src/modules/users/services/user-admin.service';
 import { PermissionService } from '../src/modules/auth/services/permission.service';
 import { CaslAbilityFactory } from '../src/modules/auth/casl/casl-ability.factory';
 import { AuditService } from '../src/modules/audit/audit.service';
@@ -51,6 +52,7 @@ describe('User search query DTO validation (e2e)', () => {
         // Stubbed: the step-up has its own suite, user-credential-step-up.
         { provide: AuthService, useValue: { assertStepUp: jest.fn() } },
         { provide: MfaService, useValue: {} },
+        UserAdminService,
         { provide: UsersService, useValue: usersService },
         { provide: PermissionService, useValue: {} },
         { provide: CaslAbilityFactory, useValue: {} },

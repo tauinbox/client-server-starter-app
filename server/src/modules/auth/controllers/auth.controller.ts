@@ -4,7 +4,6 @@ import {
   Get,
   HttpCode,
   HttpStatus,
-  Logger,
   Patch,
   Post,
   Request,
@@ -12,8 +11,7 @@ import {
   UseGuards
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
-import { EventEmitter2 } from '@nestjs/event-emitter';
-import { ErrorKeys, STEP_UP_OPERATION } from '@app/shared/constants';
+import { ErrorKeys } from '@app/shared/constants';
 import {
   ApiBearerAuth,
   ApiBody,
@@ -45,12 +43,9 @@ import { Authorize } from '../decorators/authorize.decorator';
 import { SkipMfaEnrolmentGate } from '../decorators/skip-mfa-enrolment-gate.decorator';
 import { Public } from '../decorators/public.decorator';
 import { UsersService } from '../../users/services/users.service';
-import { MailService } from '../../mail/mail.service';
 import { AuthResponseDto, TokensResponseDto } from '../dtos/auth-response.dto';
 import { MfaRequiredResponseDto } from '../dtos/mfa.dto';
 import { User } from '../../users/entities/user.entity';
-import { UserUpdatedEvent } from '../../users/events/user-updated.event';
-import { AccountSecurityChangedEvent } from '../events/account-security-changed.event';
 import { JwtAuthRequest, LocalAuthRequest } from '../types/auth.request';
 import { VerifyEmailDto } from '../dtos/verify-email.dto';
 import { ResendVerificationDto } from '../dtos/resend-verification.dto';
@@ -58,8 +53,6 @@ import { ForgotPasswordDto } from '../dtos/forgot-password.dto';
 import { ResetPasswordDto } from '../dtos/reset-password.dto';
 import { InitiateEmailChangeDto } from '../dtos/initiate-email-change.dto';
 import { ConfirmEmailChangeDto } from '../dtos/confirm-email-change.dto';
-import { AuditService } from '../../audit/audit.service';
-import { AuditAction } from '@app/shared/enums/audit-action.enum';
 import type { UserPermissionsResponse } from '@app/shared/types';
 import {
   extractAuditActor,
@@ -68,10 +61,11 @@ import {
 import { CountFailuresOnlyWhenBody } from '../../core/failure-counter.decorator';
 import { RegisterResource } from '../decorators/register-resource.decorator';
 import { Request as ExpressRequest } from 'express';
-import { MetricsService } from '../../core/metrics/metrics.service';
 import { CaptchaRequiredGuard } from '../captcha/captcha-required.guard';
 import { AuthCookies } from '../utils/auth-cookies';
 import { SignInCompletionService } from '../services/sign-in-completion.service';
+import { ProfileService } from '../services/profile.service';
+import { OwnSessionsService } from '../services/own-sessions.service';
 import { CHALLENGE_THROTTLE } from '../constants/throttle.constants';
 import { ApiError } from '../../../common/errors/api-error';
 
@@ -89,20 +83,16 @@ import { ApiError } from '../../../common/errors/api-error';
   conditionalActions: []
 })
 export class AuthController {
-  private readonly logger = new Logger(AuthController.name);
-
   constructor(
     private readonly authService: AuthService,
     private readonly mfaService: MfaService,
     private readonly userService: UsersService,
     private readonly caslAbilityFactory: CaslAbilityFactory,
     private readonly mfaPolicy: MfaPolicyService,
-    private readonly auditService: AuditService,
-    private readonly mailService: MailService,
-    private readonly metricsService: MetricsService,
+    private readonly profile: ProfileService,
+    private readonly ownSessions: OwnSessionsService,
     private readonly cookies: AuthCookies,
-    private readonly signIn: SignInCompletionService,
-    private readonly eventEmitter: EventEmitter2
+    private readonly signIn: SignInCompletionService
   ) {}
 
   /**
@@ -224,25 +214,13 @@ export class AuthController {
     @Request() req: JwtAuthRequest,
     @Res({ passthrough: true }) res: Response
   ) {
-    const cookieToken = this.cookies.readRefresh(req);
-
-    // Per device, not per account. A cookie that never arrived ends nothing
-    // server side: the caller asked to sign this device out, and evicting the
-    // rest on a trigger it cannot see is a behaviour it did not ask for.
-    const endedSession = await this.authService.logoutSession(
-      req.user.userId,
-      cookieToken
+    await this.ownSessions.logout(
+      extractAuditActor(req),
+      this.cookies.readRefresh(req)
     );
-
     this.cookies.clearRefresh(res);
     this.cookies.clearIntents(res);
     this.setClearSiteData(res);
-    this.auditService.logFireAndForget({
-      action: AuditAction.USER_LOGOUT,
-      ...extractAuditActor(req),
-      details: { scope: endedSession ? 'session' : 'none' }
-    });
-    this.metricsService.recordAuthEvent('logout');
 
     return { message: 'Successfully logged out' };
   }
@@ -266,7 +244,7 @@ export class AuthController {
   // The two-factor gate shuts the administration surface, never the account's
   // own credentials, so an account that owes its enrolment keeps this route.
   @SkipMfaEnrolmentGate()
-  // The step-up in this handler verifies a secret, so a refused attempt must
+  // The step-up of this route verifies a secret, so a refused attempt must
   // cost the caller the same budget a refused sign-in costs. A name or locale
   // edit presents no secret and is left out of that count.
   @Throttle({ 'login-long-window': CHALLENGE_THROTTLE['login-long-window'] })
@@ -289,108 +267,14 @@ export class AuthController {
     @Body() updateProfileDto: UpdateProfileDto,
     @Res({ passthrough: true }) res: Response
   ) {
-    const reauthProof = this.cookies.readReauthProof(req);
-
-    let verified: User | undefined;
-
-    if (updateProfileDto.password) {
-      // A first password binds a credential that outlives the session, so it
-      // needs the same fresh proof of identity an email change needs.
-      verified = await this.authService.assertStepUpForUser(req.user.userId, {
-        currentPassword: updateProfileDto.currentPassword,
-        reauthProof,
-        operation: STEP_UP_OPERATION.PASSWORD_SET,
-        totpCode: updateProfileDto.code,
-        auditContext: extractAuditContext(req)
-      });
-    }
-
-    const {
-      currentPassword: _password,
-      code: _code,
-      removeLinkedProviders: _removeLinkedProviders,
-      ...updatePayload
-    } = updateProfileDto;
-    const previous =
-      updatePayload.name !== undefined
-        ? await this.userService.findOne(req.user.userId, SYSTEM_ABILITY)
-        : undefined;
-    // Self-service route: the target is pinned to the authenticated caller and
-    // the route is already gated by @Authorize(['update', 'Profile']), so no
-    // instance-level check on another user's record can apply here.
-    // A new password is written only over the credential that the step-up
-    // verified, so a reset that lands in between wins.
-    const updatedUser = await this.userService.update(
-      req.user.userId,
-      updatePayload,
-      {
-        ability: SYSTEM_ABILITY,
-        expected: verified && { password: verified.password }
+    return this.profile.update(updateProfileDto, {
+      actor: extractAuditActor(req),
+      reauthProof: this.cookies.readReauthProof(req),
+      onSessionsEnded: () => {
+        this.cookies.clearRefresh(res);
+        this.cookies.clearIntents(res);
       }
-    );
-
-    if (previous && previous.name !== updatedUser.name) {
-      this.eventEmitter.emit(
-        UserUpdatedEvent.name,
-        new UserUpdatedEvent(req.user.userId, previous)
-      );
-    }
-
-    if (updateProfileDto.password) {
-      await this.authService.revokeAllUserSessions(req.user.userId);
-      this.cookies.clearRefresh(res);
-      this.cookies.clearIntents(res);
-      const { context, ...actor } = extractAuditActor(req);
-
-      this.auditService.logFireAndForget({
-        action: AuditAction.PASSWORD_CHANGE,
-        ...actor,
-        context,
-        targetId: req.user.userId,
-        targetType: 'User',
-        details: { source: 'self' }
-      });
-
-      // An owner who suspects that someone else knew the password can remove
-      // the providers that person could have linked. A first password replaces
-      // nothing, and the provider is the way in the owner has been using.
-      if (updateProfileDto.removeLinkedProviders && verified?.password) {
-        await this.authService.removeLinkedProviders(updatedUser, {
-          source: 'self',
-          actor,
-          auditContext: context
-        });
-      }
-
-      // Only the notice reads this, and the notice is best effort: a failed
-      // read must not turn a completed change into an error.
-      const stillLinked = await this.authService
-        .linkedProviders(req.user.userId)
-        .catch((err) => {
-          this.logger.error('Failed to read the linked providers', err);
-
-          return [];
-        });
-
-      this.mailService
-        .sendPasswordChangedNotification(updatedUser.email, 'self', {
-          locale: updatedUser.locale,
-          ip: req.ip,
-          stillLinked
-        })
-        .catch((err) =>
-          this.logger.error('Failed to send password-changed notification', err)
-        );
-      this.eventEmitter.emit(
-        AccountSecurityChangedEvent.name,
-        new AccountSecurityChangedEvent(req.user.userId, {
-          kind: 'password_changed',
-          payload: { source: 'self' }
-        })
-      );
-    }
-
-    return updatedUser;
+    });
   }
 
   // No @Authorize: the client asks every account with no country before

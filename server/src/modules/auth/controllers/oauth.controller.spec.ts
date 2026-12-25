@@ -10,6 +10,7 @@ import { OAuthController } from './oauth.controller';
 import { ApiError } from '../../../common/errors/api-error';
 import { CLIENT_URL } from '../providers/client-url.provider';
 import { OAuthService } from '../services/oauth.service';
+import { OAuthFlowService } from '../services/oauth-flow.service';
 import { OAuthAccountService } from '../services/oauth-account.service';
 import { PurposeTokenService } from '../services/purpose-token.service';
 import { AuditService } from '../../audit/audit.service';
@@ -213,6 +214,7 @@ describe('OAuthController', () => {
         PurposeTokenService,
         AuthCookies,
         OAuthFailureAudit,
+        OAuthFlowService,
         { provide: ErrorCaptureService, useValue: { captureHttp: jest.fn() } },
         SignInCompletionService,
         { provide: UsersService, useValue: usersServiceMock },

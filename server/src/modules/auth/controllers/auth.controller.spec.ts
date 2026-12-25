@@ -28,6 +28,9 @@ import { STEP_UP_OPERATION } from '@app/shared/constants';
 import { MfaRequiredGuard } from '../guards/mfa-required.guard';
 import { AuthCookies } from '../utils/auth-cookies';
 import { SignInCompletionService } from '../services/sign-in-completion.service';
+import { ProfileService } from '../services/profile.service';
+import { OwnSessionsService } from '../services/own-sessions.service';
+import { RefreshTokenService } from '../services/refresh-token.service';
 import { AccessRefusalService } from '../../audit/access-refusal.service';
 
 const allowAllGuard = { canActivate: () => true };
@@ -253,6 +256,9 @@ describe('AuthController', () => {
       providers: [
         AuthCookies,
         SignInCompletionService,
+        ProfileService,
+        OwnSessionsService,
+        { provide: RefreshTokenService, useValue: {} },
         { provide: AuthService, useValue: authServiceMock },
         { provide: MfaService, useValue: mfaServiceMock },
         { provide: UsersService, useValue: userServiceMock },
@@ -952,6 +958,32 @@ describe('AuthController', () => {
         { password: 'NewPassword1' },
         expect.anything()
       );
+    });
+
+    // The sessions are over at that time, so the browser must not keep them.
+    it('clears the cookies when the removal of the providers fails', async () => {
+      const res = mockResponse();
+
+      authServiceMock.removeLinkedProviders.mockRejectedValueOnce(
+        new Error('db')
+      );
+
+      await expect(
+        controller.updateProfile(
+          mockJwtRequest('user-1') as JwtAuthRequest,
+          {
+            password: 'NewPassword1',
+            currentPassword: 'CurrentPass1',
+            removeLinkedProviders: true
+          },
+          res
+        )
+      ).rejects.toThrow('db');
+
+      expect(res.clearCookie).toHaveBeenCalledWith('__Host-refresh_token', {
+        secure: true,
+        path: '/'
+      });
     });
 
     // The provider is the way in that an account with no password has used, so

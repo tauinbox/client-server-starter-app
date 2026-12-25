@@ -3,6 +3,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { ForbiddenException, Logger } from '@nestjs/common';
 import { UsersController } from './users.controller';
 import { UsersService } from '../services/users.service';
+import { UserAdminService } from '../services/user-admin.service';
 import type {
   UserAuditRows,
   UserUpdateOptions,
@@ -169,6 +170,7 @@ describe('UsersController', () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [UsersController],
       providers: [
+        UserAdminService,
         { provide: UsersService, useValue: usersService },
         { provide: EventEmitter2, useValue: eventEmitterMock },
         { provide: AuditService, useValue: auditServiceMock },
