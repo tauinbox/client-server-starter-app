@@ -7,7 +7,7 @@ import {
   inject
 } from '@angular/core';
 import { SlicePipe } from '@angular/common';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   MatCard,
   MatCardContent,
@@ -135,9 +135,7 @@ export class BillingAdminListComponent implements OnInit {
     () => this.#subscriptionsStore.working() || this.#invoicesStore.working()
   );
 
-  readonly #lang = toSignal(this.#transloco.langChanges$, {
-    initialValue: this.#transloco.getActiveLang()
-  });
+  readonly #lang = this.#transloco.activeLang;
 
   readonly subscriptionSkeletonCells: readonly ListSkeletonCell[] = [
     'wide',

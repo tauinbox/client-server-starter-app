@@ -10,7 +10,7 @@
       <p class="system-role-warning">{{ t('admin.roleForm.systemWarning') }}</p>
     }
 
-    <form novalidate (submit)="$event.preventDefault(); submit()">
+    <form [formRoot]="roleForm">
       <nxs-form-field
         [field]="roleForm.name"
         label="admin.roleForm.nameLabel"

@@ -246,6 +246,34 @@ describe('SidenavStateService — nav-link source and defaultRoute', () => {
       expect(service.isWide()).toBe(false);
     });
 
+    it('keeps the choice when the same account loads again', () => {
+      const service = setup(false);
+
+      userSignal.set({ id: 'u1' });
+      service.toggleWide();
+      userSignal.set({ id: 'u1' });
+      TestBed.tick();
+
+      expect(service.isWide()).toBe(true);
+    });
+
+    it('takes the stored choice of the next account, and none after sign-out', () => {
+      const service = setup(false);
+
+      userSignal.set({ id: 'u1' });
+      service.toggleWide();
+      userSignal.set({ id: 'u2' });
+      TestBed.tick();
+
+      expect(service.isWide()).toBe(false);
+
+      service.toggleWide();
+      userSignal.set(null);
+      TestBed.tick();
+
+      expect(service.isWide()).toBe(false);
+    });
+
     it('ignores a stored value that is not a boolean', () => {
       const service = setup('yes');
 

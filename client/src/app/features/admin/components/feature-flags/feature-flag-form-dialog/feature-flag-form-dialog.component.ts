@@ -194,7 +194,7 @@ export class FeatureFlagFormDialogComponent implements OnInit, OnDestroy {
       minLength(path.key, FEATURE_FLAG_KEY_MIN_LENGTH);
       maxLength(path.key, FEATURE_FLAG_KEY_MAX_LENGTH);
       pattern(path.key, FEATURE_FLAG_KEY_PATTERN);
-      readonly(path.key, () => this.isEdit);
+      readonly(path.key, { when: () => this.isEdit });
       maxLength(path.description, FEATURE_FLAG_DESCRIPTION_MAX_LENGTH);
     },
     { submission: { action: () => this.#save() } }

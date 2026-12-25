@@ -7,7 +7,12 @@ import {
   inject,
   signal
 } from '@angular/core';
-import { form, maxLength, submit as submitForm } from '@angular/forms/signals';
+import {
+  form,
+  FormRoot,
+  maxLength,
+  submit as submitForm
+} from '@angular/forms/signals';
 import { submitRequest } from '@shared/utils/submit-request.utils';
 import { MatButtonModule } from '@angular/material/button';
 import {
@@ -52,6 +57,7 @@ type ResourceFormData = {
     MatDividerModule,
     MatIconModule,
     MatTooltipModule,
+    FormRoot,
     TranslocoDirective,
     NxsFormFieldComponent
   ],
@@ -164,12 +170,12 @@ export class ResourceFormDialogComponent implements OnInit, OnDestroy {
   }
 
   submit(): void {
-    if (!this.isDirty) return;
-
     void submitForm(this.resourceForm);
   }
 
-  #save(): Promise<undefined> {
+  async #save(): Promise<undefined> {
+    if (!this.isDirty) return;
+
     const { displayName, description } = this.resourceModel();
     const dto: UpdateResource = {
       displayName: displayName.trim(),

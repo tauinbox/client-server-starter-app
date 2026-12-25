@@ -9,7 +9,7 @@ import {
   output,
   signal
 } from '@angular/core';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { HttpErrorResponse } from '@angular/common/http';
 import { form, required, submit } from '@angular/forms/signals';
 import { finalize, type Observable, type Observer } from 'rxjs';
@@ -88,9 +88,7 @@ export class ResidenceCardComponent {
 
   readonly userUpdated = output<UserResponse>();
 
-  readonly #lang = toSignal(this.#transloco.langChanges$, {
-    initialValue: this.#transloco.getActiveLang()
-  });
+  readonly #lang = this.#transloco.activeLang;
 
   protected readonly countryName = computed(() => {
     const code = this.user()?.residenceCountry;

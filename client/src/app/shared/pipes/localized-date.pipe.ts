@@ -41,7 +41,6 @@ function formatterFor(
  */
 @Pipe({
   name: 'localizedDate',
-  standalone: true,
   pure: false
 })
 export class LocalizedDatePipe implements PipeTransform {

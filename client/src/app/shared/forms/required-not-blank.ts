@@ -1,4 +1,4 @@
-import type { SchemaPath } from '@angular/forms/signals';
+import type { LogicFn, SchemaPath } from '@angular/forms/signals';
 import { required, requiredError, validate } from '@angular/forms/signals';
 
 /**
@@ -8,10 +8,16 @@ import { required, requiredError, validate } from '@angular/forms/signals';
  */
 export function requiredNotBlank(
   path: SchemaPath<string>,
-  options?: { message: string }
+  options?: { message: string; when?: LogicFn<string, boolean> }
 ): void {
   required(path, options);
-  validate(path, ({ value }) =>
-    value() !== '' && value().trim() === '' ? requiredError(options) : undefined
-  );
+  validate(path, (context) => {
+    const value = context.value();
+
+    if (value === '' || value.trim() !== '') return undefined;
+
+    if (options?.when && !options.when(context)) return undefined;
+
+    return requiredError(options && { message: options.message });
+  });
 }

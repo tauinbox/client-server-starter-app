@@ -6,7 +6,6 @@ import {
   input
 } from '@angular/core';
 import { MatCard, MatCardContent } from '@angular/material/card';
-import { toSignal } from '@angular/core/rxjs-interop';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import type { UsageSummaryResponse } from '@app/shared/types';
 import { LocalizedDatePipe } from '@shared/pipes/localized-date.pipe';
@@ -28,9 +27,7 @@ export class UsageMeterComponent {
   readonly usage = input.required<UsageSummaryResponse>();
 
   readonly #transloco = inject(TranslocoService);
-  readonly #lang = toSignal(this.#transloco.langChanges$, {
-    initialValue: this.#transloco.getActiveLang()
-  });
+  readonly #lang = this.#transloco.activeLang;
 
   protected readonly spentLabel = computed(() =>
     formatUnits(this.usage().unitsSpent, this.#lang())

@@ -9,7 +9,6 @@ import { RouterLink } from '@angular/router';
 import { MatCard, MatCardContent } from '@angular/material/card';
 import { MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
-import { toSignal } from '@angular/core/rxjs-interop';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import type { CreditBalanceResponse } from '@app/shared/types';
 import { AppRouteSegmentEnum } from '../../../../app.route-segment.enum';
@@ -43,9 +42,7 @@ export class CreditsCardComponent {
   readonly subscribed = input(false);
 
   readonly #transloco = inject(TranslocoService);
-  readonly #lang = toSignal(this.#transloco.langChanges$, {
-    initialValue: this.#transloco.getActiveLang()
-  });
+  readonly #lang = this.#transloco.activeLang;
 
   protected readonly billingRoute = `/${AppRouteSegmentEnum.Billing}/${AppRouteSegmentEnum.BillingPlans}`;
 
