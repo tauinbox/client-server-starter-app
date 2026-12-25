@@ -1,4 +1,10 @@
-import { computed, effect, inject, Injectable, signal } from '@angular/core';
+import {
+  computed,
+  inject,
+  Injectable,
+  linkedSignal,
+  signal
+} from '@angular/core';
 import { AuthStore } from '@features/auth/store/auth.store';
 import { canAccessAdminPanel } from '@features/admin/utils/can-access-admin-panel';
 import { isAdminSectionOpen } from '@features/admin/utils/admin-sections';
@@ -25,7 +31,15 @@ export class SidenavStateService {
   readonly #layout = inject(LayoutService);
   readonly #flagsStore = inject(FeatureFlagsStore);
 
-  readonly #isWide = signal(false);
+  readonly #userId = computed(() => this.#authStore.user()?.id);
+  readonly #isWide = linkedSignal(() => {
+    const userId = this.#userId();
+
+    return (
+      !!userId && this.#storage.getItem<boolean>(WIDE_KEY(userId)) === true
+    );
+  });
+
   readonly #mobileOpen = signal(false);
 
   // Delegate to LayoutService so all responsive logic funnels through a single
@@ -98,25 +112,11 @@ export class SidenavStateService {
     return target?.route ?? `/${AppRouteSegmentEnum.Profile}`;
   });
 
-  constructor() {
-    effect(() => {
-      const userId = this.#authStore.user()?.id;
-
-      if (userId) {
-        this.#isWide.set(
-          this.#storage.getItem<boolean>(WIDE_KEY(userId)) === true
-        );
-      } else {
-        this.#isWide.set(false);
-      }
-    });
-  }
-
   toggleWide(): void {
     const next = !this.#isWide();
 
     this.#isWide.set(next);
-    const userId = this.#authStore.user()?.id;
+    const userId = this.#userId();
 
     if (userId) {
       this.#storage.setItem(WIDE_KEY(userId), next);

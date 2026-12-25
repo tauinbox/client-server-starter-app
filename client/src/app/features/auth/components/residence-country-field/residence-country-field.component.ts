@@ -5,7 +5,6 @@ import {
   inject,
   input
 } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
 import type { Field } from '@angular/forms/signals';
 import { FormField } from '@angular/forms/signals';
 import { MatOption } from '@angular/material/core';
@@ -49,9 +48,7 @@ export class ResidenceCountryFieldComponent {
 
   readonly field = input.required<Field<CountryCode | ''>>();
 
-  readonly #lang = toSignal(this.#translocoService.langChanges$, {
-    initialValue: this.#translocoService.getActiveLang()
-  });
+  readonly #lang = this.#translocoService.activeLang;
 
   protected readonly countries = computed(() => countryOptions(this.#lang()));
 }

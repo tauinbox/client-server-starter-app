@@ -279,30 +279,17 @@ export class ProfileComponent implements OnInit {
         message: 'auth.profile.passwordMaxLength'
       });
       // Each field is demanded only from the account whose step-up factor it is.
-      validate(path.currentPassword, ({ value, valueOf }) => {
-        if (this.stepUpFactor() !== 'password') return null;
-
-        if (!this.#isSensitive(valueOf(path.password), valueOf(path.email))) {
-          return null;
-        }
-
-        return value().trim()
-          ? null
-          : {
-              kind: 'currentPasswordRequired',
-              message: 'auth.profile.currentPasswordRequired'
-            };
+      requiredNotBlank(path.currentPassword, {
+        message: 'auth.profile.currentPasswordRequired',
+        when: ({ valueOf }) =>
+          this.stepUpFactor() === 'password' &&
+          this.#isSensitive(valueOf(path.password), valueOf(path.email))
       });
-      validate(path.code, ({ value, valueOf }) => {
-        if (this.stepUpFactor() !== 'code') return null;
-
-        if (!this.#isSensitive(valueOf(path.password), valueOf(path.email))) {
-          return null;
-        }
-
-        return value().trim()
-          ? null
-          : { kind: 'codeRequired', message: 'auth.profile.codeRequired' };
+      requiredNotBlank(path.code, {
+        message: 'auth.profile.codeRequired',
+        when: ({ valueOf }) =>
+          this.stepUpFactor() === 'code' &&
+          this.#isSensitive(valueOf(path.password), valueOf(path.email))
       });
       validate(path.confirmPassword, ({ value, valueOf }) => {
         const confirm = value();

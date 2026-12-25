@@ -16,7 +16,6 @@ import { MatCheckbox } from '@angular/material/checkbox';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { MatIcon } from '@angular/material/icon';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
-import { toSignal } from '@angular/core/rxjs-interop';
 import { ViewportScroller } from '@angular/common';
 import {
   FREE_PLAN_KEY,
@@ -114,9 +113,7 @@ export class PricingPageComponent implements OnInit {
   protected readonly isAuthenticated = this.#authStore.isAuthenticated;
   protected readonly settingsRoute = `/${AppRouteSegmentEnum.Billing}/${AppRouteSegmentEnum.BillingSettings}`;
 
-  readonly #lang = toSignal(this.#transloco.langChanges$, {
-    initialValue: this.#transloco.getActiveLang()
-  });
+  readonly #lang = this.#transloco.activeLang;
 
   protected readonly displayProvider = computed(() =>
     resolveDisplayProvider(

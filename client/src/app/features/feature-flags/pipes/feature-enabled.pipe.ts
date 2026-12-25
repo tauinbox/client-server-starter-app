@@ -16,7 +16,6 @@ import { FeatureFlagsStore } from '../store/feature-flags.store';
  */
 @Pipe({
   name: 'featureEnabled',
-  standalone: true,
   pure: false
 })
 export class FeatureEnabledPipe implements PipeTransform {

@@ -533,10 +533,20 @@ describe('ProfileComponent', () => {
       await fixture.whenStable();
       const errors = component.profileForm.currentPassword().errors();
 
-      expect(errors.some((e) => e.kind === 'currentPasswordRequired')).toBe(
-        true
-      );
+      expect(errors.map((e) => e.message)).toEqual([
+        'auth.profile.currentPasswordRequired'
+      ]);
       expect(component.profileForm().valid()).toBe(false);
+
+      component.profileModel.update((m) => ({ ...m, currentPassword: '   ' }));
+      await fixture.whenStable();
+
+      expect(
+        component.profileForm
+          .currentPassword()
+          .errors()
+          .map((e) => e.message)
+      ).toEqual(['auth.profile.currentPasswordRequired']);
     });
 
     it('should NOT require currentPassword when password is blank', async () => {
@@ -549,11 +559,13 @@ describe('ProfileComponent', () => {
         code: ''
       });
       await fixture.whenStable();
-      const errors = component.profileForm.currentPassword().errors();
 
-      expect(errors.some((e) => e.kind === 'currentPasswordRequired')).toBe(
-        false
-      );
+      expect(component.profileForm.currentPassword().errors()).toEqual([]);
+
+      component.profileModel.update((m) => ({ ...m, currentPassword: '   ' }));
+      await fixture.whenStable();
+
+      expect(component.profileForm.currentPassword().errors()).toEqual([]);
     });
   });
 
@@ -706,8 +718,8 @@ describe('ProfileComponent', () => {
         component.profileForm
           .code()
           .errors()
-          .some((e) => e.kind === 'codeRequired')
-      ).toBe(true);
+          .map((e) => e.message)
+      ).toEqual(['auth.profile.codeRequired']);
     });
 
     it('sends the code with the email change and starts no round trip', async () => {

@@ -209,6 +209,32 @@ describe('ResourceFormDialogComponent', () => {
     expect(dialogRefMock.close).toHaveBeenCalledWith(true);
   });
 
+  it('submits a change, and only a change, with the submit event of the form', async () => {
+    createComponent();
+    await fixture.whenStable();
+    const formEl: HTMLFormElement = fixture.nativeElement.querySelector('form');
+    const pressEnter = async (): Promise<Event> => {
+      const event = new Event('submit', { cancelable: true });
+
+      formEl.dispatchEvent(event);
+      await fixture.whenStable();
+
+      return event;
+    };
+
+    expect((await pressEnter()).defaultPrevented).toBe(true);
+    expect(resourcesStoreMock.updateResource).not.toHaveBeenCalled();
+
+    component.resourceModel.set({
+      displayName: 'Updated',
+      description: 'User management'
+    });
+    await fixture.whenStable();
+    await pressEnter();
+
+    expect(resourcesStoreMock.updateResource).toHaveBeenCalledTimes(1);
+  });
+
   it('sends one update when Save is pressed again while it runs', async () => {
     resourcesStoreMock.updateResource.mockReturnValue(NEVER);
     createComponent();

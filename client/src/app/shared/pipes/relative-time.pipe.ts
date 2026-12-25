@@ -45,7 +45,6 @@ export function relativeTime(
  */
 @Pipe({
   name: 'relativeTime',
-  standalone: true,
   pure: false
 })
 export class RelativeTimePipe implements PipeTransform {

@@ -18,7 +18,7 @@ import { MatChip } from '@angular/material/chips';
 import { MatIcon } from '@angular/material/icon';
 import { MatRadioButton, MatRadioGroup } from '@angular/material/radio';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { FREE_PLAN_KEY, PAY_AS_YOU_GO_PLAN_KEY } from '@app/shared/constants';
 import type {
@@ -96,9 +96,7 @@ export class ChangePlanDialogComponent {
   readonly #destroyRef = inject(DestroyRef);
   protected readonly data = inject<ChangePlanDialogData>(MAT_DIALOG_DATA);
 
-  readonly #lang = toSignal(this.#transloco.langChanges$, {
-    initialValue: this.#transloco.getActiveLang()
-  });
+  readonly #lang = this.#transloco.activeLang;
 
   protected readonly selectedKey = signal<string | null>(null);
   protected readonly preview = signal<ProrationPreviewResponse | null>(null);

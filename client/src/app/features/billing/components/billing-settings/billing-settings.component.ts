@@ -14,7 +14,7 @@ import { MatDialog } from '@angular/material/dialog';
 import { MatChip } from '@angular/material/chips';
 import { MatIcon } from '@angular/material/icon';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { firstValueFrom } from 'rxjs';
 import { AdaptiveDialogService } from '@shared/services/adaptive-dialog.service';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
@@ -103,9 +103,7 @@ export class BillingSettingsComponent implements OnInit {
     () => this.store.loading() || this.store.isLoadingMore()
   );
 
-  readonly #lang = toSignal(this.#transloco.langChanges$, {
-    initialValue: this.#transloco.getActiveLang()
-  });
+  readonly #lang = this.#transloco.activeLang;
 
   readonly #sessionsLimit = this.#entitlements.limit('sessions');
 

@@ -111,6 +111,29 @@ const restrictedSyntax = [
     message:
       'The client is zoneless. Do not import zone.js: write a signal, or call markForCheck, to show a change.'
   },
+  {
+    selector: "MemberExpression[property.name='langChanges$']",
+    message:
+      'Read the language from the activeLang signal of TranslocoService, not from langChanges$.'
+  },
+  {
+    selector: "Decorator Property[key.name='standalone'][value.value=true]",
+    message: 'Remove standalone: true. It is the default.'
+  },
+  {
+    // The name also covers an import alias such as readonlyField.
+    selector:
+      'CallExpression[callee.name=/^(readonly|hidden|disabled)/] > :function.arguments',
+    message:
+      'Give the condition of a signal form rule as { when: () => ... }. A function argument is deprecated.'
+  },
+  {
+    // form() runs the schema once, before the class fields below it exist.
+    selector:
+      'CallExpression[callee.name=/^(form|schema)$/] > :function.arguments > BlockStatement > IfStatement',
+    message:
+      'Do not put an if around the rules of a form schema: it runs once, when the form is created. Use { when } or applyWhen.'
+  },
   ...periodEndSyntax,
   {
     // Playwright discourages networkidle: an open request can hang the

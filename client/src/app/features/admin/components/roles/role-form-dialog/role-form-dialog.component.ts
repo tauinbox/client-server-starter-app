@@ -9,6 +9,7 @@ import {
 import type { HttpErrorResponse } from '@angular/common/http';
 import {
   form,
+  FormRoot,
   maxLength,
   readonly as readonlyField,
   submit as submitForm
@@ -44,6 +45,7 @@ type RoleFormData = {
     MatDialogModule,
     MatButtonModule,
     MatProgressSpinner,
+    FormRoot,
     TranslocoDirective,
     NxsFormFieldComponent
   ],
@@ -78,11 +80,8 @@ export class RoleFormDialogComponent implements OnInit, OnDestroy {
       requiredNotBlank(path.name);
       maxLength(path.name, 50);
       maxLength(path.description, 255);
-
-      if (this.isSystemRole) {
-        readonlyField(path.name);
-        readonlyField(path.description);
-      }
+      readonlyField(path.name, { when: () => this.isSystemRole });
+      readonlyField(path.description, { when: () => this.isSystemRole });
     },
     { submission: { action: () => this.#save() } }
   );
@@ -114,12 +113,12 @@ export class RoleFormDialogComponent implements OnInit, OnDestroy {
   }
 
   submit(): void {
-    if (this.isSystemRole || !this.formChanged) return;
-
     void submitForm(this.roleForm);
   }
 
-  #save(): Promise<undefined> {
+  async #save(): Promise<undefined> {
+    if (this.isSystemRole || !this.formChanged) return;
+
     const { name, description } = this.roleModel();
     const dto = {
       name: name.trim(),

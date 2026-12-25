@@ -59,7 +59,6 @@ const WIN_LABELS: Record<string, string> = {
 
 @Component({
   selector: 'nxs-keyboard-shortcuts-help',
-  standalone: true,
   imports: [MatDialogModule, MatButtonModule, TranslocoDirective],
   templateUrl: './keyboard-shortcuts-help.component.html',
   styleUrl: './keyboard-shortcuts-help.component.scss',

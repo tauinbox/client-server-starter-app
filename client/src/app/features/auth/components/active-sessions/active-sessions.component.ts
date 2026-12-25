@@ -19,7 +19,7 @@ import { MatButton } from '@angular/material/button';
 import { MatChip } from '@angular/material/chips';
 import { MatIcon } from '@angular/material/icon';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
-import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { HttpErrorResponse } from '@angular/common/http';
 import { finalize, type Observable, type Observer } from 'rxjs';
 import { submitRequest } from '@shared/utils/submit-request.utils';
@@ -98,9 +98,7 @@ export class ActiveSessionsComponent {
   readonly reauthRequested = output<SessionRevokeTarget>();
 
   readonly #sessions = signal<ActiveSessionResponse[]>([]);
-  readonly #lang = toSignal(this.#transloco.langChanges$, {
-    initialValue: this.#transloco.getActiveLang()
-  });
+  readonly #lang = this.#transloco.activeLang;
 
   protected readonly sessions = computed<SessionRow[]>(() =>
     this.#sessions().map((s) => ({

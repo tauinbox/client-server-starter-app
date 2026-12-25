@@ -13,7 +13,6 @@ import { MatButton } from '@angular/material/button';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatIcon } from '@angular/material/icon';
 import { form, maxLength, validate } from '@angular/forms/signals';
-import { toSignal } from '@angular/core/rxjs-interop';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import type { BillingProviderId, ProductResponse } from '@app/shared/types';
 import { NxsFormFieldComponent } from '@shared/forms/nxs-form-field/nxs-form-field.component';
@@ -70,9 +69,7 @@ export class DonationCardComponent {
   readonly donate = output<DonationSubmit>();
 
   readonly #transloco = inject(TranslocoService);
-  readonly #lang = toSignal(this.#transloco.langChanges$, {
-    initialValue: this.#transloco.getActiveLang()
-  });
+  readonly #lang = this.#transloco.activeLang;
 
   readonly #price = computed(() =>
     productPriceFor(this.product(), this.provider())

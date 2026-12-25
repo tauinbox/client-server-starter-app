@@ -170,6 +170,34 @@ describe('RoleFormDialogComponent', () => {
     expect(closeSpy).not.toHaveBeenCalled();
   });
 
+  it('submits a change, and only a change, with the submit event of the form', async () => {
+    const fixture = await setup({ role });
+    const formEl: HTMLFormElement = fixture.nativeElement.querySelector('form');
+    const pressEnter = async (): Promise<Event> => {
+      const event = new Event('submit', { cancelable: true });
+
+      formEl.dispatchEvent(event);
+      await fixture.whenStable();
+
+      return event;
+    };
+
+    expect((await pressEnter()).defaultPrevented).toBe(true);
+    expect(storeMock.updateRole).not.toHaveBeenCalled();
+
+    fixture.componentInstance.roleModel.set({
+      name: 'moderator',
+      description: ''
+    });
+    await fixture.whenStable();
+    await pressEnter();
+
+    expect(storeMock.updateRole).toHaveBeenCalledExactlyOnceWith('role-1', {
+      name: 'moderator',
+      description: null
+    });
+  });
+
   it.each([
     [true, 'Close'],
     [false, 'Cancel']

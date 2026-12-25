@@ -14,7 +14,6 @@ import { MatCard, MatCardContent } from '@angular/material/card';
 import { MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
-import { toSignal } from '@angular/core/rxjs-interop';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { renewalAnchor } from '@app/shared/utils/billing-rules';
 import { AppRouteSegmentEnum } from '../../../../app.route-segment.enum';
@@ -83,9 +82,7 @@ export class CheckoutReturnComponent implements OnInit {
   // redirect flips this page from subscription polling to invoice polling.
   protected readonly purchase = signal<PendingPurchase | null>(null);
 
-  readonly #lang = toSignal(this.#transloco.langChanges$, {
-    initialValue: this.#transloco.getActiveLang()
-  });
+  readonly #lang = this.#transloco.activeLang;
 
   protected readonly periodEnd = computed(() => {
     const sub = this.store.subscription();
