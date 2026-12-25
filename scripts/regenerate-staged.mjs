@@ -29,33 +29,38 @@ const GENERATORS = [
     inputs: [
       /^(?:client\/(?:src|e2e)|(?:server|mock-server|shared)\/src)\/.+\.ts$/,
       /(?:^|\/)(?:docker-compose[\w.-]*\.yml|Dockerfile[\w.-]*|\.dockerignore|\.env\.example|docker-entrypoint\.sh)$/,
-      /^client\/(?:nginx\.conf|proxy\.conf\.mjs)$/,
+      /^client\/(?:nginx\.conf|proxy\.conf\.mjs|tsconfig\.json|scripts\/.+\.mjs)$/,
+      /^(?:client|server|mock-server)\/package\.json$/,
       /^(?:monitoring|cells|deploy|contracts\/routes|\.github)\//,
-      /^server\/scripts\/(?:dependency-graph|docker-graph|data-source-boundary|system-[\w-]+)\.mjs$/
+      /^server\/scripts\/.+\.mjs$/
     ],
-    outputs: [
-      'architecture/README.md',
-      'architecture/dependency-graph.md',
-      'architecture/docker-graph.md',
-      'architecture/system-model.json',
-      'architecture/likec4/system.c4'
-    ]
+    outputs:
+      /^architecture\/(?:README\.md|dependency-graph\.md|docker-graph\.md|system-model\.json|likec4\/system\.c4)$/
   },
   {
     command: 'npm run docs:api',
     cwd: 'server',
     inputs: [
-      /^server\/src\/.+\.(?:controller|module)\.ts$/,
-      /^contracts\/routes\//,
-      /^server\/scripts\/generate-api-doc\.ts$/
+      // The generator starts the app, so it loads each module of the server.
+      /^(?:server|shared)\/src\/.+(?<!\.spec)\.ts$/,
+      /^contracts\//,
+      /^server\/scripts\/(?:generate-api-doc|lib\/.+)\.ts$/
     ],
-    outputs: ['docs/api.md']
+    outputs: /^docs\/api\.md$/
   },
   {
     command: 'node scripts/check-doc-inventory.mjs --fix',
     cwd: '.',
     inputs: [/^\.lintstagedrc\.mjs$/],
-    outputs: ['CONTRIBUTING.md']
+    outputs: /^CONTRIBUTING\.md$/
+  },
+  {
+    command: 'node scripts/check-doc-links.mjs --fix',
+    cwd: '.',
+    inputs: [/^docs\/.+\.md$/],
+    outputs: /^docs\/.+\.md$/,
+    // It also reads the API page, which another generator can write.
+    isLast: true
   }
 ];
 
@@ -73,7 +78,7 @@ function select({ staged, unstaged, isInstalled }) {
     if (!staged.some(isInput)) continue;
 
     const open = unstaged.filter(
-      (file) => isInput(file) || generator.outputs.includes(file)
+      (file) => isInput(file) || generator.outputs.test(file)
     );
 
     if (!isInstalled)
@@ -128,9 +133,17 @@ async function main() {
       `regenerate-staged: skipped \`${generator.command}\` (${generator.cwd}/): ${reason}. Run the command before the push.`
     );
 
-  const results = await Promise.all(
-    run.map(async (generator) => ({ generator, ...(await start(generator)) }))
-  );
+  const startAll = (generators) =>
+    Promise.all(
+      generators.map(async (generator) => ({
+        generator,
+        ...(await start(generator))
+      }))
+    );
+  const results = [
+    ...(await startAll(run.filter(({ isLast }) => !isLast))),
+    ...(await startAll(run.filter(({ isLast }) => isLast)))
+  ];
   const failed = results.filter(({ code }) => code !== 0);
 
   for (const { generator, output } of failed)
@@ -138,10 +151,9 @@ async function main() {
 
   if (failed.length > 0) process.exit(1);
 
-  const written = new Set(gitFiles('diff', '--name-only'));
-  const toStage = run
-    .flatMap(({ outputs }) => outputs)
-    .filter((file) => written.has(file));
+  const toStage = gitFiles('diff', '--name-only').filter((file) =>
+    run.some(({ outputs }) => outputs.test(file))
+  );
 
   if (toStage.length === 0) return;
 
@@ -153,13 +165,41 @@ function selfTest() {
   const names = (staged, unstaged = [], isInstalled = true) => {
     const { run, skipped } = select({ staged, unstaged, isInstalled });
     const list = (generators) =>
-      generators.map(({ command }) => command.split(/[ :/]/).at(-1)).join();
+      generators
+        .map(({ command }) => command.replace(/^npm run (?:docs:)?/, ''))
+        .join();
 
     return `${list(run)}|${list(skipped.map(({ generator }) => generator))}`;
   };
+  const TABLE = 'node scripts/check-doc-inventory.mjs --fix';
+  const LINKS = 'node scripts/check-doc-links.mjs --fix';
   const cases = [
-    ['a doc needs no generator', names(['docs/index.md']), '|'],
-    ['a service needs the graph', names(['server/src/a.service.ts']), 'graph|'],
+    ['a README needs no generator', names(['README.md']), '|'],
+    [
+      'a doc of the site needs its links',
+      names(['docs/index.md']),
+      LINKS + '|'
+    ],
+    [
+      'a doc that is not staged skips the links',
+      names(['docs/index.md'], ['docs/api.md']),
+      '|' + LINKS
+    ],
+    [
+      'a server spec needs the graph only',
+      names(['server/src/a.service.spec.ts']),
+      'graph|'
+    ],
+    ...[
+      'server/src/openapi.ts',
+      'shared/src/utils/route-contracts.ts',
+      'server/src/a.service.ts'
+    ].map((file) => [`${file} needs both`, names([file]), 'graph,api|']),
+    ...[
+      'server/scripts/lib/mermaid.mjs',
+      'client/scripts/nginx-conf.mjs',
+      'client/tsconfig.json'
+    ].map((file) => [`${file} needs the graph`, names([file]), 'graph|']),
     [
       'a controller needs the graph and the API page',
       names(['server/src/a/a.controller.ts']),
@@ -171,7 +211,11 @@ function selfTest() {
       'graph,api|'
     ],
     ['a compose file needs the graph', names(['docker-compose.yml']), 'graph|'],
-    ['the hook config needs its table', names(['.lintstagedrc.mjs']), '--fix|'],
+    [
+      'the hook config needs its table',
+      names(['.lintstagedrc.mjs']),
+      TABLE + '|'
+    ],
     [
       'an input that is not staged skips the generator',
       names(['client/src/a.ts'], ['client/src/b.ts']),
@@ -180,7 +224,7 @@ function selfTest() {
     [
       'an output that is not staged skips the generator',
       names(['.lintstagedrc.mjs'], ['CONTRIBUTING.md']),
-      '|--fix'
+      '|' + TABLE
     ],
     [
       'another file that is not staged does not skip it',

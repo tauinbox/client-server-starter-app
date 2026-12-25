@@ -16,7 +16,6 @@ const sharedEslintConfig = path.join(serverDir, 'eslint.shared.config.ts');
 const stylelintConfig = path.join(clientDir, '.stylelintrc.json');
 const docDiagrams = path.join(rootDir, 'scripts', 'check-doc-diagrams.mjs');
 const docPaths = path.join(rootDir, 'scripts', 'check-doc-paths.mjs');
-const docLinks = path.join(rootDir, 'scripts', 'check-doc-links.mjs');
 
 export default {
   // Prettier runs last in each entry: a fix of ESLint or Stylelint is not
@@ -74,13 +73,12 @@ export default {
       `${serverBin('prettier')} --write ${files.join(' ')}`
     ];
   },
-  // One entry, because two entries for one file run at the same time. The first
-  // two scripts skip a file that is no public doc, the third reads all of docs/.
+  // One entry, because two entries for one file run at the same time. The
+  // scripts skip a file that is no public doc.
   '**/*.md': (files) => {
     return [
       `node ${docDiagrams} --fix ${files.join(' ')}`,
-      `node ${docPaths} --fix ${files.join(' ')}`,
-      `node ${docLinks} --fix`
+      `node ${docPaths} --fix ${files.join(' ')}`
     ];
   },
   // Repo-root configs. lint-staged enables picomatch's `matchBase`, so a

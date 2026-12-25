@@ -17,7 +17,8 @@
  *     `server-env`, the bold job names of `ci-jobs`. A source with `row`
  *     also checks the cells of each row: an area of `feature-areas` that is
  *     named unlike each page of its row states the reason in its third cell,
- *     and a glob of `lint-staged` names each tool that its entry runs.
+ *     and a glob of `lint-staged` names the tools that its entry runs, and no
+ *     other tool.
  *   <!-- doc-inventory: block source=<name> -->
  *     The next fenced block lists the same set, one key on each line that
  *     matches `SOURCES[name].line`: the `├── <job>` branches of `ci-jobs`.
@@ -31,7 +32,8 @@
  * markers that must stay, so a deleted marker or a deleted doc fails too.
  *
  * `--fix` adds the missing rows of a table whose source has `newRow`, and drops
- * the rows that the source no longer holds. The pre-commit hook runs it when
+ * the rows that the source no longer holds. It writes a wrong row again only
+ * when the row holds no words of a person. The pre-commit hook runs it when
  * `.lintstagedrc.mjs` is staged.
  *
  * `--self-test` runs the check on planted docs and fails if it stays silent.
@@ -253,12 +255,34 @@ const TOOL_NAMES = {
 
 function lintStagedRow([globs = '', tools = ''], repo) {
   const [, glob] = globs.match(/`([^`]+)`/) ?? [];
-  const missed = (lintStagedEntries(repo).get(glob) ?? []).filter(
-    (tool) => !tools.includes(tool)
-  );
+  const entry = lintStagedEntries(repo).get(glob);
 
-  return missed.map((tool) => `the row of ${glob} does not name ${tool}`);
+  if (!entry) return [];
+
+  const named = namedTools(tools);
+
+  return [
+    ...entry
+      .filter((tool) => !named.includes(tool))
+      .map((tool) => `the row of ${glob} does not name ${tool}`),
+    ...named
+      .filter((tool) => !entry.includes(tool))
+      .map((tool) => `the row of ${glob} names ${tool}, which does not run`)
+  ];
 }
+
+/** The tools that a cell names; the text in parentheses is a note. */
+function namedTools(cell) {
+  const names = Object.values(TOOL_NAMES).join('|');
+
+  return (
+    cell
+      .replaceAll(/\([^)]*\)/g, '')
+      .match(new RegExp(`\\b(?:${names})\\b|\`scripts/[^\`]+\``, 'g')) ?? []
+  );
+}
+
+const toolList = (tools) => tools.join(', then ');
 
 /**
  * The source of each inventory, the pattern of a key in the first column of
@@ -287,7 +311,8 @@ const SOURCES = {
     key: /`([^`]+)`/g,
     row: lintStagedRow,
     newRow: (key, repo) =>
-      `| \`${key}\` | ${lintStagedEntries(repo).get(key).join(', then ')} |`
+      `| \`${key}\` | ${toolList(lintStagedEntries(repo).get(key))} |`,
+    isPlain: ([, tools = '']) => tools.trim() === toolList(namedTools(tools))
   }
 };
 
@@ -616,7 +641,15 @@ function fixDoc(text, repo) {
       [...row.split('|')[1].matchAll(source.key)].map(([, key]) => dash(key));
     const kept = lines
       .slice(start, end)
-      .filter((row) => keysOf(row).some((key) => keys.has(key)));
+      .filter((row) => keysOf(row).some((key) => keys.has(key)))
+      .map((row) => {
+        const cells = row.split('|').slice(1, -1);
+        const isWrong = source.row(cells, repo).length > 0;
+
+        return isWrong && source.isPlain(cells)
+          ? source.newRow(keysOf(row)[0], repo)
+          : row;
+      });
     const listed = new Set(kept.flatMap(keysOf));
     const added = [...keys]
       .filter((key) => !listed.has(key))
@@ -1095,6 +1128,33 @@ function selfTest() {
       'a tool that a row does not name fails',
       globErrors(globs('| `a/*.ts` | ESLint |', full[1])).length,
       1
+    ],
+    [
+      'a tool that the entry does not run fails',
+      globErrors(
+        globs('| `a/*.ts` | Stylelint, then ESLint, then Prettier |', full[1])
+      ).length,
+      1
+    ],
+    [
+      'a script that the entry does not run fails',
+      globErrors(
+        globs(
+          full[0],
+          '| `**/*.md` | `scripts/a.mjs --fix`, then `scripts/b.mjs --fix` |'
+        )
+      ).length,
+      1
+    ],
+    [
+      '--fix writes the tools of a row with no note',
+      fixDoc(globs(full[0], '| `**/*.md` | `scripts/b.mjs --fix` |'), repo),
+      globs(...full)
+    ],
+    [
+      '--fix leaves a wrong row with a note',
+      fixDoc(globs('| `a/*.ts` | ESLint (own config) |', full[1]), repo),
+      globs('| `a/*.ts` | ESLint (own config) |', full[1])
     ],
     ['--fix adds a missing row', fixDoc(globs(full[0]), repo), globs(...full)],
     [
