@@ -118,6 +118,10 @@ commit. It applies auto-fix linting to the staged files only:
 | `mock-server/*.ts` | Prettier |
 | `shared/src/**/*.ts` | ESLint (`server/eslint.shared.config.ts`), then Prettier |
 | `{.lintstagedrc.mjs,eslint.base.config.mjs,eslint.base.config.d.mts}` | Prettier |
+| `**/*.md` | `scripts/check-doc-diagrams.mjs --fix` |
+
+The Markdown entry aligns the comments of the text trees in the staged public docs. A broken tree or a
+framed text diagram in such a doc stops the commit.
 
 `scripts/check-lint-staged.mjs` (CI) fails when a file that a lint or format gate reads matches no
 glob of this table with the same tool, when an entry runs a linter fix after Prettier (the fix
