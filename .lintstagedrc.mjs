@@ -14,6 +14,7 @@ const serverEslintConfig = path.join(serverDir, 'eslint.config.ts');
 const mockServerEslintConfig = path.join(mockServerDir, 'eslint.config.ts');
 const sharedEslintConfig = path.join(serverDir, 'eslint.shared.config.ts');
 const stylelintConfig = path.join(clientDir, '.stylelintrc.json');
+const docDiagrams = path.join(rootDir, 'scripts', 'check-doc-diagrams.mjs');
 
 export default {
   // Prettier runs last in each entry: a fix of ESLint or Stylelint is not
@@ -70,6 +71,10 @@ export default {
       `${serverBin('eslint')} --fix -c ${sharedEslintConfig} ${files.join(' ')}`,
       `${serverBin('prettier')} --write ${files.join(' ')}`
     ];
+  },
+  // Aligns the comments of the text trees; it skips a file that is no public doc.
+  '**/*.md': (files) => {
+    return `node ${docDiagrams} --fix ${files.join(' ')}`;
   },
   // Repo-root configs. lint-staged enables picomatch's `matchBase`, so a
   // slash-free glob such as `*.mjs` would also match every nested .mjs file -
