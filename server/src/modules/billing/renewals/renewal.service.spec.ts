@@ -978,14 +978,27 @@ describe('RenewalService', () => {
     );
   });
 
-  it.each<[string, Error, 'warn' | 'error']>([
-    ['a declined charge as a refusal', new ChargeDeclinedError(), 'warn'],
-    ['a provider failure as a fault', new Error('socket hang up'), 'error']
-  ])('logs %s', async (_label, failure, level) => {
-    const logs = {
-      warn: jest.spyOn(Logger.prototype, 'warn').mockReturnValue(),
-      error: jest.spyOn(Logger.prototype, 'error').mockReturnValue()
-    };
+  it('logs a declined charge as a refusal, with no stack', async () => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockReturnValue();
+    const error = jest.spyOn(Logger.prototype, 'error').mockReturnValue();
+    const { service } = await build(
+      baseStore(makeSub()),
+      jest.fn().mockRejectedValue(new ChargeDeclinedError())
+    );
+
+    await service.runDueRenewals(NOW);
+
+    expect(warn).toHaveBeenCalledWith(
+      'Renewal charge declined for subscription sub-1'
+    );
+    expect(error).not.toHaveBeenCalled();
+    warn.mockRestore();
+    error.mockRestore();
+  });
+
+  it('logs a provider failure on a charge as a fault', async () => {
+    const failure = new Error('socket hang up');
+    const error = jest.spyOn(Logger.prototype, 'error').mockReturnValue();
     const { service } = await build(
       baseStore(makeSub()),
       jest.fn().mockRejectedValue(failure)
@@ -993,17 +1006,12 @@ describe('RenewalService', () => {
 
     await service.runDueRenewals(NOW);
 
-    // The deadline wrapper keeps a decline and wraps every other error.
-    expect(logs[level]).toHaveBeenCalledWith(
-      expect.stringContaining('Renewal charge'),
-      level === 'warn' ? failure : expect.objectContaining({ cause: failure })
+    // The deadline wrapper keeps the original error as the cause.
+    expect(error).toHaveBeenCalledWith(
+      'Renewal charge failed for subscription sub-1',
+      expect.objectContaining({ cause: failure })
     );
-    expect(logs[level === 'warn' ? 'error' : 'warn']).not.toHaveBeenCalledWith(
-      expect.stringContaining('Renewal charge'),
-      expect.anything()
-    );
-    logs.warn.mockRestore();
-    logs.error.mockRestore();
+    error.mockRestore();
   });
 
   it('cancels after the dunning attempts are exhausted', async () => {

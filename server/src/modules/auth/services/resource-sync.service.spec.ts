@@ -177,17 +177,22 @@ describe('ResourceSyncService', () => {
       ]);
     });
 
-    it('should catch errors and log warning instead of crashing', async () => {
+    it('should catch errors and log them as a fault instead of crashing', async () => {
+      const fault = new Error('Table does not exist');
+
       discoveryServiceMock.getControllers.mockImplementation(() => {
-        throw new Error('Table does not exist');
+        throw fault;
       });
-      const warnSpy = jest.spyOn(Logger.prototype, 'warn');
+      const errorSpy = jest
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation();
 
       await expect(service.onApplicationBootstrap()).resolves.not.toThrow();
-      expect(warnSpy).toHaveBeenCalledWith(
-        expect.stringContaining('Resource sync skipped'),
-        expect.any(Error)
+      expect(errorSpy).toHaveBeenCalledWith(
+        expect.stringContaining('Resource sync failed'),
+        fault
       );
+      errorSpy.mockRestore();
     });
 
     it('should handle non-Error throws gracefully', async () => {

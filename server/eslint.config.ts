@@ -83,13 +83,13 @@ const uncountedRefusalSyntax: RestrictedSyntax = {
     'Refuse through AccessRefusalService (refuseOwnRecord, assertNotSuperTarget, refuse). It writes the audit row and counts the refusal.'
 };
 
-// A caught error is a fault unless the code names it as a refusal. A warn line
-// with its text alone loses the stack and raises no alert.
+// A caught error is a fault unless the code names it as a refusal: a warn line
+// raises no alert. An expected condition may log `{ err }` as an object.
 const swallowedFaultSyntax: RestrictedSyntax[] = [
   'CatchClause',
   "CallExpression[callee.property.name='catch']"
 ].map((handler) => ({
-  selector: `${handler} CallExpression[callee.property.name='warn'][callee.object.property.name=/^logger$/i][arguments.length=1][arguments.0.type!='ObjectExpression']`,
+  selector: `${handler} CallExpression[callee.property.name='warn'][callee.object.property.name=/^logger$/i][arguments.0.type!='ObjectExpression']`,
   message:
     'Log a caught error with logger.error(message, error). If it is a refusal or an expected condition, disable this line and give the reason.'
 }));

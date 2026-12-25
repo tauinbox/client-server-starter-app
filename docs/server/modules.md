@@ -966,7 +966,7 @@ behind the `BILLING_PROVIDERS` token.
 `WEBHOOK_IGNORED` is an authentic delivery that carries nothing to reduce, and the server
 acknowledges it with a 200 and writes no ledger row. `null` is a payload that the server cannot
 verify, and the answer is a 400. A throw is a fault of the provider or of the server: the answer is
-a 502, and the provider sends the delivery again.
+a 502, or a 504 after the deadline. The provider then sends the delivery again.
 
 `PaddleProvider` is the true Paddle client:
 

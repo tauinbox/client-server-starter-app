@@ -1145,7 +1145,8 @@ the changelog entry of 2026-08-24.
   uses the event id that its HMAC signs.
 - **Refusal or fault of the re-fetch.** An answer 400 or 404 of `GET /payments/{id}` means that the
   notification names no payment: one warning and a 400. Any other failure of the call is a fault: a
-  502 with an error in the log, and YooKassa sends the notification again.
+  502, or a 504 when the deadline of the call passes. The log then holds an error, and YooKassa sends
+  the notification again.
 - **Idempotence.** A POST or a DELETE requires the `Idempotence-Key` header, with a window of 24 h.
   Thus an off-session charge and a refund MUST send a stable idempotency key. This reinforces the
   double-charge prevention of [section 14](#section-14).

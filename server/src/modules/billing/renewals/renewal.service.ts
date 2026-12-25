@@ -453,9 +453,9 @@ export class RenewalService {
       });
     } catch (error) {
       if (error instanceof ChargeDeclinedError) {
+        // eslint-disable-next-line no-restricted-syntax -- a refusal: the provider declined the payment method
         this.logger.warn(
-          `Renewal charge declined for subscription ${subscription.id}`,
-          error
+          `Renewal charge declined for subscription ${subscription.id}`
         );
       } else {
         this.logger.error(

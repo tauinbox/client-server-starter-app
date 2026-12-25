@@ -260,18 +260,18 @@ runWithInfra('Settings pool of one connection (e2e)', () => {
   }, 60000);
 
   it('runs the resource sync while its pool lock holds a regional connection', async () => {
-    const warn = jest.spyOn(Logger.prototype, 'warn');
+    const error = jest.spyOn(Logger.prototype, 'error');
     const registry = app.get(ResourceRegistryService);
 
     registry.register([]);
     await app.get(ResourceSyncService).onApplicationBootstrap();
 
     expect({
-      skipped: warn.mock.calls.some(([message]) =>
-        String(message).includes('Resource sync skipped')
+      failed: error.mock.calls.some(([message]) =>
+        String(message).includes('Resource sync failed')
       ),
       registered: registry.isRegistered('users')
-    }).toEqual({ skipped: false, registered: true });
+    }).toEqual({ failed: false, registered: true });
   }, 60000);
 
   it('updates and restores a resource', async () => {
