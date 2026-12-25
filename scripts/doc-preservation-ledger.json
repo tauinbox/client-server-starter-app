@@ -1,17 +1,7 @@
 [
   {
-    "sentence": "`LayoutService.isHandset()` selects the layout.",
-    "kept": "`LayoutService.isHandset()` and `LayoutService.isTablet()` select the layout.",
-    "file": "docs/client/feature-flags.md"
-  },
-  {
-    "sentence": "`loadProfile` clears the signal, because a reload rebuilds the card and a stale signal would ask for a second secret.",
-    "kept": "`onTwoFactorChanged` clears the resume signals of all cards before it loads the profile again, because a new card would use a spent signal.",
-    "file": "docs/design/architecture.md"
-  },
-  {
-    "sentence": "`track(work)` holds a write that no request awaits, and the close of each SSE response.",
-    "kept": "`track(work)` holds the work that no request awaits, and the close of each SSE response.",
-    "file": "docs/server/modules.md"
+    "sentence": "It is a hardening layer over a credential that is already signed and short-lived, thus a cache outage lets the exchange through and writes a warning rather than refusing the sign-in.",
+    "kept": "When the cache cannot record the id, the exchange refuses the sign-in and logs a warning.",
+    "file": "docs/design/project-spec.md"
   }
 ]
