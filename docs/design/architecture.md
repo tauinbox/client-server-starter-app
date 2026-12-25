@@ -328,7 +328,7 @@ The admin API (`/api/v1/admin/error-tracking`, resource `error-tracking`) lists 
 | `http_requests_total` | Counter | method, route, status_code | HttpMetricsMiddleware, on the `close` of each response: guard, middleware and filter refusals count with the sent status; a client that closed before the answer counts as 499; health probes and `/metrics` are not counted |
 | `http_request_duration_seconds` | Histogram | method, route, status_code | HttpMetricsMiddleware; a server-sent event stream records no duration (its life is not a latency) |
 | `http_server_errors_total` | Counter | - | HttpMetricsMiddleware, each answer with a status of 500 or above; no label, so the series is 0 from startup and `increase()` sees the first error |
-| `auth_events_total` | Counter | event | AuthService + OwnSessionsService |
+| `auth_events_total` | Counter | event | AuthService, MfaService, OAuthService, SignInCompletionService, OwnSessionsService, OAuthFailureAudit |
 | `rbac_permission_denied_total` | Counter | action, subject, level | `AccessRefusalService.refuse`: PermissionsGuard and MfaRequiredGuard (level=guard), `assertCan`, `assertNotSuperTarget`, the role and resource refusals (level=instance). `refuseOwnRecord` has level=instance too |
 | `sse_connections_active` | Gauge | - | collect callback to SseConnectionsRef (set by NotificationsService) |
 | `mail_queue_jobs` | Gauge | state=waiting\|active\|delayed\|failed | collect callback to MailQueueRef (wired by MailProcessor); no `completed`, which `removeOnComplete` keeps at 0 |
