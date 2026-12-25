@@ -6,17 +6,21 @@
  * A generator reads the working tree, not the index. When one of its inputs or
  * outputs has a change that is not staged, or a new input is not tracked, the
  * result would not belong to the commit. The script then skips the generator
- * and prints its command. CI finds a file that is out of date.
+ * and prints its command. It does the same in a clone with no server install,
+ * which each generator needs. CI finds a file that is out of date.
  *
  * `--self-test` runs the selection on planted file lists.
  * Exit code 1 if a generator fails.
  */
 
 import { execFileSync, spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+const SERVER_MODULES = 'server/node_modules';
 
 const GENERATORS = [
   {
@@ -57,13 +61,13 @@ const GENERATORS = [
 
 /**
  * The generators whose inputs are staged, as `run`, or as `skipped` with the
- * files that are not fully in the commit.
+ * reason.
  */
-export function select({ staged, unstaged, generators = GENERATORS }) {
+function select({ staged, unstaged, isInstalled }) {
   const run = [];
   const skipped = [];
 
-  for (const generator of generators) {
+  for (const generator of GENERATORS) {
     const isInput = (file) => generator.inputs.some((re) => re.test(file));
 
     if (!staged.some(isInput)) continue;
@@ -72,7 +76,13 @@ export function select({ staged, unstaged, generators = GENERATORS }) {
       (file) => isInput(file) || generator.outputs.includes(file)
     );
 
-    if (open.length > 0) skipped.push({ generator, open });
+    if (!isInstalled)
+      skipped.push({ generator, reason: `${SERVER_MODULES} is not installed` });
+    else if (open.length > 0)
+      skipped.push({
+        generator,
+        reason: `${open[0]} has changes that are not staged`
+      });
     else run.push(generator);
   }
 
@@ -109,12 +119,13 @@ async function main() {
     unstaged: [
       ...gitFiles('diff', '--name-only'),
       ...gitFiles('ls-files', '--others', '--exclude-standard')
-    ]
+    ],
+    isInstalled: existsSync(join(ROOT, SERVER_MODULES))
   });
 
-  for (const { generator, open } of skipped)
+  for (const { generator, reason } of skipped)
     console.log(
-      `regenerate-staged: skipped \`${generator.command}\` (${generator.cwd}/): ${open[0]} has changes that are not staged. Run the command before the push.`
+      `regenerate-staged: skipped \`${generator.command}\` (${generator.cwd}/): ${reason}. Run the command before the push.`
     );
 
   const results = await Promise.all(
@@ -139,8 +150,8 @@ async function main() {
 }
 
 function selfTest() {
-  const names = (staged, unstaged = []) => {
-    const { run, skipped } = select({ staged, unstaged });
+  const names = (staged, unstaged = [], isInstalled = true) => {
+    const { run, skipped } = select({ staged, unstaged, isInstalled });
     const list = (generators) =>
       generators.map(({ command }) => command.split(/[ :/]/).at(-1)).join();
 
@@ -175,6 +186,11 @@ function selfTest() {
       'another file that is not staged does not skip it',
       names(['client/src/a.ts'], ['README.md']),
       'graph|'
+    ],
+    [
+      'a clone with no server install skips the generator',
+      names(['client/src/a.ts'], [], false),
+      '|graph'
     ]
   ];
   const failed = cases.filter(([, got, want]) => got !== want);

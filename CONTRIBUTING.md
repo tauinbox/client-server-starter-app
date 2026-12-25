@@ -133,7 +133,7 @@ runs a generator only when an input of that generator is staged:
 - `check-doc-inventory.mjs --fix`, for `.lintstagedrc.mjs`. It writes the table above
 
 When an input also has changes that are not staged, the script skips that generator and prints its
-command. CI finds a file that is out of date.
+command. It does the same when `server/node_modules` is not installed. CI finds a file that is out of date.
 
 `scripts/check-lint-staged.mjs` (CI) fails when a file that a lint or format gate reads matches no
 glob of this table with the same tool, when an entry runs a linter fix after Prettier (the fix
