@@ -16,7 +16,9 @@
  *     `SOURCES[name]`, no more and no less: the backticked variables of
  *     `server-env`, the bold job names of `ci-jobs`. A source with `row`
  *     also checks the cells of each row: an area of `feature-areas` that is
- *     named unlike each page of its row states the reason in its third cell.
+ *     named unlike each page of its row states the reason in its third cell,
+ *     and a glob of `lint-staged` names the tools that its entry runs, and no
+ *     other tool.
  *   <!-- doc-inventory: block source=<name> -->
  *     The next fenced block lists the same set, one key on each line that
  *     matches `SOURCES[name].line`: the `├── <job>` branches of `ci-jobs`.
@@ -29,12 +31,17 @@
  * The check reads every tracked Markdown file. `REQUIRED` names the
  * markers that must stay, so a deleted marker or a deleted doc fails too.
  *
+ * `--fix` adds the missing rows of a table whose source has `newRow`, and drops
+ * the rows that the source no longer holds. It writes a wrong row again only
+ * when the row holds no words of a person. The pre-commit hook runs it when
+ * `.lintstagedrc.mjs` is staged.
+ *
  * `--self-test` runs the check on planted docs and fails if it stays silent.
  * Exit code 1 if an inventory differs.
  */
 
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -47,6 +54,7 @@ const { parse: parseYaml } = createRequire(
 )('yaml');
 const MARKER = /^<!-- doc-inventory: (tree|table|block|list)\b(.*?)-->\s*$/;
 const ENV_SCHEMA = 'server/src/modules/core/config-validation.schema.ts';
+const LINT_STAGED = '.lintstagedrc.mjs';
 const CI_WORKFLOW = '.github/workflows/ci.yml';
 const AUDIT_ACTION_ENUM = 'shared/src/enums/audit-action.enum.ts';
 const FEATURE_ROOTS = ['server/src/modules', 'client/src/app/features'];
@@ -58,7 +66,8 @@ const FEATURE_DOCS = 'docs/features/';
 const REQUIRED = [
   { file: 'docs/features/index.md', kind: 'table', source: 'feature-areas' },
   { file: 'docs/features/index.md', kind: 'table', source: 'admin-sections' },
-  { file: 'CONTRIBUTING.md', kind: 'table' },
+  { file: 'CONTRIBUTING.md', kind: 'table', source: 'ci-jobs' },
+  { file: 'CONTRIBUTING.md', kind: 'table', source: 'lint-staged' },
   { file: 'docs/design/architecture.md', kind: 'block', source: 'ci-jobs' },
   {
     file: 'docs/design/architecture.md',
@@ -214,6 +223,67 @@ function adminSectionLabels(repo) {
   return { keys, errors };
 }
 
+/** Each glob of the lint-staged config with the tools of its entry, in order. */
+function lintStagedEntries(repo) {
+  const text = repo.read(LINT_STAGED);
+  const scripts = new Map(
+    [...text.matchAll(/^const (\w+) = path\.join\(([^)]*\.mjs')\);/gm)].map(
+      ([, name, parts]) => [
+        name,
+        [...parts.matchAll(/'([^']+)'/g)].map(([, part]) => part).join('/')
+      ]
+    )
+  );
+  const [, ...entries] = text.split(/^ {2}(?=')/m);
+
+  return new Map(
+    entries.map((entry) => [
+      entry.slice(1, entry.indexOf("'", 1)),
+      [...entry.matchAll(/\w+Bin\('(\w+)'\)|\bnode \$\{(\w+)\}( --fix)?/g)].map(
+        ([, tool, script, flag = '']) =>
+          tool ? TOOL_NAMES[tool] : `\`${scripts.get(script)}${flag}\``
+      )
+    ])
+  );
+}
+
+const TOOL_NAMES = {
+  eslint: 'ESLint',
+  prettier: 'Prettier',
+  stylelint: 'Stylelint'
+};
+
+function lintStagedRow([globs = '', tools = ''], repo) {
+  const [, glob] = globs.match(/`([^`]+)`/) ?? [];
+  const entry = lintStagedEntries(repo).get(glob);
+
+  if (!entry) return [];
+
+  const named = namedTools(tools);
+
+  return [
+    ...entry
+      .filter((tool) => !named.includes(tool))
+      .map((tool) => `the row of ${glob} does not name ${tool}`),
+    ...named
+      .filter((tool) => !entry.includes(tool))
+      .map((tool) => `the row of ${glob} names ${tool}, which does not run`)
+  ];
+}
+
+/** The tools that a cell names; the text in parentheses is a note. */
+function namedTools(cell) {
+  const names = Object.values(TOOL_NAMES).join('|');
+
+  return (
+    cell
+      .replaceAll(/\([^)]*\)/g, '')
+      .match(new RegExp(`\\b(?:${names})\\b|\`scripts/[^\`]+\``, 'g')) ?? []
+  );
+}
+
+const toolList = (tools) => tools.join(', then ');
+
 /**
  * The source of each inventory, the pattern of a key in the first column of
  * a table, and the pattern of a key on a line of a fenced block.
@@ -232,7 +302,18 @@ const SOURCES = {
     key: /`((?:server\/src\/modules|client\/src\/app\/features)\/[\w-]+)`/g,
     row: featureAreaRow
   },
-  'admin-sections': { read: adminSectionLabels, key: /\*\*([^*]+)\*\*/g }
+  'admin-sections': { read: adminSectionLabels, key: /\*\*([^*]+)\*\*/g },
+  'lint-staged': {
+    read: (repo) => ({
+      keys: new Set(lintStagedEntries(repo).keys()),
+      errors: []
+    }),
+    key: /`([^`]+)`/g,
+    row: lintStagedRow,
+    newRow: (key, repo) =>
+      `| \`${key}\` | ${toolList(lintStagedEntries(repo).get(key))} |`,
+    isPlain: ([, tools = '']) => tools.trim() === toolList(namedTools(tools))
+  }
 };
 
 function parseAttrs(text) {
@@ -414,7 +495,7 @@ function checkTable({ lines, index, attrs, file, repo }) {
 
     for (const [, key] of first.matchAll(source.key)) listed.add(dash(key));
 
-    for (const error of source.row?.(cells) ?? [])
+    for (const error of source.row?.(cells, repo) ?? [])
       rowErrors.push(`${file}:${i + 1}: ${error}`);
   }
 
@@ -538,6 +619,48 @@ function requiredErrors(found) {
   );
 }
 
+/** The text of a doc with the rows that `newRow` of a table source can write. */
+function fixDoc(text, repo) {
+  const eol = text.includes('\r\n') ? '\r\n' : '\n';
+  const lines = text.split(eol);
+
+  for (let index = lines.length - 1; index >= 0; index--) {
+    const [, kind, rest] = lines[index].match(MARKER) ?? [];
+    const source = kind === 'table' && SOURCES[parseAttrs(rest).source];
+
+    if (!source?.newRow) continue;
+
+    // The first two lines of a table are its head.
+    const start = blockAfter(lines, index) + 2;
+    let end = start;
+
+    while (lines[end]?.startsWith('|')) end++;
+
+    const { keys } = source.read(repo);
+    const keysOf = (row) =>
+      [...row.split('|')[1].matchAll(source.key)].map(([, key]) => dash(key));
+    const kept = lines
+      .slice(start, end)
+      .filter((row) => keysOf(row).some((key) => keys.has(key)))
+      .map((row) => {
+        const cells = row.split('|').slice(1, -1);
+        const isWrong = source.row(cells, repo).length > 0;
+
+        return isWrong && source.isPlain(cells)
+          ? source.newRow(keysOf(row)[0], repo)
+          : row;
+      });
+    const listed = new Set(kept.flatMap(keysOf));
+    const added = [...keys]
+      .filter((key) => !listed.has(key))
+      .map((key) => source.newRow(key, repo));
+
+    lines.splice(start, end - start, ...kept, ...added);
+  }
+
+  return lines.join(eol);
+}
+
 function run() {
   const files = execFileSync('git', ['-C', ROOT, 'ls-files'], {
     encoding: 'utf8'
@@ -550,7 +673,19 @@ function run() {
   const errors = [];
 
   for (const file of docs) {
-    const result = checkDoc({ file, text: repo.read(file), repo });
+    let text = repo.read(file);
+
+    if (process.argv.includes('--fix')) {
+      const fixed = fixDoc(text, repo);
+
+      if (fixed !== text) {
+        writeFileSync(join(ROOT, file), fixed);
+        console.log(`check-doc-inventory: wrote the rows of ${file}.`);
+        text = fixed;
+      }
+    }
+
+    const result = checkDoc({ file, text, repo });
 
     found.set(file, result.kinds);
     errors.push(...result.errors);
@@ -602,6 +737,17 @@ function selfTest() {
           "export enum AuditAction {\n  USER_LOGIN_SUCCESS = 'USER_LOGIN_SUCCESS',\n  USER_LOGOUT = 'USER_LOGOUT',\n  ROLE_CREATE = 'ROLE_CREATE'\n}\n",
         'server/src/modules/users/users.module.ts':
           'export class UsersModule {}\nexport class UsersApiModule {}\n',
+        [LINT_STAGED]: [
+          "const docTool = path.join(rootDir, 'scripts', 'a.mjs');",
+          'export default {',
+          "  'a/*.ts': (files) => {",
+          "    return [`${aBin('eslint')} --fix`, `${aBin('prettier')} --write`];",
+          '  },',
+          '  // A comment.',
+          "  '**/*.md': (files) => `node ${docTool} --fix ${files}`",
+          '};',
+          ''
+        ].join('\n'),
         [CI_WORKFLOW]: [
           'name: CI',
           'jobs:',
@@ -954,6 +1100,82 @@ function selfTest() {
       `ERROR: check-doc-inventory self-test: a deleted marker of one source was not reported alone: ${JSON.stringify(oneSource)}`
     );
   }
+
+  const globs = (...rows) =>
+    [
+      '<!-- doc-inventory: table source=lint-staged -->',
+      '',
+      '| Glob | Tool |',
+      '|---|---|',
+      ...rows,
+      '',
+      'Text.'
+    ].join('\n');
+  const full = [
+    '| `a/*.ts` | ESLint (own config), then Prettier |',
+    '| `**/*.md` | `scripts/a.mjs --fix` |'
+  ];
+  const globErrors = (text) => checkDoc({ file: 'a.md', text, repo }).errors;
+  const globCases = [
+    ['a full table of globs passes', globErrors(globs(...full)).length, 0],
+    ['a missing glob fails', globErrors(globs(full[0])).length, 1],
+    [
+      'a glob that is gone fails',
+      globErrors(globs(...full, '| `b` | ESLint |')).length,
+      1
+    ],
+    [
+      'a tool that a row does not name fails',
+      globErrors(globs('| `a/*.ts` | ESLint |', full[1])).length,
+      1
+    ],
+    [
+      'a tool that the entry does not run fails',
+      globErrors(
+        globs('| `a/*.ts` | Stylelint, then ESLint, then Prettier |', full[1])
+      ).length,
+      1
+    ],
+    [
+      'a script that the entry does not run fails',
+      globErrors(
+        globs(
+          full[0],
+          '| `**/*.md` | `scripts/a.mjs --fix`, then `scripts/b.mjs --fix` |'
+        )
+      ).length,
+      1
+    ],
+    [
+      '--fix writes the tools of a row with no note',
+      fixDoc(globs(full[0], '| `**/*.md` | `scripts/b.mjs --fix` |'), repo),
+      globs(...full)
+    ],
+    [
+      '--fix leaves a wrong row with a note',
+      fixDoc(globs('| `a/*.ts` | ESLint (own config) |', full[1]), repo),
+      globs('| `a/*.ts` | ESLint (own config) |', full[1])
+    ],
+    ['--fix adds a missing row', fixDoc(globs(full[0]), repo), globs(...full)],
+    [
+      '--fix drops a row and keeps the text of the others',
+      fixDoc(globs(...full, '| `b` | ESLint |'), repo),
+      globs(...full)
+    ],
+    [
+      '--fix leaves a table with no newRow',
+      fixDoc(jobs(['| **Gone** | x |']), repo),
+      jobs(['| **Gone** | x |'])
+    ]
+  ];
+
+  for (const [name, got, want] of globCases)
+    if (got !== want) {
+      failed = true;
+      console.error(
+        `ERROR: check-doc-inventory self-test: ${name}: got ${JSON.stringify(got)}`
+      );
+    }
 
   if (failed) process.exit(1);
 

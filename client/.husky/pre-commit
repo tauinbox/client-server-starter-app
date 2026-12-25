@@ -1,1 +1,1 @@
-cd client && npx lint-staged --config ../.lintstagedrc.mjs --cwd ..
+cd client && npx lint-staged --config ../.lintstagedrc.mjs --cwd .. && node ../scripts/regenerate-staged.mjs

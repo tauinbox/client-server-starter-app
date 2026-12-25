@@ -179,8 +179,8 @@ fullstack-starter-app/
         ├── helpers/        # Auth helper utilities + requireUuid param guard
         ├── utils/          # mockId (slug -> stable UUID), cursor, period,
         │                   # listen, validation (class-validator mirrors)
-        └── control.routes.ts  # Test control API (reset, seed,
-                               # invalidate-access-tokens, change-user-roles)
+        └── control.routes.ts # Test control API (reset, seed,
+                              # invalidate-access-tokens, change-user-roles)
 ```
 
 Each seed entity has a UUID id. `mockId()` (`mock-server/src/utils/mock-id.ts`) makes the id from a readable slug,
