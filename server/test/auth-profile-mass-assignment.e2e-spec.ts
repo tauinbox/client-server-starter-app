@@ -30,6 +30,8 @@ import { CaptchaRequiredGuard } from '../src/modules/auth/captcha/captcha-requir
 import { SYSTEM_ABILITY } from '../src/modules/auth/casl/app-ability';
 import { AuthCookies } from '../src/modules/auth/utils/auth-cookies';
 import { SignInCompletionService } from '../src/modules/auth/services/sign-in-completion.service';
+import { ProfileService } from '../src/modules/auth/services/profile.service';
+import { OwnSessionsService } from '../src/modules/auth/services/own-sessions.service';
 import { AccessRefusalService } from '../src/modules/audit/access-refusal.service';
 
 describe('Profile mass-assignment protection (e2e)', () => {
@@ -50,6 +52,8 @@ describe('Profile mass-assignment protection (e2e)', () => {
         RESPONSE_SERIALIZER,
         AuthCookies,
         SignInCompletionService,
+        ProfileService,
+        { provide: OwnSessionsService, useValue: {} },
         { provide: AuthService, useValue: {} },
         {
           // These suites never present a second factor. The mock answers the two

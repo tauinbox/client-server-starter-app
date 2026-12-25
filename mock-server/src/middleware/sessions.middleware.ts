@@ -23,7 +23,7 @@ import {
 } from '../state';
 import type { AuthenticatedRequest } from '../types';
 
-// Mirrors SessionsController.
+// Mirrors SessionsController and OwnSessionsService.
 const router = Router();
 
 /**

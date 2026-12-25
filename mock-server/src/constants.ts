@@ -18,7 +18,7 @@ export const REFRESH_COOKIE_OPTIONS: CookieOptions = {
 
 export const OAUTH_PROVIDERS = ['google', 'facebook', 'vk'];
 
-// Mirrors OAuthController.OAUTH_DATA_COOKIE / OAUTH_DATA_MAX_AGE_SECONDS.
+// Mirrors OAUTH_DATA_COOKIE and DATA_MAX_AGE_SECONDS of OAuthFlowService.
 export const OAUTH_DATA_COOKIE = 'oauth_data';
 
 export const OAUTH_DATA_MAX_AGE_MS = 60 * 1000;
@@ -30,7 +30,7 @@ export const OAUTH_DATA_COOKIE_OPTIONS: CookieOptions = {
   maxAge: OAUTH_DATA_MAX_AGE_MS
 };
 
-// Mirrors OAuthController.OAUTH_SIGNUP_COOKIE / OAUTH_SIGNUP_MAX_AGE_SECONDS.
+// Mirrors OAUTH_SIGNUP_COOKIE and SIGNUP_MAX_AGE_SECONDS of OAuthFlowService.
 export const OAUTH_SIGNUP_COOKIE = 'oauth_signup';
 
 export const OAUTH_SIGNUP_MAX_AGE_MS = 600 * 1000;

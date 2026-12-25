@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { UsersController } from './controllers/users.controller';
+import { UserAdminService } from './services/user-admin.service';
 import { UsersModule } from './users.module';
 import { AuthModule } from '../auth/auth.module';
 
@@ -11,6 +12,7 @@ import { AuthModule } from '../auth/auth.module';
  */
 @Module({
   imports: [UsersModule, AuthModule],
-  controllers: [UsersController]
+  controllers: [UsersController],
+  providers: [UserAdminService]
 })
 export class UsersApiModule {}

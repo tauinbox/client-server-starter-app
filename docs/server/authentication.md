@@ -356,7 +356,7 @@ included. No API path grants or removes a super role.
 when the target holds a super role: 403 with `errors.users.superTargetForbidden`, a
 `PERMISSION_CHECK_FAILURE` row with `details.superTarget === true`, and the `instance` denial
 metric. A role change adds nothing to a super account, but `UserRoleChangedListener` ends every
-session of the target, so the role routes need the rule too. `UsersController.update` calls it
+session of the target, so the role routes need the rule too. `UserAdminService.update` calls it
 before the credential step-up, so a refused request spends no code of the caller.
 
 Each denial writes a `PERMISSION_CHECK_FAILURE` audit row. The row has `details.instanceCheck === true`
@@ -539,9 +539,9 @@ constraint on `oauth_accounts` enforces this for concurrent links too.
 
 **A credential change tells the owner.** An audit row is read by an operator during an investigation.
 A message is read by the owner in minutes, and that is what turns a silent takeover into a reported
-one. A password change mails the account address from `AuthController.updateProfile` (self-service),
-`UsersController.update` (administrator) and `AuthService.resetPassword` (a completed reset). A
-provider change mails it from `OAuthService.linkOAuthToUser` and `OAuthController.unlinkOAuth`. When a
+one. A password change mails the account address from `ProfileService.update` (self-service),
+`UserAdminService.update` (administrator) and `AuthService.resetPassword` (a completed reset). A
+provider change mails it from `OAuthService.linkOAuthToUser` and `OAuthFlowService.unlink`. When a
 password or email change removes the linked providers, `AuthService` mails it for each one. The other
 changes that mail the owner are an email change, a two-factor change and a change of the country of
 residence. The full set of the messages is in [Email](email.md). Each send
@@ -549,7 +549,7 @@ is fire-and-forget with a logged `.catch`, thus a mail outage never turns a pass
 500.
 
 The address always comes from the account row, never from the request. `unlinkProvider` returns the
-address and the locale that it read under the row lock, and the controller sends after that
+address and the locale that it read under the row lock, and `OAuthFlowService.unlink` sends after that
 transaction commits. Thus a rejected unlink sends no message.
 
 The notices carry no action link. The recipient can be the victim of the change, and a clickable

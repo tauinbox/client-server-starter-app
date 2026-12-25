@@ -40,6 +40,9 @@ import { EntitlementsModule } from '../entitlements/entitlements.module';
 import { SessionLimitService } from './services/session-limit.service';
 import { SessionIssuerService } from './services/session-issuer.service';
 import { SignInCompletionService } from './services/sign-in-completion.service';
+import { ProfileService } from './services/profile.service';
+import { OwnSessionsService } from './services/own-sessions.service';
+import { OAuthFlowService } from './services/oauth-flow.service';
 import { AuthCookies } from './utils/auth-cookies';
 import { RoleService } from './services/role.service';
 import { RolesController } from './controllers/roles.controller';
@@ -115,6 +118,9 @@ function conditionalProvider(
     SessionLimitService,
     SessionIssuerService,
     SignInCompletionService,
+    ProfileService,
+    OwnSessionsService,
+    OAuthFlowService,
     AuthCookies,
     TokenCleanupService,
     OAuthAccountService,

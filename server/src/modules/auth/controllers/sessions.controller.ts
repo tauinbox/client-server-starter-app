@@ -19,23 +19,14 @@ import {
   ApiTags
 } from '@nestjs/swagger';
 import { Response } from 'express';
-import { ErrorKeys, STEP_UP_OPERATION } from '@app/shared/constants';
-import { AuditAction } from '@app/shared/enums/audit-action.enum';
-import { AuthService } from '../services/auth.service';
+import { OwnSessionsService } from '../services/own-sessions.service';
 import { RefreshTokenService } from '../services/refresh-token.service';
-import { UsersService } from '../../users/services/users.service';
-import { AuditService } from '../../audit/audit.service';
 import { JwtAuthRequest } from '../types/auth.request';
 import { StepUpFactorsDto } from '../dtos/step-up-factors.dto';
 import { ActiveSessionResponseDto } from '../dtos/active-session-response.dto';
-import {
-  extractAuditActor,
-  extractAuditContext
-} from '../../../common/utils/audit-context.util';
+import { extractAuditActor } from '../../../common/utils/audit-context.util';
 import { AuthCookies } from '../utils/auth-cookies';
 import { StepUpRoute } from '../decorators/step-up-route.decorator';
-import { SYSTEM_ABILITY } from '../casl/app-ability';
-import { ApiError } from '../../../common/errors/api-error';
 
 /**
  * The signed-in devices of the caller. The list is bounded by the plan
@@ -52,10 +43,8 @@ import { ApiError } from '../../../common/errors/api-error';
 })
 export class SessionsController {
   constructor(
-    private readonly authService: AuthService,
+    private readonly ownSessions: OwnSessionsService,
     private readonly refreshTokenService: RefreshTokenService,
-    private readonly userService: UsersService,
-    private readonly auditService: AuditService,
     private readonly cookies: AuthCookies
   ) {}
 
@@ -86,11 +75,6 @@ export class SessionsController {
     }));
   }
 
-  /**
-   * The session of the calling device is refused: ending it here would leave
-   * the refresh cookie in the browser, and the sign-out route already ends it
-   * and clears the cookie.
-   */
   @StepUpRoute(StepUpFactorsDto)
   @Delete(':sessionId')
   @HttpCode(HttpStatus.OK)
@@ -109,28 +93,8 @@ export class SessionsController {
     @Body() dto: StepUpFactorsDto,
     @Res({ passthrough: true }) res: Response
   ): Promise<{ message: string }> {
-    // Ahead of the step-up: the caller already knows its own session id, and a
-    // request refused anyway must not spend a single-use provider proof.
-    if (sessionId === req.user.sessionId) {
-      throw new ApiError(
-        ErrorKeys.AUTH.SESSION_IS_CURRENT,
-        'Use sign out to end the session of this device'
-      );
-    }
-
-    await this.assertStepUp(req, dto);
-
-    const ended = await this.refreshTokenService.deleteUserSession(
-      req.user.userId,
-      sessionId
-    );
-
-    if (!ended) {
-      throw new ApiError(ErrorKeys.AUTH.SESSION_NOT_FOUND, 'Session not found');
-    }
-
+    await this.ownSessions.revokeOne(sessionId, this.endOptions(req, dto));
     this.cookies.clearReauthProof(res);
-    this.logRevoke(req, 'one', 1);
 
     return { message: 'Session has ended' };
   }
@@ -149,53 +113,20 @@ export class SessionsController {
     @Body() dto: StepUpFactorsDto,
     @Res({ passthrough: true }) res: Response
   ): Promise<{ message: string; count: number }> {
-    await this.assertStepUp(req, dto);
-
-    const count = await this.refreshTokenService.deleteOtherSessions(
-      req.user.userId,
-      req.user.sessionId
+    const count = await this.ownSessions.revokeOthers(
+      this.endOptions(req, dto)
     );
 
     this.cookies.clearReauthProof(res);
-    this.logRevoke(req, 'others', count);
 
     return { message: 'Other sessions have ended', count };
   }
 
-  /**
-   * Runs before the session lookup, so a caller without a fresh proof learns
-   * nothing about which session ids exist.
-   */
-  private async assertStepUp(
-    req: JwtAuthRequest,
-    dto: StepUpFactorsDto
-  ): Promise<void> {
-    const user = await this.userService.findOne(
-      req.user.userId,
-      SYSTEM_ABILITY
-    );
-
-    await this.authService.assertStepUp(user, {
-      currentPassword: dto.currentPassword,
-      reauthProof: this.cookies.readReauthProof(req),
-      operation: STEP_UP_OPERATION.SESSION_REVOKE,
-      totpCode: dto.code,
-      auditContext: extractAuditContext(req)
-    });
-  }
-
-  /** The device label is client data, so it never enters the audit row. */
-  private logRevoke(
-    req: JwtAuthRequest,
-    scope: 'one' | 'others',
-    count: number
-  ): void {
-    this.auditService.logFireAndForget({
-      action: AuditAction.SESSION_REVOKE,
-      ...extractAuditActor(req),
-      targetId: req.user.userId,
-      targetType: 'User',
-      details: { scope, count }
-    });
+  private endOptions(req: JwtAuthRequest, dto: StepUpFactorsDto) {
+    return {
+      actor: extractAuditActor(req),
+      currentSessionId: req.user.sessionId,
+      stepUp: { ...dto, reauthProof: this.cookies.readReauthProof(req) }
+    };
   }
 }

@@ -51,6 +51,9 @@ import { AuthCookies } from '../src/modules/auth/utils/auth-cookies';
 import { OAuthFailureAudit } from '../src/modules/auth/utils/oauth-failure-audit';
 import { ErrorCaptureService } from '../src/modules/error-tracking/error-capture.service';
 import { SignInCompletionService } from '../src/modules/auth/services/sign-in-completion.service';
+import { ProfileService } from '../src/modules/auth/services/profile.service';
+import { OwnSessionsService } from '../src/modules/auth/services/own-sessions.service';
+import { OAuthFlowService } from '../src/modules/auth/services/oauth-flow.service';
 import { AccessRefusalService } from '../src/modules/audit/access-refusal.service';
 
 const PUBLIC_USER_FIELDS = [
@@ -189,6 +192,9 @@ describe('Auth response serialization (e2e)', () => {
         OAuthFailureAudit,
         { provide: ErrorCaptureService, useValue: { captureHttp: jest.fn() } },
         SignInCompletionService,
+        ProfileService,
+        OwnSessionsService,
+        OAuthFlowService,
         { provide: CACHE_MANAGER, useValue: createMockCache() },
         {
           provide: BreachedPasswordService,

@@ -145,7 +145,13 @@ const ENUMERATION_SAFE_FORGOT_RESPONSE = {
  */
 const STEP_UP_PASSWORD_FAILURE_KEY_PREFIX = 'step-up:password-failures:';
 
-/** The outcome of one step-up, and the brake that attempt may have tripped. */
+/** The factors of a request body and the proof of a provider round trip. */
+export interface StepUpFactors {
+  currentPassword?: string;
+  code?: string;
+  reauthProof?: string;
+}
+
 /** What a caller offers to prove itself again before a sensitive write. */
 export interface StepUpRequest {
   operation: StepUpOperation;
@@ -155,6 +161,7 @@ export interface StepUpRequest {
   auditContext?: AuditContext;
 }
 
+/** The outcome of one step-up, and the brake that attempt may have tripped. */
 interface StepUpVerdict {
   /** The factor that refused the caller, or null when the caller proved itself. */
   factor: 'password' | 'reauth_proof' | 'code' | null;
@@ -498,11 +505,7 @@ export class AuthService {
       auditContext
     }: {
       residenceCountry: CountryCode;
-      factors: {
-        currentPassword?: string;
-        code?: string;
-        reauthProof?: string;
-      };
+      factors: StepUpFactors;
       auditContext?: AuditContext;
     }
   ): Promise<User> {

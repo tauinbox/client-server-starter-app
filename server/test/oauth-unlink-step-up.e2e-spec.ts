@@ -19,6 +19,7 @@ import { ErrorKeys, STEP_UP_OPERATION } from '@app/shared/constants';
 import { OAuthController } from '../src/modules/auth/controllers/oauth.controller';
 import { RESPONSE_SERIALIZER } from '../src/modules/core/interceptors/response-serializer.provider';
 import { OAuthService } from '../src/modules/auth/services/oauth.service';
+import { OAuthFlowService } from '../src/modules/auth/services/oauth-flow.service';
 import { OAuthAccountService } from '../src/modules/auth/services/oauth-account.service';
 import { PurposeTokenService } from '../src/modules/auth/services/purpose-token.service';
 import { AuthService } from '../src/modules/auth/services/auth.service';
@@ -59,6 +60,7 @@ describe('DELETE /auth/oauth/accounts/:provider step-up (e2e)', () => {
         RESPONSE_SERIALIZER,
         AuthCookies,
         OAuthFailureAudit,
+        OAuthFlowService,
         { provide: ErrorCaptureService, useValue: { captureHttp: jest.fn() } },
         {
           provide: AuthService,

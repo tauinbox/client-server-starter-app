@@ -5,7 +5,9 @@ import { Response } from 'express';
 import { ErrorKeys, STEP_UP_OPERATION } from '@app/shared/constants';
 import { AuditAction } from '@app/shared/enums/audit-action.enum';
 import { SessionsController } from './sessions.controller';
+import { MetricsService } from '../../core/metrics/metrics.service';
 import { AuthService } from '../services/auth.service';
+import { OwnSessionsService } from '../services/own-sessions.service';
 import { RefreshTokenService } from '../services/refresh-token.service';
 import { UsersService } from '../../users/services/users.service';
 import { AuditService } from '../../audit/audit.service';
@@ -59,6 +61,8 @@ describe('SessionsController', () => {
       controllers: [SessionsController],
       providers: [
         AuthCookies,
+        OwnSessionsService,
+        { provide: MetricsService, useValue: { recordAuthEvent: jest.fn() } },
         { provide: AuthService, useValue: authService },
         { provide: RefreshTokenService, useValue: refreshTokenService },
         {

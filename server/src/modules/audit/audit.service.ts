@@ -20,6 +20,12 @@ export interface AuditActor {
   context: AuditContext;
 }
 
+/** The actor of a request that passed the sign-in guard. */
+export interface SignedInActor extends AuditActor {
+  actorId: string;
+  actorEmail: string;
+}
+
 export interface AuditLogParams {
   action: AuditAction;
   actorId?: string | null;

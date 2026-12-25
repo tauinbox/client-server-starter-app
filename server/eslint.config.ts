@@ -103,9 +103,18 @@ const uncheckedUserLookupSyntax: RestrictedSyntax[] = [
     selector:
       'CallExpression[callee.object.property.name=/^users?Service$/][callee.property.name=/^(findById|findByIdWithDeleted|findByEmail|incrementFailedAttemptsAndLockIfNeeded|resetLoginAttempts|setEmailVerificationToken|findByEmailVerificationToken|markEmailVerified|setPasswordResetToken|findByPasswordResetToken|clearPendingEmailChange|declareResidence)$/]',
     message:
-      'This UsersService method takes no ability and runs no instance check. In a controller, use a method that takes an ability, such as findOne(id, ability). If the server, not the client, chose the key, disable this line and give the reason.'
+      'This UsersService method takes no ability and runs no instance check. In a controller, use a method that takes an ability, such as findOne(id, ability). If the server, not the client, chose the key, move the flow into a service.'
   }
 ];
+
+// A controller that writes an audit row or sends a mail decides what a change
+// means, so a second caller of the flow would have to copy it.
+const controllerFlowSyntax: RestrictedSyntax = {
+  selector:
+    'TSParameterProperty TSTypeReference[typeName.name=/^(MailService|AuditService)$/]',
+  message:
+    'Move the flow into a service of the module. The controller keeps the cookies, the redirect and extractAuditActor(req).'
+};
 
 // A plain ConfigService falls back to process.env for a key the test did not
 // give, so the result depends on the shell or the CI job env.
@@ -292,6 +301,7 @@ export default defineConfig(
         uncountedRefusalSyntax,
         ...swallowedFaultSyntax,
         ...uncheckedUserLookupSyntax,
+        controllerFlowSyntax,
         ...configFallbackSyntax
       ]
     }

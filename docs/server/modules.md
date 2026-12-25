@@ -239,17 +239,19 @@ shutdown. The wait also holds the requests that still run and the work that they
 
 **Events between modules.** `EventEmitterModule` gives `EventEmitter2` to each module. A side
 effect that crosses a module boundary uses an event, not `forwardRef`. `UsersController` emits
-`UserDeletedEvent`, `UserCreatedEvent`, `UserUpdatedEvent` and `UserRestoredEvent`.
+`UserDeletedEvent`, `UserCreatedEvent` and `UserRestoredEvent`. `UserAdminService` emits
+`UserUpdatedEvent`.
 `AuthService.register` and `OAuthService` also emit `UserCreatedEvent` for a new account.
 `AuthService.confirmEmailChange`, the residence write of `AuthService`, `PATCH /auth/profile` (a
 changed name) and `RolesController` also emit `UserUpdatedEvent`. `NotificationsListener` and `BillingUserDeletedListener` consume these
 events. The caller emits them with `emit()` and does not wait, because their effects are
 best-effort. A shutdown waits for the listeners that already started.
 
-The two session-revocation events are the exception. `UsersController` emits
+The two session-revocation events are the exception. `UserAdminService` emits
 `UserSessionRevocationRequiredEvent` for an administrator password change, an email move, a
-deactivation, a soft delete, a second-factor reset and a session revocation. `RolesController` emits `UserRoleChangedEvent` for a role assign
-and a role removal. Both callers use `emitAsync()` and wait for the result. Nest ignores a listener
+deactivation, a second-factor reset and a session revocation. `UsersController` emits it for a soft
+delete. `RolesController` emits `UserRoleChangedEvent` for a role assign
+and a role removal. Each caller uses `emitAsync()` and waits for the result. Nest ignores a listener
 error by default, so a failed revocation needs both `emitAsync` and `suppressErrors: false` to fail
 the request.
 
@@ -264,7 +266,12 @@ committed rows.
 `controllers/` holds `AuthController`, which includes `GET /permissions`. It also holds
 `OAuthController` and `RbacController`.
 
-`services/` holds `AuthService`, `OAuthService`, `TokenGeneratorService`, `RefreshTokenService`,
+A controller reads the request, sets the cookies and redirects. The flow behind a route is in a
+service, which writes the audit rows, sends the mails and ends the sessions. `ProfileService` edits
+the own profile, `OwnSessionsService` ends the own sessions, and `OAuthFlowService` holds the provider
+flows. The server ESLint refuses a controller that injects `MailService` or `AuditService`.
+
+`services/` holds `AuthService`, `OAuthService`, `OAuthFlowService`, `ProfileService`, `OwnSessionsService`, `TokenGeneratorService`, `RefreshTokenService`,
 `SessionIssuerService`, `SignInCompletionService`, `SessionLimitService`, `OAuthAccountService`,
 `TokenCleanupService`, `ResourceService` and `ResourceSyncService`.
 
@@ -1298,9 +1305,11 @@ that billing owns and pushes through `NotificationsService`.
 `controllers/` holds `UsersController`. It has the CRUD operations and the search. Each endpoint uses
 `@Authorize([action, 'User'])`.
 
-`services/` holds `UsersService`.
+`services/` holds `UsersService` and `UserAdminService`. `UserAdminService` holds the administrator
+flows that also end the sessions of the target: the update, the second-factor reset and the session
+revocation.
 
-`UsersApiModule` hosts `UsersController`, because the controller injects `AuthService` for the
+`UsersApiModule` hosts `UsersController` and `UserAdminService`, because the service injects `AuthService` for the
 step-up, and `AuthModule` imports `UsersModule` for `UsersService`. A controller in `UsersModule`
 would need `forwardRef()`. With the second module both edges stay one-way.
 
