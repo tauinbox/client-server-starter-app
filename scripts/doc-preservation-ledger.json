@@ -126,7 +126,7 @@
   },
   {
     "sentence": "grep clientUrl` returns 7, one for each `res.redirect(` of `handleOAuthCallback`, `handleOAuthReauth` and `handleOAuthLink`",
-    "kept": "grep clientUrl` returns 1, the one `res.redirect(` of `handleOAuthCallback`; the path after the host is a constant of `oauth-flow.service.ts` (`async completeCallback(`)",
+    "kept": "grep clientUrl` returns 1, the one `res.redirect(` of `handleOAuthCallback`; each path is written in `oauth-flow.service.ts` (`async completeCallback(`), and only its query varies, with the provider name of the strategy or an `OAUTH_ERROR` code",
     "file": "docs/design/asvs-auth-coverage.md"
   },
   {
@@ -167,6 +167,11 @@
   {
     "sentence": "A provider change mails it from `OAuthService.linkOAuthToUser` and `OAuthController.unlinkOAuth`.",
     "kept": "A provider change mails it from `OAuthService.linkOAuthToUser` and `OAuthFlowService.unlink`.",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "`unlinkProvider` returns the address and the locale that it read under the row lock, and the controller sends after that transaction commits.",
+    "kept": "`unlinkProvider` returns the address and the locale that it read under the row lock, and `OAuthFlowService.unlink` sends after that transaction commits.",
     "file": "docs/server/authentication.md"
   },
   {

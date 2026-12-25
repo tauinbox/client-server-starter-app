@@ -549,7 +549,7 @@ is fire-and-forget with a logged `.catch`, thus a mail outage never turns a pass
 500.
 
 The address always comes from the account row, never from the request. `unlinkProvider` returns the
-address and the locale that it read under the row lock, and the controller sends after that
+address and the locale that it read under the row lock, and `OAuthFlowService.unlink` sends after that
 transaction commits. Thus a rejected unlink sends no message.
 
 The notices carry no action link. The recipient can be the victim of the change, and a clickable

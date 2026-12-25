@@ -293,8 +293,7 @@ router.patch(
       return;
     }
 
-    // Mirrors UserAdminService.update. After the lookup, since a resubmitted
-    // address is compared with the stored one.
+    // After the lookup: a resubmitted address is compared with the stored one.
     if (
       id === (req as AuthenticatedRequest).user.id &&
       (password !== undefined || (email !== undefined && email !== user.email))
@@ -318,8 +317,7 @@ router.patch(
       return;
     }
 
-    // Mirrors UserAdminService.assertCredentialStepUp: the factor is the
-    // CALLER's, and the provider proof is not accepted.
+    // The factor is the CALLER's, and the provider proof is not accepted.
     if (
       password !== undefined ||
       (email !== undefined && email !== user.email)
