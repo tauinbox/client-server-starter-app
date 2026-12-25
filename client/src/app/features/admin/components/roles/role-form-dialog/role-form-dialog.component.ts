@@ -67,7 +67,6 @@ export class RoleFormDialogComponent implements OnInit, OnDestroy {
   #cleanupSave: (() => void) | null = null;
 
   protected readonly isEdit = !!this.data.role;
-  // Above the form: `form()` runs its schema at once.
   protected readonly isSystemRole = this.data.role?.isSystem ?? false;
   protected readonly errorMessage = signal<string | null>(null);
 
