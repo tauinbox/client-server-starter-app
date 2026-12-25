@@ -649,6 +649,12 @@ runWithInfra('Request scenarios (e2e)', () => {
       oauthProfile = undefined;
       ctx.cookies.push(cookieOf(res, oauthDataCookieName));
     },
+    'oauth-data-spent': async (ctx) => {
+      await request(http())
+        .post('/api/v1/auth/oauth/exchange')
+        .set('Cookie', ctx.cookies)
+        .expect(201);
+    },
     'oauth-signup': (ctx) => signupCookie(ctx, { emailVerified: true }),
     'oauth-signup-unverified': (ctx) =>
       signupCookie(ctx, { emailVerified: false }),

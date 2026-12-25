@@ -37,6 +37,27 @@
       }
     },
     {
+      "name": "a second use of the oauth_data cookie is refused and audited",
+      "route": "POST /api/v1/auth/oauth/exchange",
+      "actor": "oauth-only",
+      "auth": "none",
+      "state": [
+        "oauth-data",
+        "oauth-data-spent"
+      ],
+      "expect": {
+        "status": 401,
+        "errorKey": "errors.auth.invalidOauthData",
+        "audit": [
+          {
+            "action": "USER_LOGIN_FAILURE",
+            "reason": "oauth_data_replay",
+            "target": "actor"
+          }
+        ]
+      }
+    },
+    {
       "name": "the oauth_data cookie of a deactivated account is refused and audited",
       "route": "POST /api/v1/auth/oauth/exchange",
       "actor": "oauth-only",

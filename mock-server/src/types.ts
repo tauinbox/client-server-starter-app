@@ -393,6 +393,7 @@ export interface MockOAuthSessionData extends MockOAuthDataBase {
  * to present a code. No session was minted, exactly as on the password path.
  */
 export interface MockOAuthChallengeData extends MockOAuthDataBase {
+  provider: string;
   challenge: MfaRequiredResponse;
 }
 
@@ -406,8 +407,10 @@ export interface MockOAuthResidenceData {
   expiresAt: number;
 }
 
-export type MockOAuthData =
-  MockOAuthSessionData | MockOAuthChallengeData | MockOAuthResidenceData;
+/** `spent` marks a value that an exchange already took. */
+export type MockOAuthData = (
+  MockOAuthSessionData | MockOAuthChallengeData | MockOAuthResidenceData
+) & { spent?: true };
 
 /** The provider profile that the real server signs into `oauth_signup`. */
 export interface MockOAuthSignup {

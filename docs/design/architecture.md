@@ -736,6 +736,11 @@ halves throw `AccountRefusedException`
 (`server/src/modules/auth/exceptions/account-refused.exception.ts`), which carries the account id
 and the reason. The answer does not change, so the route tells the caller
 nothing new.
+A second use of a signed `oauth_data` cookie also writes `USER_LOGIN_FAILURE`
+for its account, with the reason `oauth_data_replay`. It can mean that the cookie
+was captured. A claim that Redis cannot record is refused with no row, because it
+does not prove a second use. A cookie of a sign-up names no account, so its second
+use writes no row.
 A failure that ends at the Passport guard (a declined consent, a state
 mismatch, a failed code exchange) never reaches the callback handler.
 `OAuthAuthenticationExceptionFilter` logs it and writes its audit row through

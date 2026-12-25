@@ -17,11 +17,14 @@ describe('SingleUseTokenLedger', () => {
   });
 
   describe('in-memory cache (no Redis)', () => {
-    it('grants the first claim and refuses the second', async () => {
+    it('grants the first claim, refuses the second and reports it as spent', async () => {
       const ledger = new SingleUseTokenLedger(createMockCache(), 'p:', logger);
+      const onSpent = jest.fn();
 
-      await expect(ledger.claim('id-1', 1000)).resolves.toBe(true);
-      await expect(ledger.claim('id-1', 1000)).resolves.toBe(false);
+      await expect(ledger.claim('id-1', 1000, onSpent)).resolves.toBe(true);
+      expect(onSpent).not.toHaveBeenCalled();
+      await expect(ledger.claim('id-1', 1000, onSpent)).resolves.toBe(false);
+      expect(onSpent).toHaveBeenCalledTimes(1);
     });
 
     // The cache read and the cache write are two awaits, so a burst fired
@@ -67,8 +70,10 @@ describe('SingleUseTokenLedger', () => {
         .spyOn(cache, 'get')
         .mockRejectedValue(new Error('cache unreachable'));
       const ledger = new SingleUseTokenLedger(cache, 'p:', logger);
+      const onSpent = jest.fn();
 
-      await expect(ledger.claim('id-1', 1000)).resolves.toBe(false);
+      await expect(ledger.claim('id-1', 1000, onSpent)).resolves.toBe(false);
+      expect(onSpent).not.toHaveBeenCalled();
       expect(logger.warn).toHaveBeenCalledWith(
         expect.stringContaining('cache unreachable')
       );
@@ -113,12 +118,14 @@ describe('SingleUseTokenLedger', () => {
         'p:',
         logger
       );
+      const onSpent = jest.fn();
 
-      await expect(ledger.claim('id-1', 60_000)).resolves.toBe(false);
+      await expect(ledger.claim('id-1', 60_000, onSpent)).resolves.toBe(false);
+      expect(onSpent).toHaveBeenCalledTimes(1);
     });
 
     // A full Redis refuses the write; accepting the claim then would reopen
-    // every spent value.
+    // every spent value, and a report of a replay would be false.
     it('refuses the claim and warns when Redis throws', async () => {
       const set = jest.fn().mockRejectedValue(new Error('redis down'));
       const ledger = new SingleUseTokenLedger(
@@ -126,8 +133,10 @@ describe('SingleUseTokenLedger', () => {
         'p:',
         logger
       );
+      const onSpent = jest.fn();
 
-      await expect(ledger.claim('id-1', 60_000)).resolves.toBe(false);
+      await expect(ledger.claim('id-1', 60_000, onSpent)).resolves.toBe(false);
+      expect(onSpent).not.toHaveBeenCalled();
       expect(logger.warn).toHaveBeenCalledWith(
         expect.stringContaining('redis down')
       );

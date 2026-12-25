@@ -1914,6 +1914,38 @@ describe('OAuthController', () => {
         'Invalid or expired OAuth data'
       );
       expect(replay.cookie).not.toHaveBeenCalled();
+      expect(auditServiceMock.logFireAndForget).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: AuditAction.USER_LOGIN_FAILURE,
+          targetId: SIGN_IN_DATA.userId,
+          details: {
+            method: 'oauth',
+            provider: SIGN_IN_DATA.provider,
+            reason: 'oauth_data_replay'
+          }
+        })
+      );
+    });
+
+    // The handoff of a sign-up names no account, so there is none to audit.
+    it('writes no row for a replayed cookie of a sign-up', async () => {
+      jwtServiceMock.verify.mockReturnValue({
+        data: { residenceRequired: true },
+        purpose: TOKEN_PURPOSE.OAUTH_DATA,
+        iat: LINK_TOKEN_IAT,
+        iatMs: LINK_TOKEN_ISSUED_AT_MS,
+        jti: 'replayed-signup-id'
+      });
+
+      const req = mockExpressRequest({} as OAuthUserProfile, {
+        '__Host-oauth_data': 'signed-jwt'
+      });
+
+      await controller.exchangeOAuthData(req, mockResponse());
+      await expect(
+        controller.exchangeOAuthData(req, mockResponse())
+      ).rejects.toMatchObject({ errorKey: ErrorKeys.AUTH.INVALID_OAUTH_DATA });
+      expect(auditServiceMock.logFireAndForget).not.toHaveBeenCalled();
     });
 
     it('should throw BadRequestException when the payload carries no token id', async () => {

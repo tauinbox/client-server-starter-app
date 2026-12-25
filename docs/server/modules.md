@@ -29,7 +29,8 @@ cannot both proceed. The raw Redis client is used for the same reason the versio
 Keyv gives no conditional write. Without Redis one process owns the ledger, and the claims in flight
 are also reserved synchronously, because the read and the write are two awaits. A ledger that cannot
 record the claim fails closed: the claim is refused. A full Redis under `noeviction` refuses writes,
-and accepting the claim then would reopen every spent value.
+and accepting the claim then would reopen every spent value. The optional `onSpent` callback runs only
+for a value that was already spent, so the exchange can audit a second use of its cookie.
 There are three consumers. `POST /auth/oauth/exchange` claims the `jti` of the `oauth_data` cookie,
 and `POST /auth/oauth/signup` the `jti` of the `oauth_signup` cookie under `oauth-signup:spent:`,
 after the region check of the country, so a refused country leaves the cookie unspent.

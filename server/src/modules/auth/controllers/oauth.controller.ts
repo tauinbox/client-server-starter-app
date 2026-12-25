@@ -65,7 +65,6 @@ import {
   OAUTH_SIGNUP_COOKIE,
   REAUTH_PROOF_COOKIE
 } from '../constants/oauth.constants';
-import type { OAuthResidenceRequiredResponse } from '@app/shared/types';
 import { ResidenceDeclarationDto } from '../dtos/register.dto';
 import { RegionRegistryService } from '../../core/region-registry/region-registry.service';
 import { User } from '../../users/entities/user.entity';
@@ -73,6 +72,7 @@ import { isEmailExistsConflict } from '../../users/utils/email-taken';
 import { AuthCookies, claimedFlow } from '../utils/auth-cookies';
 import {
   OAuthFailureAudit,
+  type OAuthCallbackData,
   type OAuthIntentAccount
 } from '../utils/oauth-failure-audit';
 import { isStepUpOperation } from '@app/shared/utils/step-up-operation';
@@ -84,18 +84,7 @@ import { AuthService } from '../services/auth.service';
 import { SignInCompletionService } from '../services/sign-in-completion.service';
 import { UsersService } from '../../users/services/users.service';
 import { SingleUseTokenLedger } from '../../../common/utils/single-use-token-ledger';
-import { MfaRequiredResponseDto } from '../dtos/mfa.dto';
 import { ApiError } from '../../../common/errors/api-error';
-
-/** What the callback signs into the `oauth_data` cookie for a plain sign-in. */
-interface OAuthSignInData {
-  userId: string;
-  provider: string;
-}
-
-/** What the callback signs into the `oauth_data` cookie. */
-type OAuthCallbackData =
-  OAuthSignInData | MfaRequiredResponseDto | OAuthResidenceRequiredResponse;
 
 function invalidOAuthData(): ApiError {
   return new ApiError(
@@ -551,7 +540,12 @@ export class OAuthController {
       if (
         !(await this.oauthDataLedger.claim(
           payload.jti,
-          OAuthController.OAUTH_DATA_MAX_AGE_SECONDS * 1000
+          OAuthController.OAUTH_DATA_MAX_AGE_SECONDS * 1000,
+          () =>
+            this.failureAudit.replayedExchange(
+              payload.data,
+              extractAuditContext(req)
+            )
         ))
       ) {
         throw new Error('OAuth data already exchanged');

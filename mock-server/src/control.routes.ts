@@ -264,6 +264,7 @@ router.post('/oauth-data', (req, res) => {
   if (user.totpEnabledAt) {
     state.oauthDataTokens.set(token, {
       userId: user.id,
+      provider,
       challenge: {
         mfaRequired: true,
         mfaToken: generateMfaPendingToken(user, { provider }),

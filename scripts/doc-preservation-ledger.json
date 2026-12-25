@@ -1,22 +1,7 @@
 [
   {
-    "sentence": "Its row carries `details.instanceCheck`, `details.deniedAction` and `details.subject`, and no ip, because `assertCan` takes no context.",
-    "kept": "Its row carries `details.instanceCheck`, `details.deniedAction` and `details.subject`, and the caller ip of the context that the guard bound to the ability.",
-    "file": "docs/design/architecture.md"
-  },
-  {
-    "sentence": "The check runs after the lookup of the target and before the step-up, so a refused request spends no factor and writes nothing.",
-    "kept": "The check runs after the lookup of the target and before the step-up, so a refused request spends no factor and changes no account.",
+    "sentence": "It is a hardening layer over a credential that is already signed and short-lived, thus a cache outage lets the exchange through and writes a warning rather than refusing the sign-in.",
+    "kept": "When the cache cannot record the id, the exchange refuses the sign-in and logs a warning.",
     "file": "docs/design/project-spec.md"
-  },
-  {
-    "sentence": "The check runs before the lookup and the step-up, so a refused request spends no factor and writes nothing.",
-    "kept": "The check runs before the lookup and the step-up, so a refused request spends no factor and changes no account.",
-    "file": "docs/design/project-spec.md"
-  },
-  {
-    "sentence": "`verifyAndParseWebhook` uses `webhooks.unmarshal` for the HMAC verification, and it makes a `NormalizedEvent` object.",
-    "kept": "`verifyAndParseWebhook` uses `webhooks.isSignatureValid` for the HMAC verification. Then `webhooks.unmarshal` reads the event, and the provider makes a `NormalizedEvent` object.",
-    "file": "docs/server/modules.md"
   }
 ]

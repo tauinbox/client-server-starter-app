@@ -337,6 +337,13 @@ const STATES: Record<StateFixture, (ctx: Context) => Promise<void>> = {
 
     ctx.cookies.push(`oauth_data=${token}`);
   },
+  'oauth-data-spent': async (ctx) => {
+    const res = await call('POST', '/api/v1/auth/oauth/exchange', {
+      cookies: ctx.cookies
+    });
+
+    expect(res.status).toBe(201);
+  },
   'oauth-signup': (ctx) => signupCookie(ctx, { emailVerified: true }),
   'oauth-signup-unverified': (ctx) =>
     signupCookie(ctx, { emailVerified: false }),
