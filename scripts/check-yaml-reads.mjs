@@ -31,7 +31,9 @@ export const KEPT = {
   'scripts/check-accepted-risks.mjs':
     'it compares the whole text of the generated .trivyignore.yaml with the expected text, no structure read',
   'scripts/check-server-roll.mjs':
-    'it searches each line of the .github files for a refused command, a text search'
+    'it searches each line of the .github files for a refused command, a text search',
+  'scripts/regenerate-staged.mjs':
+    'it matches the names of staged files and reads no YAML'
 };
 const SELF = 'scripts/check-yaml-reads.mjs';
 
