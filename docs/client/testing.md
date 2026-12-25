@@ -43,8 +43,11 @@ request with an error that named no port.
 `page.route(/\/api\//)` intercepts an API call and rewrites the URL to the mock-server port of the
 worker.
 
-**E2E web server.** Each `test:e2e*` script builds the client first (a `pre` hook runs `npm run build`).
-Then Playwright serves the built output with `serve -s dist/client/browser`, locally and in CI. The
+**E2E web server.** Each `test:e2e*` script builds the client first (a `pre` hook runs
+`npm run build:e2e`). Then Playwright serves the built output with `serve -s dist/e2e/browser`, locally
+and in CI. The server listens on port 14200, and `E2E_PORT` sets another port. The port and the folder
+belong to the e2e only. Thus the suite can run beside `npm start` on port 4200 and beside
+`npm run build`, which writes `dist/client`. The
 `page.route` above makes Playwright intercept every request of the page, not only the API calls. Under
 `ng serve`, one full page load is several hundred unbundled module requests, and in a full parallel run
 some of them stall for 4 s to 5 s, so a lazy route renders nothing. Measured on one machine: one full
@@ -231,7 +234,7 @@ snackbar of the global interceptor.
 
 - Workers: 4. They run fully in parallel, and each worker has its own mock-server instance on a
   dynamic port.
-- Web server: Playwright serves the built `client/dist/`, which starts in seconds. `webServer.timeout` is
+- Web server: Playwright serves the built `client/dist/e2e/browser/`, which starts in seconds. `webServer.timeout` is
   180 s for the `E2E_DEV_SERVER=1` mode. A first `ng serve` with an empty `client/.angular/cache`
   can take more than the Playwright default of 60 s on a slow or loaded machine.
 

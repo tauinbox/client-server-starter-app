@@ -2676,8 +2676,8 @@ push/PR to master
        ├── Client E2E          (~4-5 min, needs: mock-server)
        │   npm ci (client + mock-server) → typecheck:e2e
        │   → install Playwright Chromium
-       │   → test:e2e (pretest:e2e = npm run build;
-       │     serve -s dist/client/browser)
+       │   → test:e2e (pretest:e2e = npm run build:e2e;
+       │     serve -s dist/e2e/browser)
        │   Uploads: playwright-report (always), test-results (on failure)
        │
        └── Docker Images       (~4 min)
@@ -2703,7 +2703,7 @@ That dependency is why the client gate is split. `typecheck` covers the app proj
 
 **Flaky tests.** CI runs the suite with one retry and with `failOnFlakyTests` (`client/playwright.config.ts`). A test that fails and then passes on its retry fails the step. A flaky test that passes at its first attempt is not seen, so it can still reach `master`; its first red run is the signal. The retry keeps the trace and the video of the test. A local run has no retry, so each failure is red. A test is repeated only after a red run showed it as unreliable. `npm run test:e2e:repeat -- <spec>` then runs it 10 times with no retry to prove the fix. A browser response body is read with `recordApiCalls` (`client/e2e/fixtures/helpers.ts`) in a route, never with `(await page.waitForResponse(...)).json()`: Chromium can drop the body of a routed response first.
 
-**Static E2E server.** Each `test:e2e*` script builds the Angular app first, through a `pre` hook that runs `npm run build`. The Client E2E job has no separate build step for that reason. Then Playwright serves the built output with `serve -s`, which is a static SPA server, locally and in CI.
+**Static E2E server.** Each `test:e2e*` script builds the Angular app first, through a `pre` hook that runs `npm run build:e2e`. The Client E2E job has no separate build step for that reason. Then Playwright serves the built output with `serve -s`, which is a static SPA server, locally and in CI.
 
 The local run does not use `ng serve`, because it causes intermittent failures. Each spec page registers `page.route(/\/api\//)`, and a page route makes Playwright intercept every request of the page (`Fetch.enable` with `urlPattern: "*"` in `playwright-core`). The Playwright driver in the test worker process must continue each request. Under `ng serve`, one full page load is several hundred unbundled module requests. In a full parallel run, some of them stalled for 4 s to 5 s, while a direct fetch of the same URL returned in less than 300 ms. A lazy route then rendered nothing. The measurement: one full run on `ng serve` had 20 stalls; two full runs on the build had 0.
 

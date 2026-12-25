@@ -7,20 +7,19 @@
  * hoisting) for its code. Choose an ESM package instead; the reasons are in
  * docs/client/build-size.md.
  *
- * Runs as `postbuild`. `--self-test` runs the cases.
+ * Runs as `postbuild` and `postbuild:e2e`. The argument is the output folder of
+ * the build, `dist/client` by default. `--self-test` runs the cases.
  */
 
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const STATS = resolve(
-  dirname(fileURLToPath(import.meta.url)),
-  '..',
-  'dist',
-  'client',
-  'browser-stats.json'
-);
+const CLIENT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const [folder = 'dist/client'] = process.argv
+  .slice(2)
+  .filter((arg) => !arg.startsWith('--'));
+const STATS = resolve(CLIENT, folder, 'browser-stats.json');
 
 /**
  * Returns the problems of a build: a missing metafile, or each input that
@@ -68,7 +67,7 @@ if (process.argv.includes('--self-test')) {
 }
 
 const angularJson = JSON.parse(
-  readFileSync(resolve(dirname(STATS), '..', '..', 'angular.json'), 'utf-8')
+  readFileSync(resolve(CLIENT, 'angular.json'), 'utf-8')
 );
 const production =
   angularJson.projects.client.architect.build.configurations.production;
@@ -80,8 +79,8 @@ if (production.statsJson !== true) {
   process.exit(1);
 }
 
-// `npm run build` is always the production build (`watch` is another script),
-// so a missing metafile is a lost check, not a development build.
+// `build` and `build:e2e` are always the production build (`watch` is another
+// script), so a missing metafile is a lost check, not a development build.
 const problems = problemsOf(
   existsSync(STATS) ? JSON.parse(readFileSync(STATS, 'utf-8')) : null
 );
