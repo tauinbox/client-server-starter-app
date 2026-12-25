@@ -241,6 +241,10 @@ was down is lost), and a read that fails with a status other than 404 call `mark
 and the page then shows the banner "The user list has changed." with a Refresh action. The next
 first-page load clears the mark.
 
+The router keeps the injector of a route after the user leaves the page. Thus a route-level store
+keeps its rows, and a request in flight runs to its end. A list store in the `providers` of a
+component (`UserNotificationsStore`) cancels its requests when the component is destroyed.
+
 The filters and the sort live in the URL (`users.q`, `users.sortBy`, ...). The component calls
 `bindListToUrl(store)`: the filter bar and the table sort write the URL, and the binding calls
 `setFilters()`, `setSorting()` and `load()` once for each URL change. A search waits for a
