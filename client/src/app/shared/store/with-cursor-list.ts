@@ -1,4 +1,5 @@
-import { inject } from '@angular/core';
+import { DestroyRef, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { Observable } from 'rxjs';
 import { firstValueFrom } from 'rxjs';
 import {
@@ -81,6 +82,20 @@ export function withCursorList<Entity extends { id: string }>(config: {
       // first request can land after a faster later one and restore stale rows.
       let sequence = 0;
 
+      const destroyRef = inject(DestroyRef);
+
+      // A cancelled request rejects like a failed one, so it is abandoned too.
+      destroyRef.onDestroy(() => sequence++);
+
+      function fetchPage(
+        fetcher: CursorListFetcher<Entity>,
+        cursor: string | null
+      ): Promise<CursorPaginatedResponse<Entity>> {
+        return firstValueFrom(
+          fetcher(request(cursor)).pipe(takeUntilDestroyed(destroyRef))
+        );
+      }
+
       function request(cursor: string | null): CursorPageRequest {
         return {
           cursor,
@@ -93,12 +108,15 @@ export function withCursorList<Entity extends { id: string }>(config: {
       async function loadFirstPage(
         fetcher: CursorListFetcher<Entity>
       ): Promise<void> {
+        if (destroyRef.destroyed) return;
+
         const token = ++sequence;
 
-        patchState(store, { loading: true });
+        // The abandoned next page cannot clear its own flag any more.
+        patchState(store, { loading: true, isLoadingMore: false });
 
         try {
-          const page = await firstValueFrom(fetcher(request(null)));
+          const page = await fetchPage(fetcher, null);
 
           if (token !== sequence) return;
 
@@ -130,6 +148,7 @@ export function withCursorList<Entity extends { id: string }>(config: {
         const cursor = store.nextCursor();
 
         if (
+          destroyRef.destroyed ||
           !cursor ||
           !store.hasMore() ||
           store.loading() ||
@@ -143,7 +162,7 @@ export function withCursorList<Entity extends { id: string }>(config: {
         patchState(store, { isLoadingMore: true });
 
         try {
-          const page = await firstValueFrom(fetcher(request(cursor)));
+          const page = await fetchPage(fetcher, cursor);
 
           if (token !== sequence) return;
 
