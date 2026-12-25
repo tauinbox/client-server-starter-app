@@ -1355,6 +1355,22 @@ describe('UsersService', () => {
       expect(canSpy).toHaveBeenCalledWith('delete', mockUser);
     });
 
+    it('refuses a user outside a conditional delete grant', async () => {
+      mockRepository.findOne.mockResolvedValue(mockUser);
+      const ability = createMongoAbility<AppAbility>([
+        {
+          action: 'delete',
+          subject: 'User',
+          conditions: { name: { $in: ['Smith'] } }
+        }
+      ]);
+
+      await expect(service.remove('user-1', { ability })).rejects.toThrow(
+        ApiError
+      );
+      expect(mockDataSource.transaction).not.toHaveBeenCalled();
+    });
+
     it('records the denying actor on the delete denial audit row', async () => {
       mockRepository.findOne.mockResolvedValue(mockUser);
       // @ts-expect-error partial mock — only `can` is needed for instance-level tests

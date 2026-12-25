@@ -1,4 +1,4 @@
-import { HttpException, HttpStatus } from '@nestjs/common';
+import { HttpException, HttpStatus, Logger } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { MAX_SSE_STREAMS_PER_USER } from '@app/shared/constants';
 import {
@@ -86,6 +86,10 @@ describe('NotificationsService', () => {
     service = module.get<NotificationsService>(NotificationsService);
   });
 
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   describe('openStream', () => {
     beforeEach(() => {
       jest.useFakeTimers();
@@ -155,12 +159,13 @@ describe('NotificationsService', () => {
 
     it('keeps the stream open when the session check fails', async () => {
       const stream = collect('user-1', 'session-1');
+      const fault = new Error('connection refused');
+      const error = jest.spyOn(Logger.prototype, 'error').mockReturnValue();
 
-      refreshTokenService.hasLiveSession.mockRejectedValueOnce(
-        new Error('connection refused')
-      );
+      refreshTokenService.hasLiveSession.mockRejectedValueOnce(fault);
       await jest.advanceTimersByTimeAsync(HEARTBEAT_MS);
 
+      expect(error).toHaveBeenCalledWith(expect.any(String), fault);
       expect(stream.frames).toEqual(['', '']);
       expect(stream.isCompleted()).toBe(false);
       stream.subscription.unsubscribe();
@@ -317,9 +322,10 @@ describe('NotificationsService', () => {
       const subject = service.createStream('admin-4', 'conn-1');
 
       usersWithListAccess.add('admin-4');
-      permissionService.filterGrantHolders.mockRejectedValue(
-        new Error('db down')
-      );
+      const fault = new Error('db down');
+      const error = jest.spyOn(Logger.prototype, 'error').mockReturnValue();
+
+      permissionService.filterGrantHolders.mockRejectedValue(fault);
       const received: unknown[] = [];
 
       subject.subscribe((e) => received.push(e));
@@ -327,6 +333,7 @@ describe('NotificationsService', () => {
       await expect(
         service.pushToAuthorized(crudEvent, canSearchUsers, searchUser)
       ).resolves.toBeUndefined();
+      expect(error).toHaveBeenCalledWith(expect.any(String), fault);
       expect(received).toEqual([]);
       expect(caslAbilityFactory.resolveForUser).not.toHaveBeenCalled();
     });
@@ -384,7 +391,10 @@ describe('NotificationsService', () => {
       const subject = service.createStream('admin-2', 'conn-1');
 
       usersWithListAccess.add('admin-2');
-      caslAbilityFactory.resolveForUser.mockRejectedValue(new Error('db down'));
+      const fault = new Error('db down');
+      const error = jest.spyOn(Logger.prototype, 'error').mockReturnValue();
+
+      caslAbilityFactory.resolveForUser.mockRejectedValue(fault);
 
       const received: unknown[] = [];
 
@@ -393,6 +403,7 @@ describe('NotificationsService', () => {
       await expect(
         service.pushToAuthorized(crudEvent, canSearchUsers, searchUser)
       ).resolves.toBeUndefined();
+      expect(error).toHaveBeenCalledWith(expect.any(String), fault);
       expect(received).toEqual([]);
     });
 

@@ -19,6 +19,7 @@ import {
 } from '../events/billing.events';
 import {
   BILLING_PROVIDERS,
+  ChargeDeclinedError,
   type PaymentProvider
 } from '../providers/payment-provider.interface';
 import { withProviderDeadline } from '../providers/provider-deadline';
@@ -975,6 +976,34 @@ describe('RenewalService', () => {
       SubscriptionPastDueEvent.name,
       expect.objectContaining({ userId: 'user-1' })
     );
+  });
+
+  it.each<[string, Error, 'warn' | 'error']>([
+    ['a declined charge as a refusal', new ChargeDeclinedError(), 'warn'],
+    ['a provider failure as a fault', new Error('socket hang up'), 'error']
+  ])('logs %s', async (_label, failure, level) => {
+    const logs = {
+      warn: jest.spyOn(Logger.prototype, 'warn').mockReturnValue(),
+      error: jest.spyOn(Logger.prototype, 'error').mockReturnValue()
+    };
+    const { service } = await build(
+      baseStore(makeSub()),
+      jest.fn().mockRejectedValue(failure)
+    );
+
+    await service.runDueRenewals(NOW);
+
+    // The deadline wrapper keeps a decline and wraps every other error.
+    expect(logs[level]).toHaveBeenCalledWith(
+      expect.stringContaining('Renewal charge'),
+      level === 'warn' ? failure : expect.objectContaining({ cause: failure })
+    );
+    expect(logs[level === 'warn' ? 'error' : 'warn']).not.toHaveBeenCalledWith(
+      expect.stringContaining('Renewal charge'),
+      expect.anything()
+    );
+    logs.warn.mockRestore();
+    logs.error.mockRestore();
   });
 
   it('cancels after the dunning attempts are exhausted', async () => {

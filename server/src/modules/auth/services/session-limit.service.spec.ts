@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { MAX_CONCURRENT_SESSIONS } from '@app/shared/constants';
 import { EntitlementService } from '../../entitlements/entitlement.service';
@@ -34,10 +35,15 @@ describe('SessionLimitService', () => {
   });
 
   it('fails open to the constant when resolution rejects', async () => {
-    entitlements.limitFor.mockRejectedValue(new Error('db down'));
+    const fault = new Error('db down');
+    const error = jest.spyOn(Logger.prototype, 'error').mockReturnValue();
+
+    entitlements.limitFor.mockRejectedValue(fault);
     await expect(service.maxSessionsFor('user-1')).resolves.toBe(
       MAX_CONCURRENT_SESSIONS
     );
+    expect(error).toHaveBeenCalledWith(expect.any(String), fault);
+    error.mockRestore();
   });
 
   it('never resolves to zero, which would evict every session on sign-in', async () => {

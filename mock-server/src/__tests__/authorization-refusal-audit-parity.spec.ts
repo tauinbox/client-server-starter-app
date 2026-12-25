@@ -147,6 +147,58 @@ describe('audit row of an authorization refusal parity', () => {
     });
   });
 
+  it.each<[string, string, string, object, string]>([
+    [
+      'moderation',
+      'PATCH',
+      '',
+      { isActive: false },
+      ErrorKeys.USERS.MODERATION_SELF
+    ],
+    [
+      'credential',
+      'PATCH',
+      '',
+      { email: 'moved@example.com' },
+      ErrorKeys.USERS.CREDENTIAL_SELF
+    ],
+    [
+      'mfa-reset',
+      'POST',
+      '/mfa/reset',
+      { currentPassword: 'x' },
+      ErrorKeys.USERS.MFA_RESET_SELF
+    ],
+    [
+      'session-revoke',
+      'POST',
+      '/sessions/revoke',
+      {},
+      ErrorKeys.USERS.SESSION_REVOKE_SELF
+    ]
+  ])(
+    'writes the refusal of %s on the own record',
+    async (_label, method, path, body, errorKey) => {
+      const { id } = findUserByEmail('user@example.com')!;
+
+      const res = await call(method, `/users/${id}${path}`, { body });
+
+      expect(res).toEqual({ status: 403, errorKey });
+      expect(lastRow()).toMatchObject({
+        action: 'PERMISSION_CHECK_FAILURE',
+        actorId: id,
+        targetId: id,
+        targetType: 'User',
+        details: {
+          instanceCheck: true,
+          deniedAction: 'update',
+          subject: 'User',
+          ownRecord: true
+        }
+      });
+    }
+  );
+
   it('writes the super-role assignment refusal', async () => {
     const target = findUserByEmail('user@example.com')!;
 

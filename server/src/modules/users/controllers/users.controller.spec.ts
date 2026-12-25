@@ -12,6 +12,8 @@ import type { User } from '../entities/user.entity';
 import { MailService } from '../../mail/mail.service';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { AuditService } from '../../audit/audit.service';
+import type { OwnRecordRefusal } from '../../audit/access-refusal.service';
+import { ApiError } from '../../../common/errors/api-error';
 import { CaslAbilityFactory } from '../../auth/casl/casl-ability.factory';
 import { AuditAction } from '@app/shared/enums/audit-action.enum';
 import { JwtAuthRequest } from '../../auth/types/auth.request';
@@ -61,6 +63,7 @@ describe('UsersController', () => {
     remove: jest.Mock;
     restore: jest.Mock;
     assertCanWrite: jest.Mock;
+    refuseOwnRecord: jest.Mock;
   };
   let eventEmitterMock: { emit: jest.Mock; emitAsync: jest.Mock };
   let auditServiceMock: { log: jest.Mock; logFireAndForget: jest.Mock };
@@ -88,6 +91,11 @@ describe('UsersController', () => {
       assertCanWrite: jest.fn(
         (ability: AppAbility, { action }: { action: string }) => {
           if (!ability.can(action, 'User')) throw new ForbiddenException();
+        }
+      ),
+      refuseOwnRecord: jest.fn(
+        (_ability: AppAbility, { key, message }: OwnRecordRefusal) => {
+          throw new ApiError(key, message);
         }
       )
     };

@@ -109,7 +109,15 @@ runWithInfra(
           PaddleProvider,
           BillingEventReducer,
           CreditService,
-          { provide: PADDLE_CLIENT, useValue: { webhooks: { unmarshal } } },
+          {
+            provide: PADDLE_CLIENT,
+            useValue: {
+              webhooks: {
+                isSignatureValid: () => Promise.resolve(true),
+                unmarshal
+              }
+            }
+          },
           { provide: ConfigService, useValue: { get: () => 'whsec_test' } },
           { provide: getDataSourceToken(), useValue: ds },
           {

@@ -255,6 +255,59 @@ runWithInfra('Audit row of an authorization refusal (e2e)', () => {
     expect(row.details).toMatchObject({ superTarget: true });
   });
 
+  it.each<[string, 'patch' | 'post', string, object, string]>([
+    [
+      'moderation',
+      'patch',
+      '',
+      { isActive: false },
+      ErrorKeys.USERS.MODERATION_SELF
+    ],
+    [
+      'credential',
+      'patch',
+      '',
+      { email: `${tag}-moved@example.com` },
+      ErrorKeys.USERS.CREDENTIAL_SELF
+    ],
+    [
+      'mfa-reset',
+      'post',
+      '/mfa/reset',
+      { currentPassword: 'x' },
+      ErrorKeys.USERS.MFA_RESET_SELF
+    ],
+    [
+      'session-revoke',
+      'post',
+      '/sessions/revoke',
+      {},
+      ErrorKeys.USERS.SESSION_REVOKE_SELF
+    ]
+  ])(
+    'writes the refusal of %s on the own record',
+    async (label, method, path, body, errorKey) => {
+      const requestId = `${tag}-own-${label}`;
+      const res = await send(method, `/users/${ids.actor}${path}`, {
+        requestId,
+        body
+      });
+
+      expect(res.status).toBe(403);
+      expect((res.body as { errorKey: string }).errorKey).toBe(errorKey);
+
+      const row = await refusalRow(requestId);
+
+      expect(row.targetId).toBe(ids.actor);
+      expect(row.details).toEqual({
+        instanceCheck: true,
+        deniedAction: 'update',
+        subject: 'User',
+        ownRecord: true
+      });
+    }
+  );
+
   it('writes the super-role assignment refusal', async () => {
     const res = await send('post', `/roles/assign/${ids.plain}`, {
       requestId: `${tag}-super-role`,

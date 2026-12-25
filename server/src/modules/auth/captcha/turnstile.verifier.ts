@@ -11,6 +11,16 @@ const TURNSTILE_VERIFY_URL =
  */
 const TURNSTILE_TIMEOUT_MS = 2500;
 
+/**
+ * The error codes that refuse the token of the caller. Every other code
+ * (a wrong secret, `internal-error`) is a fault of our keys or of Cloudflare.
+ */
+const TOKEN_REFUSALS: ReadonlySet<string> = new Set([
+  'missing-input-response',
+  'invalid-input-response',
+  'timeout-or-duplicate'
+]);
+
 interface TurnstileVerifyResponse {
   success: boolean;
   'error-codes'?: string[];
@@ -45,24 +55,27 @@ export class TurnstileVerifier implements CaptchaVerifier {
       });
 
       if (!response.ok) {
-        this.logger.warn(
+        throw new Error(
           `Turnstile siteverify HTTP ${response.status} ${response.statusText}`
         );
-
-        return false;
       }
 
       const data = (await response.json()) as TurnstileVerifyResponse;
 
-      if (!data.success) {
-        this.logger.warn(
-          `Turnstile rejected token: ${(data['error-codes'] ?? []).join(',')}`
-        );
+      if (data.success === true) return true;
+
+      const codes = data['error-codes'] ?? [];
+
+      if (!codes.length || !codes.every((code) => TOKEN_REFUSALS.has(code))) {
+        throw new Error(`Turnstile siteverify failed: ${codes.join(',')}`);
       }
 
-      return data.success === true;
+      this.logger.warn(`Turnstile rejected token: ${codes.join(',')}`);
+
+      return false;
     } catch (err) {
-      // Network failure: fail closed, never bypass the captcha on an outage.
+      // Fail closed: a fault of the provider or of our keys never bypasses the
+      // captcha.
       this.logger.error('Turnstile siteverify request failed', err);
 
       return false;

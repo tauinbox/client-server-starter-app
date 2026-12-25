@@ -30,6 +30,7 @@ import {
 } from '../events/billing.events';
 import {
   BILLING_PROVIDERS,
+  ChargeDeclinedError,
   type ChargeResult,
   type PaymentProvider
 } from '../providers/payment-provider.interface';
@@ -451,9 +452,18 @@ export class RenewalService {
         idempotencyKey
       });
     } catch (error) {
-      this.logger.warn(
-        `Renewal charge failed for subscription ${subscription.id}: ${(error as Error).message}`
-      );
+      if (error instanceof ChargeDeclinedError) {
+        this.logger.warn(
+          `Renewal charge declined for subscription ${subscription.id}`,
+          error
+        );
+      } else {
+        this.logger.error(
+          `Renewal charge failed for subscription ${subscription.id}`,
+          error
+        );
+      }
+
       await this.recordUnpaidCharge(planted);
       await this.handleFailure(subscription, customer.userId, now);
 

@@ -64,7 +64,8 @@ when an IP comes near the rate limit.
    attempt. After you solve it, the registration completes.
 
 5. **Disable the CAPTCHA for a short time.** Do this, for example, when Cloudflare has an outage and
-   the `Turnstile siteverify request failed` message fills the log.
+   the `Turnstile siteverify request failed` message fills the log. A wrong `TURNSTILE_SECRET_KEY`
+   gives the same message, with the HTTP status of the answer.
 
    Each verification attempt is abandoned after 2.5 s, thus an unresponsive Cloudflare costs a fast
    422 and does not hold a request handler open. The gate stays fail closed through an outage: the

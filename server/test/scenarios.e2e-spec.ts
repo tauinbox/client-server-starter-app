@@ -199,6 +199,7 @@ runWithInfra('Request scenarios (e2e)', () => {
     // of the providers before those calls stay real.
     const paddleClient = {
       webhooks: {
+        isSignatureValid: () => Promise.resolve(true),
         unmarshal: () =>
           Promise.resolve({
             eventId: 'scenario-event',

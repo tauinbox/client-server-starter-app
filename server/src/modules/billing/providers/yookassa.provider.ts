@@ -199,6 +199,17 @@ function refFromMetadata(metadata: unknown): NormalizedCustomerRef {
   };
 }
 
+/**
+ * Whether the API refused the payment id itself. Any other failure (no answer,
+ * our credentials, a rate limit) says nothing about the notification.
+ */
+function isUnknownPayment(error: unknown): boolean {
+  const { status } =
+    (error as { response?: { status?: number } }).response ?? {};
+
+  return status === 400 || status === 404;
+}
+
 /** Shape of a YooKassa webhook notification body (`object` is a payment/refund). */
 interface YooKassaNotification {
   event?: string;
@@ -673,8 +684,11 @@ export class YooKassaProvider implements PaymentProvider {
     try {
       payment = await this.yoo.getPayment(objectId);
     } catch (error) {
+      if (!isUnknownPayment(error)) throw error;
+
+      // eslint-disable-next-line no-restricted-syntax -- a refusal: the notification names no payment
       this.logger.warn(
-        `YooKassa webhook re-fetch failed for ${objectId}: ${(error as Error).message}`
+        `YooKassa webhook names a payment that the API does not know: ${objectId}`
       );
 
       return null;

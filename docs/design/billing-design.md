@@ -568,6 +568,10 @@ payment reference onto that row; a throw flips it to `failed`. A scan that finds
 polls it, so a row that a crashed scan planted is the ordinary pending case. A planted zero-amount
 row never reaches the provider and settles at once.
 
+A throw goes to the log by its cause. A decline of the payment method (`ChargeDeclinedError`) is a
+warning. Any other error is a fault of the provider or of the server, and it is logged as an error.
+Both start the dunning.
+
 The pending row resolves in one of two ways, and the first way to land wins. Both ways have a status
 gate, thus the effect runs exactly one time.
 
@@ -1082,6 +1086,9 @@ the changelog entry of 2026-08-24.
 - **Webhook verification.** Use `paddle.webhooks.unmarshal(rawBody, secretKey, signature)`. The
   header is `paddle-signature`. The call **requires the raw body**, which confirms the `rawBody`
   decision of [section 9](#section-9). `isSignatureValid()` verifies only.
+- **Refusal or fault.** The provider calls `isSignatureValid()` first. A wrong signature is a refusal:
+  one warning and a 400. An error after that is a fault of the server, because Paddle signed the body.
+  The answer is then a 502 with an error in the log, and Paddle sends the event again.
 - **Events that map to a `NormalizedEvent`.** These are
   `EventName.SubscriptionCreated`, `EventName.SubscriptionUpdated`, `EventName.SubscriptionCanceled`,
   `TransactionCompleted` and `TransactionPaymentFailed`.
@@ -1136,6 +1143,9 @@ the changelog entry of 2026-08-24.
   `server/test/billing-yookassa-event-key.e2e-spec.ts`. This is a rule for each provider that has no
   signature: its deduplication key comes only from the re-fetched object. A signed provider (Paddle)
   uses the event id that its HMAC signs.
+- **Refusal or fault of the re-fetch.** An answer 400 or 404 of `GET /payments/{id}` means that the
+  notification names no payment: one warning and a 400. Any other failure of the call is a fault: a
+  502 with an error in the log, and YooKassa sends the notification again.
 - **Idempotence.** A POST or a DELETE requires the `Idempotence-Key` header, with a window of 24 h.
   Thus an off-session charge and a refund MUST send a stable idempotency key. This reinforces the
   double-charge prevention of [section 14](#section-14).
