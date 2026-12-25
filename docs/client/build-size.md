@@ -64,7 +64,8 @@ hoisting. The bundle uses ESM packages only. When a dependency has an ESM releas
 use it. For example, the error reporter parses the stack with `error-stack-parser-es`, the ESM port
 of `error-stack-parser`, which gives the same frames.
 
-`npm run build` runs `client/scripts/check-esm-bundle.mjs` after the build (`postbuild`). The check
+`npm run build` runs `client/scripts/check-esm-bundle.mjs` after the build (`postbuild`). The build of
+the e2e tests (`npm run build:e2e`) runs it too. The check
 reads the metafile and fails on each input that esbuild read as CommonJS. The app has no
 `allowedCommonJsDependencies` entry, so the build also prints a warning for such a module.
 

@@ -28,7 +28,7 @@ of `BACKEND_URL` is `http://localhost:3000`.
 | Format check | `npm run format:check` examines `src/` (`.ts`, `.html` and `.scss`), `e2e/`, `scripts/` and the root-level configuration files. ESLint does not run Prettier: Prettier is a separate gate, as in the other workspaces |
 | Format | `npm run format` uses the same scope and writes the corrections |
 | Unit tests | `npm test` (Vitest) |
-| E2E tests | `npm run test:e2e` (builds, then Playwright against `dist/`) |
+| E2E tests | `npm run test:e2e` (builds, then Playwright against `dist/e2e/`) |
 | E2E tests (UI) | `npm run test:e2e:ui` (builds, then interactive UI) |
 | Audit dependencies | `npm run audit:ci` runs `npm audit --json --omit=dev` through `scripts/audit-ci.mjs` and fails on a high or critical advisory that no entry of `security/accepted-risks.json` accepts. This is the same gate that CI applies. The script retries a failed registry endpoint, with each attempt bounded by `--fetch-timeout=30000`, but it never retries a true finding |
 | Release | `npm run release` increases the versions, makes `CHANGELOG.md`, and makes a git tag |
