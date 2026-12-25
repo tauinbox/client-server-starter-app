@@ -2,6 +2,8 @@ import { Logger } from '@nestjs/common';
 import type { Cache } from 'cache-manager';
 import { redisClientOf, ThrottledFailureLog } from './redis-client';
 
+type ClaimOutcome = 'claimed' | 'spent' | 'unrecorded';
+
 /**
  * Records that a short-lived bearer credential was spent, so a second
  * presentation of the same value is refused.
@@ -48,12 +50,26 @@ export class SingleUseTokenLedger {
 
   /**
    * Claims `id` for the caller. Returns true when this call spent it, and false
-   * when it was already spent.
+   * when it was already spent or when the claim cannot be recorded.
    *
    * @param ttlMs how long the claim is kept. The token expiry refuses anything
    * older, so the maximum age of the token is enough.
+   * @param onSpent runs only when the value was already spent, so a cache
+   * failure is never reported as a replay.
    */
-  async claim(id: string, ttlMs: number): Promise<boolean> {
+  async claim(
+    id: string,
+    ttlMs: number,
+    onSpent?: () => void
+  ): Promise<boolean> {
+    const outcome = await this.#record(id, ttlMs);
+
+    if (outcome === 'spent') onSpent?.();
+
+    return outcome === 'claimed';
+  }
+
+  async #record(id: string, ttlMs: number): Promise<ClaimOutcome> {
     const key = `${this.#keyPrefix}${id}`;
     const redis = await redisClientOf(this.#cache);
 
@@ -64,28 +80,28 @@ export class SingleUseTokenLedger {
           expiration: { type: 'PX', value: ttlMs }
         });
 
-        return reply !== null;
+        return reply === null ? 'spent' : 'claimed';
       } catch (error: unknown) {
         this.#failureLog.log(error);
 
-        return false;
+        return 'unrecorded';
       }
     }
 
-    if (this.#inFlight.has(key)) return false;
+    if (this.#inFlight.has(key)) return 'spent';
 
     this.#inFlight.add(key);
 
     try {
-      if (await this.#cache.get(key)) return false;
+      if (await this.#cache.get(key)) return 'spent';
 
       await this.#cache.set(key, true, ttlMs);
 
-      return true;
+      return 'claimed';
     } catch (error: unknown) {
       this.#failureLog.log(error);
 
-      return false;
+      return 'unrecorded';
     } finally {
       // The cache holds the claim from here on, so the reservation is only
       // needed for the two awaits above.

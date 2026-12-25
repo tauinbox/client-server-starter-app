@@ -109,9 +109,11 @@ runWithInfra(
         user.id
       ]);
       await dataSource.getRepository(AuditLog).delete({ targetId: user.id });
-      await dataSource
-        .getRepository(User)
-        .update(user.id, { isActive: true, tokenRevokedAt: null });
+      await dataSource.getRepository(User).update(user.id, {
+        isActive: true,
+        tokenRevokedAt: null,
+        totpEnabledAt: null
+      });
     });
 
     afterAll(async () => {
@@ -299,6 +301,45 @@ runWithInfra(
         }
       ]);
     }, 30000);
+
+    // A second use can mean that the cookie was captured. The challenge names
+    // the account only inside its pending token.
+    it.each([
+      ['a sign-in', null],
+      ['a two-factor challenge', new Date()]
+    ])(
+      'refuses and audits a second use of the cookie of %s',
+      async (_label, totpEnabledAt) => {
+        await dataSource.getRepository(User).update(user.id, { totpEnabledAt });
+        const oauthData = await callback();
+
+        await request(http())
+          .post('/api/v1/auth/oauth/exchange')
+          .set('Cookie', oauthData)
+          .expect(201);
+        expect(await loginFailureRows()).toEqual([]);
+
+        const replay = await request(http())
+          .post('/api/v1/auth/oauth/exchange')
+          .set('Cookie', oauthData)
+          .expect(401);
+
+        expect(replay.body).toMatchObject({
+          errorKey: ErrorKeys.AUTH.INVALID_OAUTH_DATA
+        });
+        expect(await loginFailureRows()).toEqual([
+          {
+            actorId: null,
+            details: {
+              method: 'oauth',
+              provider: 'google',
+              reason: 'oauth_data_replay'
+            }
+          }
+        ]);
+      },
+      30000
+    );
 
     // The account comes from its linked identity, not from the address of the
     // profile, so the row names it. Before the fix the row named no account.

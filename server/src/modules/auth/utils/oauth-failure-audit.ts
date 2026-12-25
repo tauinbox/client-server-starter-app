@@ -5,13 +5,25 @@ import {
   type SignInRefusalReason,
   type TokenPurpose
 } from '@app/shared/constants';
+import type { OAuthResidenceRequiredResponse } from '@app/shared/types';
 import { AuditAction } from '@app/shared/enums/audit-action.enum';
 import { AuditService, type AuditContext } from '../../audit/audit.service';
 import { MetricsService } from '../../core/metrics/metrics.service';
 import { extractAuditContext } from '../../../common/utils/audit-context.util';
 import { PurposeTokenService } from '../services/purpose-token.service';
+import type { MfaRequiredResponseDto } from '../dtos/mfa.dto';
 import type { OAuthAuthenticationFailedException } from '../exceptions/oauth-authentication-failed.exception';
 import { AuthCookies, claimedFlow } from './auth-cookies';
+
+/** What the callback signs into the `oauth_data` cookie for a plain sign-in. */
+interface OAuthSignInData {
+  userId: string;
+  provider: string;
+}
+
+/** What the callback signs into the `oauth_data` cookie. */
+export type OAuthCallbackData =
+  OAuthSignInData | MfaRequiredResponseDto | OAuthResidenceRequiredResponse;
 
 /** The account that a verified intent cookie names. */
 export interface OAuthIntentAccount {
@@ -61,6 +73,22 @@ export class OAuthFailureAudit {
       context
     });
     this.metricsService.recordAuthEvent('login_failure');
+  }
+
+  /**
+   * A second use of a signed `oauth_data` cookie: the first holder or a thief
+   * of the cookie presents it again. A cookie of a sign-up names no account,
+   * so it writes no row.
+   */
+  replayedExchange(data: OAuthCallbackData, context: AuditContext): void {
+    const account = this.accountOf(data);
+
+    if (!account) return;
+
+    this.loginFailure(
+      { provider: account.provider, reason: 'oauth_data_replay', context },
+      { id: account.id }
+    );
   }
 
   /** With no account, the intent did not verify, so the row has no actor. */
@@ -136,6 +164,21 @@ export class OAuthFailureAudit {
       case 'login':
         this.loginFailure(failure, null);
     }
+  }
+
+  private accountOf(
+    data: OAuthCallbackData
+  ): { id: string; provider?: string } | null {
+    if ('userId' in data) return { id: data.userId, provider: data.provider };
+
+    if (!('mfaToken' in data)) return null;
+
+    // The challenge names its account only inside the pending token.
+    const pending = this.verifiedAccount<
+      OAuthIntentAccount & { provider?: string }
+    >(data.mfaToken, TOKEN_PURPOSE.MFA_PENDING);
+
+    return pending ? { id: pending.sub, provider: pending.provider } : null;
   }
 
   private verifiedAccount<T extends OAuthIntentAccount>(

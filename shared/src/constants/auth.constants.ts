@@ -102,6 +102,7 @@ export const SIGN_IN_REFUSAL_REASONS = [
   ...Object.values(OAUTH_ERROR),
   'invalid_or_expired_token',
   'lost_response_replay',
+  'oauth_data_replay',
   'session_absolute_lifetime_exceeded',
   'session_invalidated_by_rotation',
   'concurrent_rotation',

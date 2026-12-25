@@ -10,7 +10,8 @@ import {
   STEP_UP_OPERATION,
   STEP_UP_OPERATIONS,
   VERIFICATION_TOKEN_EXPIRY_MS,
-  type CountryCode
+  type CountryCode,
+  type SignInRefusalReason
 } from '@app/shared/constants';
 import { oneOfErrors, unknownPropertyErrors } from '../utils/validation';
 import {
@@ -202,14 +203,34 @@ router.post('/exchange', (req, res) => {
   const state = getState();
   const pending = state.oauthDataTokens.get(cookie);
 
-  // One-shot, like the cookie the real server clears on exchange.
-  state.oauthDataTokens.delete(cookie);
-
   if (!pending || pending.expiresAt < Date.now()) {
     sendInvalidOAuthData(res);
 
     return;
   }
+
+  // One-shot, like the claim of the real server. The entry stays, so a second
+  // use is audited with the account; a sign-up names none and writes no row.
+  if (pending.spent) {
+    if ('userId' in pending) {
+      logAudit('USER_LOGIN_FAILURE', {
+        targetId: pending.userId,
+        targetType: 'User',
+        details: {
+          method: 'oauth',
+          provider: pending.provider,
+          reason: 'oauth_data_replay' satisfies SignInRefusalReason
+        },
+        context: auditContext(req)
+      });
+    }
+
+    sendInvalidOAuthData(res);
+
+    return;
+  }
+
+  pending.spent = true;
 
   // No session exists behind a challenge, so nothing is handed out but the
   // right to present a code. POST /auth/mfa/verify finishes the sign-in and

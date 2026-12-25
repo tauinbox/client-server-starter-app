@@ -219,13 +219,38 @@ describe('POST /api/v1/auth/oauth/exchange parity with server', () => {
     });
   });
 
-  it('is one-shot: a replayed cookie no longer exchanges', async () => {
-    const admin = findUserByEmail('admin@example.com');
-    const token = await issueOAuthData(admin!.id);
+  // The cookie names the account, so a second use is a failed sign-in of it.
+  it.each([
+    ['a sign-in', null],
+    ['a two-factor challenge', new Date().toISOString()]
+  ])(
+    'refuses and audits a second use of the cookie of %s',
+    async (_label, totpEnabledAt) => {
+      const admin = findUserByEmail('admin@example.com');
 
-    expect((await exchange(token)).status).toBe(201);
-    expect((await exchange(token)).status).toBe(401);
-  });
+      admin!.totpEnabledAt = totpEnabledAt;
+      const token = await issueOAuthData(admin!.id, { provider: 'vk' });
+
+      expect((await exchange(token)).status).toBe(201);
+      expect(loginFailureRowsOf(admin!.id)).toHaveLength(0);
+
+      const replay = await exchange(token);
+
+      expect(replay.status).toBe(401);
+      expect(await replay.json()).toMatchObject({
+        errorKey: ErrorKeys.AUTH.INVALID_OAUTH_DATA
+      });
+      expect(loginFailureRowsOf(admin!.id)).toEqual([
+        expect.objectContaining({
+          details: {
+            method: 'oauth',
+            provider: 'vk',
+            reason: 'oauth_data_replay'
+          }
+        })
+      ]);
+    }
+  );
 
   // The session is issued at the exchange, the one request that carries the
   // cookie of the session it replaces, as on the server.
