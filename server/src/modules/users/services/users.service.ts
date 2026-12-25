@@ -21,6 +21,7 @@ import type { AbilityOrSystem, AppAbility } from '../../auth/casl/app-ability';
 import { AuditService } from '../../audit/audit.service';
 import type { AuditLogParams } from '../../audit/audit.service';
 import { AccessRefusalService } from '../../audit/access-refusal.service';
+import type { OwnRecordRefusal } from '../../audit/access-refusal.service';
 import { BreachedPasswordService } from '../../auth/breached-password/breached-password.service';
 import { MailService } from '../../mail/mail.service';
 import { issueMailedToken } from '../../../common/utils/issue-mailed-token.util';
@@ -315,6 +316,10 @@ export class UsersService {
       targetType: 'User'
     });
     this.accessRefusals.assertNotSuperTarget(ability, check);
+  }
+
+  refuseOwnRecord(ability: AppAbility, refusal: OwnRecordRefusal): never {
+    this.accessRefusals.refuseOwnRecord(ability, refusal);
   }
 
   /**

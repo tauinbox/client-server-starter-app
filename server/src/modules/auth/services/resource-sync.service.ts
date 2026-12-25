@@ -72,8 +72,8 @@ export class ResourceSyncService implements OnApplicationBootstrap {
       // After the sync lock is free: the apply takes a lock of its own.
       await this.settingsChangeLog.applyPending();
     } catch (error) {
-      this.logger.warn(
-        'Resource sync skipped — tables may not exist yet. Run migrations first.',
+      this.logger.error(
+        'Resource sync failed. If the tables do not exist yet, run the migrations first.',
         error
       );
     }

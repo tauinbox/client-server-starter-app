@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { AttributeRegistryService } from './attribute-registry.service';
 import type { Request } from 'express';
 
@@ -51,8 +52,11 @@ describe('AttributeRegistryService', () => {
   });
 
   it('a throwing resolver does not break resolveAll', () => {
+    const fault = new Error('nope');
+    const error = jest.spyOn(Logger.prototype, 'error').mockReturnValue();
+
     service.registerAttribute('boom', () => {
-      throw new Error('nope');
+      throw fault;
     });
     expect(() =>
       service.resolveAll(
@@ -60,6 +64,8 @@ describe('AttributeRegistryService', () => {
         fakeReq
       )
     ).not.toThrow();
+    expect(error).toHaveBeenCalledWith(expect.any(String), fault);
+    error.mockRestore();
   });
 
   it('emailDomain returns undefined for malformed email', () => {

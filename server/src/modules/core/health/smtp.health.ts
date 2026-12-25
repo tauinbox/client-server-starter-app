@@ -80,6 +80,7 @@ export class SmtpHealthIndicator {
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
 
+      // eslint-disable-next-line no-restricted-syntax -- a health probe: the dependency gauge raises the alert
       this.logger.warn(`SMTP verify failed: ${reason}`);
     } finally {
       clearTimeout(timer);

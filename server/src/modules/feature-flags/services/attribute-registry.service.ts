@@ -87,11 +87,7 @@ export class AttributeRegistryService {
           out[key] = value;
         }
       } catch (err) {
-        this.logger.warn(
-          `Attribute resolver "${key}" threw — skipping. ${
-            err instanceof Error ? err.message : String(err)
-          }`
-        );
+        this.logger.error(`Attribute resolver "${key}" threw - skipping`, err);
       }
     }
 

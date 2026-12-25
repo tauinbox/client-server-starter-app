@@ -128,7 +128,7 @@ function refFromCustomData(
  * Paddle (Merchant-of-Record, rest-of-world). Provider-managed lifecycle:
  * checkout opens a hosted Paddle transaction; renewals/dunning/proration happen
  * at Paddle and arrive as webhooks, which `verifyAndParseWebhook` (HMAC via
- * `webhooks.unmarshal`) turns into a provider-agnostic `NormalizedEvent` for the
+ * `webhooks.isSignatureValid`) turns into a provider-agnostic `NormalizedEvent` for the
  * core reducer. Cancel/refund proxy the Paddle subscription/adjustment APIs.
  */
 @Injectable()
@@ -476,21 +476,24 @@ export class PaddleProvider implements PaymentProvider {
       return null;
     }
 
-    try {
-      const event = await this.paddle.webhooks.unmarshal(
-        rawBody.toString('utf8'),
-        this.webhookSecret,
-        signature
-      );
+    const { webhooks } = this.paddle;
+    const body = rawBody.toString('utf8');
 
-      return event ? this.normalize(event) : null;
-    } catch (error) {
-      this.logger.warn(
-        `Paddle webhook verification failed: ${(error as Error).message}`
-      );
+    // The SDK throws on a header that it cannot read.
+    const authentic = await webhooks
+      .isSignatureValid(body, this.webhookSecret, signature)
+      .catch(() => false);
+
+    if (!authentic) {
+      this.logger.warn('Paddle webhook signature is not valid');
 
       return null;
     }
+
+    // Paddle signed this body, so an error from here on is a fault of ours.
+    return this.normalize(
+      await webhooks.unmarshal(body, this.webhookSecret, signature)
+    );
   }
 
   /**

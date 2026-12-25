@@ -74,6 +74,26 @@ const handBuiltErrorSyntax: RestrictedSyntax[] = [
   }
 ];
 
+// The exits of AccessRefusalService write the audit row and count the refusal.
+// A bare throw of such a key leaves no trace of the attempt.
+const uncountedRefusalSyntax: RestrictedSyntax = {
+  selector:
+    "ThrowStatement > NewExpression[callee.name='ApiError'] > MemberExpression.arguments[property.name=/_(SELF|FORBIDDEN)$/]",
+  message:
+    'Refuse through AccessRefusalService (refuseOwnRecord, assertNotSuperTarget, refuse). It writes the audit row and counts the refusal.'
+};
+
+// A caught error is a fault unless the code names it as a refusal: a warn line
+// raises no alert. An expected condition may log `{ err }` as an object.
+const swallowedFaultSyntax: RestrictedSyntax[] = [
+  'CatchClause',
+  "CallExpression[callee.property.name='catch']"
+].map((handler) => ({
+  selector: `${handler} CallExpression[callee.property.name='warn'][callee.object.property.name=/^logger$/i][arguments.0.type!='ObjectExpression']`,
+  message:
+    'Log a caught error with logger.error(message, error). If it is a refusal or an expected condition, disable this line and give the reason.'
+}));
+
 // These UsersService methods take no ability, because each caller selects the
 // record by a key the server holds: a token hash, a signed token, a refresh
 // row or an event payload. A controller holds a client-chosen id, so it reads
@@ -224,6 +244,8 @@ export default defineConfig(
         ...untrackedListenerSyntax,
         ...keylessExceptionSyntax,
         ...handBuiltErrorSyntax,
+        uncountedRefusalSyntax,
+        ...swallowedFaultSyntax,
         ...settingsSqlSyntax,
         ...configFallbackSyntax
       ]
@@ -267,6 +289,8 @@ export default defineConfig(
         ...restrictedSyntax,
         ...keylessExceptionSyntax,
         ...handBuiltErrorSyntax,
+        uncountedRefusalSyntax,
+        ...swallowedFaultSyntax,
         ...uncheckedUserLookupSyntax,
         ...configFallbackSyntax
       ]

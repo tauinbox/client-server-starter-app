@@ -3,7 +3,9 @@ import { Logger } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { getDataSourceToken } from '@nestjs/typeorm';
+import { ApiError } from '../../../common/errors/api-error';
 import { repositoryToken } from '../../../common/testing/repository-token';
+import { ErrorKeys } from '@app/shared/constants';
 import type { BillingProviderId } from '@app/shared/types';
 import { Money } from '@app/shared/utils/money';
 import { Customer } from '../entities/customer.entity';
@@ -19,6 +21,7 @@ import {
 } from '../events/billing.events';
 import {
   BILLING_PROVIDERS,
+  ChargeDeclinedError,
   type PaymentProvider
 } from '../providers/payment-provider.interface';
 import { withProviderDeadline } from '../providers/provider-deadline';
@@ -975,6 +978,48 @@ describe('RenewalService', () => {
       SubscriptionPastDueEvent.name,
       expect.objectContaining({ userId: 'user-1' })
     );
+  });
+
+  it.each<[string, Error]>([
+    ['a declined charge', new ChargeDeclinedError()],
+    [
+      'a missing payment method',
+      new ApiError(ErrorKeys.BILLING.PAYMENT_METHOD_MISSING, 'No saved card')
+    ]
+  ])('logs %s as a refusal, with no stack', async (_label, refusal) => {
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockReturnValue();
+    const error = jest.spyOn(Logger.prototype, 'error').mockReturnValue();
+    const { service } = await build(
+      baseStore(makeSub()),
+      jest.fn().mockRejectedValue(refusal)
+    );
+
+    await service.runDueRenewals(NOW);
+
+    expect(warn).toHaveBeenCalledWith(
+      `Renewal charge refused for subscription sub-1: ${refusal.message}`
+    );
+    expect(error).not.toHaveBeenCalled();
+    warn.mockRestore();
+    error.mockRestore();
+  });
+
+  it('logs a provider failure on a charge as a fault', async () => {
+    const failure = new Error('socket hang up');
+    const error = jest.spyOn(Logger.prototype, 'error').mockReturnValue();
+    const { service } = await build(
+      baseStore(makeSub()),
+      jest.fn().mockRejectedValue(failure)
+    );
+
+    await service.runDueRenewals(NOW);
+
+    // The deadline wrapper keeps the original error as the cause.
+    expect(error).toHaveBeenCalledWith(
+      'Renewal charge failed for subscription sub-1',
+      expect.objectContaining({ cause: failure })
+    );
+    error.mockRestore();
   });
 
   it('cancels after the dunning attempts are exhausted', async () => {

@@ -113,10 +113,9 @@ export class NotificationsService {
       // Keep the stream on a failed read: ending every stream at once would
       // make every client reconnect at the same moment. HTTP requests of the
       // session still fail on their own check.
-      this.#logger.warn(
-        `Session check failed for the stream of session ${sessionId}: ${
-          error instanceof Error ? error.message : String(error)
-        }`
+      this.#logger.error(
+        `Session check failed for the stream of session ${sessionId}`,
+        error
       );
 
       return true;
@@ -211,10 +210,9 @@ export class NotificationsService {
       );
     } catch (error) {
       // Fail closed, as for one user in #can
-      this.#logger.warn(
-        `Grant holder lookup failed - skipping notification: ${
-          error instanceof Error ? error.message : String(error)
-        }`
+      this.#logger.error(
+        'Grant holder lookup failed - skipping notification',
+        error
       );
 
       return;
@@ -275,10 +273,9 @@ export class NotificationsService {
       return allows(ability);
     } catch (error) {
       // Fail closed: an unresolvable ability must not widen the audience
-      this.#logger.warn(
-        `Ability resolution failed for user ${userId} - skipping notification: ${
-          error instanceof Error ? error.message : String(error)
-        }`
+      this.#logger.error(
+        `Ability resolution failed for user ${userId} - skipping notification`,
+        error
       );
 
       return false;

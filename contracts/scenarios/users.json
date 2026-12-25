@@ -84,7 +84,9 @@
       "expect": {
         "status": 403,
         "errorKey": "errors.users.moderationSelf",
-        "audit": []
+        "audit": [
+          "PERMISSION_CHECK_FAILURE"
+        ]
       }
     },
     {
@@ -100,7 +102,9 @@
       "expect": {
         "status": 403,
         "errorKey": "errors.users.credentialSelf",
-        "audit": []
+        "audit": [
+          "PERMISSION_CHECK_FAILURE"
+        ]
       }
     },
     {
@@ -179,7 +183,9 @@
       "expect": {
         "status": 403,
         "errorKey": "errors.users.mfaResetSelf",
-        "audit": []
+        "audit": [
+          "PERMISSION_CHECK_FAILURE"
+        ]
       }
     },
     {
@@ -222,7 +228,9 @@
       "expect": {
         "status": 403,
         "errorKey": "errors.users.sessionRevokeSelf",
-        "audit": []
+        "audit": [
+          "PERMISSION_CHECK_FAILURE"
+        ]
       }
     },
     {

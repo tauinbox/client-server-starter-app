@@ -121,7 +121,15 @@ runWithRedis('billing webhook queue (real Redis)', () => {
           useFactory: (paddle: PaddleProvider) => [paddle],
           inject: [PaddleProvider]
         },
-        { provide: PADDLE_CLIENT, useValue: { webhooks: { unmarshal } } },
+        {
+          provide: PADDLE_CLIENT,
+          useValue: {
+            webhooks: {
+              isSignatureValid: () => Promise.resolve(true),
+              unmarshal
+            }
+          }
+        },
         { provide: ConfigService, useValue: { get: () => 'whsec_test' } },
         { provide: getDataSourceToken(), useValue: ds },
         {

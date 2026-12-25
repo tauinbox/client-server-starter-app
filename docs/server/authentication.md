@@ -364,6 +364,11 @@ and `actorId` set to the refused caller. Each service method that takes an `abil
 takes the actor for this purpose. Each denial also increases
 `rbac_permission_denied_total{level="instance"}`.
 
+An administrator route also refuses some writes on the account of the caller: moderation,
+credentials, the second-factor reset and the session revocation.
+`AccessRefusalService.refuseOwnRecord` writes the same row and the same metric, with
+`details.ownRecord === true`.
+
 **A delegated grant can narrow the condition of the caller, and never widen it.**
 `grantRefusalOf` requires the caller to hold the granted pair of action and subject. When
 each matching allow rule of the caller is conditional, the granted condition must **contain** one of
@@ -799,6 +804,9 @@ script only when the script is necessary.
 
 The server bounds each `siteverify` call at 2.5 s, and it fails closed. Thus a Cloudflare endpoint
 that does not answer refuses the caller quickly, and it does not hold a request handler open.
+
+The log level shows who must act. A token that Cloudflare refuses is a warning. A wrong secret key,
+an outage or an answer with an unknown code is an error, and it raises the alert on background errors.
 
 The test keys (`1x00000000000000000000AA` and `1x0000000000000000000000000000000AA`) operate for
 local development and for CI. They are **public and give no protection in production**.
