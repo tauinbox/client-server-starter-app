@@ -165,6 +165,21 @@ describe('OAuthResidenceComponent', () => {
     expect(failed).not.toHaveBeenCalled();
   });
 
+  it('lets the same country go again after a registry that did not load gave the wrong region', async () => {
+    authServiceMock.completeOAuthSignup.mockReturnValue(
+      throwError(() => refusal(ErrorKeys.AUTH.RESIDENCE_OTHER_REGION))
+    );
+
+    await submit('RU');
+    flushPublicRegions([]);
+    await fixture.whenStable();
+
+    expect(component['error']()).toBe(
+      'Accounts for this country are kept in another region'
+    );
+    expect(component.residenceForm().valid()).toBe(true);
+  });
+
   it('says a region with no site is not served, and stays for another country', async () => {
     authServiceMock.completeOAuthSignup.mockReturnValue(
       throwError(() => refusal(ErrorKeys.AUTH.RESIDENCE_REGION_NOT_SERVED))

@@ -31,8 +31,8 @@ import { LegalLinksComponent } from '@features/legal/components/legal-links/lega
 import { AuthService } from '../../services/auth.service';
 import { AuthStore } from '../../store/auth.store';
 import {
-  COUNTRY_REFUSALS,
-  presetResidenceCountry
+  presetResidenceCountry,
+  SIGN_UP_COUNTRY_REFUSALS
 } from '../../utils/residence-country';
 import { ResidenceCountryFieldComponent } from '../residence-country-field/residence-country-field.component';
 
@@ -135,7 +135,7 @@ export class OAuthResidenceComponent {
         next: () => this.completed.emit(),
         refusal: {
           field: this.residenceForm.residenceCountry,
-          keys: COUNTRY_REFUSALS
+          keys: SIGN_UP_COUNTRY_REFUSALS
         },
         error: (err: HttpErrorResponse) => {
           const errorKey = err.error?.errorKey as string | undefined;

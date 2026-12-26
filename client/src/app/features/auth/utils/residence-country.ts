@@ -6,9 +6,18 @@ import {
   type ErrorKey
 } from '@app/shared/constants';
 
-/** The refusals of a declared country, which only another country ends. */
+/**
+ * The refusals of the country of a sign-up. Not the one of a country of another
+ * region: a sign-up gets it when the region registry did not load, so the same
+ * country can pass at the next submission, and an invalid field would stop it.
+ */
+export const SIGN_UP_COUNTRY_REFUSALS: readonly ErrorKey[] = [
+  ErrorKeys.AUTH.RESIDENCE_REGION_NOT_SERVED
+];
+
+/** The refusals of the country of an account, whose region is already set. */
 export const COUNTRY_REFUSALS: readonly ErrorKey[] = [
-  ErrorKeys.AUTH.RESIDENCE_REGION_NOT_SERVED,
+  ...SIGN_UP_COUNTRY_REFUSALS,
   ErrorKeys.AUTH.RESIDENCE_OTHER_REGION
 ];
 

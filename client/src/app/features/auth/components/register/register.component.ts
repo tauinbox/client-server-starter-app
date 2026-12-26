@@ -52,8 +52,8 @@ import { parseHttpErrorMessage } from '@shared/utils/http-error.utils';
 import { LegalLinksComponent } from '@features/legal/components/legal-links/legal-links.component';
 import { RegionConfigService } from '@core/services/region-config.service';
 import {
-  COUNTRY_REFUSALS,
-  presetResidenceCountry
+  presetResidenceCountry,
+  SIGN_UP_COUNTRY_REFUSALS
 } from '../../utils/residence-country';
 import { ResidenceCountryFieldComponent } from '../residence-country-field/residence-country-field.component';
 
@@ -204,7 +204,7 @@ export class RegisterComponent {
       {
         refusal: {
           field: this.registerForm.residenceCountry,
-          keys: COUNTRY_REFUSALS
+          keys: SIGN_UP_COUNTRY_REFUSALS
         },
         error: (err: HttpErrorResponse) => {
           const errorKey = err.error?.errorKey as string | undefined;
