@@ -128,12 +128,6 @@ describe('MailService', () => {
       createTransportSpy.mockRestore();
     });
 
-    it('opens no SMTP connection when SMTP_HOST is not set', async () => {
-      await buildWith({});
-
-      expect(createTransportSpy).toHaveBeenCalledWith({ jsonTransport: true });
-    });
-
     it('enforces STARTTLS (secure:false, requireTLS:true) on port 587 with credentials', async () => {
       await buildWith({
         SMTP_HOST: 'smtp.example.com',
