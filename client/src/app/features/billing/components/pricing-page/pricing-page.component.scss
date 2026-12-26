@@ -123,10 +123,6 @@
 }
 
 .usage-how {
-  padding: vars.$spacing-lg;
-  background: var(--app-card-background);
-  border-radius: vars.$border-radius-md;
-
   h3 {
     margin: 0 0 vars.$spacing-md;
     font-size: vars.$font-size-base;
@@ -155,15 +151,16 @@
   }
 }
 
+.payments-unavailable,
 .terms-consent {
+  margin-bottom: vars.$spacing-lg;
+}
+
+.terms-body {
   display: flex;
   flex-wrap: wrap;
   column-gap: vars.$spacing-md;
   align-items: center;
-  padding: vars.$spacing-sm vars.$spacing-md;
-  margin-bottom: vars.$spacing-lg;
-  background: var(--app-card-background);
-  border-radius: vars.$border-radius-md;
 
   mat-checkbox {
     @include mix.checkbox-edge;
@@ -172,25 +169,25 @@
 
 .terms-hint {
   flex-basis: 100%;
-  margin: 0 0 vars.$spacing-xs;
+  margin: 0;
   font-size: vars.$font-size-sm;
   color: var(--mat-sys-on-surface-variant);
 }
 
-.payments-unavailable {
+.unavailable-body {
   display: flex;
   gap: vars.$spacing-xs;
   align-items: center;
   justify-content: center;
-  padding: vars.$spacing-md;
-  margin-bottom: vars.$spacing-lg;
-  font-size: vars.$font-size-sm;
-  color: var(--mat-sys-on-surface-variant);
-  background: var(--app-card-background);
-  border-radius: vars.$border-radius-md;
 
   mat-icon {
+    flex-shrink: 0;
     color: var(--mat-sys-primary);
+  }
+
+  span {
+    font-size: vars.$font-size-sm;
+    color: var(--mat-sys-on-surface-variant);
   }
 }
 

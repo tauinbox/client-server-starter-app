@@ -75,6 +75,7 @@ user.
 - a `min-width` or `max-width` media query
 - a literal text size
 - a `@use` whose namespace is never read
+- a component rule with the ground of a card and no `border` (use `<mat-card appearance="outlined">`)
 
 Each size value uses `func.rem(N)`, which converts pixels to rem. Never write a `px` or `rem` literal.
 Stylelint applies this rule with `unit-disallowed-list`. There are three narrow exceptions: the
