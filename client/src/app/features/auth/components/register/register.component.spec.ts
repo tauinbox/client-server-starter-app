@@ -301,21 +301,81 @@ describe('RegisterComponent', () => {
       expect(component.registerForm().submitting()).toBe(false);
     });
 
-    it('should show "email exists" error on a taken address', async () => {
-      const httpError = new HttpErrorResponse({
-        error: { message: 'Conflict', errorKey: ErrorKeys.USERS.EMAIL_EXISTS },
-        status: 409
-      });
+    function fieldErrors(): (string | undefined)[] {
+      return Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('mat-error'),
+        (el) => el.textContent?.trim()
+      );
+    }
 
-      authServiceMock.register.mockReturnValue(throwError(() => httpError));
+    it.each([
+      ['the address', { email: 'other@example.com' }],
+      // The pool of another country can hold no account with this address.
+      ['the country', { residenceCountry: 'FR' as const }]
+    ])(
+      'shows a taken address on the email field until %s changes',
+      async (_what, change) => {
+        authServiceMock.register.mockReturnValue(
+          throwError(
+            () =>
+              new HttpErrorResponse({
+                error: {
+                  message: 'Conflict',
+                  errorKey: ErrorKeys.USERS.EMAIL_EXISTS
+                },
+                status: 409
+              })
+          )
+        );
 
-      component.registerModel.set(validForm);
-      await fixture.whenStable();
-      await send();
+        component.registerModel.set(validForm);
+        await fixture.whenStable();
+        await send();
+        await fixture.whenStable();
 
-      expect(component['error']()).toBe('User with this email already exists');
-      expect(component.registerForm().submitting()).toBe(false);
-    });
+        expect(fieldErrors()).toEqual(['User with this email already exists']);
+        expect(component.registerForm.email().invalid()).toBe(true);
+        expect(component['error']()).toBeNull();
+        expect(component.registerForm().submitting()).toBe(false);
+
+        component.registerModel.update((model) => ({ ...model, ...change }));
+        await fixture.whenStable();
+
+        expect(fieldErrors()).toEqual([]);
+        expect(component['canSubmit']()).toBe(true);
+      }
+    );
+
+    // The server also refuses a password that contains the name or the address.
+    it.each([
+      ['the password', { password: 'Sunrise-Kettle-20' }],
+      ['the name', { name: 'Other Name' }],
+      ['the address', { email: 'other@example.com' }]
+    ])(
+      'shows a refused password on the password field until %s changes',
+      async (_what, change) => {
+        authServiceMock.register.mockReturnValue(
+          throwError(
+            () =>
+              new HttpErrorResponse({
+                error: { errorKey: ErrorKeys.AUTH.PASSWORD_TOO_COMMON },
+                status: 400
+              })
+          )
+        );
+
+        component.registerModel.set(validForm);
+        await fixture.whenStable();
+        await send();
+
+        expect(component.registerForm.password().invalid()).toBe(true);
+        expect(component['error']()).toBeNull();
+
+        component.registerModel.update((model) => ({ ...model, ...change }));
+
+        expect(component['canSubmit']()).toBe(true);
+      }
+    );
 
     it('says a region with no site is not served', async () => {
       authServiceMock.register.mockReturnValue(

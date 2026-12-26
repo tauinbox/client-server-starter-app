@@ -27,7 +27,8 @@ import {
   maxLength,
   minLength,
   required,
-  submit
+  submit,
+  validate
 } from '@angular/forms/signals';
 import {
   MatFormField,
@@ -53,7 +54,13 @@ import type { UpdateUser, User } from '../../models/user.types';
 import type { HttpErrorResponse } from '@angular/common/http';
 import type { Observable } from 'rxjs';
 import { catchError, concatMap, EMPTY, forkJoin, of, tap } from 'rxjs';
-import { submitRequest } from '@shared/utils/submit-request.utils';
+import {
+  fieldRefusal,
+  PASSWORD_REFUSALS,
+  submitRequest,
+  type FieldRefusal
+} from '@shared/utils/submit-request.utils';
+import { HeldRefusal } from '@shared/forms/held-refusal';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { parseHttpErrorMessage } from '@shared/utils/http-error.utils';
 import { AdaptiveDialogService } from '@shared/services/adaptive-dialog.service';
@@ -147,6 +154,11 @@ export class UserEditComponent implements OnInit, OnDestroy {
 
   readonly userModel = signal<UserFormData>({ ...INITIAL_USER_FORM });
   readonly #initialFormData = signal<UserFormData>({ ...INITIAL_USER_FORM });
+  readonly #refusedPassword = new HeldRefusal<UserFormData>(PASSWORD_REFUSALS, [
+    'password',
+    'name',
+    'email'
+  ]);
 
   readonly userForm = form(
     this.userModel,
@@ -160,6 +172,9 @@ export class UserEditComponent implements OnInit, OnDestroy {
       maxLength(path.password, MAX_PASSWORD_LENGTH, {
         message: 'users.edit.passwordMaxLength'
       });
+      validate(path.password, () =>
+        this.#refusedPassword.error(this.userModel())
+      );
     },
     { submission: { action: () => this.#performSave() } }
   );
@@ -436,9 +451,10 @@ export class UserEditComponent implements OnInit, OnDestroy {
       });
   }
 
-  #performSave(): Promise<undefined> {
+  #performSave(): Promise<FieldRefusal | undefined> {
     this.error.set(null);
 
+    const sent = this.userModel();
     const ops: Observable<unknown>[] = [];
     let updatedUser: User | null = null;
 
@@ -497,7 +513,16 @@ export class UserEditComponent implements OnInit, OnDestroy {
         })
       ),
       this.#destroyRef,
-      { error: (err: HttpErrorResponse) => this.#handleUpdateError(err) }
+      {
+        refusal: (err) =>
+          fieldRefusal(err, this.userForm.email, [
+            ErrorKeys.USERS.EMAIL_EXISTS
+          ]),
+        error: (err: HttpErrorResponse) => {
+          if (!this.#refusedPassword.hold(err, this.userForm.password, sent))
+            this.#handleUpdateError(err);
+        }
+      }
     );
   }
 

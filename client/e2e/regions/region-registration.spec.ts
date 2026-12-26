@@ -130,45 +130,58 @@ test.describe('A registration with a country of a region whose API has its own h
     const configReads = recordRequests(page, '/api/v1/auth/captcha-config');
 
     for (const { region, url, apiOrigin } of regions) {
-      const email = `taken-${region}@example.com`;
+      const takenEmail = (attempt: number) =>
+        `taken-${region}-${attempt}@example.com`;
+      const attempts = [1, 2, 3, 4];
       const [residenceCountry] = REGIONS[region].countries;
 
       sent.length = 0;
       configReads.length = 0;
       await setPublic(_mockServer.url, { region, isPublic: true });
-      // A taken address keeps the form on screen after each attempt.
+      // A taken address keeps the form on screen after each attempt, and the
+      // form sends the next one only with another address.
       await controlCall(url, {
         path: 'users',
-        body: [
-          {
-            id: `taken-${region}`,
-            email,
-            name: 'Taken Resident',
-            password: 'Password1',
-            isActive: true,
-            roles: ['user'],
-            isEmailVerified: true,
-            failedLoginAttempts: 0,
-            lockedUntil: null,
-            locale: 'en',
-            residenceCountry,
-            createdAt: '2025-01-01T00:00:00.000Z',
-            updatedAt: '2025-01-01T00:00:00.000Z'
-          } satisfies Partial<MockUser>
-        ]
+        body: attempts.map(
+          (attempt) =>
+            ({
+              id: `taken-${region}-${attempt}`,
+              email: takenEmail(attempt),
+              name: 'Taken Resident',
+              password: 'Password1',
+              isActive: true,
+              roles: ['user'],
+              isEmailVerified: true,
+              failedLoginAttempts: 0,
+              lockedUntil: null,
+              locale: 'en',
+              residenceCountry,
+              createdAt: '2025-01-01T00:00:00.000Z',
+              updatedAt: '2025-01-01T00:00:00.000Z'
+            }) satisfies Partial<MockUser>
+        )
       });
       // Only the pool of the region asks for a captcha.
       await controlCall(url, { path: 'captcha', body: { enabled: true } });
 
-      await fillResident(page, { region, email });
+      await fillResident(page, { region, email: takenEmail(1) });
+
+      const email = page.getByLabel('Email');
 
       // The pool asks for the captcha on the fourth attempt of its window
-      // (limit 5, threshold 1). A click waits for the button, which stays
-      // disabled until the previous attempt has its answer.
-      for (let attempt = 1; attempt <= 4; attempt++) {
+      // (limit 5, threshold 1), before it looks at the address.
+      for (const attempt of [1, 2, 3]) {
+        await email.fill(takenEmail(attempt));
         await submit(page);
-        await expect.poll(() => sent.length).toBe(attempt);
+        await expect(email).toHaveAccessibleDescription(
+          'User with this email already exists'
+        );
+        expect(sent).toHaveLength(attempt);
       }
+
+      await email.fill(takenEmail(4));
+      await submit(page);
+      await expect.poll(() => sent.length).toBe(4);
 
       expect(sent.map(({ origin }) => origin)).toEqual(
         Array.from({ length: 4 }, () => apiOrigin)
@@ -188,7 +201,7 @@ test.describe('A registration with a country of a region whose API has its own h
         origin: apiOrigin,
         body: expect.objectContaining({ captchaToken: 'test-token' })
       });
-      await expect(page.getByRole('main')).toContainText(
+      await expect(email).toHaveAccessibleDescription(
         'User with this email already exists'
       );
     }

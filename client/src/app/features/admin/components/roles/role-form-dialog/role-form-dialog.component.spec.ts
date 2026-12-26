@@ -99,7 +99,7 @@ describe('RoleFormDialogComponent', () => {
     expect(createBtn.getAttribute('aria-busy')).toBe('true');
   });
 
-  it('keeps the dialog open with the input and shows the error when the save fails', async () => {
+  it('keeps the dialog open with the input and shows a taken name on its field', async () => {
     const fixture = await setup({ role });
 
     storeMock.updateRole.mockReturnValue(
@@ -120,7 +120,7 @@ describe('RoleFormDialogComponent', () => {
     await fixture.whenStable();
 
     cmp.submit();
-    fixture.detectChanges();
+    await fixture.whenStable();
 
     expect(storeMock.updateRole).toHaveBeenCalledWith('role-1', {
       name: 'moderator',
@@ -133,9 +133,14 @@ describe('RoleFormDialogComponent', () => {
     });
     const host = fixture.nativeElement as HTMLElement;
 
-    expect(host.querySelector('.form-error')?.textContent?.trim()).toBe(
+    expect(host.querySelector('mat-error')?.textContent?.trim()).toBe(
       'Role with this name already exists'
     );
+    expect(host.querySelector('.form-error')).toBeNull();
+
+    cmp.roleModel.update((model) => ({ ...model, name: 'moderators' }));
+    await fixture.whenStable();
+
     const save = host.querySelector<HTMLButtonElement>(
       'mat-dialog-actions button[matButton="filled"]'
     );

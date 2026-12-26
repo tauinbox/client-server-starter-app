@@ -1278,6 +1278,46 @@ describe('ProfileComponent', () => {
         expect(authServiceMock.clearSession).not.toHaveBeenCalled();
         expect(navigate).not.toHaveBeenCalled();
       });
+
+      it.each([
+        [ErrorKeys.USERS.EMAIL_EXISTS, 'email'],
+        [ErrorKeys.AUTH.SAME_EMAIL, 'email'],
+        [ErrorKeys.AUTH.PASSWORD_TOO_COMMON, 'password']
+      ] as const)('shows %s on the %s field', async (errorKey, field) => {
+        authServiceMock.updateProfile.mockReturnValue(
+          throwError(
+            () => new HttpErrorResponse({ error: { errorKey }, status: 409 })
+          )
+        );
+
+        await submitPasswordChange();
+        await fixture.whenStable();
+
+        expect(component.profileForm[field]().errors()).toEqual([
+          expect.objectContaining({ kind: 'server', message: errorKey })
+        ]);
+        expect(component['error']()).toBeNull();
+      });
+
+      it('lets a refused password go again after a change of the name', async () => {
+        authServiceMock.updateProfile.mockReturnValue(
+          throwError(
+            () =>
+              new HttpErrorResponse({
+                error: { errorKey: ErrorKeys.AUTH.PASSWORD_TOO_COMMON },
+                status: 400
+              })
+          )
+        );
+
+        await submitPasswordChange();
+        await fixture.whenStable();
+        expect(component.profileForm().invalid()).toBe(true);
+
+        component.profileModel.update((m) => ({ ...m, name: 'Other Name' }));
+
+        expect(component.profileForm().invalid()).toBe(false);
+      });
     });
 
     it('should set error on update failure', async () => {

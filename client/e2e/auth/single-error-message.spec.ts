@@ -67,9 +67,11 @@ test.describe('A refused request shows one error message', () => {
       .getByRole('button', { name: 'Change email' })
       .click();
 
-    await expect(page.locator('.error-message')).toHaveText(
-      'User with this email already exists'
-    );
+    // The label also matches the title of the dialog while it closes.
+    await expect(
+      page.getByRole('textbox', { name: 'Email' })
+    ).toHaveAccessibleDescription('User with this email already exists');
+    await expect(page.locator('.error-message')).toHaveCount(0);
     await expectNoSnackbar(page);
   });
 });

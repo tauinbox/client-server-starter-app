@@ -296,6 +296,28 @@ describe('ResetPasswordComponent', () => {
       expect(component.resetPasswordForm().submitting()).toBe(false);
     });
 
+    it('shows a refused password on the password field', async () => {
+      authServiceMock.resetPassword.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              error: { errorKey: ErrorKeys.AUTH.PASSWORD_BREACHED },
+              status: 422
+            })
+        )
+      );
+      component.resetPasswordModel.set({
+        password: 'NewPassword1',
+        confirmPassword: 'NewPassword1'
+      });
+      await fixture.whenStable();
+
+      await submitForm(component.resetPasswordForm);
+
+      expect(component.resetPasswordForm.password().invalid()).toBe(true);
+      expect(component['error']()).toBeNull();
+    });
+
     it('should show fallback error when no server message', async () => {
       const httpError = new HttpErrorResponse({ error: null, status: 500 });
 
