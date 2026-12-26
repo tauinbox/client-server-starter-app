@@ -402,6 +402,33 @@ describe('FeatureFlagFormDialogComponent', () => {
     expect(save?.disabled).toBe(false);
   });
 
+  it('shows a taken key on the key field', async () => {
+    const fixture = await setup({});
+
+    createSpy.mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 409,
+            error: { errorKey: ErrorKeys.FEATURE_FLAGS.KEY_EXISTS }
+          })
+      )
+    );
+    const cmp = fixture.componentInstance;
+
+    cmp.model.set({ key: 'new-dashboard', description: '' });
+    await fixture.whenStable();
+    cmp.submit();
+    await fixture.whenStable();
+
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(host.querySelector('mat-error')?.textContent?.trim()).toBe(
+      'Feature flag with this key already exists'
+    );
+    expect(host.querySelector('.form-error')).toBeNull();
+  });
+
   it('sends one request while a save is in flight', async () => {
     const fixture = await setup({});
 

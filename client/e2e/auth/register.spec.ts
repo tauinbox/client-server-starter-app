@@ -126,9 +126,17 @@ test.describe('Register page', () => {
     // admin@example.com exists in seed data
     await submitRegistration(page, { email: 'admin@example.com' });
 
-    await expect(
-      page.getByText('User with this email already exists')
-    ).toBeVisible();
+    const email = page.getByLabel('Email');
+    const refusal = 'User with this email already exists';
+
+    await expect(email).toHaveAccessibleDescription(refusal);
+    await expect(email).toBeFocused();
+    await expect(registerButton(page)).toBeDisabled();
+
+    await email.fill('newcomer@example.com');
+    await expect(page.getByText(refusal)).toHaveCount(0);
+    await registerButton(page).click();
+    await expect(page).toHaveURL(/.*\/login\?registered=pending-verification$/);
   });
 
   test('refuses a password listed in a public breach corpus', async ({
@@ -145,11 +153,12 @@ test.describe('Register page', () => {
       password: breached
     });
 
-    await expect(
-      page.getByText(
-        'This password has appeared in a public data breach. Please choose a different one.'
-      )
-    ).toBeVisible();
+    const password = page.getByLabel('Password', { exact: true });
+
+    await expect(password).toHaveAccessibleDescription(
+      'This password has appeared in a public data breach. Please choose a different one.'
+    );
+    await expect(password).toBeFocused();
     await expect(page).toHaveURL(/.*\/register$/);
   });
 

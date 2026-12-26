@@ -53,7 +53,12 @@ import type { UpdateUser, User } from '../../models/user.types';
 import type { HttpErrorResponse } from '@angular/common/http';
 import type { Observable } from 'rxjs';
 import { catchError, concatMap, EMPTY, forkJoin, of, tap } from 'rxjs';
-import { submitRequest } from '@shared/utils/submit-request.utils';
+import {
+  fieldRefusal,
+  PASSWORD_REFUSALS,
+  submitRequest,
+  type FieldRefusal
+} from '@shared/utils/submit-request.utils';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { parseHttpErrorMessage } from '@shared/utils/http-error.utils';
 import { AdaptiveDialogService } from '@shared/services/adaptive-dialog.service';
@@ -436,7 +441,7 @@ export class UserEditComponent implements OnInit, OnDestroy {
       });
   }
 
-  #performSave(): Promise<undefined> {
+  #performSave(): Promise<FieldRefusal | undefined> {
     this.error.set(null);
 
     const ops: Observable<unknown>[] = [];
@@ -497,7 +502,13 @@ export class UserEditComponent implements OnInit, OnDestroy {
         })
       ),
       this.#destroyRef,
-      { error: (err: HttpErrorResponse) => this.#handleUpdateError(err) }
+      {
+        refusal: (err) =>
+          fieldRefusal(err, this.userForm.email, [
+            ErrorKeys.USERS.EMAIL_EXISTS
+          ]) ?? fieldRefusal(err, this.userForm.password, PASSWORD_REFUSALS),
+        error: (err: HttpErrorResponse) => this.#handleUpdateError(err)
+      }
     );
   }
 

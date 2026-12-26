@@ -14,7 +14,12 @@ import {
   readonly as readonlyField,
   submit as submitForm
 } from '@angular/forms/signals';
-import { submitRequest } from '@shared/utils/submit-request.utils';
+import {
+  fieldRefusal,
+  submitRequest,
+  type FieldRefusal
+} from '@shared/utils/submit-request.utils';
+import { ErrorKeys } from '@app/shared/constants';
 import { MatButtonModule } from '@angular/material/button';
 import {
   MatDialogModule,
@@ -115,7 +120,7 @@ export class RoleFormDialogComponent implements OnInit, OnDestroy {
     void submitForm(this.roleForm);
   }
 
-  async #save(): Promise<undefined> {
+  async #save(): Promise<FieldRefusal | undefined> {
     if (this.isSystemRole || !this.formChanged) return;
 
     const { name, description } = this.roleModel();
@@ -132,6 +137,8 @@ export class RoleFormDialogComponent implements OnInit, OnDestroy {
 
     return submitRequest(save$, this.#destroyRef, {
       next: (saved) => this.#dialogRef.close(saved),
+      refusal: (err) =>
+        fieldRefusal(err, this.roleForm.name, [ErrorKeys.ROLES.NAME_EXISTS]),
       error: (err: HttpErrorResponse) => {
         this.errorMessage.set(
           parseHttpErrorMessage(

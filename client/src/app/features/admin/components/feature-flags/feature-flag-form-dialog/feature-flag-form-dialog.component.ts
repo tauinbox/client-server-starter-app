@@ -19,7 +19,11 @@ import {
   required,
   submit as submitForm
 } from '@angular/forms/signals';
-import { submitRequest } from '@shared/utils/submit-request.utils';
+import {
+  fieldRefusal,
+  submitRequest,
+  type FieldRefusal
+} from '@shared/utils/submit-request.utils';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckbox } from '@angular/material/checkbox';
 import {
@@ -44,6 +48,7 @@ import type {
 import type { FeatureFlagResponse } from '@app/shared/types';
 import {
   APP_ENVIRONMENTS,
+  ErrorKeys,
   FEATURE_FLAG_DESCRIPTION_MAX_LENGTH,
   FEATURE_FLAG_KEY_MAX_LENGTH,
   FEATURE_FLAG_KEY_MIN_LENGTH,
@@ -300,7 +305,7 @@ export class FeatureFlagFormDialogComponent implements OnInit, OnDestroy {
   // `key` goes to create only, because the server rejects a key on update.
   // `rules` is sent only when the rule set changed, so an unchanged set is not
   // rewritten.
-  #save(): Promise<undefined> {
+  #save(): Promise<FieldRefusal | undefined> {
     const formData = this.model();
     const flag: UpdateFeatureFlag = {
       description: formData.description.trim() || null,
@@ -325,6 +330,10 @@ export class FeatureFlagFormDialogComponent implements OnInit, OnDestroy {
 
     return submitRequest(save$, this.#destroyRef, {
       next: (saved) => this.#dialogRef.close(saved),
+      refusal: (err) =>
+        fieldRefusal(err, this.flagForm.key, [
+          ErrorKeys.FEATURE_FLAGS.KEY_EXISTS
+        ]),
       error: (err: HttpErrorResponse) => {
         this.errorMessage.set(
           parseHttpErrorMessage(

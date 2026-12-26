@@ -27,7 +27,12 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
 import type { HttpErrorResponse } from '@angular/common/http';
 import { concatMap } from 'rxjs';
-import { submitRequest } from '@shared/utils/submit-request.utils';
+import {
+  fieldRefusal,
+  PASSWORD_REFUSALS,
+  submitRequest,
+  type FieldRefusal
+} from '@shared/utils/submit-request.utils';
 import { AppRouteSegmentEnum } from '../../../../app.route-segment.enum';
 import {
   PASSWORD_CHANGED,
@@ -135,7 +140,7 @@ export class ResetPasswordComponent implements OnInit {
     }
   }
 
-  #reset(): Promise<undefined> {
+  #reset(): Promise<FieldRefusal | undefined> {
     const region = this.#region;
 
     if (!this.#token || region === null) return Promise.resolve(undefined);
@@ -158,6 +163,8 @@ export class ResetPasswordComponent implements OnInit {
         ),
       this.#destroyRef,
       {
+        refusal: (err) =>
+          fieldRefusal(err, this.resetPasswordForm.password, PASSWORD_REFUSALS),
         error: (err: HttpErrorResponse) => {
           this.error.set(
             parseHttpErrorMessage(

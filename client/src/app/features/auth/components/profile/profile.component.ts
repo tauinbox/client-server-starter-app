@@ -62,7 +62,12 @@ import type { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { Observable } from 'rxjs';
 import { concat, defer, EMPTY, NEVER, tap } from 'rxjs';
-import { submitRequest } from '@shared/utils/submit-request.utils';
+import {
+  fieldRefusal,
+  PASSWORD_REFUSALS,
+  submitRequest,
+  type FieldRefusal
+} from '@shared/utils/submit-request.utils';
 import {
   isOAuthProvider,
   type OAuthProvider
@@ -785,7 +790,7 @@ export class ProfileComponent implements OnInit {
    * A code is single use, so it cannot authorise both requests. An account
    * that steps up with a code saves a new password first, on its own.
    */
-  #save(): Promise<undefined> {
+  #save(): Promise<FieldRefusal | undefined> {
     const values = this.profileModel();
     const newEmail = this.#isEmailChange(values.email)
       ? canonicalEmail(values.email)
@@ -855,6 +860,11 @@ export class ProfileComponent implements OnInit {
         this.#applySavedProfile(savedUser);
         this.#notify.success(this.#successKey(newEmail !== null, !!savedUser));
       },
+      refusal: (err) =>
+        fieldRefusal(err, this.profileForm.email, [
+          ErrorKeys.USERS.EMAIL_EXISTS,
+          ErrorKeys.AUTH.SAME_EMAIL
+        ]) ?? fieldRefusal(err, this.profileForm.password, PASSWORD_REFUSALS),
       error: (err: HttpErrorResponse) => {
         // A proof that expired between the round trip and this submit leaves
         // the form with nothing to retry against, so the next submit has to

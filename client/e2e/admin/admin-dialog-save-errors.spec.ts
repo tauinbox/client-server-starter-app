@@ -157,9 +157,10 @@ test.describe('Admin form dialogs keep the input when the save fails', () => {
     await dialog.getByLabel('Description').fill('Edits and moderates content');
     await dialog.getByRole('button', { name: 'Save' }).click();
 
-    await expect(dialog.getByRole('alert')).toHaveText(
+    await expect(name).toHaveAccessibleDescription(
       'Role with this name already exists'
     );
+    await expect(name).toBeFocused();
     await expectNoSnackbar(page);
     await expect(dialog).toBeVisible();
     await expect(name).toHaveValue('moderator');

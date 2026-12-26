@@ -1277,6 +1277,27 @@ describe('UserEditComponent', () => {
       expect(component['error']()).toBeTruthy();
       expect(component['error']()).not.toContain('errors.auth');
     });
+
+    it.each([
+      [ErrorKeys.USERS.EMAIL_EXISTS, 'email'],
+      [ErrorKeys.AUTH.PASSWORD_BREACHED, 'password']
+    ] as const)('shows %s on the %s field', async (errorKey, field) => {
+      usersStoreMock.updateUser.mockReturnValue(
+        throwError(
+          () => new HttpErrorResponse({ error: { errorKey }, status: 409 })
+        )
+      );
+      changePassword();
+      component.stepUpPasswordModel.set({ currentPassword: 'AdminPass1' });
+      await fixture.whenStable();
+      component.onSubmit();
+      await fixture.whenStable();
+
+      expect(component.userForm[field]().errors()).toEqual([
+        expect.objectContaining({ kind: 'server', message: errorKey })
+      ]);
+      expect(component.error()).toBeNull();
+    });
   });
 
   describe('email change confirmation', () => {
