@@ -12,6 +12,7 @@ import type { HttpErrorResponse } from '@angular/common/http';
 import { SUBSCRIPTION_LIST_QUERY } from '@app/shared/constants';
 import type { CancelMode } from '@app/shared/types';
 import { NotifyService } from '@core/services/notify.service';
+import { RunningWritesService } from '@shared/services/running-writes.service';
 import { withList } from '@shared/store/with-list';
 import { isStaleStateRefusal } from '@shared/utils/http-error.utils';
 import { BillingAdminService } from '../services/billing-admin.service';
@@ -30,8 +31,9 @@ export const BillingSubscriptionsStore = signalStore(
     fallbackKey: 'admin.billing.errorLoadFailed',
     fetcher: () => {
       const billing = inject(BillingAdminService);
+      const writes = inject(RunningWritesService);
 
-      return (request) => billing.listSubscriptions(request);
+      return (request) => writes.after(billing.listSubscriptions(request));
     }
   }),
   withComputed((store) => ({
@@ -40,6 +42,7 @@ export const BillingSubscriptionsStore = signalStore(
   withMethods((store) => {
     const billing = inject(BillingAdminService);
     const notify = inject(NotifyService);
+    const writes = inject(RunningWritesService);
 
     return {
       async cancelSubscription(
@@ -50,7 +53,7 @@ export const BillingSubscriptionsStore = signalStore(
 
         try {
           const updated = await firstValueFrom(
-            billing.cancelSubscription(id, mode)
+            writes.run(billing.cancelSubscription(id, mode))
           );
 
           patchState(store, updateEntity({ id, changes: updated }));

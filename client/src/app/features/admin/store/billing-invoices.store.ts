@@ -11,6 +11,7 @@ import { updateEntity } from '@ngrx/signals/entities';
 import type { HttpErrorResponse } from '@angular/common/http';
 import { INVOICE_LIST_QUERY } from '@app/shared/constants';
 import { NotifyService } from '@core/services/notify.service';
+import { RunningWritesService } from '@shared/services/running-writes.service';
 import { withList } from '@shared/store/with-list';
 import { isStaleStateRefusal } from '@shared/utils/http-error.utils';
 import { BillingAdminService } from '../services/billing-admin.service';
@@ -24,8 +25,9 @@ export const BillingInvoicesStore = signalStore(
     fallbackKey: 'admin.billing.errorLoadFailed',
     fetcher: () => {
       const billing = inject(BillingAdminService);
+      const writes = inject(RunningWritesService);
 
-      return (request) => billing.listInvoices(request);
+      return (request) => writes.after(billing.listInvoices(request));
     }
   }),
   withComputed((store) => ({
@@ -34,6 +36,7 @@ export const BillingInvoicesStore = signalStore(
   withMethods((store) => {
     const billing = inject(BillingAdminService);
     const notify = inject(NotifyService);
+    const writes = inject(RunningWritesService);
 
     return {
       async refundInvoice(id: string, amountMinor?: number): Promise<boolean> {
@@ -41,7 +44,7 @@ export const BillingInvoicesStore = signalStore(
 
         try {
           const updated = await firstValueFrom(
-            billing.refundInvoice(id, amountMinor)
+            writes.run(billing.refundInvoice(id, amountMinor))
           );
 
           patchState(store, updateEntity({ id, changes: updated }));

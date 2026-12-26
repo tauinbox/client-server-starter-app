@@ -30,7 +30,11 @@ import {
   ErrorKeys
 } from '@app/shared/constants';
 import { NotifyService } from '@core/services/notify.service';
-import { withCursorList } from '@shared/store/with-cursor-list';
+import { RunningWritesService } from '@shared/services/running-writes.service';
+import {
+  type CursorListFetcher,
+  withCursorList
+} from '@shared/store/with-cursor-list';
 import { isStaleStateRefusal } from '@shared/utils/http-error.utils';
 import { LegalJurisdictionService } from '@features/legal/services/legal-jurisdiction.service';
 import {
@@ -129,15 +133,26 @@ export const BillingStore = signalStore(
     const billing = inject(BillingService);
     const notify = inject(NotifyService);
     const legal = inject(LegalJurisdictionService);
+    const writes = inject(RunningWritesService);
     const destroyRef = inject(DestroyRef);
 
-    /**
-     * A read ends with the store. An action of the user does not: it runs to
-     * its end and reports the result on the page that is open by then.
-     */
+    /** A read ends with the store and waits for the running actions. */
     function read<T>(source: Observable<T>): Promise<T> {
-      return firstValueFrom(source.pipe(takeUntilDestroyed(destroyRef)));
+      return firstValueFrom(
+        writes.after(source).pipe(takeUntilDestroyed(destroyRef))
+      );
     }
+
+    /**
+     * An action of the user outlives the store: it runs to its end and
+     * reports the result on the page that is open by then.
+     */
+    function act<T>(source: Observable<T>): Promise<T> {
+      return firstValueFrom(writes.run(source));
+    }
+
+    const invoicePage: CursorListFetcher<InvoiceResponse> = (request) =>
+      writes.after(billing.getInvoices(request));
 
     /** A cancelled read rejects like a failed one, but it is not a failure. */
     function reportLoadFailure(error: unknown): void {
@@ -180,6 +195,8 @@ export const BillingStore = signalStore(
 
         patchState(store, { products, productsFailed: false });
       } catch (error) {
+        if (destroyRef.destroyed) return;
+
         patchState(store, { productsFailed: true });
         reportLoadFailure(error);
       }
@@ -219,6 +236,8 @@ export const BillingStore = signalStore(
       subscription: boolean;
       credits: boolean;
     }): void {
+      if (destroyRef.destroyed) return;
+
       patchState(store, {
         pageLoading: false,
         creditsFailed: !loaded.credits,
@@ -257,7 +276,7 @@ export const BillingStore = signalStore(
     async function loadSettings(): Promise<void> {
       patchState(store, { pageLoading: true });
       // Opening the page always restarts the invoice list at its first page.
-      void store.loadFirstPage((request) => billing.getInvoices(request));
+      void store.loadFirstPage(invoicePage);
       const results = await Promise.allSettled([
         read(billing.getSubscription()),
         read(billing.getPaymentMethod()),
@@ -266,6 +285,9 @@ export const BillingStore = signalStore(
         read(billing.getPlans()),
         read(billing.getRegion())
       ]);
+
+      if (destroyRef.destroyed) return;
+
       const [subscription, paymentMethod, usage, credits, plans, region] =
         results;
       const patch: Partial<BillingState> = {
@@ -326,9 +348,7 @@ export const BillingStore = signalStore(
       patchState(store, { working: true });
 
       try {
-        return await firstValueFrom(
-          billing.checkout(planKey, acceptedTermsVersion)
-        );
+        return await act(billing.checkout(planKey, acceptedTermsVersion));
       } catch (error) {
         notify.error(
           error as HttpErrorResponse,
@@ -359,7 +379,7 @@ export const BillingStore = signalStore(
       patchState(store, { working: true });
 
       try {
-        return await firstValueFrom(billing.purchase(request));
+        return await act(billing.purchase(request));
       } catch (error) {
         notify.error(
           error as HttpErrorResponse,
@@ -389,14 +409,14 @@ export const BillingStore = signalStore(
      * lands at the top, and a cursor already handed out cannot see it).
      */
     async function refreshInvoices(): Promise<InvoiceResponse[]> {
-      await store.loadFirstPage((request) => billing.getInvoices(request));
+      await store.loadFirstPage(invoicePage);
 
       return store.entities();
     }
 
     /** Appends the next page; wired to the list's scroll sentinel. */
     function loadMoreInvoices(): void {
-      void store.loadNextPage((request) => billing.getInvoices(request));
+      void store.loadNextPage(invoicePage);
     }
 
     /**
@@ -410,7 +430,7 @@ export const BillingStore = signalStore(
       patchState(store, { working: true });
 
       try {
-        const subscription = await firstValueFrom(billing.changePlan(planKey));
+        const subscription = await act(billing.changePlan(planKey));
 
         patchState(store, { subscription });
         notify.success('billing.changePlan.successChanged');
@@ -463,7 +483,7 @@ export const BillingStore = signalStore(
       patchState(store, { working: true });
 
       try {
-        return await firstValueFrom(billing.updatePaymentMethod());
+        return await act(billing.updatePaymentMethod());
       } catch (error) {
         notify.error(
           error as HttpErrorResponse,
@@ -481,9 +501,7 @@ export const BillingStore = signalStore(
       patchState(store, { working: true });
 
       try {
-        const subscription = await firstValueFrom(
-          billing.removePaymentMethod()
-        );
+        const subscription = await act(billing.removePaymentMethod());
 
         patchState(store, { subscription, paymentMethod: null });
         notify.success('billing.settings.successCardRemoved');
@@ -506,7 +524,7 @@ export const BillingStore = signalStore(
       patchState(store, { working: true });
 
       try {
-        const subscription = await firstValueFrom(billing.cancel(mode));
+        const subscription = await act(billing.cancel(mode));
 
         patchState(store, { subscription });
         notify.success('billing.settings.successCancelled');
@@ -529,7 +547,7 @@ export const BillingStore = signalStore(
       patchState(store, { working: true });
 
       try {
-        storeRegion(await firstValueFrom(billing.setRegion(region)));
+        storeRegion(await act(billing.setRegion(region)));
 
         return true;
       } catch (error) {

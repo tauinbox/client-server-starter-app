@@ -1,3 +1,4 @@
+import { createEnvironmentInjector, EnvironmentInjector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -262,6 +263,28 @@ describe('ErrorIssueStore', () => {
       );
       // The history shows the change.
       expect(service.getSummary).toHaveBeenCalledTimes(2);
+    });
+
+    it('a page opened again waits for the change that still runs', () => {
+      const answer = new Subject<ErrorIssueResponse>();
+
+      service.setStatus.mockReturnValue(answer);
+      store.setStatus('resolved');
+      service.getIssue.mockReturnValue(of({ ...ISSUE, status: 'resolved' }));
+
+      const reopened = createEnvironmentInjector(
+        [ErrorIssueStore],
+        TestBed.inject(EnvironmentInjector)
+      ).get(ErrorIssueStore);
+
+      reopened.open(ISSUE.id, null);
+
+      expect(reopened.issueLoading()).toBe(true);
+
+      answer.next({ ...ISSUE, status: 'resolved' });
+
+      expect(reopened.issue()?.status).toBe('resolved');
+      expect(reopened.summary()).toEqual(SUMMARY);
     });
 
     it('refuses a second change while one is in progress', () => {

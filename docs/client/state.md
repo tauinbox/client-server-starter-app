@@ -248,8 +248,14 @@ stores of the admin panel are in the `providers` of its parent route. Thus they 
 leaves the panel, not a section of it. A list store in the `providers` of a
 component (`UserNotificationsStore`) cancels its requests when the component is destroyed.
 
-An action of the user, such as a refund or the cancel of a subscription, does not stop with the
-store. It runs to its end, and its result shows on the page that is open by then.
+An action of `BillingStore`, `BillingSubscriptionsStore` or `BillingInvoicesStore`, such as a
+refund, does not stop with the store. The status change of `ErrorIssueStore` does not either. It
+runs to its end, and its result shows on the page that is open by then. `RunningWritesService`
+(`client/src/app/shared/services/running-writes.service.ts`) counts these actions. Each read
+of these stores and of `ErrorIssuesStore` that such an action can change waits until none runs. Thus
+a page that the user opens again shows the result.
+The other actions, such as the delete of a user or a role, belong to the component of the page.
+Their requests end with that component, and no result shows.
 
 The filters and the sort live in the URL (`users.q`, `users.sortBy`, ...). The component calls
 `bindListToUrl(store)`: the filter bar and the table sort write the URL, and the binding calls

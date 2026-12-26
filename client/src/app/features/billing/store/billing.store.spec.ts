@@ -1,4 +1,5 @@
 import type { MockInstance } from 'vitest';
+import { createEnvironmentInjector, EnvironmentInjector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import {
   HttpErrorResponse,
@@ -10,7 +11,7 @@ import {
   provideHttpClientTesting
 } from '@angular/common/http/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { of, Subject, throwError } from 'rxjs';
+import { defer, of, Subject, throwError } from 'rxjs';
 import type {
   CreditBalanceResponse,
   CursorPaginatedResponse,
@@ -873,7 +874,8 @@ describe('BillingStore', () => {
 
       for (const name of reads) billingMock[name].mockReturnValue(held);
 
-      const loaded = load(createStore());
+      const store = createStore();
+      const loaded = load(store);
 
       expect(held.observed).toBe(true);
 
@@ -884,6 +886,8 @@ describe('BillingStore', () => {
       await loaded;
 
       expect(notifyMock.error).not.toHaveBeenCalled();
+      expect(store.pageFailed()).toBe(false);
+      expect(store.productsFailed()).toBe(false);
     });
 
     it('a region change still reaches the legal links', async () => {
@@ -900,6 +904,48 @@ describe('BillingStore', () => {
         region: 'ru'
       });
     });
+
+    it.each([
+      [
+        'loadSettings',
+        (store: InstanceType<typeof BillingStore>) => store.loadSettings()
+      ],
+      [
+        'loadPricing',
+        (store: InstanceType<typeof BillingStore>) => store.loadPricing(true)
+      ]
+    ])(
+      '%s of a page opened again waits for the plan change that still runs',
+      async (_name, load) => {
+        const answer = new Subject<SubscriptionResponse>();
+        const business = { ...activeSub, planKey: 'business' };
+        const read = vi.fn();
+
+        billingMock.changePlan.mockReturnValue(answer);
+        billingMock.getSubscription.mockReturnValue(
+          defer(() => {
+            read();
+
+            return of(business);
+          })
+        );
+        const changed = createStore().changePlan('business');
+        const reopened = createEnvironmentInjector(
+          [BillingStore],
+          TestBed.inject(EnvironmentInjector)
+        ).get(BillingStore);
+        const loaded = load(reopened);
+
+        expect(reopened.pageLoading()).toBe(true);
+        expect(read).not.toHaveBeenCalled();
+
+        answer.next(business);
+        await Promise.all([changed, loaded]);
+
+        expect(reopened.subscription()?.planKey).toBe('business');
+        expect(reopened.pageLoading()).toBe(false);
+      }
+    );
 
     it('a refused cancel is reported once and reads nothing again', async () => {
       const answer = new Subject<never>();

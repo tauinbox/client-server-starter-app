@@ -866,6 +866,13 @@ reload their list after a refused refund or cancel. Each read again uses the nor
 failure of that read shows its own load message. Other failures (a provider error, a throttle,
 a network error) read nothing again: they do not show that the state changed.
 
+**A billing action outlives its page (decided 2026-12-26).** The router destroys the billing stores
+when the user leaves their route. A read ends with its store and reports nothing. Thus a refusal
+that arrives after the user left starts no new read. An action (a plan change, a cancel, a refund)
+can move money. Thus it runs to its end and shows its result on the open page. When the user opens
+the page again before that end, the reads of the new store wait for the action
+(`RunningWritesService`). Thus the page does not show the old plan or offer the action again.
+
 <a id="section-12"></a>
 
 ## 12. Client (Angular, i18n EN and RU)
