@@ -2113,7 +2113,7 @@ Each folder has an `index.scss` that forwards its partials. A component loads a 
 `npm run check:styles` (part of `npm run lint`) refuses a relative path, a global class with no use,
 a global class without the `app-` prefix (except a short list with a reason), a `min-width` or
 `max-width` media query (use `(width < vars.$width-small)`), a literal text size, and a `@use` whose
-namespace is never read.
+namespace is never read. It also refuses a component rule with the ground of a card and no line.
 
 ---
 

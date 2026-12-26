@@ -12,6 +12,7 @@ import {
   MatButtonToggle,
   MatButtonToggleGroup
 } from '@angular/material/button-toggle';
+import { MatCard, MatCardContent } from '@angular/material/card';
 import { MatCheckbox } from '@angular/material/checkbox';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { MatIcon } from '@angular/material/icon';
@@ -84,6 +85,8 @@ type PricedProduct = {
     MatButton,
     MatButtonToggle,
     MatButtonToggleGroup,
+    MatCard,
+    MatCardContent,
     MatCheckbox,
     MatProgressSpinner,
     LocalizedDatePipe,

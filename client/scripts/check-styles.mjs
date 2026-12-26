@@ -11,6 +11,8 @@
  * 3. No SCSS file loads a partial of src/styles through a relative path:
  *    `@use 'abstracts/variables'` resolves through includePaths of
  *    angular.json, and a relative path breaks when the file moves.
+ * 4. No component rule paints the ground of a card with no line of its own:
+ *    a `<mat-card>` brings the ground, the line and the corners together.
  *
  * A class built by a parent selector (`&__name`, `&-name`) or by
  * interpolation (`#{$x}`) cannot be searched for, so it is refused.
@@ -55,6 +57,10 @@ const RELATIVE_STYLES_USE = new RegExp(
 
 // A package (`@fontsource/...`) may be loaded only for the CSS it emits.
 const USE_WITH_NAMESPACE = /@use\s+'([^'@][^']*)'\s+as\s+([\w-]+)\s*;/g;
+
+// A rule and its own declarations, when they paint the ground of a card.
+const CARD_GROUND_RULE =
+  /([^{};]+)\{([^{}]*background(?:-color)?\s*:\s*var\(--app-card-background\)\s*[;}][^{}]*)/g;
 
 function stripComments(css) {
   return css.replaceAll(/\/\*[\s\S]*?\*\//g, '').replaceAll(/\/\/[^\n]*/g, '');
@@ -171,6 +177,15 @@ export function literalTextSizes(css) {
   return found;
 }
 
+export function handmadeCards(css) {
+  return [...stripComments(css).matchAll(CARD_GROUND_RULE)]
+    .filter(
+      ([, , declarations]) =>
+        !/(?<![\w-])border\s*:(?!\s*(?:none|0)\s*(?:[;}]|$))/.test(declarations)
+    )
+    .map(([, selector]) => selector.trim());
+}
+
 export function isUsed(name, sources) {
   const token = new RegExp(
     `(?<![\\w-])${name.replaceAll('-', '\\-')}(?![\\w-])`
@@ -187,6 +202,7 @@ export function analyse({ styles, sources, scss }) {
   const widthQueries = [];
   const textSizes = [];
   const unusedUses = [];
+  const cards = [];
 
   for (const [path, css] of Object.entries(styles)) {
     const result = definedClasses(css);
@@ -210,6 +226,9 @@ export function analyse({ styles, sources, scss }) {
     for (const [query] of css.matchAll(MIN_MAX_WIDTH_QUERY)) {
       widthQueries.push(`${path}: ${query.trim()}`);
     }
+    if (path.startsWith('app/')) {
+      cards.push(...handmadeCards(css).map((rule) => `${path}: ${rule}`));
+    }
     for (const found of literalTextSizes(css)) {
       textSizes.push(`${path}:${found}`);
     }
@@ -227,7 +246,8 @@ export function analyse({ styles, sources, scss }) {
     relativeUses,
     widthQueries,
     textSizes,
-    unusedUses
+    unusedUses,
+    cards
   };
 }
 
@@ -463,6 +483,65 @@ function selfTest() {
         scss: { a: "@use './panel' as panel;" }
       }).relativeUses,
       []
+    ],
+    [
+      'a block with the ground of a card and no line is refused',
+      analyse({
+        styles: {},
+        sources: [],
+        scss: {
+          'app/a':
+            '.x {\n  .y {\n    background: var(--app-card-background);\n    border-radius: vars.$border-radius-md;\n\n    h3 { margin: 0; }\n  }\n}'
+        }
+      }).cards,
+      ['app/a: .y']
+    ],
+    [
+      'a block with the ground and a line of its own passes',
+      analyse({
+        styles: {},
+        sources: [],
+        scss: {
+          'app/a':
+            '.x {\n  background: var(--app-card-background);\n  border: func.rem(1) solid red;\n}'
+        }
+      }).cards,
+      []
+    ],
+    [
+      'a border that draws no line does not count as a line',
+      analyse({
+        styles: {},
+        sources: [],
+        scss: {
+          'app/a':
+            '.x {\n  background: var(--app-card-background);\n  border: none;\n}\n.y {\n  border: 0;\n  background: var(--app-card-background);\n}'
+        }
+      }).cards,
+      ['app/a: .x', 'app/a: .y']
+    ],
+    [
+      'the colour of a card inside a mix or a gradient passes',
+      analyse({
+        styles: {},
+        sources: [],
+        scss: {
+          'app/a':
+            '.x {\n  background: color-mix(in srgb, red 8%, var(--app-card-background));\n}\n.y {\n  background: linear-gradient(red, var(--app-card-background));\n}'
+        }
+      }).cards,
+      []
+    ],
+    [
+      'a global Material override passes',
+      analyse({
+        styles: {},
+        sources: [],
+        scss: {
+          'styles/a': '.x {\n  background: var(--app-card-background);\n}'
+        }
+      }).cards,
+      []
     ]
   ];
 
@@ -518,7 +597,8 @@ function main() {
     relativeUses,
     widthQueries,
     textSizes,
-    unusedUses
+    unusedUses,
+    cards
   } = analyse({ styles, sources, scss });
   const groups = [
     [
@@ -544,6 +624,10 @@ function main() {
     [
       unusedUses,
       'A file loads a module with @use and never reads its namespace. Delete the @use.'
+    ],
+    [
+      cards,
+      'A component rule paints the ground of a card with no line of its own. Use <mat-card appearance="outlined">, or give the rule a `border`.'
     ],
     [
       textSizes,

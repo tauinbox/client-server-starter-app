@@ -30,28 +30,36 @@
     />
   } @else {
     @if (!paymentsAvailable()) {
-      <div class="payments-unavailable" role="status">
-        <mat-icon aria-hidden="true">info</mat-icon>
-        <span>{{ t('billing.pricing.paymentsUnavailable') }}</span>
-      </div>
+      <mat-card
+        appearance="outlined"
+        class="payments-unavailable"
+        role="status"
+      >
+        <mat-card-content class="unavailable-body">
+          <mat-icon aria-hidden="true">info</mat-icon>
+          <span>{{ t('billing.pricing.paymentsUnavailable') }}</span>
+        </mat-card-content>
+      </mat-card>
     }
 
     @if (termsVersion()) {
-      <div class="terms-consent">
-        <mat-checkbox
-          [checked]="termsAccepted()"
-          (change)="termsAccepted.set($event.checked)"
-        >
-          {{ t('billing.pricing.acceptTerms') }}
-        </mat-checkbox>
-        <nxs-legal-links
-          [kinds]="termsKinds"
-          [jurisdiction]="legalJurisdiction()"
-        />
-        @if (!termsAccepted()) {
-          <p class="terms-hint">{{ t('billing.pricing.termsRequired') }}</p>
-        }
-      </div>
+      <mat-card appearance="outlined" class="terms-consent">
+        <mat-card-content class="terms-body">
+          <mat-checkbox
+            [checked]="termsAccepted()"
+            (change)="termsAccepted.set($event.checked)"
+          >
+            {{ t('billing.pricing.acceptTerms') }}
+          </mat-checkbox>
+          <nxs-legal-links
+            [kinds]="termsKinds"
+            [jurisdiction]="legalJurisdiction()"
+          />
+          @if (!termsAccepted()) {
+            <p class="terms-hint">{{ t('billing.pricing.termsRequired') }}</p>
+          }
+        </mat-card-content>
+      </mat-card>
     }
 
     <div class="plan-layout">
@@ -109,27 +117,29 @@
           }
 
           @if (paidMode() === 'usage') {
-            <aside class="usage-how">
-              <h3>{{ t('billing.pricing.usageHow.title') }}</h3>
-              <ul>
-                <li>
-                  <mat-icon aria-hidden="true">toll</mat-icon>
-                  {{ t('billing.pricing.usageHow.prepaid') }}
-                </li>
-                <li>
-                  <mat-icon aria-hidden="true">bolt</mat-icon>
-                  {{ t('billing.pricing.usageHow.perUse') }}
-                </li>
-                <li>
-                  <mat-icon aria-hidden="true">lock_open</mat-icon>
-                  {{ t('billing.pricing.usageHow.allCapabilities') }}
-                </li>
-                <li>
-                  <mat-icon aria-hidden="true">block</mat-icon>
-                  {{ t('billing.pricing.usageHow.stopsAtZero') }}
-                </li>
-              </ul>
-            </aside>
+            <mat-card appearance="outlined" class="usage-how">
+              <mat-card-content>
+                <h3>{{ t('billing.pricing.usageHow.title') }}</h3>
+                <ul>
+                  <li>
+                    <mat-icon aria-hidden="true">toll</mat-icon>
+                    {{ t('billing.pricing.usageHow.prepaid') }}
+                  </li>
+                  <li>
+                    <mat-icon aria-hidden="true">bolt</mat-icon>
+                    {{ t('billing.pricing.usageHow.perUse') }}
+                  </li>
+                  <li>
+                    <mat-icon aria-hidden="true">lock_open</mat-icon>
+                    {{ t('billing.pricing.usageHow.allCapabilities') }}
+                  </li>
+                  <li>
+                    <mat-icon aria-hidden="true">block</mat-icon>
+                    {{ t('billing.pricing.usageHow.stopsAtZero') }}
+                  </li>
+                </ul>
+              </mat-card-content>
+            </mat-card>
           }
         </div>
       </section>

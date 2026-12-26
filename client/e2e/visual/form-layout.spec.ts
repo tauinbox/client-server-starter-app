@@ -380,7 +380,7 @@ test.describe('Forms keep the UI standard', () => {
     }
   }
 
-  // The consent stands in no card and has no field, so its hint gives the edge.
+  // The card of the consent has no field, so its hint gives the edge.
   test('the box of the terms consent stands above its hint', async ({
     _mockServer,
     page

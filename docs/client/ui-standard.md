@@ -13,6 +13,8 @@ and has a value for the light theme and for the dark theme.
   A form field uses `--app-field-background`. Use an inset block only on a card, because the light page has the
   same colour. Do not put
   a `--mat-sys-surface-container-low` block on a card, because the dark card has that colour.
+- **A block on the page** that looks like a card is a `<mat-card appearance="outlined">`, which brings the
+  ground, the line and the corners together. `npm run check:styles` refuses the ground of a card with no line.
 
 Two more tokens are for a surface that is not a ground:
 
