@@ -241,9 +241,21 @@ was down is lost), and a read that fails with a status other than 404 call `mark
 and the page then shows the banner "The user list has changed." with a Refresh action. The next
 first-page load clears the mark.
 
-The router keeps the injector of a route after the user leaves the page. Thus a route-level store
-keeps its rows, and a request in flight runs to its end. A list store in the `providers` of a
+The router destroys the injector of a route when the user leaves the route
+(`withAutoCleanupInjectors()` in `client/src/app/app.config.ts`). A route-level store ends with it:
+its reads stop, a late failure shows no message, and a return to the page starts with no rows. The
+stores of the admin panel are in the `providers` of its parent route. Thus they live until the user
+leaves the panel, not a section of it. A list store in the `providers` of a
 component (`UserNotificationsStore`) cancels its requests when the component is destroyed.
+
+An action of `BillingStore`, `BillingSubscriptionsStore` or `BillingInvoicesStore`, such as a
+refund, does not stop with the store. The status change of `ErrorIssueStore` does not either. It
+runs to its end, and its result shows on the page that is open by then. `RunningWritesService`
+(`client/src/app/shared/services/running-writes.service.ts`) counts these actions. Each read
+of these stores and of `ErrorIssuesStore` that such an action can change waits until none runs. Thus
+a page that the user opens again shows the result.
+The other actions, such as the delete of a user or a role, belong to the component of the page.
+Their requests end with that component, and no result shows.
 
 The filters and the sort live in the URL (`users.q`, `users.sortBy`, ...). The component calls
 `bindListToUrl(store)`: the filter bar and the table sort write the URL, and the binding calls

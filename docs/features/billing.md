@@ -85,7 +85,8 @@
   The client parks the purchase session reference in `sessionStorage` before the redirect to the
   provider. `/billing/success` finds the reference and polls the invoice list for the paid `one_time`
   invoice, keyed by the payment reference of the provider. It does not poll the subscription. It ends
-  with a thank-you card that shows the product and the amount.
+  with a thank-you card that shows the product and the amount. A plan checkout removes an old
+  reference, so its return polls the subscription.
 - **Prepaid credit packs.** The one-time catalog holds `credits` products. The seeder ships packs of
   500, 1000 and 5000 units. They render as the same ticket cards.
 

@@ -47,6 +47,7 @@ import {
   resolveDisplayProvider
 } from '../../utils/billing-format';
 import {
+  clearPendingPurchase,
   storePendingPurchase,
   type PendingPurchase
 } from '../../utils/pending-purchase';
@@ -338,6 +339,8 @@ export class PricingPageComponent implements OnInit {
       .checkout(planKey, this.#acceptedTermsVersion())
       .then((session) => {
         if (session) {
+          // The return page would confirm an old purchase, not this plan.
+          clearPendingPurchase();
           this.#checkoutRedirect.redirect(session.url);
         }
       });

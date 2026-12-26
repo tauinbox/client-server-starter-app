@@ -1,5 +1,8 @@
 import type { MockInstance } from 'vitest';
+import { Component, inject } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter, withAutoCleanupInjectors } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import {
   HttpErrorResponse,
   provideHttpClient,
@@ -10,7 +13,7 @@ import {
   provideHttpClientTesting
 } from '@angular/common/http/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { of, Subject, throwError } from 'rxjs';
+import { defer, of, Subject, throwError } from 'rxjs';
 import type {
   CreditBalanceResponse,
   CursorPaginatedResponse,
@@ -846,6 +849,169 @@ describe('BillingStore', () => {
       expect(billingMock.getSubscription).not.toHaveBeenCalled();
     });
   });
+
+  describe('after the user leaves the page', () => {
+    const reads = [
+      'getPlans',
+      'getSubscription',
+      'getPaymentMethod',
+      'getUsage',
+      'getCredits',
+      'getRegion',
+      'getProducts',
+      'getInvoices'
+    ] as const;
+
+    @Component({ selector: 'nxs-test-billing', template: '' })
+    class BillingPageComponent {
+      readonly store = inject(BillingStore);
+    }
+
+    @Component({ selector: 'nxs-test-other', template: '' })
+    class OtherPageComponent {}
+
+    /** The billing page behind the real router, which ends its store. */
+    async function openPage() {
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter(
+            [
+              {
+                path: 'billing',
+                providers: [BillingStore],
+                component: BillingPageComponent
+              },
+              { path: 'other', component: OtherPageComponent }
+            ],
+            withAutoCleanupInjectors()
+          )
+        ]
+      });
+      const harness = await RouterTestingHarness.create();
+      const open = async () =>
+        (await harness.navigateByUrl('/billing', BillingPageComponent)).store;
+
+      return {
+        store: await open(),
+        leave: () => harness.navigateByUrl('/other', OtherPageComponent),
+        reopen: open
+      };
+    }
+
+    it.each([
+      [
+        'loadSettings',
+        (store: InstanceType<typeof BillingStore>) => store.loadSettings()
+      ],
+      [
+        'loadPricing',
+        (store: InstanceType<typeof BillingStore>) => store.loadPricing(true)
+      ]
+    ])('%s ends each read and reports nothing', async (_name, load) => {
+      const held = new Subject<never>();
+
+      for (const name of reads) billingMock[name].mockReturnValue(held);
+
+      const { store, leave } = await openPage();
+      const loaded = load(store);
+
+      expect(held.observed).toBe(true);
+
+      await leave();
+
+      expect(held.observed).toBe(false);
+
+      await loaded;
+
+      expect(notifyMock.error).not.toHaveBeenCalled();
+      expect(store.pageFailed()).toBe(false);
+      expect(store.productsFailed()).toBe(false);
+    });
+
+    it('a region change still reaches the legal links', async () => {
+      const answer = new Subject<{ region: string }>();
+
+      billingMock.setRegion.mockReturnValue(answer);
+      const { store, leave } = await openPage();
+      const changed = store.setRegion('ru');
+
+      await leave();
+      answer.next({ region: 'ru' });
+
+      expect(await changed).toBe(true);
+      expect(legalMock.setBillingRegion).toHaveBeenCalledExactlyOnceWith({
+        region: 'ru'
+      });
+    });
+
+    it.each([
+      [
+        'loadSettings',
+        (store: InstanceType<typeof BillingStore>) => store.loadSettings()
+      ],
+      [
+        'loadPricing',
+        (store: InstanceType<typeof BillingStore>) => store.loadPricing(true)
+      ]
+    ])(
+      '%s of a page opened again waits for the plan change that still runs',
+      async (_name, load) => {
+        const answer = new Subject<SubscriptionResponse>();
+        const business = { ...activeSub, planKey: 'business' };
+        const read = vi.fn();
+
+        billingMock.changePlan.mockReturnValue(answer);
+        billingMock.getSubscription.mockReturnValue(
+          defer(() => {
+            read();
+
+            return of(business);
+          })
+        );
+        const { store, leave, reopen } = await openPage();
+        const changed = store.changePlan('business');
+
+        await leave();
+        const reopened = await reopen();
+        const loaded = load(reopened);
+
+        expect(reopened).not.toBe(store);
+
+        expect(reopened.pageLoading()).toBe(true);
+        expect(read).not.toHaveBeenCalled();
+
+        answer.next(business);
+        await Promise.all([changed, loaded]);
+
+        expect(reopened.subscription()?.planKey).toBe('business');
+        expect(reopened.pageLoading()).toBe(false);
+      }
+    );
+
+    it('a refused cancel is reported once and reads nothing again', async () => {
+      const answer = new Subject<never>();
+      const reread = new Subject<never>();
+      const refusal = new HttpErrorResponse({
+        status: 409,
+        error: { errorKey: ErrorKeys.BILLING.CANCELLATION_ALREADY_SCHEDULED }
+      });
+
+      billingMock.cancel.mockReturnValue(answer);
+      billingMock.getSubscription.mockReturnValue(reread);
+      const { store, leave } = await openPage();
+      const cancelled = store.cancel();
+
+      await leave();
+      answer.error(refusal);
+
+      expect(await cancelled).toBe(false);
+      expect(notifyMock.error).toHaveBeenCalledExactlyOnceWith(
+        refusal,
+        'billing.store.errorCancelFailed'
+      );
+      expect(reread.observed).toBe(false);
+    });
+  });
 });
 
 describe('BillingStore refusal messages', () => {
@@ -962,6 +1128,10 @@ describe('Billing requests through the error interceptor', () => {
         {
           provide: AuthStore,
           useValue: { setRules: vi.fn(), setMfaMandatory: vi.fn() }
+        },
+        {
+          provide: LegalJurisdictionService,
+          useValue: { setBillingRegion: vi.fn() }
         }
       ]
     });

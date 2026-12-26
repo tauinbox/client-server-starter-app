@@ -126,6 +126,18 @@ export class CheckoutReturnComponent implements OnInit {
     this.pollState.set('paying');
     const result = await this.#paddleCheckout.open(transactionId);
 
+    if (this.#destroyRef.destroyed) {
+      // The user can have started another purchase since; keep that one.
+      if (
+        result !== 'completed' &&
+        readPendingPurchase()?.sessionRef === transactionId
+      ) {
+        clearPendingPurchase();
+      }
+
+      return;
+    }
+
     if (result === 'unavailable') {
       clearPendingPurchase();
       this.pollState.set('unavailable');
@@ -165,6 +177,8 @@ export class CheckoutReturnComponent implements OnInit {
   async #poll(attempt: number): Promise<void> {
     await this.store.refreshSubscription();
 
+    if (this.#destroyRef.destroyed) return;
+
     if (this.store.hasActiveSubscription()) {
       this.pollState.set('confirmed');
 
@@ -193,6 +207,9 @@ export class CheckoutReturnComponent implements OnInit {
     attempt: number
   ): Promise<void> {
     const invoices = await this.store.refreshInvoices();
+
+    if (this.#destroyRef.destroyed) return;
+
     const paid = invoices.find(
       (invoice) =>
         invoice.providerInvoiceRef === pending.sessionRef &&

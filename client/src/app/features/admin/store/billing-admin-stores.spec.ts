@@ -132,6 +132,36 @@ describe('Admin billing requests through the error interceptor', () => {
     );
   });
 
+  it.each([
+    {
+      write: '/invoices/inv-1/refund',
+      list: '/invoices',
+      act: () => TestBed.inject(BillingInvoicesStore).refundInvoice('inv-1'),
+      reopen: () => TestBed.inject(BillingInvoicesStore).load()
+    },
+    {
+      write: '/subscriptions/sub-1/cancel',
+      list: '/subscriptions',
+      act: () =>
+        TestBed.inject(BillingSubscriptionsStore).cancelSubscription('sub-1'),
+      reopen: () => TestBed.inject(BillingSubscriptionsStore).load()
+    }
+  ])(
+    'a load of $list waits for $write',
+    async ({ write, list, act, reopen }) => {
+      const done = act();
+
+      reopen();
+      httpMock.expectNone(`${ADMIN_BILLING_API_V1}${list}`);
+      httpMock
+        .expectOne(`${ADMIN_BILLING_API_V1}${write}`)
+        .flush({ status: 'done' });
+
+      expect(await done).toBe(true);
+      answerList(list);
+    }
+  );
+
   it('a refund that the provider failed does not reload the list', async () => {
     const done = TestBed.inject(BillingInvoicesStore).refundInvoice('inv-1');
 

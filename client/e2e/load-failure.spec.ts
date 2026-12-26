@@ -1,5 +1,10 @@
 import type { Page } from '@playwright/test';
-import { expect, loginViaApi, test } from './fixtures/base.fixture';
+import {
+  expect,
+  expectNoSnackbar,
+  loginViaApi,
+  test
+} from './fixtures/base.fixture';
 
 /** Answers `path` with 500 until the returned function is called. */
 async function breakRequest(page: Page, path: string): Promise<() => void> {
@@ -122,4 +127,47 @@ test.describe('A load that failed', () => {
 
     await expect(page.locator('.credits-units')).toHaveText('0');
   });
+
+  for (const { url, request } of [
+    { url: '/admin/roles', request: '/api/v1/roles/cursor' },
+    { url: '/billing/settings', request: '/api/v1/billing/subscription' }
+  ]) {
+    test(`leaving ${url} cancels ${request}, so its failure shows no message`, async ({
+      _mockServer,
+      page
+    }) => {
+      await loginViaApi(page, _mockServer.url, { roles: ['admin'] });
+      const sent = Promise.withResolvers<void>();
+      const answer = Promise.withResolvers<void>();
+      const answered = Promise.withResolvers<void>();
+
+      await page.route(
+        ({ pathname }) => pathname === request,
+        async (route) => {
+          sent.resolve();
+          await answer.promise;
+          await route.fulfill({
+            status: 500,
+            json: { message: 'Unavailable' }
+          });
+          answered.resolve();
+        }
+      );
+      const cancelled: string[] = [];
+
+      page.on('requestfailed', (failed) => {
+        cancelled.push(new URL(failed.url()).pathname);
+      });
+      await page.goto(url);
+      await sent.promise;
+
+      await page.getByRole('link', { name: 'Profile' }).click();
+      await expect(page.locator('.profile-name')).toBeVisible();
+      await expect.poll(() => cancelled).toContain(request);
+
+      answer.resolve();
+      await answered.promise;
+      await expectNoSnackbar(page);
+    });
+  }
 });

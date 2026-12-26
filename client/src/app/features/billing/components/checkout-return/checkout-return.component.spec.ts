@@ -179,6 +179,44 @@ describe('CheckoutReturnComponent', () => {
     expect(storeMock.refreshInvoices).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['refreshSubscription', false],
+    ['refreshInvoices', true]
+  ] as const)(
+    'stops the polling of %s when the user leaves during a read',
+    async (read, purchased) => {
+      if (purchased) {
+        storePendingPurchase({
+          sessionRef: 'session-1',
+          productName: 'Report pack',
+          amountMinor: 500,
+          currency: 'USD'
+        });
+      }
+
+      await setup('success', false);
+      fixture.destroy();
+      vi.useFakeTimers();
+
+      try {
+        const held = Promise.withResolvers<InvoiceResponse[]>();
+
+        storeMock[read].mockClear().mockReturnValue(held.promise);
+        fixture = TestBed.createComponent(CheckoutReturnComponent);
+        fixture.detectChanges();
+        expect(storeMock[read]).toHaveBeenCalledTimes(1);
+
+        fixture.destroy();
+        held.resolve([]);
+        await vi.runAllTimersAsync();
+
+        expect(storeMock[read]).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    }
+  );
+
   it('clears a stale purchase hand-off on a cancel return', async () => {
     storePendingPurchase({
       sessionRef: 'session-9',
@@ -240,6 +278,47 @@ describe('CheckoutReturnComponent', () => {
         replaceUrl: true
       });
       expect(storeMock.refreshSubscription).not.toHaveBeenCalled();
+    });
+
+    it('stays on the open page when the checkout closes after the user left', async () => {
+      const checkout = Promise.withResolvers<'closed'>();
+
+      storePendingPurchase({
+        sessionRef: 'txn_01abc',
+        productName: 'Report pack',
+        amountMinor: 500,
+        currency: 'USD'
+      });
+      paddleOpen.mockReturnValue(checkout.promise);
+      await setup('success', false, { transactionId: 'txn_01abc' });
+
+      fixture.destroy();
+      checkout.resolve('closed');
+      await vi.waitFor(() => expect(readPendingPurchase()).toBeNull());
+
+      expect(router.navigate).not.toHaveBeenCalled();
+    });
+
+    it('keeps a newer purchase when an abandoned checkout closes', async () => {
+      const checkout = Promise.withResolvers<'closed'>();
+      const newer = {
+        sessionRef: 'txn_02def',
+        productName: 'Report pack',
+        amountMinor: 500,
+        currency: 'USD'
+      };
+
+      paddleOpen.mockReturnValue(checkout.promise);
+      await setup('success', false, { transactionId: 'txn_01abc' });
+
+      fixture.destroy();
+      storePendingPurchase(newer);
+      checkout.resolve('closed');
+      await checkout.promise;
+      await Promise.resolve();
+
+      expect(readPendingPurchase()).toEqual(newer);
+      expect(router.navigate).not.toHaveBeenCalled();
     });
 
     it('shows the unavailable state and clears the purchase hand-off', async () => {

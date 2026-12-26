@@ -15,7 +15,10 @@ import { TranslocoTestingModuleWithLangs } from '../../../../../test-utils/trans
 import { CheckoutRedirectService } from '../../services/checkout-redirect.service';
 import { SubscriptionCancelService } from '../../services/subscription-cancel.service';
 import { BillingStore } from '../../store/billing.store';
-import { readPendingPurchase } from '../../utils/pending-purchase';
+import {
+  readPendingPurchase,
+  storePendingPurchase
+} from '../../utils/pending-purchase';
 import { PricingPageComponent } from './pricing-page.component';
 
 function plan(key: string, name: string, amountMinor: number): PlanResponse {
@@ -620,6 +623,34 @@ describe('PricingPageComponent', () => {
     expect(redirectMock.redirect).toHaveBeenCalledWith(
       'https://checkout.paddle.com/pay/1'
     );
+  });
+
+  it('drops an old purchase before a plan checkout, but keeps it when the checkout fails', async () => {
+    const old = {
+      sessionRef: 'txn_old',
+      productName: 'Report pack',
+      amountMinor: 500,
+      currency: 'USD'
+    };
+
+    await setup(true);
+    storePendingPurchase(old);
+    storeMock.checkout.mockResolvedValue(null);
+    fixture.componentInstance.onChoose('pro');
+    await fixture.whenStable();
+
+    expect(readPendingPurchase()).toEqual(old);
+
+    storeMock.checkout.mockResolvedValue({
+      provider: 'paddle',
+      url: 'https://checkout.paddle.com/pay/1',
+      sessionRef: 's1'
+    });
+    fixture.componentInstance.onChoose('pro');
+    await fixture.whenStable();
+
+    expect(redirectMock.redirect).toHaveBeenCalledTimes(1);
+    expect(readPendingPurchase()).toBeNull();
   });
 
   it('routes a hosted purchase URL through the guarded redirect, not the success page', async () => {

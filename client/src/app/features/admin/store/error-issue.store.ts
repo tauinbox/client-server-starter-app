@@ -12,6 +12,7 @@ import type {
   ErrorIssueSummaryResponse
 } from '@app/shared/types';
 import { NotifyService } from '@core/services/notify.service';
+import { RunningWritesService } from '@shared/services/running-writes.service';
 import { ErrorTrackingAdminService } from '../services/error-tracking-admin.service';
 
 type ErrorIssueState = {
@@ -52,11 +53,12 @@ export const ErrorIssueStore = signalStore(
   withMethods((store) => {
     const service = inject(ErrorTrackingAdminService);
     const notify = inject(NotifyService);
+    const writes = inject(RunningWritesService);
 
     const loadIssue = rxMethod<string>(
       pipe(
         switchMap((id) =>
-          service.getIssue(id).pipe(
+          writes.after(service.getIssue(id)).pipe(
             tapResponse({
               next: (issue) =>
                 patchState(store, { issue, issueLoading: false }),
@@ -121,7 +123,7 @@ export const ErrorIssueStore = signalStore(
     const loadSummary = rxMethod<string>(
       pipe(
         switchMap((issueId) =>
-          service.getSummary(issueId).pipe(
+          writes.after(service.getSummary(issueId)).pipe(
             tapResponse({
               next: (summary) =>
                 patchState(store, { summary, summaryFailed: false }),
@@ -173,7 +175,7 @@ export const ErrorIssueStore = signalStore(
         }
 
         patchState(store, { pendingStatus: status });
-        service.setStatus(issue.id, status).subscribe({
+        writes.run(service.setStatus(issue.id, status)).subscribe({
           next: (updated) => {
             patchState(store, { issue: updated, pendingStatus: null });
             loadSummary(store.issueId());

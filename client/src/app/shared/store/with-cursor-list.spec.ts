@@ -1,5 +1,8 @@
+import { Component, inject } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { HttpErrorResponse } from '@angular/common/http';
+import { provideRouter, withAutoCleanupInjectors } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { signalStore } from '@ngrx/signals';
 import { withEntities } from '@ngrx/signals/entities';
 import { Subject } from 'rxjs';
@@ -134,5 +137,54 @@ describe('withCursorList', () => {
     await loaded;
 
     expect(notify.error).not.toHaveBeenCalled();
+  });
+
+  it('ends with the route that provides it, and a return starts a new list', async () => {
+    @Component({ selector: 'nxs-test-list', template: '' })
+    class ListComponent {
+      readonly store = inject(ListStore);
+    }
+
+    @Component({ selector: 'nxs-test-other', template: '' })
+    class OtherComponent {}
+
+    const notify = { error: vi.fn() };
+
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: NotifyService, useValue: notify },
+        provideRouter(
+          [
+            { path: 'list', providers: [ListStore], component: ListComponent },
+            { path: 'other', component: OtherComponent }
+          ],
+          withAutoCleanupInjectors()
+        )
+      ]
+    });
+
+    const harness = await RouterTestingHarness.create();
+    const { store } = await harness.navigateByUrl('/list', ListComponent);
+    const first = new Subject<Page>();
+    const loaded = store.loadFirstPage(() => first);
+
+    first.next(pageOf('a'));
+    await loaded;
+
+    const next = new Subject<Page>();
+    const nextLoad = store.loadNextPage(() => next);
+
+    await harness.navigateByUrl('/other', OtherComponent);
+
+    expect(next.observed).toBe(false);
+
+    await nextLoad;
+
+    expect(notify.error).not.toHaveBeenCalled();
+
+    const reopened = await harness.navigateByUrl('/list', ListComponent);
+
+    expect(reopened.store).not.toBe(store);
+    expect(reopened.store.ids()).toEqual([]);
   });
 });

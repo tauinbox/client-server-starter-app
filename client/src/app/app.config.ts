@@ -2,6 +2,7 @@ import type { ApplicationConfig } from '@angular/core';
 import { inject, isDevMode, provideAppInitializer } from '@angular/core';
 import {
   provideRouter,
+  withAutoCleanupInjectors,
   withComponentInputBinding,
   withNavigationErrorHandler
 } from '@angular/router';
@@ -31,6 +32,8 @@ export const appConfig: ApplicationConfig = {
   providers: [
     provideRouter(
       routes,
+      // A store in the `providers` of a route ends when the user leaves it.
+      withAutoCleanupInjectors(),
       withComponentInputBinding(),
       withNavigationErrorHandler(reloadOnStaleChunk)
     ),

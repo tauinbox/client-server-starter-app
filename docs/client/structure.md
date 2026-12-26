@@ -602,7 +602,8 @@ client/src/app/
     │                       # is impure for this reason.
     ├── services/           # AdaptiveDialogService opens a confirm dialog as a
     │                       # bottom sheet on a handset and as a dialog on a
-    │                       # desktop.
+    │                       # desktop. RunningWritesService makes a page that
+    │                       # the user opens again wait for an action that runs.
     ├── store/              # withList({ spec, urlKey, fallbackKey, fetcher })
     │                       # is the feature that each list store composes:
     │                       # withEntities, withCursorList, withListFilters and
