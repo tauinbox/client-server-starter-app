@@ -32,7 +32,7 @@ test.describe('A refused request shows one error message', () => {
     await expectNoSnackbar(page);
   });
 
-  test('a wrong current password shows only the profile error', async ({
+  test('a wrong current password shows only the error of its field', async ({
     _mockServer,
     page
   }) => {
@@ -44,9 +44,10 @@ test.describe('A refused request shows one error message', () => {
     await page.getByLabel('Full name').click();
     await page.getByRole('button', { name: 'Save', exact: true }).click();
 
-    await expect(page.locator('.error-message')).toHaveText(
-      /current password is incorrect/i
-    );
+    await expect(
+      page.getByLabel('Current password')
+    ).toHaveAccessibleDescription('Current password is incorrect');
+    await expect(page.locator('.error-message')).toHaveCount(0);
     await expectNoSnackbar(page);
   });
 

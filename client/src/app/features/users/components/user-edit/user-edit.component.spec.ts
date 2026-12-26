@@ -1256,16 +1256,13 @@ describe('UserEditComponent', () => {
       expect(component['canSubmit']()).toBe(false);
     });
 
-    it('shows the translated server refusal of a wrong password', async () => {
+    it('shows a wrong password of the caller on its field', async () => {
       usersStoreMock.updateUser.mockReturnValue(
         throwError(
           () =>
             new HttpErrorResponse({
-              error: {
-                message: 'Current password is incorrect',
-                errorKey: ErrorKeys.AUTH.INVALID_CURRENT_PASSWORD
-              },
-              status: 400
+              error: { errorKey: ErrorKeys.AUTH.INVALID_CURRENT_PASSWORD },
+              status: 403
             })
         )
       );
@@ -1273,9 +1270,18 @@ describe('UserEditComponent', () => {
       component.stepUpPasswordModel.set({ currentPassword: 'Wrong-Pass-00' });
       await fixture.whenStable();
       component.onSubmit();
+      await fixture.whenStable();
 
-      expect(component['error']()).toBeTruthy();
-      expect(component['error']()).not.toContain('errors.auth');
+      const host = fixture.nativeElement as HTMLElement;
+
+      expect(host.querySelector('mat-error')?.textContent).toBe(
+        'Current password is incorrect'
+      );
+      expect(component.error()).toBeNull();
+      expect(component['canSubmit']()).toBe(false);
+
+      component.stepUpPasswordModel.set({ currentPassword: 'AdminPass1' });
+      expect(component['canSubmit']()).toBe(true);
     });
 
     it.each([

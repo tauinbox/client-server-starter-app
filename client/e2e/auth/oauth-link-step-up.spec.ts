@@ -102,8 +102,8 @@ test.describe('Linking a provider demands a step-up', () => {
     await prompt.getByRole('button', { name: 'Continue' }).click();
 
     await expect(
-      page.getByText(/current password is incorrect/i).first()
-    ).toBeVisible();
+      prompt.getByLabel('Current password')
+    ).toHaveAccessibleDescription('Current password is incorrect');
     await expect(prompt).toBeVisible();
     expect(page.url()).toContain('/profile');
     expect(linkCalls).toEqual([403]);

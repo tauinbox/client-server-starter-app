@@ -237,7 +237,7 @@ describe('TwoFactorComponent', () => {
         () =>
           new HttpErrorResponse({
             status: 401,
-            error: { errorKey: ErrorKeys.AUTH.MFA_INVALID_CODE }
+            error: { errorKey: ErrorKeys.AUTH.MFA_ENROLMENT_INVALID_CODE }
           })
       )
     );
@@ -251,7 +251,13 @@ describe('TwoFactorComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(notifyMock.error).toHaveBeenCalled();
+    expect(component.codeForm.code().errors()).toEqual([
+      expect.objectContaining({
+        message: ErrorKeys.AUTH.MFA_ENROLMENT_INVALID_CODE
+      })
+    ]);
+    expect(fixture.nativeElement.querySelector('mat-error')).not.toBeNull();
+    expect(notifyMock.error).not.toHaveBeenCalled();
     expect(fixture.nativeElement.textContent).not.toContain(
       'AAAAAAAA-AAAAAAAA-AAAAAAAA'
     );
@@ -315,28 +321,75 @@ describe('TwoFactorComponent', () => {
     expect(authServiceMock.regenerateRecoveryCodes).not.toHaveBeenCalled();
   });
 
-  it('reports a refused replacement and shows no codes', async () => {
-    authServiceMock.regenerateRecoveryCodes.mockReturnValue(
-      throwError(
-        () =>
-          new HttpErrorResponse({
-            status: 400,
-            error: { errorKey: ErrorKeys.AUTH.INVALID_CURRENT_PASSWORD }
-          })
-      )
-    );
+  it.each([
+    {
+      name: 'enrolment',
+      request: 'startMfaSetup',
+      mfaEnabled: false,
+      open: () => component.startEnrolment(),
+      confirm: () => component.requestSecret()
+    },
+    {
+      name: 'replacement of the codes',
+      request: 'regenerateRecoveryCodes',
+      mfaEnabled: true,
+      open: () => component.startRegenerate(),
+      confirm: () => component.regenerateCodes()
+    },
+    {
+      name: 'disable',
+      request: 'disableMfa',
+      mfaEnabled: true,
+      open: () => component.startDisable(),
+      confirm: () => component.disable()
+    }
+  ] as const)(
+    'shows a wrong password of the $name on its field',
+    async ({ request, mfaEnabled, open, confirm }) => {
+      authServiceMock[request].mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 403,
+              error: { errorKey: ErrorKeys.AUTH.INVALID_CURRENT_PASSWORD }
+            })
+        )
+      );
+      fixture.componentRef.setInput('user', buildUser({ mfaEnabled }));
+      fixture.detectChanges();
+
+      open();
+      component.passwordModel.set({ currentPassword: 'wrong' });
+      confirm();
+      await fixture.whenStable();
+      fixture.detectChanges();
+
+      const host = fixture.nativeElement as HTMLElement;
+
+      expect(host.querySelector('mat-error')?.textContent).toBe(
+        'Current password is incorrect'
+      );
+      expect(notifyMock.error).not.toHaveBeenCalled();
+      expect(notifyMock.success).not.toHaveBeenCalled();
+      expect(host.textContent).not.toContain('KKKKKKKK-KKKKKKKK-KKKKKKKK');
+    }
+  );
+
+  it('reports a failed disable in a snackbar', async () => {
+    const failure = new HttpErrorResponse({ status: 500 });
+
+    authServiceMock.disableMfa.mockReturnValue(throwError(() => failure));
     fixture.componentRef.setInput('user', buildUser({ mfaEnabled: true }));
     fixture.detectChanges();
 
-    component.startRegenerate();
-    component.passwordModel.set({ currentPassword: 'wrong' });
-    component.regenerateCodes();
+    component.startDisable();
+    component.passwordModel.set({ currentPassword: 'Password1' });
+    component.disable();
     await fixture.whenStable();
-    fixture.detectChanges();
 
-    expect(notifyMock.error).toHaveBeenCalled();
-    expect(fixture.nativeElement.textContent).not.toContain(
-      'KKKKKKKK-KKKKKKKK-KKKKKKKK'
+    expect(notifyMock.error).toHaveBeenCalledWith(
+      failure,
+      'auth.twoFactor.errorDisableFailed'
     );
   });
 

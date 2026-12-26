@@ -23,7 +23,11 @@ import type { HttpErrorResponse } from '@angular/common/http';
 import { submit } from '@angular/forms/signals';
 import { finalize } from 'rxjs';
 import { TranslocoDirective } from '@jsverse/transloco';
-import { submitRequest } from '@shared/utils/submit-request.utils';
+import {
+  fieldRefusal,
+  submitRequest
+} from '@shared/utils/submit-request.utils';
+import { ErrorKeys } from '@app/shared/constants';
 import type { MfaSetupResponse, UserResponse } from '@app/shared/types';
 import { NxsFormFieldComponent } from '@shared/forms/nxs-form-field/nxs-form-field.component';
 import { PasswordToggleComponent } from '@shared/components/password-toggle/password-toggle.component';
@@ -180,7 +184,7 @@ export class TwoFactorComponent {
 
     void submit(this.passwordForm, () =>
       submitRequest(
-        this.#authService.startMfaSetup(this.passwordModel().currentPassword),
+        this.#authService.startMfaSetup(this.#stepUp.request().currentPassword),
         this.#destroyRef,
         {
           next: (response) => {
@@ -188,8 +192,7 @@ export class TwoFactorComponent {
             this.setup.set(response);
             this.stage.set('confirm');
           },
-          error: (err: HttpErrorResponse) =>
-            this.#notify.error(err, 'auth.twoFactor.errorSetupFailed')
+          error: this.#stepUpError('auth.twoFactor.errorSetupFailed')
         }
       )
     );
@@ -213,6 +216,10 @@ export class TwoFactorComponent {
             // The reload this emit asks for rebuilds the profile page and takes
             // this card with it, so it waits until the codes have been read.
           },
+          refusal: (err) =>
+            fieldRefusal(err, this.codeForm.code, [
+              ErrorKeys.AUTH.MFA_ENROLMENT_INVALID_CODE
+            ]),
           error: (err: HttpErrorResponse) =>
             this.#notify.error(err, 'auth.twoFactor.errorInvalidCode')
         }
@@ -234,8 +241,7 @@ export class TwoFactorComponent {
             this.#notify.success('auth.twoFactor.disabled');
             this.changed.emit();
           },
-          error: (err: HttpErrorResponse) =>
-            this.#notify.error(err, 'auth.twoFactor.errorDisableFailed')
+          error: this.#stepUpError('auth.twoFactor.errorDisableFailed')
         }
       )
     );
@@ -259,8 +265,7 @@ export class TwoFactorComponent {
             this.codesReplaced.set(true);
             this.stage.set('codes');
           },
-          error: (err: HttpErrorResponse) =>
-            this.#notify.error(err, 'auth.twoFactor.errorRegenerateFailed')
+          error: this.#stepUpError('auth.twoFactor.errorRegenerateFailed')
         }
       )
     );
@@ -295,6 +300,13 @@ export class TwoFactorComponent {
           this.#notify.error(err, 'auth.twoFactor.errorSetupFailed');
         }
       });
+  }
+
+  /** A refused factor shows on its field, any other error in a snackbar. */
+  #stepUpError(fallbackKey: string): (err: HttpErrorResponse) => void {
+    return (err) => {
+      if (!this.#stepUp.hold(err)) this.#notify.error(err, fallbackKey);
+    };
   }
 
   #reset(): void {

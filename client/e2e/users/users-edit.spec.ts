@@ -242,9 +242,10 @@ test.describe('User Edit page', () => {
     await page.getByLabel('Your current password').fill('Wrong-Password-00');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
 
-    await expect(page.locator('.error-message')).toHaveText(
-      'Current password is incorrect'
-    );
+    await expect(
+      page.getByLabel('Your current password')
+    ).toHaveAccessibleDescription('Current password is incorrect');
+    await expect(page.locator('.error-message')).toHaveCount(0);
     await expect(page).toHaveURL(
       new RegExp(`/users/${mockId('user-3')}/edit$`)
     );

@@ -6,6 +6,7 @@ import { provideNoopMaterialAnimations } from '../../../../../test-utils/materia
 import { HttpErrorResponse } from '@angular/common/http';
 import { NEVER, of, throwError } from 'rxjs';
 import { TranslocoService } from '@jsverse/transloco';
+import { ErrorKeys } from '@app/shared/constants';
 import type {
   ActiveSessionResponse,
   RoleResponse,
@@ -331,5 +332,31 @@ describe('ActiveSessionsComponent', () => {
       'auth.sessions.errorEndFailed'
     );
     expect(host.querySelector('.sessions-step-up')).not.toBeNull();
+  });
+
+  it('shows a wrong password on its field and no snackbar', async () => {
+    authServiceMock.revokeSession.mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 403,
+            error: { errorKey: ErrorKeys.AUTH.INVALID_CURRENT_PASSWORD }
+          })
+      )
+    );
+    const host = await create();
+
+    host
+      .querySelectorAll<HTMLButtonElement>('.sessions-item button')[0]
+      .click();
+    component.passwordModel.set({ currentPassword: 'wrong' });
+    fixture.detectChanges();
+    component.confirm();
+    await fixture.whenStable();
+
+    expect(host.querySelector('mat-error')?.textContent).toBe(
+      'Current password is incorrect'
+    );
+    expect(notifyMock.error).not.toHaveBeenCalled();
   });
 });
