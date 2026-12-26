@@ -165,6 +165,8 @@ export class CheckoutReturnComponent implements OnInit {
   async #poll(attempt: number): Promise<void> {
     await this.store.refreshSubscription();
 
+    if (this.#destroyRef.destroyed) return;
+
     if (this.store.hasActiveSubscription()) {
       this.pollState.set('confirmed');
 
@@ -193,6 +195,9 @@ export class CheckoutReturnComponent implements OnInit {
     attempt: number
   ): Promise<void> {
     const invoices = await this.store.refreshInvoices();
+
+    if (this.#destroyRef.destroyed) return;
+
     const paid = invoices.find(
       (invoice) =>
         invoice.providerInvoiceRef === pending.sessionRef &&

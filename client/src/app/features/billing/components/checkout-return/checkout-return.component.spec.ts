@@ -179,6 +179,44 @@ describe('CheckoutReturnComponent', () => {
     expect(storeMock.refreshInvoices).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['refreshSubscription', false],
+    ['refreshInvoices', true]
+  ] as const)(
+    'stops the polling of %s when the user leaves during a read',
+    async (read, purchased) => {
+      if (purchased) {
+        storePendingPurchase({
+          sessionRef: 'session-1',
+          productName: 'Report pack',
+          amountMinor: 500,
+          currency: 'USD'
+        });
+      }
+
+      await setup('success', false);
+      fixture.destroy();
+      vi.useFakeTimers();
+
+      try {
+        const held = Promise.withResolvers<InvoiceResponse[]>();
+
+        storeMock[read].mockClear().mockReturnValue(held.promise);
+        fixture = TestBed.createComponent(CheckoutReturnComponent);
+        fixture.detectChanges();
+        expect(storeMock[read]).toHaveBeenCalledTimes(1);
+
+        fixture.destroy();
+        held.resolve([]);
+        await vi.runAllTimersAsync();
+
+        expect(storeMock[read]).toHaveBeenCalledTimes(1);
+      } finally {
+        vi.useRealTimers();
+      }
+    }
+  );
+
   it('clears a stale purchase hand-off on a cancel return', async () => {
     storePendingPurchase({
       sessionRef: 'session-9',

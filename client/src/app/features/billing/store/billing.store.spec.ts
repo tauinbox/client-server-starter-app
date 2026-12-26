@@ -846,6 +846,84 @@ describe('BillingStore', () => {
       expect(billingMock.getSubscription).not.toHaveBeenCalled();
     });
   });
+
+  describe('after the user leaves the page', () => {
+    const reads = [
+      'getPlans',
+      'getSubscription',
+      'getPaymentMethod',
+      'getUsage',
+      'getCredits',
+      'getRegion',
+      'getProducts',
+      'getInvoices'
+    ] as const;
+
+    it.each([
+      [
+        'loadSettings',
+        (store: InstanceType<typeof BillingStore>) => store.loadSettings()
+      ],
+      [
+        'loadPricing',
+        (store: InstanceType<typeof BillingStore>) => store.loadPricing(true)
+      ]
+    ])('%s ends each read and reports nothing', async (_name, load) => {
+      const held = new Subject<never>();
+
+      for (const name of reads) billingMock[name].mockReturnValue(held);
+
+      const loaded = load(createStore());
+
+      expect(held.observed).toBe(true);
+
+      TestBed.resetTestingModule();
+
+      expect(held.observed).toBe(false);
+
+      await loaded;
+
+      expect(notifyMock.error).not.toHaveBeenCalled();
+    });
+
+    it('a region change still reaches the legal links', async () => {
+      const answer = new Subject<{ region: string }>();
+
+      billingMock.setRegion.mockReturnValue(answer);
+      const changed = createStore().setRegion('ru');
+
+      TestBed.resetTestingModule();
+      answer.next({ region: 'ru' });
+
+      expect(await changed).toBe(true);
+      expect(legalMock.setBillingRegion).toHaveBeenCalledExactlyOnceWith({
+        region: 'ru'
+      });
+    });
+
+    it('a refused cancel is reported once and reads nothing again', async () => {
+      const answer = new Subject<never>();
+      const reread = new Subject<never>();
+      const refusal = new HttpErrorResponse({
+        status: 409,
+        error: { errorKey: ErrorKeys.BILLING.CANCELLATION_ALREADY_SCHEDULED }
+      });
+
+      billingMock.cancel.mockReturnValue(answer);
+      billingMock.getSubscription.mockReturnValue(reread);
+      const cancelled = createStore().cancel();
+
+      TestBed.resetTestingModule();
+      answer.error(refusal);
+
+      expect(await cancelled).toBe(false);
+      expect(notifyMock.error).toHaveBeenCalledExactlyOnceWith(
+        refusal,
+        'billing.store.errorCancelFailed'
+      );
+      expect(reread.observed).toBe(false);
+    });
+  });
 });
 
 describe('BillingStore refusal messages', () => {
@@ -962,6 +1040,10 @@ describe('Billing requests through the error interceptor', () => {
         {
           provide: AuthStore,
           useValue: { setRules: vi.fn(), setMfaMandatory: vi.fn() }
+        },
+        {
+          provide: LegalJurisdictionService,
+          useValue: { setBillingRegion: vi.fn() }
         }
       ]
     });

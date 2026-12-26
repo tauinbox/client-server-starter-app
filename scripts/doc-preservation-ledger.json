@@ -1,12 +1,12 @@
 [
   {
-    "sentence": "Then Playwright serves the built output with `serve -s dist/client/browser`, locally and in CI.",
-    "kept": "Then Playwright serves the built output with `serve -s dist/e2e/browser`, locally and in CI.",
-    "file": "docs/client/testing.md"
+    "sentence": "The router keeps the injector of a route after the user leaves the page.",
+    "kept": "The router destroys the injector of a route when the user leaves the route (`withAutoCleanupInjectors()` in `client/src/app/app.config.ts`).",
+    "file": "docs/client/state.md"
   },
   {
-    "sentence": "- Web server: Playwright serves the built `client/dist/`, which starts in seconds.",
-    "kept": "- Web server: Playwright serves the built `client/dist/e2e/browser/`, which starts in seconds.",
-    "file": "docs/client/testing.md"
+    "sentence": "Thus a route-level store keeps its rows, and a request in flight runs to its end.",
+    "kept": "A route-level store ends with it: its reads stop, a late failure shows no message, and a return to the page starts with no rows.",
+    "file": "docs/client/state.md"
   }
 ]

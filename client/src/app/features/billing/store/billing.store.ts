@@ -1,13 +1,14 @@
-import { computed, effect, inject } from '@angular/core';
+import { computed, DestroyRef, inject } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   patchState,
   signalStore,
   withComputed,
-  withHooks,
   withMethods,
   withState
 } from '@ngrx/signals';
 import { withEntities } from '@ngrx/signals/entities';
+import type { Observable } from 'rxjs';
 import { firstValueFrom } from 'rxjs';
 import type { HttpErrorResponse } from '@angular/common/http';
 import type {
@@ -127,19 +128,39 @@ export const BillingStore = signalStore(
   withMethods((store) => {
     const billing = inject(BillingService);
     const notify = inject(NotifyService);
+    const legal = inject(LegalJurisdictionService);
+    const destroyRef = inject(DestroyRef);
+
+    /**
+     * A read ends with the store. An action of the user does not: it runs to
+     * its end and reports the result on the page that is open by then.
+     */
+    function read<T>(source: Observable<T>): Promise<T> {
+      return firstValueFrom(source.pipe(takeUntilDestroyed(destroyRef)));
+    }
+
+    /** A cancelled read rejects like a failed one, but it is not a failure. */
+    function reportLoadFailure(error: unknown): void {
+      if (destroyRef.destroyed) return;
+
+      notify.error(error as HttpErrorResponse, 'billing.store.errorLoadFailed');
+    }
+
+    /** The legal links outside the billing pages follow the same region. */
+    function storeRegion(region: BillingRegionResponse): void {
+      patchState(store, { region });
+      legal.setBillingRegion(region);
+    }
 
     async function loadPlans(): Promise<boolean> {
       try {
-        const plans = await firstValueFrom(billing.getPlans());
+        const plans = await read(billing.getPlans());
 
         patchState(store, { plans });
 
         return true;
       } catch (error) {
-        notify.error(
-          error as HttpErrorResponse,
-          'billing.store.errorLoadFailed'
-        );
+        reportLoadFailure(error);
 
         return false;
       }
@@ -147,43 +168,32 @@ export const BillingStore = signalStore(
 
     async function loadRegion(): Promise<void> {
       try {
-        const region = await firstValueFrom(billing.getRegion());
-
-        patchState(store, { region });
+        storeRegion(await read(billing.getRegion()));
       } catch (error) {
-        notify.error(
-          error as HttpErrorResponse,
-          'billing.store.errorLoadFailed'
-        );
+        reportLoadFailure(error);
       }
     }
 
     async function loadProducts(): Promise<void> {
       try {
-        const products = await firstValueFrom(billing.getProducts());
+        const products = await read(billing.getProducts());
 
         patchState(store, { products, productsFailed: false });
       } catch (error) {
         patchState(store, { productsFailed: true });
-        notify.error(
-          error as HttpErrorResponse,
-          'billing.store.errorLoadFailed'
-        );
+        reportLoadFailure(error);
       }
     }
 
     async function loadCredits(): Promise<boolean> {
       try {
-        const credits = await firstValueFrom(billing.getCredits());
+        const credits = await read(billing.getCredits());
 
         patchState(store, { credits });
 
         return true;
       } catch (error) {
-        notify.error(
-          error as HttpErrorResponse,
-          'billing.store.errorLoadFailed'
-        );
+        reportLoadFailure(error);
 
         return false;
       }
@@ -191,16 +201,13 @@ export const BillingStore = signalStore(
 
     async function loadSubscription(): Promise<boolean> {
       try {
-        const subscription = await firstValueFrom(billing.getSubscription());
+        const subscription = await read(billing.getSubscription());
 
         patchState(store, { subscription });
 
         return true;
       } catch (error) {
-        notify.error(
-          error as HttpErrorResponse,
-          'billing.store.errorLoadFailed'
-        );
+        reportLoadFailure(error);
 
         return false;
       }
@@ -252,12 +259,12 @@ export const BillingStore = signalStore(
       // Opening the page always restarts the invoice list at its first page.
       void store.loadFirstPage((request) => billing.getInvoices(request));
       const results = await Promise.allSettled([
-        firstValueFrom(billing.getSubscription()),
-        firstValueFrom(billing.getPaymentMethod()),
-        firstValueFrom(billing.getUsage()),
-        firstValueFrom(billing.getCredits()),
-        firstValueFrom(billing.getPlans()),
-        firstValueFrom(billing.getRegion())
+        read(billing.getSubscription()),
+        read(billing.getPaymentMethod()),
+        read(billing.getUsage()),
+        read(billing.getCredits()),
+        read(billing.getPlans()),
+        read(billing.getRegion())
       ]);
       const [subscription, paymentMethod, usage, credits, plans, region] =
         results;
@@ -277,7 +284,7 @@ export const BillingStore = signalStore(
 
       if (plans.status === 'fulfilled') patch.plans = plans.value;
 
-      if (region.status === 'fulfilled') patch.region = region.value;
+      if (region.status === 'fulfilled') storeRegion(region.value);
 
       patchState(store, patch);
       finishPageLoad({
@@ -290,12 +297,7 @@ export const BillingStore = signalStore(
           result.status === 'rejected'
       );
 
-      if (failed) {
-        notify.error(
-          failed.reason as HttpErrorResponse,
-          'billing.store.errorLoadFailed'
-        );
-      }
+      if (failed) reportLoadFailure(failed.reason);
     }
 
     /** Refresh just the subscription (e.g. after a checkout return). */
@@ -434,8 +436,8 @@ export const BillingStore = signalStore(
 
       try {
         const [usage, credits] = await Promise.all([
-          firstValueFrom(billing.getUsage()),
-          firstValueFrom(billing.getCredits()),
+          read(billing.getUsage()),
+          read(billing.getCredits()),
           refreshInvoices()
         ]);
 
@@ -527,9 +529,7 @@ export const BillingStore = signalStore(
       patchState(store, { working: true });
 
       try {
-        const updated = await firstValueFrom(billing.setRegion(region));
-
-        patchState(store, { region: updated });
+        storeRegion(await firstValueFrom(billing.setRegion(region)));
 
         return true;
       } catch (error) {
@@ -565,15 +565,5 @@ export const BillingStore = signalStore(
       cancel,
       setRegion
     };
-  }),
-  // The legal links outside the billing pages follow the same region.
-  withHooks((store, legal = inject(LegalJurisdictionService)) => ({
-    onInit(): void {
-      effect(() => {
-        const region = store.region();
-
-        if (region) legal.setBillingRegion(region);
-      });
-    }
-  }))
+  })
 );
