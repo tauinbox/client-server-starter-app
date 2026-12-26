@@ -1,24 +1,28 @@
-import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
 import { TranslocoTestingModuleWithLangs } from '../../../../../test-utils/transloco-testing';
 
 import { ThemeToggleComponent } from './theme-toggle.component';
 
 describe('ThemeToggleComponent', () => {
-  let component: ThemeToggleComponent;
-  let fixture: ComponentFixture<ThemeToggleComponent>;
-
   beforeEach(async () => {
+    localStorage.clear();
     await TestBed.configureTestingModule({
       imports: [ThemeToggleComponent, TranslocoTestingModuleWithLangs]
     }).compileComponents();
-
-    fixture = TestBed.createComponent(ThemeToggleComponent);
-    component = fixture.componentInstance;
-    fixture.detectChanges();
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
+  it('switches the theme and offers the way back', () => {
+    const fixture = TestBed.createComponent(ThemeToggleComponent);
+
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const button = host.querySelector('button');
+
+    expect(button?.getAttribute('aria-label')).toBe('Switch to dark theme');
+
+    button?.click();
+    fixture.detectChanges();
+
+    expect(button?.getAttribute('aria-label')).toBe('Switch to light theme');
   });
 });

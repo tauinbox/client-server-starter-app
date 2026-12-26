@@ -99,10 +99,6 @@ describe('RolesController', () => {
     jest.restoreAllMocks();
   });
 
-  it('should be defined', () => {
-    expect(controller).toBeDefined();
-  });
-
   // Note: audit logging is exercised by AuditLogInterceptor and verified
   // separately in audit-log.interceptor.spec.ts. Controller unit tests
   // only verify delegation to the service layer.
@@ -369,17 +365,6 @@ describe('RolesController', () => {
           audit: expect.objectContaining({ action: AuditAction.ROLE_UNASSIGN })
         }
       );
-    });
-
-    it('should return undefined (void response)', async () => {
-      const result = await controller.removeRole(
-        'user-99',
-        'role-1',
-        mockAbility,
-        mockReq
-      );
-
-      expect(result).toBeUndefined();
     });
 
     it('should await the session revocation event', async () => {

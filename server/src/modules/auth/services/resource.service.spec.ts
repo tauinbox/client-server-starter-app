@@ -239,10 +239,6 @@ describe('ResourceService', () => {
     service = module.get<ResourceService>(ResourceService);
   });
 
-  it('should be defined', () => {
-    expect(service).toBeDefined();
-  });
-
   describe('findAll', () => {
     it('should return all resources ordered by name ASC', async () => {
       mockResourceRepo.find.mockResolvedValue([resource2, resource1]);
@@ -949,21 +945,6 @@ describe('ResourceService', () => {
       });
 
       expect(syncWrite()[1]).toMatchObject({ subject: 'User' });
-    });
-
-    it('should leave already-PascalCase subject unchanged', async () => {
-      mockResourceRepo.findOne.mockResolvedValue(null);
-
-      await service.upsertResource({
-        ...declared,
-        name: 'posts',
-        subject: 'Post',
-        displayName: 'Posts'
-      });
-
-      expect(mockResourceRepo.create).toHaveBeenCalledWith(
-        expect.objectContaining({ subject: 'Post' })
-      );
     });
   });
 

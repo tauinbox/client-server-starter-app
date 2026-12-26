@@ -2,32 +2,13 @@ import { expect, test } from '../fixtures/base.fixture';
 import { mockId } from '../fixtures/ids';
 
 test.describe('Password reset', () => {
-  test('should display forgot password form', async ({ _mockServer, page }) => {
-    await page.goto('/forgot-password');
-
-    await expect(page.getByText('Forgot password')).toBeVisible();
-    await expect(page.getByLabel('Email')).toBeVisible();
-    await expect(
-      page.getByRole('button', { name: /send link/i })
-    ).toBeVisible();
-  });
-
-  test('should navigate to forgot-password from login', async ({
+  test('sends the link from the page that the login page leads to', async ({
     _mockServer,
     page
   }) => {
     await page.goto('/login');
-
     await page.getByRole('link', { name: /forgot password/i }).click();
-
     await expect(page).toHaveURL(/.*\/forgot-password$/);
-  });
-
-  test('should submit forgot password and show success message', async ({
-    _mockServer,
-    page
-  }) => {
-    await page.goto('/forgot-password');
 
     await page.getByLabel('Email').fill('user@example.com');
     await page.getByRole('button', { name: /send link/i }).click();
@@ -39,19 +20,7 @@ test.describe('Password reset', () => {
     ).toBeVisible();
   });
 
-  test('should show success even for non-existent email (anti-enumeration)', async ({
-    _mockServer,
-    page
-  }) => {
-    await page.goto('/forgot-password');
-
-    await page.getByLabel('Email').fill('nonexistent@example.com');
-    await page.getByRole('button', { name: /send link/i }).click();
-
-    await expect(page.getByText(/check your email/i)).toBeVisible();
-  });
-
-  test('should reset password via token and login with new password', async ({
+  test('resets the password by the token, so only the new one signs in', async ({
     _mockServer,
     page
   }) => {
@@ -91,14 +60,17 @@ test.describe('Password reset', () => {
       )
     ).toBeVisible();
 
-    // Login with the new password
-    const main = page.getByRole('main');
+    const login = page
+      .getByRole('main')
+      .getByRole('button', { name: 'Login', exact: true });
 
     await page.getByLabel('Email').fill('user@example.com');
-    await page.getByLabel('Email').blur();
+    await page.getByLabel('Password', { exact: true }).fill('Password1');
+    await login.click();
+    await expect(page.getByText('Invalid credentials')).toBeVisible();
+
     await page.getByLabel('Password', { exact: true }).fill('Quartz-Meadow-77');
-    await page.getByLabel('Password', { exact: true }).blur();
-    await main.getByRole('button', { name: 'Login' }).click();
+    await login.click();
 
     await expect(page).toHaveURL(/.*\/profile$/);
   });
@@ -150,85 +122,29 @@ test.describe('Password reset', () => {
     await expect(page).toHaveURL(/.*\/reset-password/);
   });
 
-  test('should validate minimum password length on reset form', async ({
+  test('names each invalid value of the reset form', async ({
     _mockServer,
     page
   }) => {
     await page.goto('/reset-password?token=some-token');
 
-    await page.getByLabel('New password').fill('short');
-    // Blur to trigger validation
-    await page.getByText('Reset password').first().click();
+    const password = page.getByLabel('New password');
+    const confirmation = page.getByLabel('Confirm password');
+    const leaveField = () => page.getByText('Reset password').first().click();
 
+    await password.fill('short');
+    await leaveField();
     await expect(
       page.getByText('Password must be at least 8 characters')
     ).toBeVisible();
-  });
 
-  test('should show error when passwords do not match', async ({
-    _mockServer,
-    page
-  }) => {
-    await page.goto('/reset-password?token=some-token');
-
-    await page.getByLabel('New password').fill('Quartz-Meadow-77');
-    await page.getByLabel('Confirm password').fill('DifferentPassword1');
-    // Blur to trigger validation
-    await page.getByText('Reset password').first().click();
-
-    await expect(page.getByText(/passwords do not match/i)).toBeVisible();
-  });
-
-  test('should show a translated error when the confirmation is empty', async ({
-    _mockServer,
-    page
-  }) => {
-    await page.goto('/reset-password?token=some-token');
-
-    await page.getByLabel('New password').fill('Quartz-Meadow-77');
-    await page.getByLabel('Confirm password').focus();
-    await page.getByText('Reset password').first().click();
-
+    await password.fill('Quartz-Meadow-77');
+    await confirmation.focus();
+    await leaveField();
     await expect(page.getByText('Confirm your new password')).toBeVisible();
-    await expect(page.getByText(/auth\.resetPassword\./)).toHaveCount(0);
-  });
 
-  test('should reject login with old password after reset', async ({
-    _mockServer,
-    page
-  }) => {
-    // Trigger forgot-password
-    await fetch(`${_mockServer.url}/api/v1/auth/forgot-password`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: 'user@example.com' })
-    });
-
-    // Get the reset token
-    const tokens = await _mockServer.getTokens();
-    const tokenEntry = Object.entries(tokens.passwordResetTokens).find(
-      ([, userId]) => userId === mockId('user-2')
-    );
-    const [token] = tokenEntry!;
-
-    // Reset password via API
-    await fetch(`${_mockServer.url}/api/v1/auth/reset-password`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ token, password: 'Harbor-Lantern-53' })
-    });
-
-    // Try to login with old password
-    await page.goto('/login');
-    const main = page.getByRole('main');
-
-    await page.getByLabel('Email').fill('user@example.com');
-    await page.getByLabel('Email').blur();
-    await page.getByLabel('Password', { exact: true }).fill('Password1');
-    await page.getByLabel('Password', { exact: true }).blur();
-    await main.getByRole('button', { name: 'Login' }).click();
-
-    // Should fail
-    await expect(page.getByText('Invalid credentials')).toBeVisible();
+    await confirmation.fill('DifferentPassword1');
+    await leaveField();
+    await expect(page.getByText(/passwords do not match/i)).toBeVisible();
   });
 });

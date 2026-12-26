@@ -166,11 +166,6 @@ describe('ProfileComponent', () => {
       .componentInstance;
   }
 
-  it('should create', () => {
-    fixture.detectChanges();
-    expect(component).toBeTruthy();
-  });
-
   describe('without update:Profile', () => {
     beforeEach(async () => {
       TestBed.inject(AuthStore).setRules([['read', 'Profile']]);

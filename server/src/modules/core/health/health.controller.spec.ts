@@ -67,10 +67,6 @@ describe('HealthController', () => {
     controller = module.get<HealthController>(HealthController);
   });
 
-  it('should be defined', () => {
-    expect(controller).toBeDefined();
-  });
-
   describe('live', () => {
     it('should return { status: "ok" }', () => {
       expect(controller.live()).toEqual({ status: 'ok' });

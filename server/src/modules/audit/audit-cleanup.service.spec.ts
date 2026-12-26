@@ -40,10 +40,6 @@ describe('AuditCleanupService', () => {
     service = module.get<AuditCleanupService>(AuditCleanupService);
   });
 
-  it('should be defined', () => {
-    expect(service).toBeDefined();
-  });
-
   it('runs the daily audit cleanup in UTC', () => {
     // Pinned to UTC so the midnight cleanup is independent of the host TZ.
     const method = Object.getOwnPropertyDescriptor(

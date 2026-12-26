@@ -218,12 +218,6 @@ describe('NotificationsService', () => {
     });
   });
 
-  it('should create a stream for a new userId/connectionId', () => {
-    const subject = service.createStream('user-1', 'conn-1');
-
-    expect(subject).toBeDefined();
-  });
-
   it('should wire getCount to return live connection count', () => {
     service.createStream('user-1', 'conn-1');
     expect(mockSseRef.getCount()).toBe(1);

@@ -152,11 +152,6 @@ describe('UserEditComponent', () => {
     fixture.componentRef.setInput('id', 'user-1');
   });
 
-  it('should create', () => {
-    fixture.detectChanges();
-    expect(component).toBeTruthy();
-  });
-
   it('marks the password field as a new password for password managers', () => {
     fixture.detectChanges();
 
@@ -304,28 +299,6 @@ describe('UserEditComponent', () => {
       ]);
     });
 
-    it('should accept empty password (optional field)', async () => {
-      component.userModel.set({
-        email: 'test@example.com',
-        name: 'Test User',
-        password: ''
-      });
-      await fixture.whenStable();
-      expect(component.userForm().valid()).toBe(true);
-    });
-
-    it('should validate password minLength of 8', async () => {
-      component.userModel.set({
-        email: 'test@example.com',
-        name: 'Test User',
-        password: 'short'
-      });
-      await fixture.whenStable();
-      const errors = component.userForm.password().errors();
-
-      expect(errors.some((e) => e.kind === 'minLength')).toBe(true);
-    });
-
     it('names the minLength rule instead of the generic unknown message', async () => {
       component.userModel.set({
         email: 'test@example.com',
@@ -367,27 +340,6 @@ describe('UserEditComponent', () => {
       expect(errors.find((e) => e.kind === 'maxLength')?.message).toBe(
         'users.edit.passwordMaxLength'
       );
-    });
-
-    it('keeps an empty password valid, since it means "unchanged"', async () => {
-      component.userModel.set({
-        email: 'test@example.com',
-        name: 'Test User',
-        password: ''
-      });
-      await fixture.whenStable();
-
-      expect(component.userForm.password().valid()).toBe(true);
-    });
-
-    it('should accept password of 8+ characters', async () => {
-      component.userModel.set({
-        email: 'test@example.com',
-        name: 'Test User',
-        password: 'ValidPassword1'
-      });
-      await fixture.whenStable();
-      expect(component.userForm().valid()).toBe(true);
     });
   });
 

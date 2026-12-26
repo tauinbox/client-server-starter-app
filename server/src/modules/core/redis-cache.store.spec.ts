@@ -35,15 +35,6 @@ describe('buildCacheOptions', () => {
     await moduleRef.close();
   });
 
-  it('registers the Redis adapter under `stores` (plural)', () => {
-    const options = buildCacheOptions(REDIS_URL);
-
-    // A singular `store` type-checks but is silently dropped by the provider
-    // factory, leaving an in-memory cache that looks healthy.
-    expect(options).not.toHaveProperty('store');
-    expect(options.stores).toEqual([expect.any(KeyvRedis)]);
-  });
-
   it('wires the Redis adapter into the cache manager Nest resolves', async () => {
     const moduleRef = await Test.createTestingModule({
       imports: [

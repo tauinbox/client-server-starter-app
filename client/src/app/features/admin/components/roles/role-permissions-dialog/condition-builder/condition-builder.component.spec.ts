@@ -148,20 +148,6 @@ describe('ConditionBuilderComponent', () => {
 
       expect(rule.operator).toBe('$gt');
     });
-
-    it('updates a rule value', () => {
-      const { component } = setup('{"status": "active"}');
-      const [child] = component.rootGroup().children;
-
-      component.setValue(child, 'inactive');
-
-      const { rule } = component.rootGroup().children[0] as {
-        type: 'rule';
-        rule: { value: string };
-      };
-
-      expect(rule.value).toBe('inactive');
-    });
   });
 
   describe('immutability', () => {
@@ -271,17 +257,23 @@ describe('ConditionBuilderComponent', () => {
   });
 
   describe('readonly mode', () => {
-    it('renders without errors in readonly mode', () => {
-      const { fixture } = setup('{"status": "active"}', true);
+    it.each([
+      { readonly: true, buttons: 0 },
+      { readonly: false, buttons: 3 }
+    ])(
+      'offers $buttons add and remove buttons with readonly: $readonly',
+      ({ readonly, buttons }) => {
+        const { fixture } = setup('{"status": "active"}', readonly);
+        const root = fixture.nativeElement as HTMLElement;
 
-      expect(fixture.nativeElement.textContent).toBeTruthy();
-    });
-
-    it('has readonly input for the builder', () => {
-      const { component } = setup('{"status": "active"}', true);
-
-      expect(component.readonly()).toBe(true);
-    });
+        expect(root.querySelectorAll('button[mat-icon-button]')).toHaveLength(
+          buttons
+        );
+        expect(
+          root.querySelector<HTMLInputElement>('.value-input input')?.readOnly
+        ).toBe(readonly);
+      }
+    );
   });
 
   describe('preview', () => {

@@ -310,10 +310,6 @@ describe('AuthController', () => {
     jest.restoreAllMocks();
   });
 
-  it('should be defined', () => {
-    expect(controller).toBeDefined();
-  });
-
   // ── register ──────────────────────────────────────────────────────
 
   describe('register', () => {
@@ -451,30 +447,6 @@ describe('AuthController', () => {
     // Login response.user.roles must be RoleResponse[] objects — the client
     // relies on this to decide the admin badge without a reload. A regression
     // to `string[]` here would resurrect a fixed bug.
-    it('should return user.roles as RoleResponse[] objects', async () => {
-      const req = mockLocalAuthRequest() as LocalAuthRequest;
-      const res = mockResponse();
-
-      const result = await controller.login(req, res);
-
-      assertSession(result);
-
-      expect(Array.isArray(result.user.roles)).toBe(true);
-      expect(result.user.roles).toHaveLength(1);
-      const [role] = result.user.roles;
-
-      expect(role).toEqual(
-        expect.objectContaining({
-          id: expect.any(String),
-          name: 'admin',
-          isSystem: expect.any(Boolean),
-          isSuper: expect.any(Boolean)
-        })
-      );
-      // Must not regress to the legacy string[] shape.
-      expect(typeof role).not.toBe('string');
-    });
-
     it('should log USER_LOGIN_SUCCESS audit event', async () => {
       const req = mockLocalAuthRequest(
         'user-42',

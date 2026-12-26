@@ -401,10 +401,6 @@ describe('AuthService', () => {
     service = module.get<AuthService>(AuthService);
   });
 
-  it('should be defined', () => {
-    expect(service).toBeDefined();
-  });
-
   describe('the blocklist is never consulted on a verify path', () => {
     it('skips it on login', async () => {
       mockUsersService.findByEmail.mockResolvedValue(mockUser);
@@ -504,15 +500,6 @@ describe('AuthService', () => {
           context
         })
       );
-    });
-
-    it('should throw HttpException when user does not exist', async () => {
-      mockUsersService.findByEmail.mockResolvedValue(null);
-      jest.spyOn(bcrypt, 'compare').mockResolvedValue(false as never);
-
-      await expect(
-        service.validateUser('nonexistent@example.com', 'password', {})
-      ).rejects.toThrow(HttpException);
     });
 
     it('should throw HttpException when user is inactive', async () => {

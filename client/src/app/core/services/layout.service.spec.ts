@@ -43,12 +43,6 @@ describe('LayoutService', () => {
     });
   });
 
-  it('should be created', () => {
-    const service = TestBed.inject(LayoutService);
-
-    expect(service).toBeTruthy();
-  });
-
   it('should expose isHandset as false by default', () => {
     const service = TestBed.inject(LayoutService);
 

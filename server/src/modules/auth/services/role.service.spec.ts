@@ -353,10 +353,6 @@ describe('RoleService', () => {
     service = module.get<RoleService>(RoleService);
   });
 
-  it('should be defined', () => {
-    expect(service).toBeDefined();
-  });
-
   describe('findAll', () => {
     it('should return all roles', async () => {
       mockRoleRepo.find.mockResolvedValue([systemRole, customRole]);

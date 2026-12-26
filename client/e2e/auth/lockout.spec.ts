@@ -30,43 +30,12 @@ test.describe('Account lockout', () => {
     // 5th attempt triggers lockout (423 status)
     await expect(page.getByText(/temporarily locked/i)).toBeVisible();
     await expect(page.getByText(/Try again in/)).toBeVisible();
-  });
 
-  test('should prevent login while account is locked', async ({
-    _mockServer,
-    page
-  }) => {
-    // Seed a user that is already locked
-    const lockedUntil = new Date(Date.now() + 15 * 60 * 1000).toISOString();
-
-    await _mockServer.seedUsers([
-      createMockUser({
-        id: mockId('user-200'),
-        email: 'locked@example.com',
-        name: 'Locked User',
-        password: 'Password1',
-        isActive: true,
-        roles: ['user'],
-        isEmailVerified: true,
-        failedLoginAttempts: 5,
-        lockedUntil,
-        tokenRevokedAt: null,
-        createdAt: '2025-01-01T00:00:00.000Z',
-        updatedAt: '2025-01-01T00:00:00.000Z',
-        deletedAt: null
-      })
-    ]);
-
-    await page.goto('/login');
-
-    const main = page.getByRole('main');
-
-    await page.getByLabel('Email').fill('locked@example.com');
-    await page.getByLabel('Email').blur();
+    // A reload enables the button again, so the refusal below is the server's.
+    await page.reload();
+    await page.getByLabel('Email').fill('user@example.com');
     await page.getByLabel('Password', { exact: true }).fill('Password1');
-    await page.getByLabel('Password', { exact: true }).blur();
     await main.getByRole('button', { name: 'Login' }).click();
-
     await expect(page.getByText(/temporarily locked/i)).toBeVisible();
     await expect(page.getByText(/Try again in/)).toBeVisible();
   });

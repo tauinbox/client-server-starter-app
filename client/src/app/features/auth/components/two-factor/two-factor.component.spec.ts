@@ -90,10 +90,6 @@ describe('TwoFactorComponent', () => {
     fixture.detectChanges();
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
-  });
-
   it('asks an account created through a provider for a password first', () => {
     fixture.componentRef.setInput('user', buildUser({ hasPassword: false }));
     fixture.detectChanges();

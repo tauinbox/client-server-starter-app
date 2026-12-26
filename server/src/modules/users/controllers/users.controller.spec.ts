@@ -195,10 +195,6 @@ describe('UsersController', () => {
     jest.restoreAllMocks();
   });
 
-  it('should be defined', () => {
-    expect(controller).toBeDefined();
-  });
-
   // ── create ────────────────────────────────────────────────────────
 
   // The instance checks of create, findOne and getPermissions run in

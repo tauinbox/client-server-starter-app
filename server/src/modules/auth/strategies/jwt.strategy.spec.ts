@@ -69,10 +69,6 @@ describe('JwtStrategy', () => {
     strategy = module.get<JwtStrategy>(JwtStrategy);
   });
 
-  it('should be defined', () => {
-    expect(strategy).toBeDefined();
-  });
-
   describe('validate', () => {
     const basePayload: CustomJwtPayload = {
       sub: 'user-1',

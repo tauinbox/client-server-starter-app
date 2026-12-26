@@ -74,6 +74,7 @@ describe('AccessRefusalService.assertCan', () => {
       )
     ).not.toThrow();
     expect(auditService.logFireAndForget).not.toHaveBeenCalled();
+    expect(metricsService.recordPermissionDenied).not.toHaveBeenCalled();
   });
 
   it('refuses with INSUFFICIENT_PERMISSIONS when ability denies the action', () => {
@@ -268,22 +269,5 @@ describe('AccessRefusalService.assertCan', () => {
         context: { ip: '203.0.113.7', requestId: 'req-1' }
       })
     );
-  });
-
-  it('does not touch metrics on allow path', () => {
-    const ability = { can: jest.fn().mockReturnValue(true) };
-
-    refusals.assertCan(
-      // @ts-expect-error partial mock
-      ability,
-      {
-        action: 'update',
-        subject: { id: '6' },
-        targetId: '6',
-        targetType: 'User'
-      }
-    );
-
-    expect(metricsService.recordPermissionDenied).not.toHaveBeenCalled();
   });
 });

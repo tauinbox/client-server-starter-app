@@ -41,10 +41,6 @@ describe('AuditService', () => {
     shutdownWait = module.get(ShutdownWaitService);
   });
 
-  it('should be defined', () => {
-    expect(service).toBeDefined();
-  });
-
   describe('log', () => {
     it('should persist an audit entry with all fields', async () => {
       await service.log({

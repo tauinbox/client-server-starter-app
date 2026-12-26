@@ -29,19 +29,10 @@ describe('RedisThrottlerStorage', () => {
     storage = new RedisThrottlerStorage('redis://localhost:6379');
   });
 
-  it('should be defined', () => {
-    expect(storage).toBeDefined();
-  });
-
   describe('disconnect', () => {
     it('should call redis.disconnect()', () => {
       storage.disconnect();
       expect(redisMock.disconnect).toHaveBeenCalled();
-    });
-
-    it('disconnects on module destroy so the connection cannot outlive shutdown', () => {
-      storage.onModuleDestroy();
-      expect(redisMock.disconnect).toHaveBeenCalledTimes(1);
     });
 
     // The hook only helps if Nest actually invokes it. ThrottlerModule

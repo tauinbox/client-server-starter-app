@@ -118,10 +118,6 @@ describe('PermissionService', () => {
     service = module.get<PermissionService>(PermissionService);
   });
 
-  it('should be defined', () => {
-    expect(service).toBeDefined();
-  });
-
   describe('getPermissionsForUser', () => {
     // Regression: an absent id is dropped from the WHERE clause, so the lookup
     // used to resolve to an arbitrary user's permissions instead of none

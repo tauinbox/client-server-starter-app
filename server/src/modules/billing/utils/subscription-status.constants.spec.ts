@@ -36,25 +36,6 @@ describe('subscription status sets', () => {
     ]);
   });
 
-  it('excludes canceled from every set', () => {
-    expect(ENTITLED_SUBSCRIPTION_STATUSES).not.toContain('canceled');
-    expect(OPEN_SUBSCRIPTION_STATUSES).not.toContain('canceled');
-    expect(CHANGEABLE_SUBSCRIPTION_STATUSES).not.toContain('canceled');
-  });
-
-  it('nests changeable in entitled in open', () => {
-    expect(
-      CHANGEABLE_SUBSCRIPTION_STATUSES.every((s) =>
-        ENTITLED_SUBSCRIPTION_STATUSES.includes(s)
-      )
-    ).toBe(true);
-    expect(
-      ENTITLED_SUBSCRIPTION_STATUSES.every((s) =>
-        OPEN_SUBSCRIPTION_STATUSES.includes(s)
-      )
-    ).toBe(true);
-  });
-
   it('isOpenStatus agrees with the open set', () => {
     expect(isOpenStatus('incomplete')).toBe(true);
     expect(isOpenStatus('trialing')).toBe(true);

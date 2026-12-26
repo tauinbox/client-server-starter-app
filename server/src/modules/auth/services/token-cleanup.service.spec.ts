@@ -31,10 +31,6 @@ describe('TokenCleanupService', () => {
     service = module.get<TokenCleanupService>(TokenCleanupService);
   });
 
-  it('should be defined', () => {
-    expect(service).toBeDefined();
-  });
-
   describe('cron schedule', () => {
     // The cleanup cron fires at a fixed wall-clock time (midnight).
     // Pinning the job timezone to UTC keeps it zone-independent regardless of
@@ -73,17 +69,6 @@ describe('TokenCleanupService', () => {
 
       expect(logSpy).toHaveBeenCalledWith(
         'Successfully removed 42 expired refresh tokens'
-      );
-    });
-
-    it('should log zero when no expired tokens exist', async () => {
-      refreshTokenService.removeExpiredTokens.mockResolvedValue(0);
-      const logSpy = jest.spyOn(service['logger'], 'log');
-
-      await service.handleDailyTokenCleanup();
-
-      expect(logSpy).toHaveBeenCalledWith(
-        'Successfully removed 0 expired refresh tokens'
       );
     });
 

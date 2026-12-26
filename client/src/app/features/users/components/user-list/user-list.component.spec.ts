@@ -135,10 +135,6 @@ describe('UserListComponent', () => {
     fixture.detectChanges();
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
-  });
-
   it('hands a user change to the store and does not reload the list', () => {
     const event = {
       type: 'user_crud_events',

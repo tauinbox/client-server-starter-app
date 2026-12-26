@@ -50,13 +50,6 @@ describe('EntitlementChangedListener', () => {
     expect(invalidateUser).toHaveBeenCalledWith('user-1');
   });
 
-  it('invalidates the affected user on an invoice event', async () => {
-    const { listener, invalidateUser } = await build();
-
-    await listener.handleBillingChange(new InvoicePaidEvent('user-2', 'inv-1'));
-    expect(invalidateUser).toHaveBeenCalledWith('user-2');
-  });
-
   it('pushes entitlements_updated to the affected user only', async () => {
     const { listener, push } = await build();
 

@@ -194,10 +194,6 @@ describe('OAuthService', () => {
       auditContext
     });
 
-  it('should be defined', () => {
-    expect(service).toBeDefined();
-  });
-
   describe('loginWithOAuth', () => {
     const oauthProfile: OAuthUserProfile = {
       provider: 'google',

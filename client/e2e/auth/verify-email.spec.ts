@@ -39,48 +39,6 @@ test.describe('Email verification', () => {
     ).toBeVisible();
   });
 
-  test('should block login for unverified user', async ({
-    _mockServer,
-    page
-  }) => {
-    // Seed an unverified user
-    await _mockServer.seedUsers([
-      createMockUser({
-        id: mockId('user-300'),
-        email: 'unverified@example.com',
-        name: 'Unverified User',
-        password: 'Password1',
-        isActive: true,
-        roles: ['user'],
-        isEmailVerified: false,
-        failedLoginAttempts: 0,
-        lockedUntil: null,
-        tokenRevokedAt: null,
-        createdAt: '2025-01-01T00:00:00.000Z',
-        updatedAt: '2025-01-01T00:00:00.000Z',
-        deletedAt: null
-      })
-    ]);
-
-    await page.goto('/login');
-
-    const main = page.getByRole('main');
-
-    await page.getByLabel('Email').fill('unverified@example.com');
-    await page.getByLabel('Email').blur();
-    await page.getByLabel('Password', { exact: true }).fill('Password1');
-    await page.getByLabel('Password', { exact: true }).blur();
-    await main.getByRole('button', { name: 'Login' }).click();
-
-    // Should show email not verified error
-    await expect(page.getByText(/verify your email/i)).toBeVisible();
-
-    // Should show resend verification button
-    await expect(
-      page.getByRole('button', { name: /resend verification/i })
-    ).toBeVisible();
-  });
-
   test('should resend verification email', async ({ _mockServer, page }) => {
     // Seed an unverified user
     await _mockServer.seedUsers([

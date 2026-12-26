@@ -452,24 +452,6 @@ export async function loginViaApi(
   await Promise.all(profileLists);
 }
 
-export async function expectAuthRedirect(
-  page: Page,
-  url: string
-): Promise<void> {
-  await page.goto(url);
-  await expect(page).toHaveURL(/.*\/login/);
-}
-
-export async function expectForbiddenRedirect(
-  page: Page,
-  mockServerUrl: string,
-  url: string
-): Promise<void> {
-  await loginViaApi(page, mockServerUrl, { roles: ['user'] });
-  await page.goto(url);
-  await expect(page).toHaveURL(/.*\/forbidden/);
-}
-
 /**
  * Login variant for tests that opt into the REAL `/api/.../notifications/stream`
  * SSE connection (after `page.unroute(...)` removes the empty-body stub from

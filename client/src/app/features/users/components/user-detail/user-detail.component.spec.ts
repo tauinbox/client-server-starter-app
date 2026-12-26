@@ -82,34 +82,14 @@ describe('UserDetailComponent', () => {
     fixture.componentRef.setInput('id', 'user-1');
   });
 
-  it('should create', () => {
-    fixture.detectChanges();
-    expect(component).toBeTruthy();
-  });
-
   describe('ngOnInit', () => {
     it('should call loadOne with the id input on init', () => {
       fixture.detectChanges();
       expect(usersStoreMock.loadOne).toHaveBeenCalledWith('user-1');
     });
-
-    it('should call loadOne again with a different id input', () => {
-      fixture.detectChanges();
-      fixture.componentRef.setInput('id', 'user-2');
-      fixture.detectChanges();
-      // loadOne is called once on init
-      expect(usersStoreMock.loadOne).toHaveBeenCalledWith('user-1');
-    });
   });
 
   describe('user computed', () => {
-    it('should return null when user is not in entity map', () => {
-      entityMapSignal.set({});
-      fixture.detectChanges();
-
-      expect(component['user']()).toBeNull();
-    });
-
     it('should return user from entity map when available', () => {
       entityMapSignal.set({ 'user-1': mockUser });
       fixture.detectChanges();
@@ -148,13 +128,6 @@ describe('UserDetailComponent', () => {
       fixture.detectChanges();
 
       expect(component.loading()).toBe(true);
-    });
-
-    it('should reflect when loading is false', () => {
-      usersStoreMock.detailLoading.set(false);
-      fixture.detectChanges();
-
-      expect(component.loading()).toBe(false);
     });
   });
 

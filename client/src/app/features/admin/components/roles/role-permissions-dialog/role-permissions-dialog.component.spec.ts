@@ -285,13 +285,6 @@ describe('RolePermissionsDialogComponent', () => {
   });
 
   describe('initialisation from server response', () => {
-    it('populates selectedIds from permissionId fields in the server response', () => {
-      const { component } = setup([makeRolePermItem('perm-a')]);
-
-      expect(component.selectedIds().has('perm-a')).toBe(true);
-      expect(component.selectedIds().size).toBe(1);
-    });
-
     it('marks the correct checkboxes as checked', () => {
       const { component } = setup([
         makeRolePermItem('perm-a'),
@@ -311,30 +304,6 @@ describe('RolePermissionsDialogComponent', () => {
   });
 
   describe('save() payload', () => {
-    it('sends permissionId (not undefined) for every item in the PUT body', () => {
-      const { component, roleServiceMock } = setup([
-        makeRolePermItem('perm-a')
-      ]);
-
-      // Toggle perm-b to make form dirty
-      component.togglePermission('perm-b');
-      component.save();
-
-      expect(roleServiceMock.setPermissions).toHaveBeenCalledOnce();
-      const [, items] = roleServiceMock.setPermissions.mock.calls[0] as [
-        string,
-        { permissionId: string; conditions: null }[]
-      ];
-
-      expect(items.length).toBeGreaterThan(0);
-
-      for (const item of items) {
-        expect(item.permissionId).toBeDefined();
-        expect(typeof item.permissionId).toBe('string');
-        expect(item.permissionId.length).toBeGreaterThan(0);
-      }
-    });
-
     it('includes the newly toggled permission in the payload', () => {
       const { component, roleServiceMock } = setup([
         makeRolePermItem('perm-a')
@@ -347,10 +316,11 @@ describe('RolePermissionsDialogComponent', () => {
         string,
         { permissionId: string; conditions: null }[]
       ];
-      const ids = items.map((i) => i.permissionId);
 
-      expect(ids).toContain('perm-a');
-      expect(ids).toContain('perm-b');
+      expect(items.map((i) => i.permissionId).toSorted()).toEqual([
+        'perm-a',
+        'perm-b'
+      ]);
     });
 
     it('does not send items without permissionId — regression for mock-server bug', () => {
@@ -499,22 +469,6 @@ describe('RolePermissionsDialogComponent', () => {
   });
 
   describe('readonly mode', () => {
-    it('isReadonly() is false by default when readonly is not provided', () => {
-      const { component } = setup([makeRolePermItem('perm-a')]);
-
-      // @ts-expect-error accessing protected signal for assertion
-      expect(component.isReadonly()).toBe(false);
-    });
-
-    it('isReadonly() is true when readonly: true is passed in data', () => {
-      const { component } = setup([makeRolePermItem('perm-a')], {
-        readonly: true
-      });
-
-      // @ts-expect-error accessing protected signal for assertion
-      expect(component.isReadonly()).toBe(true);
-    });
-
     it('canSave() is false even when dirty if readonly: true', () => {
       const { component } = setup([makeRolePermItem('perm-a')], {
         readonly: true

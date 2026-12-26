@@ -3,17 +3,7 @@ import { createMockUser } from '../fixtures/mock-data';
 import { mockId } from '../fixtures/ids';
 
 test.describe('Login page', () => {
-  test('should display the login form', async ({ _mockServer, page }) => {
-    await page.goto('/login');
-
-    const main = page.getByRole('main');
-
-    await expect(page.getByLabel('Email')).toBeVisible();
-    await expect(page.getByLabel('Password', { exact: true })).toBeVisible();
-    await expect(main.getByRole('button', { name: 'Login' })).toBeVisible();
-  });
-
-  test('should disable submit button when form is invalid', async ({
+  test('should login successfully and redirect to profile', async ({
     _mockServer,
     page
   }) => {
@@ -22,15 +12,6 @@ test.describe('Login page', () => {
     const main = page.getByRole('main');
 
     await expect(main.getByRole('button', { name: 'Login' })).toBeDisabled();
-  });
-
-  test('should login successfully and redirect to profile', async ({
-    _mockServer,
-    page
-  }) => {
-    await page.goto('/login');
-
-    const main = page.getByRole('main');
 
     await page.getByLabel('Email').fill('user@example.com');
     await page.getByLabel('Email').blur();

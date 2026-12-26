@@ -87,10 +87,6 @@ describe('PermissionsGuard', () => {
     );
   });
 
-  it('should be defined', () => {
-    expect(guard).toBeDefined();
-  });
-
   it('should pass when no permissions are required', async () => {
     jest.spyOn(reflector, 'getAllAndOverride').mockReturnValue(undefined);
     const { context } = createMockContext({

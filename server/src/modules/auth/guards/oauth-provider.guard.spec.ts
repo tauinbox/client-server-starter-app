@@ -55,6 +55,42 @@ const captureFailure = (call: () => unknown) => {
   throw new Error('Expected an OAuthAuthenticationFailedException');
 };
 
+let environment: string;
+
+// Nest injects AuthCookies as a property; a bare `new` leaves it unset.
+const guardOf = (
+  GuardClass:
+    typeof GoogleOAuthGuard | typeof FacebookOAuthGuard | typeof VkOAuthGuard
+) =>
+  Object.assign(new GuardClass(), {
+    // @ts-expect-error - partial mock: AuthCookies only reads ConfigService.get here
+    cookies: new AuthCookies({ get: () => environment })
+  });
+
+const REDIRECT_STATE = 'c'.repeat(64);
+
+const failRedirect = (
+  guard: ReturnType<typeof guardOf>,
+  cookies: Record<string, string>
+) =>
+  captureFailure(() =>
+    guard.handleRequest<unknown>(
+      Object.assign(new Error('server_error'), { name: 'AuthorizationError' }),
+      undefined,
+      undefined,
+      contextWith({
+        query: { error: 'server_error', state: REDIRECT_STATE },
+        cookies
+      })
+    )
+  );
+
+beforeEach(() => {
+  mockBaseCanActivate.mockReset();
+  environment = 'production';
+});
+
+// Only what the options of a provider decide; the shared behaviour is below.
 describe.each([
   [
     'GoogleOAuthGuard',
@@ -72,23 +108,32 @@ describe.each([
   ],
   ['VkOAuthGuard', VkOAuthGuard, 'vkontakte', 'VK', OAuthProvider.VK]
 ])('%s', (_name, GuardClass, strategy, providerName, provider) => {
-  let environment: string;
-
-  // Nest injects AuthCookies as a property; a bare `new` leaves it unset.
-  const createGuard = () =>
-    Object.assign(new GuardClass(), {
-      // @ts-expect-error - partial mock: AuthCookies only reads ConfigService.get here
-      cookies: new AuthCookies({ get: () => environment })
-    });
-
-  beforeEach(() => {
-    mockBaseCanActivate.mockReset();
-    environment = 'production';
-  });
-
   it(`registers the '${strategy}' passport strategy`, () => {
     expect(AuthGuard).toHaveBeenCalledWith(strategy);
   });
+
+  it('maps a missing-strategy error to 404 "not configured"', async () => {
+    mockBaseCanActivate.mockRejectedValue(
+      new Error(`Unknown authentication strategy "${strategy}"`)
+    );
+    await expect(guardOf(GuardClass).canActivate(context)).rejects.toThrow(
+      new NotFoundException(`${providerName} OAuth is not configured`)
+    );
+  });
+
+  it('an error redirect is a fault when the state matches a flow of this browser', () => {
+    const pending = `${REDIRECT_STATE}-${Date.now() + 60_000}`;
+
+    expect(
+      failRedirect(guardOf(GuardClass), {
+        [cookieName(`oauth_state_${provider}`, true)]: pending
+      }).fault
+    ).toBe(true);
+  });
+});
+
+describe('createOAuthProviderGuard', () => {
+  const createGuard = () => guardOf(GoogleOAuthGuard);
 
   it('returns true when the underlying guard resolves', async () => {
     mockBaseCanActivate.mockResolvedValue(true);
@@ -98,15 +143,6 @@ describe.each([
   it('resolves an observable result from the underlying guard', async () => {
     mockBaseCanActivate.mockReturnValue(of(true));
     await expect(createGuard().canActivate(context)).resolves.toBe(true);
-  });
-
-  it('maps a missing-strategy error to 404 "not configured"', async () => {
-    mockBaseCanActivate.mockRejectedValue(
-      new Error(`Unknown authentication strategy "${strategy}"`)
-    );
-    await expect(createGuard().canActivate(context)).rejects.toThrow(
-      new NotFoundException(`${providerName} OAuth is not configured`)
-    );
   });
 
   it('rethrows an UnauthorizedException from the callback phase unchanged', async () => {
@@ -347,35 +383,8 @@ describe.each([
       expect(failure.fault).toBe(false);
     });
 
-    describe('an error redirect', () => {
-      const state = 'c'.repeat(64);
-      const redirectError = Object.assign(new Error('server_error'), {
-        name: 'AuthorizationError'
-      });
-
-      const failRedirect = (cookies: Record<string, string>) =>
-        captureFailure(() =>
-          createGuard().handleRequest<unknown>(
-            redirectError,
-            undefined,
-            undefined,
-            contextWith({ query: { error: 'server_error', state }, cookies })
-          )
-        );
-
-      it('is a refusal when this browser holds no matching state', () => {
-        expect(failRedirect({}).fault).toBe(false);
-      });
-
-      it('is a fault when the state matches a flow of this browser', () => {
-        const pending = `${state}-${Date.now() + 60_000}`;
-
-        expect(
-          failRedirect({
-            [cookieName(`oauth_state_${provider}`, true)]: pending
-          }).fault
-        ).toBe(true);
-      });
+    it('an error redirect is a refusal when this browser holds no matching state', () => {
+      expect(failRedirect(createGuard(), {}).fault).toBe(false);
     });
 
     it('returns the authenticated profile untouched', () => {

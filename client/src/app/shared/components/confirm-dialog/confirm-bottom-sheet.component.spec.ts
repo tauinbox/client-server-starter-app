@@ -40,18 +40,17 @@ describe('ConfirmBottomSheetComponent', () => {
     fixture.detectChanges();
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
-  });
+  it('shows the icon, the title, the message and both button labels', () => {
+    const el = fixture.nativeElement as HTMLElement;
+    const text = (selector: string) =>
+      Array.from(el.querySelectorAll(selector), (node) =>
+        node.textContent?.trim()
+      );
 
-  it('should expose injected data', () => {
-    expect(component.data.title).toBe('Confirm Delete');
-    expect(component.data.message).toBe(
-      'Are you sure you want to delete this item?'
-    );
-    expect(component.data.confirmButton).toBe('Delete');
-    expect(component.data.cancelButton).toBe('Cancel');
-    expect(component.data.icon).toBe('warning');
+    expect(text('mat-icon')).toEqual(['warning']);
+    expect(text('h2')).toEqual([mockData.title]);
+    expect(text('p')).toEqual([mockData.message]);
+    expect(text('button')).toEqual(['Cancel', 'Delete']);
   });
 
   it('marks the icon and the button of a destructive confirmation', () => {

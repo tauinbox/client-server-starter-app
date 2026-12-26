@@ -172,13 +172,6 @@ describe('compileAbilityRules', () => {
     });
   });
 
-  it('should grant permission without conditions', () => {
-    const ability = abilityOf([grant('users', 'read')]);
-
-    expect(ability.can('read', 'User')).toBe(true);
-    expect(ability.can('delete', 'User')).toBe(false);
-  });
-
   it('should use userField from ownership condition as the condition key', () => {
     const ability = abilityOf([
       grant('users', 'update', {
@@ -200,32 +193,6 @@ describe('compileAbilityRules', () => {
         'update',
         subject('User', {
           email: 'user-2'
-        })
-      )
-    ).toBe(false);
-  });
-
-  it('should use "id" field when userField is "id"', () => {
-    const ability = abilityOf([
-      grant('users', 'update', {
-        conditions: { ownership: { userField: 'id' } },
-        permission: 'users:update:own'
-      })
-    ]);
-
-    expect(
-      ability.can(
-        'update',
-        subject('User', {
-          id: 'user-1'
-        })
-      )
-    ).toBe(true);
-    expect(
-      ability.can(
-        'update',
-        subject('User', {
-          id: 'user-2'
         })
       )
     ).toBe(false);

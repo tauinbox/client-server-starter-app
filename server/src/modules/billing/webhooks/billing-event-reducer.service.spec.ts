@@ -1515,7 +1515,7 @@ describe('BillingEventReducer', () => {
     });
 
     it('skips when the event carries no saved method', async () => {
-      const { reducer, manager } = await build();
+      const { reducer, manager } = await build({ customer });
 
       await reducer.reduce(
         event(
@@ -1530,7 +1530,7 @@ describe('BillingEventReducer', () => {
     });
 
     it('skips when the event carries no customer reference', async () => {
-      const { reducer, manager } = await build();
+      const { reducer, manager } = await build({ customer });
 
       await reducer.reduce(
         event(

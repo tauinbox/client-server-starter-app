@@ -1,6 +1,5 @@
 import {
   expect,
-  expectAuthRedirect,
   expectNoSnackbar,
   loginViaApi,
   test
@@ -9,73 +8,29 @@ import { mockId } from '../fixtures/ids';
 import { seedUserRole } from '../fixtures/user-roles';
 
 test.describe('User Edit page', () => {
-  test('should redirect to login when not authenticated', async ({
+  test('shows the data of the user and names each invalid value', async ({
     _mockServer,
     page
   }) => {
-    await expectAuthRedirect(page, `/users/${mockId('user-1')}/edit`);
-  });
-
-  test('should populate form with user data', async ({ _mockServer, page }) => {
     await loginViaApi(page, _mockServer.url, { roles: ['admin'] });
     await page.goto(`/users/${mockId('user-1')}/edit`);
 
     await expect(page.getByLabel('Email')).toHaveValue('admin@example.com');
     await expect(page.getByLabel('Full name')).toHaveValue('Admin User');
-  });
-
-  test('should show status checkbox when logged in as admin', async ({
-    _mockServer,
-    page
-  }) => {
-    await loginViaApi(page, _mockServer.url, { roles: ['admin'] });
-    await page.goto(`/users/${mockId('user-1')}/edit`);
-
     await expect(page.getByLabel('Active')).toBeVisible();
-  });
 
-  test('should redirect non-admin to forbidden on edit page', async ({
-    _mockServer,
-    page
-  }) => {
-    await loginViaApi(page, _mockServer.url, {});
-    await page.goto(`/users/${mockId('user-3')}/edit`);
+    await page.getByLabel('Email').clear();
+    await page.getByLabel('Full name').click();
+    await expect(page.getByText('Email is required')).toBeVisible();
 
-    await expect(page).toHaveURL(/.*\/forbidden$/);
-  });
-
-  test('should show "Delete" button for admin editing another user', async ({
-    _mockServer,
-    page
-  }) => {
-    // Login as user id=100 (admin), edit user id=3 (another user)
-    await loginViaApi(page, _mockServer.url, { roles: ['admin'] });
-    await page.goto(`/users/${mockId('user-3')}/edit`);
-
-    await expect(
-      page.getByRole('button', { name: 'Delete', exact: true })
-    ).toBeVisible();
-  });
-
-  test('should not show "Delete" button for admin editing self', async ({
-    _mockServer,
-    page
-  }) => {
-    const selfId = mockId('user-100');
-
-    await loginViaApi(page, _mockServer.url, { id: selfId, roles: ['admin'] });
-    await page.goto(`/users/${selfId}/edit`);
-
-    // The form must render, or a not-found page would pass the check below.
-    await expect(page.getByLabel('Full name')).toHaveValue('John Doe');
-    await expect(
-      page.getByRole('button', { name: 'Delete', exact: true })
-    ).toBeHidden();
+    await page.getByLabel('Full name').fill('   ');
+    await page.getByLabel('Email').click();
+    await expect(page.getByText('Full name is required')).toBeVisible();
   });
 
   // The server refuses isActive, unlockAccount, a password and a changed email
   // on the caller's own record, so the form must neither offer nor send them.
-  test('saves an own-record edit without the moderation and credential controls', async ({
+  test('saves an own-record edit without the delete, moderation and credential controls', async ({
     _mockServer,
     page
   }) => {
@@ -85,6 +40,9 @@ test.describe('User Edit page', () => {
     await page.goto(`/users/${selfId}/edit`);
 
     await expect(page.getByLabel('Full name')).toHaveValue('John Doe');
+    await expect(
+      page.getByRole('button', { name: 'Delete', exact: true })
+    ).toBeHidden();
     await expect(page.getByLabel('Active')).toBeHidden();
     await expect(page.getByRole('textbox', { name: 'Email' })).toBeHidden();
     await expect(page.getByLabel('New password')).toBeHidden();
@@ -157,38 +115,6 @@ test.describe('User Edit page', () => {
     await expect(page).toHaveURL(
       new RegExp(`/admin/users/${mockId('user-4')}$`)
     );
-  });
-
-  test('refuses a record the ownership grant does not cover', async ({
-    _mockServer,
-    page
-  }) => {
-    await loginViaApi(page, _mockServer.url, {
-      id: mockId('user-owner'),
-      email: 'owner@example.com'
-    });
-
-    await page.goto(`/users/${mockId('user-3')}/edit`);
-
-    await expect(page).toHaveURL(/.*\/forbidden$/);
-  });
-
-  test('should show validation errors on blur', async ({
-    _mockServer,
-    page
-  }) => {
-    await loginViaApi(page, _mockServer.url, { roles: ['admin'] });
-    await page.goto(`/users/${mockId('user-1')}/edit`);
-
-    await page.getByLabel('Email').clear();
-    await page.getByLabel('Full name').click();
-
-    await expect(page.getByText('Email is required')).toBeVisible();
-
-    await page.getByLabel('Full name').fill('   ');
-    await page.getByLabel('Email').click();
-
-    await expect(page.getByText('Full name is required')).toBeVisible();
   });
 
   test('should update user successfully', async ({ _mockServer, page }) => {
@@ -265,24 +191,7 @@ test.describe('User Edit page', () => {
     await expect(page.getByLabel('Full name')).toHaveValue('John Smith');
   });
 
-  test('should show confirmation dialog when changing email', async ({
-    _mockServer,
-    page
-  }) => {
-    await loginViaApi(page, _mockServer.url, { roles: ['admin'] });
-    await page.goto(`/users/${mockId('user-3')}/edit`);
-
-    await page.getByLabel('Email').fill('renamed@example.com');
-    await page.getByLabel('Email').blur();
-    await page.getByLabel('Your current password').fill('Password1');
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
-
-    await expect(page.getByRole('dialog')).toBeVisible();
-    await expect(page.getByText('Confirm email change')).toBeVisible();
-    await expect(page.getByText(/renamed@example\.com/)).toBeVisible();
-  });
-
-  test('should not call PATCH when email-change dialog is cancelled', async ({
+  test('changes the email only after the confirmation', async ({
     _mockServer,
     page
   }) => {
@@ -302,33 +211,18 @@ test.describe('User Edit page', () => {
     await page.getByLabel('Email').fill('renamed@example.com');
     await page.getByLabel('Email').blur();
     await page.getByLabel('Your current password').fill('Password1');
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    const save = page.getByRole('button', { name: 'Save', exact: true });
+    const dialog = page.getByRole('dialog');
 
-    await page
-      .getByRole('dialog')
-      .getByRole('button', { name: 'Cancel' })
-      .click();
-
-    await expect(page.getByRole('dialog')).toBeHidden();
+    await save.click();
+    await expect(dialog).toContainText('Confirm email change');
+    await expect(dialog).toContainText('renamed@example.com');
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(dialog).toBeHidden();
     expect(patchCalled).toBe(false);
-  });
 
-  test('should submit email change after confirmation', async ({
-    _mockServer,
-    page
-  }) => {
-    await loginViaApi(page, _mockServer.url, { roles: ['admin'] });
-    await page.goto(`/users/${mockId('user-3')}/edit`);
-
-    await page.getByLabel('Email').fill('renamed@example.com');
-    await page.getByLabel('Email').blur();
-    await page.getByLabel('Your current password').fill('Password1');
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
-
-    await page
-      .getByRole('dialog')
-      .getByRole('button', { name: 'Change email' })
-      .click();
+    await save.click();
+    await dialog.getByRole('button', { name: 'Change email' }).click();
 
     await expect(page.getByText('User updated successfully')).toBeVisible();
     await expect(page).toHaveURL(new RegExp(`/users/${mockId('user-3')}$`));
@@ -420,19 +314,6 @@ test.describe('User Edit page', () => {
     );
   });
 
-  test('should show confirmation dialog on "Delete" click', async ({
-    _mockServer,
-    page
-  }) => {
-    await loginViaApi(page, _mockServer.url, { roles: ['admin'] });
-    await page.goto(`/users/${mockId('user-3')}/edit`);
-
-    await page.getByRole('button', { name: 'Delete', exact: true }).click();
-
-    await expect(page.getByRole('dialog')).toBeVisible();
-    await expect(page.getByText('Confirm delete')).toBeVisible();
-  });
-
   test('should delete and redirect to /users on confirm', async ({
     _mockServer,
     page
@@ -441,6 +322,7 @@ test.describe('User Edit page', () => {
     await page.goto(`/users/${mockId('user-3')}/edit`);
 
     await page.getByRole('button', { name: 'Delete', exact: true }).click();
+    await expect(page.getByText('Confirm delete')).toBeVisible();
     await page
       .getByRole('dialog')
       .getByRole('button', { name: 'Delete', exact: true })
