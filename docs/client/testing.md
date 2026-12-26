@@ -145,7 +145,8 @@ gets the focus, and an edit of the field removes the error. Any other refusal go
 callback and shows in the general line of the form. A refusal also goes there when the user changed
 the field during the request, because it is not about the new value. Some refusals depend on more than one field: the server refuses a
 password that contains the name. `HeldRefusal` (`client/src/app/shared/forms/held-refusal.ts`) keeps
-such an error only until one of these fields changes. A button with no form keeps a check of its busy signal in the
+such an error only until one of these fields changes, and gives it to the general line when one of them
+changed during the request. A button with no form keeps a check of its busy signal in the
 handler. The check fails on a spinner placed by hand in a button, on a `[showProgress]` button with
 no indicator or no `aria-busy`, and on a `[disabled]` that the busy value turns on.
 

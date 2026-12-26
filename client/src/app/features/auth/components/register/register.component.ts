@@ -113,16 +113,17 @@ export class RegisterComponent {
   });
 
   // The country chooses the pool, and another pool can accept the address.
-  readonly #refusedEmail = new HeldRefusal<RegisterData>(
+  readonly #refusedEmail = new HeldRefusal(
+    this.registerModel,
     [ErrorKeys.USERS.EMAIL_EXISTS],
     ['email', 'residenceCountry']
   );
 
-  readonly #refusedPassword = new HeldRefusal<RegisterData>(PASSWORD_REFUSALS, [
-    'password',
-    'name',
-    'email'
-  ]);
+  readonly #refusedPassword = new HeldRefusal(
+    this.registerModel,
+    PASSWORD_REFUSALS,
+    ['password', 'name', 'email']
+  );
 
   readonly registerForm = form(
     this.registerModel,
@@ -132,9 +133,7 @@ export class RegisterComponent {
       });
       required(path.email, { message: 'auth.register.emailRequired' });
       emailValidator(path.email, { message: 'auth.register.emailInvalid' });
-      validate(path.email, () =>
-        this.#refusedEmail.error(this.registerModel())
-      );
+      validate(path.email, () => this.#refusedEmail.error());
       requiredNotBlank(path.name, { message: 'auth.register.nameRequired' });
       required(path.password, { message: 'auth.register.passwordRequired' });
       minLength(path.password, MIN_PASSWORD_LENGTH, {
@@ -143,9 +142,7 @@ export class RegisterComponent {
       maxLength(path.password, MAX_PASSWORD_LENGTH, {
         message: 'auth.register.passwordMaxLength'
       });
-      validate(path.password, () =>
-        this.#refusedPassword.error(this.registerModel())
-      );
+      validate(path.password, () => this.#refusedPassword.error());
     },
     { submission: { action: () => this.#register() } }
   );

@@ -270,10 +270,11 @@ export class ProfileComponent implements OnInit {
   );
 
   readonly profileModel = signal<ProfileData>({ ...INITIAL_PROFILE });
-  readonly #refusedPassword = new HeldRefusal<ProfileData>(PASSWORD_REFUSALS, [
-    'password',
-    'name'
-  ]);
+  readonly #refusedPassword = new HeldRefusal(
+    this.profileModel,
+    PASSWORD_REFUSALS,
+    ['password', 'name']
+  );
 
   readonly profileForm = form(
     this.profileModel,
@@ -287,9 +288,7 @@ export class ProfileComponent implements OnInit {
       maxLength(path.password, MAX_PASSWORD_LENGTH, {
         message: 'auth.profile.passwordMaxLength'
       });
-      validate(path.password, () =>
-        this.#refusedPassword.error(this.profileModel())
-      );
+      validate(path.password, () => this.#refusedPassword.error());
       // Each field is demanded only from the account whose step-up factor it is.
       requiredNotBlank(path.currentPassword, {
         message: 'auth.profile.currentPasswordRequired',

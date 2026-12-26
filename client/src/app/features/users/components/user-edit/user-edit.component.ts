@@ -153,11 +153,11 @@ export class UserEditComponent implements OnInit, OnDestroy {
 
   readonly userModel = signal<UserFormData>({ ...INITIAL_USER_FORM });
   readonly #initialFormData = signal<UserFormData>({ ...INITIAL_USER_FORM });
-  readonly #refusedPassword = new HeldRefusal<UserFormData>(PASSWORD_REFUSALS, [
-    'password',
-    'name',
-    'email'
-  ]);
+  readonly #refusedPassword = new HeldRefusal(
+    this.userModel,
+    PASSWORD_REFUSALS,
+    ['password', 'name', 'email']
+  );
 
   readonly userForm = form(
     this.userModel,
@@ -171,9 +171,7 @@ export class UserEditComponent implements OnInit, OnDestroy {
       maxLength(path.password, MAX_PASSWORD_LENGTH, {
         message: 'users.edit.passwordMaxLength'
       });
-      validate(path.password, () =>
-        this.#refusedPassword.error(this.userModel())
-      );
+      validate(path.password, () => this.#refusedPassword.error());
     },
     { submission: { action: () => this.#performSave() } }
   );
