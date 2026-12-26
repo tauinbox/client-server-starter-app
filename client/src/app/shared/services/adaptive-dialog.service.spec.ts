@@ -42,10 +42,6 @@ describe('AdaptiveDialogService', () => {
     service = TestBed.inject(AdaptiveDialogService);
   });
 
-  it('should be created', () => {
-    expect(service).toBeTruthy();
-  });
-
   it('should open dialog on non-handset viewport', () => {
     layoutMock.isHandset.mockReturnValue(false);
 

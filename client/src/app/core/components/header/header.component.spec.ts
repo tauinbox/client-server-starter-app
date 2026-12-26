@@ -46,10 +46,6 @@ describe('HeaderComponent', () => {
     fixture.detectChanges();
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
-  });
-
   describe('notices bell', () => {
     const available = signal(false);
     const unread = signal(0);

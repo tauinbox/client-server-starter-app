@@ -64,11 +64,6 @@ describe('ResetPasswordComponent', () => {
     TestBed.resetTestingModule();
   });
 
-  it('should create', () => {
-    createComponent('valid-token');
-    expect(component).toBeTruthy();
-  });
-
   it('marks both password fields as new passwords for password managers', () => {
     createComponent('valid-token');
 

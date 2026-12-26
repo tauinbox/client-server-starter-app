@@ -19,37 +19,34 @@ async function searchFor(page: Page, q: string): Promise<void> {
   await response;
 }
 
+const rowButton = (page: Page, email: string, icon: string) =>
+  page
+    .getByRole('row')
+    .filter({ has: page.getByRole('cell', { name: email }) })
+    .locator('button', { has: page.locator('mat-icon', { hasText: icon }) });
+
 test.describe('Inline user search (User management page)', () => {
-  test('should display the search box and the filters, with no Search button', async ({
+  test('narrows the list, says when nothing matches and returns to the full list', async ({
     _mockServer,
     page
   }) => {
     await loginViaApi(page, _mockServer.url, { roles: ['admin'] });
     await page.goto('/users');
 
-    await expect(page.getByLabel('Search')).toBeVisible();
-
-    for (const label of ['Role', 'Status', 'Email', 'Two-factor', 'Lock']) {
-      await expect(page.getByLabel(label, { exact: true })).toBeVisible();
-    }
-
-    await expect(page.getByLabel('Sign-in')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Search' })).toHaveCount(0);
-  });
-
-  test('should display search results in table after typing', async ({
-    _mockServer,
-    page
-  }) => {
-    await loginViaApi(page, _mockServer.url, { roles: ['admin'] });
-    await page.goto('/users');
+    const anyUser = page.getByRole('cell', { name: /example\.com/ }).first();
 
     await searchFor(page, 'example');
+    await expect(anyUser).toBeVisible();
 
-    // Results are paginated — check that at least one example.com user appears
-    await expect(
-      page.getByRole('cell', { name: /example\.com/ }).first()
-    ).toBeVisible();
+    await searchFor(page, 'nonexistent@nowhere.com');
+    await expect(page.getByText('Nothing matches these filters')).toBeVisible();
+
+    const fullList = listResponse(page, '/api/v1/users/cursor', {});
+
+    await page.getByLabel('Search').fill('');
+    await fullList;
+
+    await expect(anyUser).toBeVisible();
   });
 
   test('should send one search for a burst of typing', async ({
@@ -77,86 +74,31 @@ test.describe('Inline user search (User management page)', () => {
     const response = listResponse(page, SEARCH_PATH, { q: 'admin@' });
 
     await searchBox.pressSequentially('admin@', { delay: 30 });
-    // Well past LIST_SEARCH_DEBOUNCE_MS (350; its module imports Angular, which
-    // the e2e runner does not load). The work before and after the debounce
-    // also runs on the paused clock, so a run that stops at exactly 350 can
-    // leave the search unsent under load.
+    // The debounce (LIST_SEARCH_DEBOUNCE_MS, 350) shares the paused clock with
+    // other work, so a run that stops at exactly 350 can leave it unsent.
     await page.clock.runFor(1000);
     await response;
 
     expect(searches).toEqual(['admin@']);
   });
 
-  test('should show empty state when no results', async ({
+  test('opens the detail page and the edit page of a found user', async ({
     _mockServer,
     page
   }) => {
     await loginViaApi(page, _mockServer.url, { roles: ['admin'] });
-    await page.goto('/users');
 
-    await searchFor(page, 'nonexistent@nowhere.com');
-
-    await expect(page.getByText('Nothing matches these filters')).toBeVisible();
-  });
-
-  test('should return to the full list when the search box is emptied', async ({
-    _mockServer,
-    page
-  }) => {
-    await loginViaApi(page, _mockServer.url, { roles: ['admin'] });
-    await page.goto('/users');
-
-    await searchFor(page, 'nonexistent@nowhere.com');
-    await expect(page.getByText('Nothing matches these filters')).toBeVisible();
-
-    const fullList = listResponse(page, '/api/v1/users/cursor', {});
-
-    await page.getByLabel('Search').fill('');
-    await fullList;
-
-    await expect(
-      page.getByRole('cell', { name: /example\.com/ }).first()
-    ).toBeVisible();
-  });
-
-  test('should navigate to detail page on view button click', async ({
-    _mockServer,
-    page
-  }) => {
-    await loginViaApi(page, _mockServer.url, { roles: ['admin'] });
-    await page.goto('/users');
-
-    await searchFor(page, 'admin@example.com');
-
-    const row = page.getByRole('row', { name: /admin@example\.com/ });
-
-    await row
-      .locator('button', {
-        has: page.locator('mat-icon', { hasText: 'visibility' })
-      })
-      .click();
-
-    await expect(page).toHaveURL(new RegExp(`/users/${mockId('user-1')}$`));
-  });
-
-  test('should navigate to edit page on edit button click', async ({
-    _mockServer,
-    page
-  }) => {
-    await loginViaApi(page, _mockServer.url, { roles: ['admin'] });
-    await page.goto('/users');
-
-    await searchFor(page, 'admin@example.com');
-
-    const row = page.getByRole('row', { name: /admin@example\.com/ });
-
-    await row
-      .locator('button', { has: page.locator('mat-icon', { hasText: 'edit' }) })
-      .click();
-
-    await expect(page).toHaveURL(
-      new RegExp(`/users/${mockId('user-1')}/edit$`)
-    );
+    for (const [icon, path] of [
+      ['visibility', ''],
+      ['edit', '/edit']
+    ]) {
+      await page.goto('/users');
+      await searchFor(page, 'admin@example.com');
+      await rowButton(page, 'admin@example.com', icon).click();
+      await expect(page).toHaveURL(
+        new RegExp(`/users/${mockId('user-1')}${path}$`)
+      );
+    }
   });
 
   test('should send isActive=true at once when "Active" status is selected', async ({
@@ -239,30 +181,33 @@ test.describe('Inline user search (User management page)', () => {
     ).toHaveCount(0);
   });
 
-  test('should delete user from results with confirmation', async ({
+  test('deletes a found user only after the confirmation', async ({
     _mockServer,
     page
   }) => {
     await loginViaApi(page, _mockServer.url, { roles: ['admin'] });
     await page.goto('/users');
-
     await searchFor(page, 'john@example.com');
 
-    const row = page.getByRole('row', { name: /john@example\.com/ });
+    const remove = rowButton(page, 'john@example.com', 'delete');
+    const dialog = page.getByRole('dialog');
 
-    await row
-      .locator('button', {
-        has: page.locator('mat-icon', { hasText: 'delete' })
-      })
-      .click();
+    await remove.click();
+    await expect(dialog).toContainText('Confirm delete');
+    await expect(dialog).toContainText(
+      'Are you sure you want to delete user John Smith'
+    );
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(dialog).toBeHidden();
+    await expect(
+      page.getByRole('cell', { name: 'john@example.com' })
+    ).toBeVisible();
 
-    await expect(page.getByRole('dialog')).toBeVisible();
-
-    await page
-      .getByRole('dialog')
-      .getByRole('button', { name: 'Delete' })
-      .click();
-
+    await remove.click();
+    await dialog.getByRole('button', { name: 'Delete' }).click();
     await expect(page.getByText('User deleted successfully')).toBeVisible();
+    await expect(
+      page.getByRole('cell', { name: 'john@example.com' })
+    ).toHaveCount(0);
   });
 });

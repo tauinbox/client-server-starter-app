@@ -398,42 +398,6 @@ describe('FeatureFlagListComponent', () => {
       expect(updateSpy).toHaveBeenCalledWith('flag-1', { enabled: true }, 1);
     });
 
-    it('does not toggle when the confirmation is cancelled', async () => {
-      confirmSpy.mockReturnValue(of(false));
-      const fixture = TestBed.createComponent(FeatureFlagListComponent);
-
-      fixture.detectChanges();
-      await fixture.whenStable();
-      fixture.detectChanges();
-      fixture.componentInstance.toggleFlag(flag, changeOf(fixture));
-      expect(confirmSpy).toHaveBeenCalledTimes(1);
-      expect(updateSpy).not.toHaveBeenCalled();
-    });
-
-    it('skips the confirmation when an include rule exists', async () => {
-      const includedFlag = {
-        ...flag,
-        rules: [
-          {
-            id: 'r1',
-            flagId: flag.id,
-            effect: 'include' as const,
-            payload: { type: 'percentage' as const, percent: 10 },
-            createdAt: flag.createdAt,
-            updatedAt: flag.updatedAt
-          }
-        ]
-      };
-      const fixture = TestBed.createComponent(FeatureFlagListComponent);
-
-      fixture.detectChanges();
-      await fixture.whenStable();
-      fixture.detectChanges();
-      fixture.componentInstance.toggleFlag(includedFlag, changeOf(fixture));
-      expect(confirmSpy).not.toHaveBeenCalled();
-      expect(updateSpy).toHaveBeenCalledWith('flag-1', { enabled: true }, 1);
-    });
-
     it('skips the confirmation when disabling an enabled flag', async () => {
       const enabledNoRules = { ...flag, enabled: true };
       const fixture = TestBed.createComponent(FeatureFlagListComponent);

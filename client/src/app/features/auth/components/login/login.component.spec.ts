@@ -114,10 +114,6 @@ describe('LoginComponent', () => {
     fixture.detectChanges();
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
-  });
-
   describe('resend verification captcha gate', () => {
     const captchaError = new HttpErrorResponse({
       error: {

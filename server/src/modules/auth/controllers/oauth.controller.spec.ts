@@ -274,10 +274,6 @@ describe('OAuthController', () => {
     jest.restoreAllMocks();
   });
 
-  it('should be defined', () => {
-    expect(controller).toBeDefined();
-  });
-
   describe('getOAuthAccounts', () => {
     it('should return mapped OAuth accounts for user', async () => {
       const mockAccounts = [

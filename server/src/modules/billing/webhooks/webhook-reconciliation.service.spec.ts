@@ -213,9 +213,10 @@ describe('WebhookReconciliationService', () => {
 
   it('does nothing when no deliveries are stuck', async () => {
     find.mockResolvedValue([]);
+    const warn = jest.spyOn(service['logger'], 'warn').mockImplementation();
 
     await service.sweep();
 
-    expect(processEvent).not.toHaveBeenCalled();
+    expect(warn).not.toHaveBeenCalled();
   });
 });

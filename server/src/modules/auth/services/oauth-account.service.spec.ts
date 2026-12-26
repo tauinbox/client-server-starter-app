@@ -64,10 +64,6 @@ describe('OAuthAccountService', () => {
     service = module.get<OAuthAccountService>(OAuthAccountService);
   });
 
-  it('should be defined', () => {
-    expect(service).toBeDefined();
-  });
-
   describe('findByProviderAndProviderId', () => {
     it('should find an OAuth account by provider and providerId', async () => {
       const mockAccount = {

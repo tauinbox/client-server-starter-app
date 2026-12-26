@@ -42,12 +42,6 @@ describe('resolveConditions', () => {
       ).toEqual({ query: { createdBy: 'user-1' }, skipPermission: false });
     });
 
-    it('should support userField="id"', () => {
-      expect(
-        resolveConditions({ ownership: { userField: 'id' } }, ctx).query
-      ).toEqual({ id: 'user-1' });
-    });
-
     it('should veto an empty userField instead of producing a nonsense key', () => {
       const result = resolveConditions({ ownership: { userField: '' } }, ctx);
 

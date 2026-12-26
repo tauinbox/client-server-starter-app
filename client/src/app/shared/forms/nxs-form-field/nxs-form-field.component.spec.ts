@@ -74,10 +74,6 @@ describe('NxsFormFieldComponent', () => {
     fixture.detectChanges();
   });
 
-  it('should create', () => {
-    expect(host.formField()).toBeTruthy();
-  });
-
   describe('error rendering', () => {
     it('should show error when field is touched and invalid', () => {
       host.testForm.email().markAsTouched();

@@ -26,6 +26,17 @@ test.describe('Post-login admin badge', () => {
     await page.getByRole('link', { name: 'Profile' }).click();
     await expect(page).toHaveURL(/\/profile$/);
 
+    // The next page load reads the user from here before it asks the server.
+    const storedRoles = await page.evaluate(() => {
+      const raw = localStorage.getItem('auth_user');
+
+      return raw ? (JSON.parse(raw) as { roles: unknown[] }).roles : null;
+    });
+
+    expect(storedRoles).toEqual([
+      expect.objectContaining({ id: expect.any(String), name: 'admin' })
+    ]);
+
     const roleChip = page
       .locator('.profile-badges mat-chip')
       .filter({ hasText: 'admin' });
@@ -57,32 +68,5 @@ test.describe('Post-login admin badge', () => {
     await expect(adminChip.locator('mat-icon')).toHaveText(
       'admin_panel_settings'
     );
-  });
-
-  // Given an admin logs in, when the AuthStore persists the authenticated user
-  // to localStorage, then `user.roles` must be an array of RoleResponse objects
-  // with a `name` field — never plain strings. Pre-fix the server returned
-  // string[], the persisted shape was wrong, and the next page-reload read
-  // back a structurally-broken `user` that downstream guards rejected.
-  test('persists user.roles as RoleResponse[] in localStorage immediately after login', async ({
-    _mockServer,
-    page
-  }) => {
-    await loginViaUiKeepSse(page, _mockServer.url, { roles: ['admin'] });
-
-    const storedRoles = await page.evaluate(() => {
-      const raw = localStorage.getItem('auth_user');
-
-      return raw ? (JSON.parse(raw) as { roles: unknown[] }).roles : null;
-    });
-
-    expect(Array.isArray(storedRoles)).toBe(true);
-    expect(storedRoles).not.toHaveLength(0);
-    const [first] = storedRoles as Record<string, unknown>[];
-
-    expect(typeof first).toBe('object');
-    expect(first).not.toBeNull();
-    expect(first).toHaveProperty('id');
-    expect(first).toHaveProperty('name', 'admin');
   });
 });

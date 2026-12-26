@@ -83,10 +83,6 @@ describe('RefreshTokenService', () => {
     service = module.get<RefreshTokenService>(RefreshTokenService);
   });
 
-  it('should be defined', () => {
-    expect(service).toBeDefined();
-  });
-
   it('refuses to start without JWT_REFRESH_EXPIRATION', async () => {
     await expect(
       Test.createTestingModule({

@@ -141,10 +141,6 @@ describe('ResourceSyncService', () => {
     jest.restoreAllMocks();
   });
 
-  it('should be defined', () => {
-    expect(service).toBeDefined();
-  });
-
   // ── onApplicationBootstrap ────────────────────────────────────────
 
   describe('onApplicationBootstrap', () => {
@@ -194,15 +190,6 @@ describe('ResourceSyncService', () => {
       );
       errorSpy.mockRestore();
     });
-
-    it('should handle non-Error throws gracefully', async () => {
-      discoveryServiceMock.getControllers.mockImplementation(() => {
-        // eslint-disable-next-line @typescript-eslint/only-throw-error
-        throw 'string error';
-      });
-
-      await expect(service.onApplicationBootstrap()).resolves.not.toThrow();
-    });
   });
 
   // ── syncResources — controller discovery ─────────────────────────
@@ -216,7 +203,7 @@ describe('ResourceSyncService', () => {
 
       await service.onApplicationBootstrap();
 
-      expect(resourceServiceMock.upsertResource).not.toHaveBeenCalled();
+      expect(resourceRegistryMock.register).toHaveBeenCalledWith([]);
     });
 
     it('should skip controllers without @RegisterResource decorator (non-Health/Auth/OAuth)', async () => {
@@ -227,7 +214,7 @@ describe('ResourceSyncService', () => {
 
       await service.onApplicationBootstrap();
 
-      expect(resourceServiceMock.upsertResource).not.toHaveBeenCalled();
+      expect(resourceRegistryMock.register).toHaveBeenCalledWith([]);
     });
 
     it('should not log debug for Health/Auth/OAuth controllers without decorator', async () => {

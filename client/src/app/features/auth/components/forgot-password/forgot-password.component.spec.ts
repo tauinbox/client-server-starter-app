@@ -41,10 +41,6 @@ describe('ForgotPasswordComponent', () => {
 
   const send = (): Promise<boolean> => submit(component.forgotPasswordForm);
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
-  });
-
   describe('form validation', () => {
     it('should be invalid when empty', () => {
       expect(component.forgotPasswordForm().valid()).toBe(false);

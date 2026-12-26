@@ -49,6 +49,17 @@ const zeroPausePollSyntax = [
   `${LOOP} CallExpression[callee.name='setTimeout'] > Literal.arguments[value=0]`
 ].map((selector) => ({ selector, message: ZERO_PAUSE_POLL_MESSAGE }));
 
+// A test whose whole body asks if a name or a member exists cannot fail alone:
+// the setup or another test of the file fails first.
+const existenceOnlyTestSyntax = [
+  "CallExpression[callee.name=/^(it|test)$/] > :matches(ArrowFunctionExpression, FunctionExpression) > BlockStatement[body.length=1] > ExpressionStatement > CallExpression[callee.property.name=/^(toBeDefined|toBeTruthy)$/][callee.object.callee.name='expect'][callee.object.arguments.0.type=/^(Identifier|MemberExpression)$/]",
+  'CallExpression[callee.name=/^(it|test)$/][arguments.0.value=/^(should )?(create|creates|be created|be defined|is defined|is created)$/]'
+].map((selector) => ({
+  selector,
+  message:
+    'Do not write a test that only asks if a variable or a field is defined. Assert what the object does or what the page shows for a condition, or delete the test.'
+}));
+
 // Not in the default rules: `npm run lint:shared` reads `error-keys.ts`,
 // which defines the keys as strings.
 export const errorKeyLiteralSyntax = {
@@ -123,6 +134,7 @@ export default {
         'Do not use `as unknown as T` double casts. Fix the type at its root (widen the parameter, use a typed partial mock), or use `// @ts-expect-error` in tests.'
     },
     promiseResolverSyntax,
+    ...existenceOnlyTestSyntax,
     ...maxParamsSyntax,
     ...zeroPausePollSyntax
   ]

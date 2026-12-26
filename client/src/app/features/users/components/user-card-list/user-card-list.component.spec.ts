@@ -87,10 +87,6 @@ describe('UserCardListComponent', () => {
     fixture.detectChanges();
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
-  });
-
   describe('trackById', () => {
     it('should return user id', () => {
       expect(component.trackById(0, mockUser)).toBe('test-user-id');
@@ -173,16 +169,6 @@ describe('UserCardListComponent', () => {
       );
 
       expect(chip.textContent.trim()).toBe('Deleted');
-    });
-  });
-
-  describe('outputs', () => {
-    it('should have deleteUser output', () => {
-      expect(component.deleteUser).toBeDefined();
-    });
-
-    it('should have restoreUser output', () => {
-      expect(component.restoreUser).toBeDefined();
     });
   });
 });

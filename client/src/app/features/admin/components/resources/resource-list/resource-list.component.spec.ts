@@ -131,15 +131,6 @@ describe('ResourceListComponent', () => {
     expect(tables.length).toBe(1);
   });
 
-  it('does not show the skeleton when not loading', async () => {
-    await setupComponent();
-    fixture.detectChanges();
-
-    const skeleton = fixture.nativeElement.querySelector('nxs-list-skeleton');
-
-    expect(skeleton).toBeNull();
-  });
-
   describe('permission-based rendering', () => {
     it('hides Edit resource button when canUpdate is false', async () => {
       authStoreMock.hasPermissions.mockReturnValue(false);

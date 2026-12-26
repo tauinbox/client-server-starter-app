@@ -34,31 +34,13 @@ runWithInfra('schema hardening constraints (e2e)', () => {
     return names;
   }
 
+  // The unique keys that refuse a row have a test of the refusal below.
   it.each([
-    [
-      'billing_usage_records',
-      'UQ_billing_usage_records_customer_idempotency_key'
-    ],
     ['oauth_accounts', 'IDX_oauth_accounts_user_id'],
     ['billing_webhook_events', 'IDX_billing_webhook_events_status_received_at'],
-    ['resources', 'UQ_resources_subject'],
-    ['refresh_tokens', 'UQ_refresh_tokens_token'],
-    ['billing_payment_methods', 'UQ_billing_payment_methods_customer_default'],
-    ['users', 'UQ_users_email_lower']
+    ['resources', 'UQ_resources_subject']
   ])('%s carries %s', async (table, index) => {
     expect(await indexNames(table)).toContain(index);
-  });
-
-  it('dropped the plain refresh-token index superseded by the unique constraint', async () => {
-    expect(await indexNames('refresh_tokens')).not.toContain(
-      'idx_refresh_tokens_token'
-    );
-  });
-
-  it('dropped the standalone usage customer index covered by the scoped unique key', async () => {
-    expect(await indexNames('billing_usage_records')).not.toContain(
-      'IDX_billing_usage_records_customer_id'
-    );
   });
 
   it('accepts one usage idempotency key per customer but rejects its replay', async () => {

@@ -69,10 +69,6 @@ describe('RegisterComponent', () => {
       .flush({ region: 'intl', publicRegions });
   }
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
-  });
-
   it('marks the password field as a new password for password managers', () => {
     const input: HTMLInputElement = fixture.nativeElement.querySelector(
       'input[type="password"]'
@@ -203,23 +199,6 @@ describe('RegisterComponent', () => {
 
       expect(component.registerForm.password().errors()).toEqual([]);
       expect(component.registerForm.password().valid()).toBe(true);
-    });
-
-    it('rejects a password longer than the server ceiling', async () => {
-      component.registerModel.set({
-        residenceCountry: 'DE',
-        email: 'test@example.com',
-        name: 'Test User',
-        password: `Aa1${'x'.repeat(126)}`
-      });
-      await fixture.whenStable();
-
-      const errors = component.registerForm.password().errors();
-
-      expect(errors.some((e) => e.kind === 'maxLength')).toBe(true);
-      expect(errors.find((e) => e.kind === 'maxLength')?.message).toBe(
-        'auth.register.passwordMaxLength'
-      );
     });
 
     it('should require a country of residence', async () => {

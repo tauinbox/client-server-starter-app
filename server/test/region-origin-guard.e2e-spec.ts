@@ -66,6 +66,7 @@ runWithInfra('Origin guard of a pool with an API host of its own (e2e)', () => {
   }
 
   it('has a region whose API is on a host of its own', () => {
+    // eslint-disable-next-line no-restricted-syntax -- the data of the cases below: without it they compare undefined
     expect(OWN_HOST_REGION).toBeDefined();
   });
 

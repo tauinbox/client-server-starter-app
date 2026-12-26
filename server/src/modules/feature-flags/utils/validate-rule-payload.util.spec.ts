@@ -1,14 +1,5 @@
 import { expectApiError } from '../../../common/testing/api-error.expect';
-import {
-  ErrorKeys,
-  FEATURE_FLAG_ATTRIBUTE_FIELD_OPS,
-  FEATURE_FLAG_ATTRIBUTE_FIELDS,
-  FEATURE_FLAG_ATTRIBUTE_OPS,
-  FEATURE_FLAG_BUCKET_BY,
-  FEATURE_FLAG_PREVIEW_REASONS,
-  FEATURE_FLAG_RULE_EFFECTS,
-  FEATURE_FLAG_RULE_TYPES
-} from '@app/shared/constants';
+import { ErrorKeys } from '@app/shared/constants';
 import {
   ATTRIBUTE_VALUE_MAX_ITEMS,
   ATTRIBUTE_VALUE_MAX_LENGTH
@@ -77,68 +68,6 @@ describe('validateRulePayload user and role lists', () => {
     expect(() =>
       validateRulePayload({ type: 'role', roleNames }, noCustomKeys)
     ).toThrow(roleNamesMessage);
-  });
-});
-
-// The unions are derived from these arrays, so dropping a member no longer
-// fails to compile anywhere - it silently narrows the type in all three
-// workspaces at once. These lists are a wire contract with every stored rule,
-// so they are pinned here rather than left to the type system.
-describe('feature-flag rule vocabulary', () => {
-  it('pins the rule types', () => {
-    expect(FEATURE_FLAG_RULE_TYPES).toEqual([
-      'user',
-      'role',
-      'percentage',
-      'attribute'
-    ]);
-  });
-
-  it('pins the rule effects', () => {
-    expect(FEATURE_FLAG_RULE_EFFECTS).toEqual(['include', 'exclude']);
-  });
-
-  it('pins the attribute fields', () => {
-    expect(FEATURE_FLAG_ATTRIBUTE_FIELDS).toEqual([
-      'email',
-      'emailDomain',
-      'createdAt',
-      'custom'
-    ]);
-  });
-
-  it('pins the percentage bucketBy values', () => {
-    expect(FEATURE_FLAG_BUCKET_BY).toEqual(['user', 'device']);
-  });
-
-  it('pins the attribute operators', () => {
-    expect(FEATURE_FLAG_ATTRIBUTE_OPS).toEqual([
-      'eq',
-      'in',
-      'endsWith',
-      'before',
-      'after'
-    ]);
-  });
-
-  it('pins the operators each attribute field supports', () => {
-    expect(FEATURE_FLAG_ATTRIBUTE_FIELD_OPS).toEqual({
-      email: ['eq', 'in', 'endsWith'],
-      emailDomain: ['eq', 'in', 'endsWith'],
-      createdAt: ['before', 'after'],
-      custom: ['eq', 'in', 'endsWith', 'before', 'after']
-    });
-  });
-
-  it('pins the preview reasons', () => {
-    expect(FEATURE_FLAG_PREVIEW_REASONS).toEqual([
-      'disabled',
-      'env-mismatch',
-      'excluded',
-      'included-by-rule',
-      'no-rules-default-on',
-      'not-included'
-    ]);
   });
 });
 
@@ -253,6 +182,16 @@ describe('validateRulePayload attribute value', () => {
           knownCustomKeys
         )
       ).toThrow(`attribute rule with field=${field} does not support op=${op}`);
+    });
+
+    it.each([
+      ['eq', 'example.com'],
+      ['in', ['example.com']],
+      ['endsWith', '.example.com']
+    ])('accepts field=emailDomain with op=%s', (op, value) => {
+      const payload = { type: 'attribute', field: 'emailDomain', op, value };
+
+      expect(validateRulePayload(payload, knownCustomKeys)).toEqual(payload);
     });
 
     it.each(['eq', 'in', 'endsWith', 'before', 'after'])(

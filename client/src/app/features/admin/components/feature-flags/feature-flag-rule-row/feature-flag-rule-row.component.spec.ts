@@ -89,17 +89,6 @@ describe('FeatureFlagRuleRowComponent', () => {
     expect(label?.textContent?.trim()).toBe('25%');
   });
 
-  it('drops the redundant number-input form-field from the percentage editor', () => {
-    const fixture = TestBed.createComponent(HostComponent);
-
-    fixture.detectChanges();
-    const numberInput = (fixture.nativeElement as HTMLElement).querySelector(
-      '.rule-percent-input'
-    );
-
-    expect(numberInput).toBeNull();
-  });
-
   it('snaps percent change to the nearest multiple of 5', () => {
     const fixture = TestBed.createComponent(HostComponent);
 

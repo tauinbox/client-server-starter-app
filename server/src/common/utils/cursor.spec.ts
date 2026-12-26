@@ -5,12 +5,6 @@ const encodeRaw = (value: unknown): string =>
 
 describe('shared cursor codec', () => {
   describe('round-trip', () => {
-    it('should encode and decode a string sortValue', () => {
-      const payload = { sortValue: 'test@example.com', id: 'abc-123' };
-
-      expect(parseCursor(encodeCursor(payload))).toEqual(payload);
-    });
-
     it('should encode and decode a numeric sortValue', () => {
       const payload = { sortValue: 42, id: 'id-1' };
 

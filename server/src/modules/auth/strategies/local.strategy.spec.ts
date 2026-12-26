@@ -35,10 +35,6 @@ describe('LocalStrategy', () => {
     strategy = module.get<LocalStrategy>(LocalStrategy);
   });
 
-  it('should be defined', () => {
-    expect(strategy).toBeDefined();
-  });
-
   describe('validate', () => {
     it('should return user when credentials are valid', async () => {
       const result = await strategy.validate(

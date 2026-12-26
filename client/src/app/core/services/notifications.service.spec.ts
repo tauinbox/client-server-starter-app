@@ -57,10 +57,6 @@ describe('NotificationsService', () => {
     vi.useRealTimers();
   });
 
-  it('should be created', () => {
-    expect(service).toBeTruthy();
-  });
-
   it('connect() should make a GET request to the SSE stream URL', () => {
     service.connect();
 

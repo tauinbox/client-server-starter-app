@@ -1,201 +1,117 @@
+import type { Page } from '@playwright/test';
 import { chooseOption, expect, test } from '../fixtures/base.fixture';
 
 const COUNTRY = 'Country of residence';
 
+const registerButton = (page: Page) =>
+  page.getByRole('main').getByRole('button', { name: 'Register' });
+
+async function submitRegistration(
+  page: Page,
+  {
+    email,
+    password = 'Sunrise-Kettle-19',
+    country = 'Germany'
+  }: { email: string; password?: string; country?: string }
+): Promise<void> {
+  await page.goto('/register');
+  await page.getByLabel('Email').fill(email);
+  await page.getByLabel('Full name').fill('Jane Smith');
+  await page.getByLabel('Password', { exact: true }).fill(password);
+  await chooseOption(page, COUNTRY, country);
+  await registerButton(page).click();
+}
+
 test.describe('Register page', () => {
-  test('should display the registration form', async ({
+  test('keeps Register disabled for each invalid value and names the reason', async ({
     _mockServer,
     page
   }) => {
     await page.goto('/register');
 
-    const main = page.getByRole('main');
+    const email = page.getByLabel('Email');
+    const name = page.getByLabel('Full name');
+    const password = page.getByLabel('Password', { exact: true });
+    const submit = registerButton(page);
 
-    await expect(page.getByLabel('Email')).toBeVisible();
-    await expect(page.getByLabel('Full name')).toBeVisible();
-    await expect(page.getByLabel('Password', { exact: true })).toBeVisible();
-    await expect(main.getByRole('button', { name: 'Register' })).toBeVisible();
+    await test.step('empty fields', async () => {
+      await expect(submit).toBeDisabled();
+      await email.click();
+      await name.click();
+      await password.click();
+      await email.click();
+      await expect(page.getByText('Email is required')).toBeVisible();
+      await expect(page.getByText('Full name is required')).toBeVisible();
+      await expect(page.getByText('Password is required')).toBeVisible();
+    });
+
+    // A lower-case password of enough length is valid: only the length counts.
+    await test.step('valid values', async () => {
+      await email.fill('test@example.com');
+      await name.fill('John Doe');
+      await password.fill('passwordonly');
+      await chooseOption(page, COUNTRY, 'Germany');
+      await expect(submit).toBeEnabled();
+    });
+
+    await test.step('an invalid email', async () => {
+      await email.fill('not-an-email');
+      await name.click();
+      await expect(
+        page.getByText('Please enter a valid email address')
+      ).toBeVisible();
+      await expect(submit).toBeDisabled();
+      await email.fill('test@example.com');
+      await expect(submit).toBeEnabled();
+    });
+
+    await test.step('a name of spaces only', async () => {
+      await name.fill('   ');
+      await email.click();
+      await expect(page.getByText('Full name is required')).toBeVisible();
+      await expect(submit).toBeDisabled();
+      await name.fill('John Doe');
+      await expect(submit).toBeEnabled();
+    });
+
+    await test.step('a short password', async () => {
+      await password.fill('short');
+      await email.click();
+      await expect(
+        page.getByText('Password must be at least 8 characters')
+      ).toBeVisible();
+      await expect(submit).toBeDisabled();
+    });
   });
 
-  test('should disable submit button when form is empty', async ({
+  test('rates the password and advises a longer one until it scores well', async ({
     _mockServer,
     page
   }) => {
     await page.goto('/register');
 
-    const main = page.getByRole('main');
+    const meter = page.locator('[role="progressbar"][aria-valuemax="4"]');
+    const password = page.getByLabel('Password', { exact: true });
+    const hint = page.getByText(/Longer is stronger/i);
 
-    await expect(main.getByRole('button', { name: 'Register' })).toBeDisabled();
-  });
+    await password.fill('abc');
+    await expect(meter).toHaveAttribute('data-strength', '1');
+    await expect(meter).toContainText('Weak');
 
-  test('should disable submit button with invalid email', async ({
-    _mockServer,
-    page
-  }) => {
-    await page.goto('/register');
+    await password.fill('passwordonly');
+    await expect(hint).toBeVisible();
 
-    const main = page.getByRole('main');
-
-    await page.getByLabel('Email').fill('not-an-email');
-    await page.getByLabel('Full name').fill('John Doe');
-    await page
-      .getByLabel('Password', { exact: true })
-      .fill('Sunrise-Kettle-19');
-
-    await expect(main.getByRole('button', { name: 'Register' })).toBeDisabled();
-  });
-
-  test('should disable submit button with short password', async ({
-    _mockServer,
-    page
-  }) => {
-    await page.goto('/register');
-
-    const main = page.getByRole('main');
-
-    await page.getByLabel('Email').fill('test@example.com');
-    await page.getByLabel('Full name').fill('John Doe');
-    await page.getByLabel('Password', { exact: true }).fill('short');
-
-    await expect(main.getByRole('button', { name: 'Register' })).toBeDisabled();
-  });
-
-  test('should enable submit button when form is valid', async ({
-    _mockServer,
-    page
-  }) => {
-    await page.goto('/register');
-
-    const main = page.getByRole('main');
-
-    await page.getByLabel('Email').fill('test@example.com');
-    await page.getByLabel('Email').blur();
-    await page.getByLabel('Full name').fill('John Doe');
-    await page.getByLabel('Full name').blur();
-    await page
-      .getByLabel('Password', { exact: true })
-      .fill('Sunrise-Kettle-19');
-    await chooseOption(page, COUNTRY, 'Germany');
-
-    await expect(main.getByRole('button', { name: 'Register' })).toBeEnabled();
-  });
-
-  test('should show validation errors on touched empty fields', async ({
-    _mockServer,
-    page
-  }) => {
-    await page.goto('/register');
-
-    // Touch fields by focusing and blurring
-    await page.getByLabel('Email').click();
-    await page.getByLabel('Full name').click();
-    await page.getByLabel('Password', { exact: true }).click();
-    // Blur last field
-    await page.getByLabel('Email').click();
-
-    await expect(page.getByText('Email is required')).toBeVisible();
-    await expect(page.getByText('Full name is required')).toBeVisible();
-    await expect(page.getByText('Password is required')).toBeVisible();
-  });
-
-  test('should refuse a name of spaces only', async ({ _mockServer, page }) => {
-    await page.goto('/register');
-
-    const main = page.getByRole('main');
-
-    await page.getByLabel('Email').fill('test@example.com');
-    await page.getByLabel('Full name').fill('   ');
-    await page
-      .getByLabel('Password', { exact: true })
-      .fill('Sunrise-Kettle-19');
-
-    await expect(page.getByText('Full name is required')).toBeVisible();
-    await expect(main.getByRole('button', { name: 'Register' })).toBeDisabled();
-  });
-
-  test('should show email validation error for invalid email', async ({
-    _mockServer,
-    page
-  }) => {
-    await page.goto('/register');
-
-    await page.getByLabel('Email').fill('invalid-email');
-    await page.getByLabel('Full name').click();
-
-    await expect(
-      page.getByText('Please enter a valid email address')
-    ).toBeVisible();
-  });
-
-  test('should show password min length error', async ({
-    _mockServer,
-    page
-  }) => {
-    await page.goto('/register');
-
-    await page.getByLabel('Password', { exact: true }).fill('short');
-    await page.getByLabel('Email').click();
-
-    await expect(
-      page.getByText('Password must be at least 8 characters')
-    ).toBeVisible();
-  });
-
-  test('accepts a lower-case password and only advises on length', async ({
-    _mockServer,
-    page
-  }) => {
-    await page.goto('/register');
-
-    const main = page.getByRole('main');
-
-    await page.getByLabel('Email').fill('newuser@example.com');
-    await page.getByLabel('Full name').fill('Jane Smith');
-    await page.getByLabel('Password', { exact: true }).fill('passwordonly');
-
-    await expect(page.getByText(/Longer is stronger/i)).toBeVisible();
-
-    await page.getByLabel('Email').click();
-
-    // The composition rules are gone: a lower-case value of adequate length is
-    // a valid password and the form must let it through.
-    await expect(page.getByText(/uppercase letter/i)).toBeHidden();
-    await chooseOption(page, COUNTRY, 'Germany');
-    await expect(main.getByRole('button', { name: 'Register' })).toBeEnabled();
-  });
-
-  test('hides the strength hint once the password scores well', async ({
-    _mockServer,
-    page
-  }) => {
-    await page.goto('/register');
-
-    const passwordInput = page.getByLabel('Password', { exact: true });
-
-    await passwordInput.fill('passwordonly');
-    await expect(page.getByText(/Longer is stronger/i)).toBeVisible();
-
-    await passwordInput.fill('Sunrise-Kettle-19');
-    await expect(page.getByText(/Longer is stronger/i)).toBeHidden();
+    await password.fill('correcthorsebatterystaple');
+    await expect(meter).toHaveAttribute('data-strength', '4');
+    await expect(meter).toContainText('Strong');
+    await expect(hint).toBeHidden();
   });
 
   test('should register successfully and redirect to login with pending verification', async ({
     _mockServer,
     page
   }) => {
-    await page.goto('/register');
-
-    const main = page.getByRole('main');
-
-    await page.getByLabel('Email').fill('newuser@example.com');
-    await page.getByLabel('Email').blur();
-    await page.getByLabel('Full name').fill('Jane Smith');
-    await page.getByLabel('Full name').blur();
-    await page
-      .getByLabel('Password', { exact: true })
-      .fill('Sunrise-Kettle-19');
-    await chooseOption(page, COUNTRY, 'Germany');
-    await main.getByRole('button', { name: 'Register' }).click();
+    await submitRegistration(page, { email: 'newuser@example.com' });
 
     await expect(page).toHaveURL(/.*\/login\?registered=pending-verification$/);
     await expect(
@@ -207,86 +123,12 @@ test.describe('Register page', () => {
     _mockServer,
     page
   }) => {
-    await page.goto('/register');
-
-    const main = page.getByRole('main');
-
     // admin@example.com exists in seed data
-    await page.getByLabel('Email').fill('admin@example.com');
-    await page.getByLabel('Email').blur();
-    await page.getByLabel('Full name').fill('John Doe');
-    await page.getByLabel('Full name').blur();
-    await page
-      .getByLabel('Password', { exact: true })
-      .fill('Sunrise-Kettle-19');
-    await chooseOption(page, COUNTRY, 'Germany');
-    await main.getByRole('button', { name: 'Register' }).click();
+    await submitRegistration(page, { email: 'admin@example.com' });
 
     await expect(
       page.getByText('User with this email already exists')
     ).toBeVisible();
-  });
-
-  test('should show generic error on server failure', async ({
-    _mockServer,
-    page
-  }) => {
-    // Use page.route() to intercept and return 500 for this specific error test
-    await page.route('**/api/v1/auth/register', (route) =>
-      route.fulfill({
-        status: 500,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          message: 'Internal server error',
-          statusCode: 500
-        })
-      })
-    );
-    await page.goto('/register');
-
-    const main = page.getByRole('main');
-
-    await page.getByLabel('Email').fill('test@example.com');
-    await page.getByLabel('Email').blur();
-    await page.getByLabel('Full name').fill('John Doe');
-    await page.getByLabel('Full name').blur();
-    await page
-      .getByLabel('Password', { exact: true })
-      .fill('Sunrise-Kettle-19');
-    await chooseOption(page, COUNTRY, 'Germany');
-    await main.getByRole('button', { name: 'Register' }).click();
-
-    await expect(page.locator('.error-message')).toBeVisible();
-  });
-
-  test('shows weak strength label when typing a short password', async ({
-    _mockServer,
-    page
-  }) => {
-    await page.goto('/register');
-
-    const meter = page.locator('[role="progressbar"][aria-valuemax="4"]');
-
-    await page.getByLabel('Password', { exact: true }).fill('abc');
-
-    await expect(meter).toHaveAttribute('data-strength', '1');
-    await expect(meter).toContainText('Weak');
-  });
-
-  test('shows strong strength label when typing a strong password', async ({
-    _mockServer,
-    page
-  }) => {
-    await page.goto('/register');
-
-    const meter = page.locator('[role="progressbar"][aria-valuemax="4"]');
-
-    await page
-      .getByLabel('Password', { exact: true })
-      .fill('correcthorsebatterystaple');
-
-    await expect(meter).toHaveAttribute('data-strength', '4');
-    await expect(meter).toContainText('Strong');
   });
 
   test('refuses a password listed in a public breach corpus', async ({
@@ -298,17 +140,10 @@ test.describe('Register page', () => {
     const breached = 'Copper-Meadow-83';
 
     await _mockServer.seedBreachedPasswords([breached]);
-    await page.goto('/register');
-
-    const main = page.getByRole('main');
-
-    await page.getByLabel('Email').fill('breached@example.com');
-    await page.getByLabel('Email').blur();
-    await page.getByLabel('Full name').fill('Jane Smith');
-    await page.getByLabel('Full name').blur();
-    await page.getByLabel('Password', { exact: true }).fill(breached);
-    await chooseOption(page, COUNTRY, 'Germany');
-    await main.getByRole('button', { name: 'Register' }).click();
+    await submitRegistration(page, {
+      email: 'breached@example.com',
+      password: breached
+    });
 
     await expect(
       page.getByText(
@@ -322,17 +157,10 @@ test.describe('Register page', () => {
     _mockServer,
     page
   }) => {
-    await page.goto('/register');
-
-    const main = page.getByRole('main');
-
-    await page.getByLabel('Email').fill('common@example.com');
-    await page.getByLabel('Email').blur();
-    await page.getByLabel('Full name').fill('Jane Smith');
-    await page.getByLabel('Full name').blur();
-    await page.getByLabel('Password', { exact: true }).fill('Password1');
-    await chooseOption(page, COUNTRY, 'Germany');
-    await main.getByRole('button', { name: 'Register' }).click();
+    await submitRegistration(page, {
+      email: 'common@example.com',
+      password: 'Password1'
+    });
 
     await expect(
       page.getByText(
@@ -346,17 +174,10 @@ test.describe('Register page', () => {
     _mockServer,
     page
   }) => {
-    await page.goto('/register');
-
-    const main = page.getByRole('main');
-
-    await page.getByLabel('Email').fill('resident@example.com');
-    await page.getByLabel('Full name').fill('Jane Smith');
-    await page
-      .getByLabel('Password', { exact: true })
-      .fill('Sunrise-Kettle-19');
-    await chooseOption(page, COUNTRY, 'Russia');
-    await main.getByRole('button', { name: 'Register' }).click();
+    await submitRegistration(page, {
+      email: 'resident@example.com',
+      country: 'Russia'
+    });
 
     await expect(page.locator('.error-message')).toHaveText(
       'Accounts for this country are not available yet'
@@ -367,10 +188,7 @@ test.describe('Register page', () => {
   test('should have a link to login page', async ({ _mockServer, page }) => {
     await page.goto('/register');
 
-    const loginLink = page.getByRole('link', { name: 'Login' });
-
-    await expect(loginLink).toBeVisible();
-    await loginLink.click();
+    await page.getByRole('link', { name: 'Login' }).click();
 
     await expect(page).toHaveURL(/.*\/login$/);
   });

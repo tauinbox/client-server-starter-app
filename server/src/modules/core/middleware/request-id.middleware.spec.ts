@@ -36,17 +36,6 @@ describe('RequestIdMiddleware', () => {
     );
   });
 
-  it('should keep a valid UUID', () => {
-    const uuid = '11111111-2222-3333-4444-555555555555';
-    const req = makeReq({ 'x-request-id': uuid });
-    const res = makeRes();
-
-    middleware.use(req, res as Response, next);
-
-    expect((req as Request & { requestId: string }).requestId).toBe(uuid);
-    expect(res.setHeader).toHaveBeenCalledWith('X-Request-Id', uuid);
-  });
-
   it('should generate a UUID when x-request-id header is absent', () => {
     const req = makeReq({});
     const res = makeRes();

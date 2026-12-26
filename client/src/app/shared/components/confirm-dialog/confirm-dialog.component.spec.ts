@@ -30,7 +30,6 @@ describe('isDangerConfirm', () => {
 });
 
 describe('ConfirmDialogComponent', () => {
-  let component: ConfirmDialogComponent;
   let fixture: ComponentFixture<ConfirmDialogComponent>;
   let dialogRefMock: { close: ReturnType<typeof vi.fn> };
 
@@ -47,26 +46,24 @@ describe('ConfirmDialogComponent', () => {
     }).compileComponents();
 
     fixture = TestBed.createComponent(ConfirmDialogComponent);
-    component = fixture.componentInstance;
     fixture.detectChanges();
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
-  });
-
   describe('data binding', () => {
-    it('should expose injected dialog data', () => {
-      expect(component.data.title).toBe('Confirm Delete');
-      expect(component.data.message).toBe(
-        'Are you sure you want to delete this item?'
-      );
-      expect(component.data.confirmButton).toBe('Delete');
-      expect(component.data.cancelButton).toBe('Cancel');
-      expect(component.data.icon).toBe('warning');
+    it('shows the icon, the title, the message and both button labels', () => {
+      const el = fixture.nativeElement as HTMLElement;
+      const text = (selector: string) =>
+        Array.from(el.querySelectorAll(selector), (node) =>
+          node.textContent?.trim()
+        );
+
+      expect(text('mat-icon')).toEqual(['warning']);
+      expect(text('h2')).toEqual([mockDialogData.title]);
+      expect(text('p')).toEqual([mockDialogData.message]);
+      expect(text('button')).toEqual(['Cancel', 'Delete']);
     });
 
-    it('should work without optional icon field', async () => {
+    it('shows no icon when the data has none', async () => {
       await TestBed.resetTestingModule();
       await TestBed.configureTestingModule({
         imports: [ConfirmDialogComponent, TranslocoTestingModuleWithLangs],
@@ -88,13 +85,9 @@ describe('ConfirmDialogComponent', () => {
       const noIconFixture = TestBed.createComponent(ConfirmDialogComponent);
 
       noIconFixture.detectChanges();
-      expect(noIconFixture.componentInstance.data.icon).toBeUndefined();
-    });
-  });
-
-  describe('dialogRef injection', () => {
-    it('should have access to the dialog ref', () => {
-      expect(component.dialogRef).toBeDefined();
+      expect(
+        (noIconFixture.nativeElement as HTMLElement).querySelector('mat-icon')
+      ).toBeNull();
     });
   });
 });

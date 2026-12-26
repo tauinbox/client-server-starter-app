@@ -90,10 +90,6 @@ describe('UserTableComponent', () => {
     fixture.detectChanges();
   });
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
-  });
-
   it('should have all 7 displayed columns', () => {
     expect(component.displayedColumns).toEqual([
       'id',
@@ -107,12 +103,6 @@ describe('UserTableComponent', () => {
   });
 
   describe('trackById', () => {
-    it('should return user id', () => {
-      const result = component.trackById(0, mockUser);
-
-      expect(result).toBe('test-user-id');
-    });
-
     it('should return different ids for different users', () => {
       const user1 = { ...mockUser, id: 'user-1' };
       const user2 = { ...mockUser, id: 'user-2' };
@@ -123,22 +113,6 @@ describe('UserTableComponent', () => {
   });
 
   describe('COLUMN_TO_SORT_MAP', () => {
-    it('should map email column to email sort key', () => {
-      expect(COLUMN_TO_SORT_MAP['email']).toBe('email');
-    });
-
-    it('should map name column to name sort key', () => {
-      expect(COLUMN_TO_SORT_MAP['name']).toBe('name');
-    });
-
-    it('should map status column to isActive sort key', () => {
-      expect(COLUMN_TO_SORT_MAP['status']).toBe('isActive');
-    });
-
-    it('should map createdAt column to createdAt sort key', () => {
-      expect(COLUMN_TO_SORT_MAP['createdAt']).toBe('createdAt');
-    });
-
     it('maps each sort key back to its column', () => {
       expect(SORT_TO_COLUMN_MAP).toEqual({
         email: 'email',
@@ -176,28 +150,6 @@ describe('UserTableComponent', () => {
       );
 
       expect(email?.getAttribute('aria-sort')).toBe('ascending');
-    });
-  });
-
-  describe('inputs', () => {
-    it('should accept users input', () => {
-      componentRef.setInput('users', [mockUser]);
-      fixture.detectChanges();
-      expect(component.users()).toEqual([mockUser]);
-    });
-  });
-
-  describe('outputs', () => {
-    it('should have sortChange output', () => {
-      expect(component.sortChange).toBeDefined();
-    });
-
-    it('should have deleteUser output', () => {
-      expect(component.deleteUser).toBeDefined();
-    });
-
-    it('should have restoreUser output', () => {
-      expect(component.restoreUser).toBeDefined();
     });
   });
 

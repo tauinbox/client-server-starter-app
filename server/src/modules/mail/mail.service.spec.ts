@@ -58,15 +58,6 @@ describe('MailService', () => {
     });
   });
 
-  it('should be defined', () => {
-    expect(service).toBeDefined();
-  });
-
-  it('should use json transport when SMTP_HOST is not set', () => {
-    expect(service).toBeDefined();
-    // Service was created without SMTP_HOST, so it uses jsonTransport
-  });
-
   it('logs a masked recipient when direct delivery fails', async () => {
     const loggerError = jest
       .spyOn(Logger.prototype, 'error')

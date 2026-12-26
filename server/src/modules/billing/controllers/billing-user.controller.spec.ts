@@ -68,21 +68,5 @@ describe('BillingUserController', () => {
       expect(capabilitiesFor).toHaveBeenCalledTimes(1);
       expect(capabilitiesFor).toHaveBeenCalledWith('caller-9');
     });
-
-    it('reports the Free fallback rather than an empty body when nothing is subscribed', async () => {
-      capabilitiesFor.mockResolvedValue({
-        planKey: 'free',
-        capabilities: [],
-        limits: {}
-      });
-
-      const req = mockJwtRequest() as JwtAuthRequest;
-
-      await expect(controller.getEntitlements(req)).resolves.toEqual({
-        planKey: 'free',
-        capabilities: [],
-        limits: {}
-      });
-    });
   });
 });

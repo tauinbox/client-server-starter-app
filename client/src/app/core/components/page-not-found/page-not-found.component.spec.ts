@@ -1,26 +1,25 @@
-import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { TranslocoTestingModuleWithLangs } from '../../../../test-utils/transloco-testing';
 
 import { PageNotFoundComponent } from './page-not-found.component';
 
 describe('PageNotFoundComponent', () => {
-  let component: PageNotFoundComponent;
-  let fixture: ComponentFixture<PageNotFoundComponent>;
-
-  beforeEach(async () => {
+  it('names the error and leads to the home page', async () => {
     await TestBed.configureTestingModule({
       imports: [PageNotFoundComponent, TranslocoTestingModuleWithLangs],
       providers: [provideRouter([])]
     }).compileComponents();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
+    const fixture = TestBed.createComponent(PageNotFoundComponent);
 
-    fixture = TestBed.createComponent(PageNotFoundComponent);
-    component = fixture.componentInstance;
     fixture.detectChanges();
-  });
+    const host = fixture.nativeElement as HTMLElement;
 
-  it('should create', () => {
-    expect(component).toBeTruthy();
+    expect(host.querySelector('h1')?.textContent).toBe('404');
+
+    host.querySelector('button')?.click();
+
+    expect(String(navigate.mock.lastCall?.[0])).toBe('/');
   });
 });

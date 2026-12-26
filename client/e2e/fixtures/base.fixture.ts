@@ -214,8 +214,6 @@ export {
   loginViaApi,
   loginViaUiKeepSse,
   markOAuthRoundTripStarted,
-  expectAuthRedirect,
-  expectForbiddenRedirect,
   expectNoSidewaysScroll,
   expectNoSnackbar,
   isListResponse,

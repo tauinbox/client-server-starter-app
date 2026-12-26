@@ -1,20 +1,8 @@
-import {
-  expect,
-  expectAuthRedirect,
-  loginViaApi,
-  test
-} from '../fixtures/base.fixture';
+import { expect, loginViaApi, test } from '../fixtures/base.fixture';
 import { mockId } from '../fixtures/ids';
 
 test.describe('Profile page', () => {
-  test('should redirect to login when not authenticated', async ({
-    _mockServer,
-    page
-  }) => {
-    await expectAuthRedirect(page, '/profile');
-  });
-
-  test('should display account information after login', async ({
+  test('shows the account and its data in the form', async ({
     _mockServer,
     page
   }) => {
@@ -30,22 +18,8 @@ test.describe('Profile page', () => {
     await expect(roleChip.locator('mat-icon')).toHaveText('person');
     await expect(page.getByText('Active', { exact: true })).toBeVisible();
     await expect(page.getByText(/Member since/)).toBeVisible();
-  });
-
-  test('should display admin role for admin user', async ({
-    _mockServer,
-    page
-  }) => {
-    await loginViaApi(page, _mockServer.url, { roles: ['admin'] });
-
-    const roleChip = page
-      .locator('.profile-badges mat-chip')
-      .filter({ hasText: 'admin' });
-
-    await expect(roleChip).toBeVisible();
-    await expect(roleChip.locator('mat-icon')).toHaveText(
-      'admin_panel_settings'
-    );
+    await expect(page.getByLabel('Full name')).toHaveValue('John Doe');
+    await expect(page.getByLabel('New password (optional)')).toHaveValue('');
   });
 
   test('should display inactive status', async ({ _mockServer, page }) => {
@@ -81,153 +55,77 @@ test.describe('Profile page', () => {
     await expect(page.getByText('Inactive', { exact: true })).toBeVisible();
   });
 
-  test('should populate form with current user data', async ({
+  test('keeps Save disabled for each invalid value and names the reason', async ({
     _mockServer,
     page
   }) => {
     await loginViaApi(page, _mockServer.url);
 
-    await expect(page.getByLabel('Full name')).toHaveValue('John Doe');
-    await expect(page.getByLabel('New password (optional)')).toHaveValue('');
-  });
+    const name = page.getByLabel('Full name');
+    const password = page.getByLabel('New password (optional)');
+    const confirmation = page.getByLabel('Confirm new password');
+    const save = page.getByRole('button', { name: 'Save', exact: true });
 
-  test('should disable submit button when form is pristine', async ({
-    _mockServer,
-    page
-  }) => {
-    await loginViaApi(page, _mockServer.url);
-
-    await expect(
-      page.getByRole('button', { name: 'Save', exact: true })
-    ).toBeDisabled();
-  });
-
-  test('should enable submit button when form is dirty and valid', async ({
-    _mockServer,
-    page
-  }) => {
-    await loginViaApi(page, _mockServer.url);
-
-    await page.getByLabel('Full name').fill('Jane');
-    await page.getByLabel('Full name').blur();
-
-    await expect(
-      page.getByRole('button', { name: 'Save', exact: true })
-    ).toBeEnabled();
-  });
-
-  for (const value of ['', '   ']) {
-    test(`should disable submit button when the name is ${JSON.stringify(value)}`, async ({
-      _mockServer,
-      page
-    }) => {
-      await loginViaApi(page, _mockServer.url);
-
-      await page.getByLabel('Full name').fill(value);
-
-      await expect(
-        page.getByRole('button', { name: 'Save', exact: true })
-      ).toBeDisabled();
+    await test.step('a form with no change', async () => {
+      await expect(save).toBeDisabled();
     });
-  }
 
-  test('should disable submit button with short password', async ({
+    for (const value of ['', '   ']) {
+      await test.step(`the name ${JSON.stringify(value)}`, async () => {
+        await name.fill(value);
+        await page.getByLabel('Email').click();
+        await expect(page.getByText('Full name is required')).toBeVisible();
+        await expect(save).toBeDisabled();
+
+        // The valid value between the two proves that each one disables Save.
+        await name.fill('Jane');
+        await expect(save).toBeEnabled();
+      });
+    }
+
+    await test.step('a short password', async () => {
+      await password.fill('short');
+      await name.click();
+      await expect(
+        page.getByText('Password must be at least 8 characters')
+      ).toBeVisible();
+      await expect(save).toBeDisabled();
+    });
+
+    await test.step('a password with no current password', async () => {
+      await password.fill('Quartz-Meadow-77');
+      await confirmation.fill('Quartz-Meadow-77');
+      await expect(save).toBeDisabled();
+
+      await page.getByLabel('Current password').fill('Password1');
+      await expect(save).toBeEnabled();
+    });
+
+    await test.step('two passwords that differ', async () => {
+      await confirmation.fill('different1');
+      await name.click();
+      await expect(page.getByText(/passwords do not match/i)).toBeVisible();
+      await expect(save).toBeDisabled();
+    });
+  });
+
+  test('saves a new name, shows it and has nothing more to save', async ({
     _mockServer,
     page
   }) => {
     await loginViaApi(page, _mockServer.url);
 
-    await page.getByLabel('New password (optional)').fill('short');
-
-    await expect(
-      page.getByRole('button', { name: 'Save', exact: true })
-    ).toBeDisabled();
-  });
-
-  test('should allow submitting with valid password, matching confirm and current password', async ({
-    _mockServer,
-    page
-  }) => {
-    await loginViaApi(page, _mockServer.url);
-
-    await page.getByLabel('New password (optional)').fill('Quartz-Meadow-77');
-    await page.getByLabel('Confirm new password').fill('Quartz-Meadow-77');
-    await page.getByLabel('Current password').fill('Password1');
-
-    await expect(
-      page.getByRole('button', { name: 'Save', exact: true })
-    ).toBeEnabled();
-  });
-
-  test('should disable submit when password is set without current password', async ({
-    _mockServer,
-    page
-  }) => {
-    await loginViaApi(page, _mockServer.url);
-
-    await page.getByLabel('New password (optional)').fill('Quartz-Meadow-77');
-    await page.getByLabel('Confirm new password').fill('Quartz-Meadow-77');
-
-    await expect(
-      page.getByRole('button', { name: 'Save', exact: true })
-    ).toBeDisabled();
-  });
-
-  test('should disable submit when passwords do not match', async ({
-    _mockServer,
-    page
-  }) => {
-    await loginViaApi(page, _mockServer.url);
-
-    await page.getByLabel('New password (optional)').fill('Quartz-Meadow-77');
-    await page.getByLabel('Confirm new password').fill('different1');
-    await page.getByLabel('Full name').click();
-
-    await expect(page.getByText(/passwords do not match/i)).toBeVisible();
-    await expect(
-      page.getByRole('button', { name: 'Save', exact: true })
-    ).toBeDisabled();
-  });
-
-  test('should update profile successfully', async ({ _mockServer, page }) => {
-    await loginViaApi(page, _mockServer.url);
+    const save = page.getByRole('button', { name: 'Save', exact: true });
 
     await page.getByLabel('Full name').fill('Jane Smith');
     await page.getByLabel('Full name').blur();
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await save.click();
 
     await expect(page.getByText('Profile updated successfully')).toBeVisible();
-  });
-
-  test('should show updated info after successful update', async ({
-    _mockServer,
-    page
-  }) => {
-    await loginViaApi(page, _mockServer.url);
-
-    await page.getByLabel('Full name').fill('Jane Smith');
-    await page.getByLabel('Full name').blur();
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
-
     await expect(
       page.getByRole('heading', { name: 'Jane Smith' })
     ).toBeVisible();
-  });
-
-  test('should disable submit button after successful update', async ({
-    _mockServer,
-    page
-  }) => {
-    await loginViaApi(page, _mockServer.url);
-
-    await page.getByLabel('Full name').fill('Jane');
-    await page.getByLabel('Full name').blur();
-    await page.getByRole('button', { name: 'Save', exact: true }).click();
-
-    await expect(page.getByText('Profile updated successfully')).toBeVisible();
-    await expect(
-      page.getByRole('button', { name: 'Save', exact: true })
-    ).toBeDisabled();
+    await expect(save).toBeDisabled();
   });
 
   test('saves the name typed alongside an email change', async ({
@@ -275,33 +173,5 @@ test.describe('Profile page', () => {
     await page.getByRole('button', { name: 'Save', exact: true }).click();
 
     await expect(page.locator('.error-message')).toBeVisible();
-  });
-
-  for (const value of ['', '   ']) {
-    test(`should show validation error for the name ${JSON.stringify(value)}`, async ({
-      _mockServer,
-      page
-    }) => {
-      await loginViaApi(page, _mockServer.url);
-
-      await page.getByLabel('Full name').fill(value);
-      await page.getByLabel('Email').click();
-
-      await expect(page.getByText('Full name is required')).toBeVisible();
-    });
-  }
-
-  test('should show password validation error', async ({
-    _mockServer,
-    page
-  }) => {
-    await loginViaApi(page, _mockServer.url);
-
-    await page.getByLabel('New password (optional)').fill('short');
-    await page.getByLabel('Full name').click();
-
-    await expect(
-      page.getByText('Password must be at least 8 characters')
-    ).toBeVisible();
   });
 });

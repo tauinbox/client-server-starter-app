@@ -125,11 +125,6 @@ describe('UserPermissionsComponent', () => {
     });
   });
 
-  it('should create', () => {
-    createComponent({ roles: [], permissions: [], rules: [] });
-    expect(component).toBeTruthy();
-  });
-
   describe('fetching', () => {
     it('should call getPermissions with the id input on init', () => {
       createComponent({ roles: [], permissions: [], rules: [] });

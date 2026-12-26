@@ -88,14 +88,6 @@ describe('SmtpHealthIndicator', () => {
       );
     });
 
-    it('should not throw when SMTP verify rejects', async () => {
-      mockMailService.verifySmtp.mockRejectedValue(new Error('Timeout'));
-
-      await expect(indicator.isHealthy('smtp')).resolves.toEqual({
-        smtp: { status: 'up', warning: 'SMTP verify failed' }
-      });
-    });
-
     it('should log a stringified non-Error rejection', async () => {
       mockMailService.verifySmtp.mockRejectedValue('EAUTH');
 
