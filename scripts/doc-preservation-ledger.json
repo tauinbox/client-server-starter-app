@@ -1,12 +1,12 @@
 [
   {
-    "sentence": "The router keeps the injector of a route after the user leaves the page.",
-    "kept": "The router destroys the injector of a route when the user leaves the route (`withAutoCleanupInjectors()` in `client/src/app/app.config.ts`).",
-    "file": "docs/client/state.md"
+    "sentence": "- `helpers.ts` holds `loginViaApi()`, `loginViaUiKeepSse()`, `expectAuthRedirect()`, `expectForbiddenRedirect()`, `openedDialog()` and `routeApiToMockServer()`.",
+    "kept": "- `helpers.ts` holds `loginViaApi()`, `loginViaUiKeepSse()`, `openedDialog()` and `routeApiToMockServer()`.",
+    "file": "docs/client/testing.md"
   },
   {
-    "sentence": "Thus a route-level store keeps its rows, and a request in flight runs to its end.",
-    "kept": "A route-level store ends with it: its reads stop, a late failure shows no message, and a return to the page starts with no rows.",
-    "file": "docs/client/state.md"
+    "sentence": "An ownership grant admits the owner of the record on `/users/<own-id>/edit`, and the seeded `user` role, which cannot read another record, goes to `/forbidden`.",
+    "kept": "The seeded `user` role, which cannot read another record, goes to `/forbidden` (`client/e2e/auth/guarded-routes.spec.ts`).",
+    "file": "docs/client/testing.md"
   }
 ]

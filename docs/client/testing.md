@@ -22,6 +22,10 @@ silently.
 the array in `client/eslint.config.mjs`, because a flat configuration replaces the rule options and does not
 merge them.
 
+**Value of a test.** A defect of the product must make each test fail. The same ESLint rule refuses a
+test that only asks if a component or a field exists, in each workspace. A test of what the page shows
+or hides for a condition is correct.
+
 ```bash
 npm test
 ```
@@ -76,8 +80,7 @@ e2e file imports (`import-x/no-unused-modules`):
 - `jwt.utils.ts` holds `createValidJwt`, which makes a JWT that does not expire.
 - `mock-data.ts` holds the `MockUser` type, `defaultUser`, and the re-exported factories
   `createMockUser` and `createOAuthAccount`.
-- `helpers.ts` holds `loginViaApi()`, `loginViaUiKeepSse()`, `expectAuthRedirect()`,
-  `expectForbiddenRedirect()`, `openedDialog()` and `routeApiToMockServer()`.
+- `helpers.ts` holds `loginViaApi()`, `loginViaUiKeepSse()`, `openedDialog()` and `routeApiToMockServer()`.
   `expectNoSidewaysScroll()` checks 375 px, 768 px and 1366 px in the two themes. The page scrolls in the
   sidenav container, so the lint refuses a check of the root element.
   `loginViaApi()` signs in with `POST /auth/login` from the request context of the page, writes the
@@ -166,8 +169,8 @@ no indicator or no `aria-busy`, and on a `[disabled]` that the busy value turns 
 - a feature-flag toggle propagates through SSE (`client/e2e/admin/feature-flags.spec.ts`)
 - a conditional `update:User` grant decides on the loaded record, not on the id in the URL
   (`client/e2e/users/users-edit.spec.ts`). An ownership grant admits the owner of the record on
-  `/users/<own-id>/edit`, and the seeded `user` role, which cannot read another record, goes to
-  `/forbidden`. A `fieldMatch` grant on `name` opens the form of the John Smith record and sends
+  `/users/<own-id>/edit`. The seeded `user` role, which cannot read another record, goes to
+  `/forbidden` (`client/e2e/auth/guarded-routes.spec.ts`). A `fieldMatch` grant on `name` opens the form of the John Smith record and sends
   the Jane Doe record back to its detail page with the notice "You cannot edit this user"
 - an administrator resets the two-factor enrolment of an enrolled user from the edit page, with
   the administrator's own password in the dialog. That user then signs in with the password
