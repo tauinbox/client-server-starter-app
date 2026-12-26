@@ -616,6 +616,12 @@ client/src/app/
     │                       # bindListToUrl(store) keeps the filters and the
     │                       # sort of a list in the URL (<urlKey>.<param>,
     │                       # list-url-state.ts); the page calls it.
+    │                       # withLoadOnce({ empty, fetcher, toState }) is the
+    │                       # load(), reload(), clear() and loaded of
+    │                       # FeatureFlagsStore and EntitlementsStore.
+    │                       # withWorking() is the working signal of the billing
+    │                       # stores. It counts the actions, thus the end of
+    │                       # one action does not clear the flag of another.
     └── utils/              # css.utils.
                             # dialog.utils holds the DialogSize enum and
                             # dialogSizeConfig().

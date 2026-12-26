@@ -4,8 +4,7 @@ import {
   patchState,
   signalStore,
   withComputed,
-  withMethods,
-  withState
+  withMethods
 } from '@ngrx/signals';
 import { updateEntity } from '@ngrx/signals/entities';
 import type { HttpErrorResponse } from '@angular/common/http';
@@ -13,12 +12,13 @@ import { INVOICE_LIST_QUERY } from '@app/shared/constants';
 import { NotifyService } from '@core/services/notify.service';
 import { RunningWritesService } from '@shared/services/running-writes.service';
 import { withList } from '@shared/store/with-list';
+import { withWorking } from '@shared/store/with-working';
 import { isStaleStateRefusal } from '@shared/utils/http-error.utils';
 import { BillingAdminService } from '../services/billing-admin.service';
 
 /** Admin-side invoice list; see `BillingSubscriptionsStore` for the pattern. */
 export const BillingInvoicesStore = signalStore(
-  withState({ working: false }),
+  withWorking(),
   withList({
     spec: INVOICE_LIST_QUERY,
     urlKey: 'invoices',
@@ -39,30 +39,28 @@ export const BillingInvoicesStore = signalStore(
     const writes = inject(RunningWritesService);
 
     return {
-      async refundInvoice(id: string, amountMinor?: number): Promise<boolean> {
-        patchState(store, { working: true });
+      refundInvoice(id: string, amountMinor?: number): Promise<boolean> {
+        return store._whileWorking(async () => {
+          try {
+            const updated = await firstValueFrom(
+              writes.run(billing.refundInvoice(id, amountMinor))
+            );
 
-        try {
-          const updated = await firstValueFrom(
-            writes.run(billing.refundInvoice(id, amountMinor))
-          );
+            patchState(store, updateEntity({ id, changes: updated }));
+            notify.success('admin.billing.successRefunded');
 
-          patchState(store, updateEntity({ id, changes: updated }));
-          notify.success('admin.billing.successRefunded');
+            return true;
+          } catch (error) {
+            notify.error(
+              error as HttpErrorResponse,
+              'admin.billing.errorRefundFailed'
+            );
 
-          return true;
-        } catch (error) {
-          notify.error(
-            error as HttpErrorResponse,
-            'admin.billing.errorRefundFailed'
-          );
+            if (isStaleStateRefusal(error)) store.load();
 
-          if (isStaleStateRefusal(error)) store.load();
-
-          return false;
-        } finally {
-          patchState(store, { working: false });
-        }
+            return false;
+          }
+        });
       }
     };
   })
