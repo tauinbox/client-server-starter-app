@@ -243,6 +243,8 @@ export class ResidenceCardComponent {
       this.#notify.success('auth.residenceCard.successChanged');
     },
     error: (err: HttpErrorResponse) => {
+      if (this.#stepUp.hold(err)) return;
+
       this.editing.set(true);
       this.error.set(
         parseHttpErrorMessage(

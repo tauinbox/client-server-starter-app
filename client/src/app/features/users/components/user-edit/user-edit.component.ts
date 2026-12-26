@@ -516,6 +516,8 @@ export class UserEditComponent implements OnInit, OnDestroy {
           keys: [ErrorKeys.USERS.EMAIL_EXISTS]
         },
         error: (err: HttpErrorResponse) => {
+          if (this.credentialChanged() && this.#stepUp.hold(err)) return;
+
           if (!this.#refusedPassword.hold(err, this.userForm.password, sent))
             this.#handleUpdateError(err);
         }

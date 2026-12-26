@@ -192,7 +192,9 @@ test.describe('Country of residence declaration at sign-in', () => {
       .fill('Wrong-Lantern-11');
     await card.getByRole('button', { name: 'Save' }).click();
 
-    await expect(card.getByRole('alert')).toBeVisible();
+    await expect(
+      card.getByLabel('Current password', { exact: true })
+    ).toHaveAccessibleDescription('Current password is incorrect');
     await expect(card).toContainText('Germany');
 
     const { users } = (await _mockServer.getState()) as {

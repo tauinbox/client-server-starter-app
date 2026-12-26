@@ -82,7 +82,9 @@ test.describe('Two-factor reset by an administrator', () => {
     await dialog.getByLabel('Your current password').fill('Wrong-Password-00');
     await dialog.getByRole('button', { name: 'Reset', exact: true }).click();
 
-    await expect(dialog.getByRole('alert')).toBeVisible();
+    await expect(
+      dialog.getByLabel('Your current password')
+    ).toHaveAccessibleDescription('Current password is incorrect');
     await expect(dialog).toBeVisible();
 
     await dialog.getByRole('button', { name: 'Cancel' }).click();

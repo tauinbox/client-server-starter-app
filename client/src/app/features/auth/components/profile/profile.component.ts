@@ -276,6 +276,18 @@ export class ProfileComponent implements OnInit {
     ['password', 'name']
   );
 
+  readonly #refusedCurrentPassword = new HeldRefusal(
+    this.profileModel,
+    [ErrorKeys.AUTH.INVALID_CURRENT_PASSWORD],
+    ['currentPassword']
+  );
+
+  readonly #refusedCode = new HeldRefusal(
+    this.profileModel,
+    [ErrorKeys.AUTH.MFA_STEP_UP_INVALID_CODE],
+    ['code']
+  );
+
   readonly profileForm = form(
     this.profileModel,
     (path) => {
@@ -302,6 +314,15 @@ export class ProfileComponent implements OnInit {
           this.stepUpFactor() === 'code' &&
           this.#isSensitive(valueOf(path.password), valueOf(path.email))
       });
+      // A hidden field must not keep the form invalid.
+      validate(path.currentPassword, () =>
+        this.requiresCurrentPassword()
+          ? this.#refusedCurrentPassword.error()
+          : null
+      );
+      validate(path.code, () =>
+        this.requiresCode() ? this.#refusedCode.error() : null
+      );
       validate(path.confirmPassword, ({ value, valueOf }) => {
         const confirm = value();
         const password = valueOf(path.password);
@@ -700,6 +721,19 @@ export class ProfileComponent implements OnInit {
     }
   }
 
+  /**
+   * Puts a refused factor on its field. False when the page no longer shows
+   * that field, or the user changed its value while the request ran.
+   */
+  #holdStepUp(err: HttpErrorResponse, sent: ProfileData): boolean {
+    const { currentPassword, code } = this.profileForm;
+
+    if (this.requiresCurrentPassword())
+      return this.#refusedCurrentPassword.hold(err, currentPassword, sent);
+
+    return this.requiresCode() && this.#refusedCode.hold(err, code, sent);
+  }
+
   loadProfile(): void {
     this.loading.set(true);
     this.error.set(null);
@@ -871,7 +905,10 @@ export class ProfileComponent implements OnInit {
         keys: [ErrorKeys.USERS.EMAIL_EXISTS, ErrorKeys.AUTH.SAME_EMAIL]
       },
       error: (err: HttpErrorResponse) => {
-        if (this.#refusedPassword.hold(err, this.profileForm.password, values))
+        if (
+          this.#refusedPassword.hold(err, this.profileForm.password, values) ||
+          this.#holdStepUp(err, values)
+        )
           return;
 
         // A proof that expired between the round trip and this submit leaves

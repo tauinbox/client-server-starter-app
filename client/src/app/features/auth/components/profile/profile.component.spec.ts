@@ -4,6 +4,7 @@ import { Router } from '@angular/router';
 import { provideAnyUrlRouter } from '../../../../../test-utils/any-url-router';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { submit } from '@angular/forms/signals';
 import { of, Subject, throwError } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { provideNoopMaterialAnimations } from '../../../../../test-utils/material-animations';
@@ -1282,7 +1283,8 @@ describe('ProfileComponent', () => {
       it.each([
         [ErrorKeys.USERS.EMAIL_EXISTS, 'email'],
         [ErrorKeys.AUTH.SAME_EMAIL, 'email'],
-        [ErrorKeys.AUTH.PASSWORD_TOO_COMMON, 'password']
+        [ErrorKeys.AUTH.PASSWORD_TOO_COMMON, 'password'],
+        [ErrorKeys.AUTH.INVALID_CURRENT_PASSWORD, 'currentPassword']
       ] as const)('shows %s on the %s field', async (errorKey, field) => {
         authServiceMock.updateProfile.mockReturnValue(
           throwError(
@@ -1318,6 +1320,87 @@ describe('ProfileComponent', () => {
 
         expect(component.profileForm().invalid()).toBe(false);
       });
+
+      it('lets the name go after a refused current password leaves the page', async () => {
+        authServiceMock.updateProfile.mockReturnValue(
+          throwError(
+            () =>
+              new HttpErrorResponse({
+                error: { errorKey: ErrorKeys.AUTH.INVALID_CURRENT_PASSWORD },
+                status: 403
+              })
+          )
+        );
+
+        await submitPasswordChange();
+        await fixture.whenStable();
+        expect(component.profileForm().invalid()).toBe(true);
+
+        component.profileModel.update((m) => ({
+          ...m,
+          password: '',
+          confirmPassword: ''
+        }));
+
+        expect(component.profileForm().invalid()).toBe(false);
+      });
+
+      it('reports a refused password that changed during the request', async () => {
+        const answer = new Subject<never>();
+
+        authServiceMock.updateProfile.mockReturnValue(answer);
+        await submitPasswordChange();
+
+        component.profileModel.update((m) => ({
+          ...m,
+          currentPassword: 'OtherPass1'
+        }));
+        answer.error(
+          new HttpErrorResponse({
+            error: { errorKey: ErrorKeys.AUTH.INVALID_CURRENT_PASSWORD },
+            status: 403
+          })
+        );
+        await fixture.whenStable();
+
+        expect(component['error']()).toBe('Current password is incorrect');
+        expect(component.profileForm().invalid()).toBe(false);
+      });
+    });
+
+    it('shows a wrong code on its field', async () => {
+      component['user'].set({
+        ...mockUser,
+        hasPassword: false,
+        mfaEnabled: true
+      });
+      authServiceMock.initiateEmailChange.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              error: { errorKey: ErrorKeys.AUTH.MFA_STEP_UP_INVALID_CODE },
+              status: 403
+            })
+        )
+      );
+      component.profileModel.set({
+        email: 'new@example.com',
+        name: 'Test User',
+        currentPassword: '',
+        password: '',
+        confirmPassword: '',
+        code: '000000'
+      });
+      await fixture.whenStable();
+      void submit(component.profileForm);
+      await fixture.whenStable();
+
+      expect(component.profileForm.code().errors()).toEqual([
+        expect.objectContaining({
+          message: ErrorKeys.AUTH.MFA_STEP_UP_INVALID_CODE
+        })
+      ]);
+      expect(component['error']()).toBeNull();
     });
 
     it('should set error on update failure', async () => {

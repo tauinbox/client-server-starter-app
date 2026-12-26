@@ -133,16 +133,13 @@ describe('MfaResetDialogComponent', () => {
     expect(resetBtn.getAttribute('aria-busy')).toBe('true');
   });
 
-  it('stays open and shows the refusal of the server', async () => {
+  it('stays open and shows a wrong password on its field', async () => {
     usersStoreMock.resetMfa.mockReturnValue(
       throwError(
         () =>
           new HttpErrorResponse({
-            status: 400,
-            error: {
-              message: 'Current password is incorrect',
-              errorKey: ErrorKeys.AUTH.INVALID_CURRENT_PASSWORD
-            }
+            status: 403,
+            error: { errorKey: ErrorKeys.AUTH.INVALID_CURRENT_PASSWORD }
           })
       )
     );
@@ -150,10 +147,32 @@ describe('MfaResetDialogComponent', () => {
 
     component.passwordModel.set({ currentPassword: 'Wrong-1' });
     component.submit();
+    await fixture.whenStable();
+
+    const host = fixture.nativeElement as HTMLElement;
 
     expect(dialogRefMock.close).not.toHaveBeenCalled();
-    expect(component['errorMessage']()).toBeTruthy();
-    await fixture.whenStable();
+    expect(host.querySelector('mat-error')?.textContent).toBe(
+      'Current password is incorrect'
+    );
+    expect(component['errorMessage']()).toBeNull();
     expect(component['resetting']()).toBe(false);
+  });
+
+  it('stays open and shows any other refusal in the general line', async () => {
+    usersStoreMock.resetMfa.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 500 }))
+    );
+    createComponent('password');
+
+    component.passwordModel.set({ currentPassword: 'Admin-Secret-1' });
+    component.submit();
+    await fixture.whenStable();
+
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(dialogRefMock.close).not.toHaveBeenCalled();
+    expect(host.querySelector('.form-error')).not.toBeNull();
+    expect(host.querySelector('mat-error')).toBeNull();
   });
 });

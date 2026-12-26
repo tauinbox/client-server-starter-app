@@ -8,8 +8,8 @@ import {
 } from '../fixtures/base.fixture';
 
 // Changing password from /auth/profile must require the user's current
-// password. Without it (or with a wrong one) the request must fail with a
-// 400 carrying errors.auth.invalidCurrentPassword.
+// password. Without it the form does not submit, and a wrong one shows
+// errors.auth.invalidCurrentPassword on its field.
 test.describe('Profile password change', () => {
   test('should reject password change with no current password', async ({
     _mockServer,
@@ -41,12 +41,13 @@ test.describe('Profile password change', () => {
 
     await page.getByRole('button', { name: 'Save', exact: true }).click();
 
-    // mock-server returns 400 with errorKey errors.auth.invalidCurrentPassword,
-    // which the error interceptor surfaces in the in-page error banner.
-    await expect(page.locator('.error-message')).toBeVisible();
-    await expect(page.locator('.error-message')).toContainText(
-      /current password/i
+    const currentPassword = page.getByLabel('Current password');
+
+    await expect(currentPassword).toHaveAccessibleDescription(
+      'Current password is incorrect'
     );
+    await expect(currentPassword).toBeFocused();
+    await expect(page.locator('.error-message')).toHaveCount(0);
   });
 
   // The server revokes every session on a password change, so the page must

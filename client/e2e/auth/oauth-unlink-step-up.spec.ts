@@ -112,8 +112,8 @@ test.describe('Unlinking a provider demands a step-up', () => {
     await prompt.getByRole('button', { name: 'Disconnect' }).click();
 
     await expect(
-      page.getByText(/current password is incorrect/i).first()
-    ).toBeVisible();
+      prompt.getByLabel('Current password')
+    ).toHaveAccessibleDescription('Current password is incorrect');
     expect(unlinkCalls).toEqual([403]);
     // Refused, so the provider is still a sign-in method.
     await expect(disconnectButton(page, 'Google')).toBeVisible();

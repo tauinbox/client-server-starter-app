@@ -89,6 +89,8 @@ export class MfaResetDialogComponent {
           this.#dialogRef.close(user);
         },
         error: (err: HttpErrorResponse) => {
+          if (this.#stepUp.hold(err)) return;
+
           this.errorMessage.set(
             parseHttpErrorMessage(
               err,

@@ -1,8 +1,11 @@
 import { computed, signal } from '@angular/core';
 import type { Signal, WritableSignal } from '@angular/core';
-import { form, required, submit } from '@angular/forms/signals';
+import type { HttpErrorResponse } from '@angular/common/http';
+import { form, required, submit, validate } from '@angular/forms/signals';
 import type { FieldTree } from '@angular/forms/signals';
+import { ErrorKeys } from '@app/shared/constants';
 import type { UserResponse } from '@app/shared/types';
+import { HeldRefusal } from '@shared/forms/held-refusal';
 import type { StepUpFactorsRequest } from '../models/auth.types';
 
 /**
@@ -30,7 +33,7 @@ export type StepUpFactorForm = {
   passwordForm: FieldTree<{ currentPassword: string }>;
   codeModel: WritableSignal<{ code: string }>;
   codeForm: FieldTree<{ code: string }>;
-  /** True while the field of the current factor has no value, and always for `none`. */
+  /** True while the current factor is empty or refused, and always for `none`. */
   invalid: Signal<boolean>;
   /** True while a submission of the field of the current factor runs. */
   submitting: Signal<boolean>;
@@ -41,7 +44,13 @@ export type StepUpFactorForm = {
   submit(action: () => Promise<undefined>): Promise<boolean>;
   /** Exactly one of the two fields, because the server DTO rejects unknown ones. */
   request(): StepUpFactorsRequest;
-  /** Clears both values and the touched state, so a reopened prompt shows no stale error. */
+  /**
+   * Shows a refusal of the factor that `request()` sent on its field, until
+   * the user changes the value. False for any other error, and for a value that
+   * changed while the request ran: the caller then reports the error itself.
+   */
+  hold(err: HttpErrorResponse): boolean;
+  /** Clears the values, the touched state and a held refusal, so a reopened prompt starts clean. */
   reset(): void;
 };
 
@@ -51,14 +60,49 @@ export function createStepUpFactorForm(
   messages: StepUpFactorMessages
 ): StepUpFactorForm {
   const passwordModel = signal({ currentPassword: '' });
+  const refusedPassword = new HeldRefusal(
+    passwordModel,
+    [ErrorKeys.AUTH.INVALID_CURRENT_PASSWORD],
+    ['currentPassword']
+  );
   const passwordForm = form(passwordModel, (path) => {
     required(path.currentPassword, { message: messages.passwordRequired });
+    validate(path.currentPassword, () => refusedPassword.error());
   });
 
   const codeModel = signal({ code: '' });
+  const refusedCode = new HeldRefusal(
+    codeModel,
+    [ErrorKeys.AUTH.MFA_STEP_UP_INVALID_CODE],
+    ['code']
+  );
   const codeForm = form(codeModel, (path) => {
     required(path.code, { message: messages.codeRequired });
+    validate(path.code, () => refusedCode.error());
   });
+
+  let sent = { ...passwordModel(), ...codeModel() };
+
+  const holdPassword = (err: HttpErrorResponse): boolean => {
+    const field = passwordForm.currentPassword;
+
+    if (!refusedPassword.hold(err, field, sent)) return false;
+
+    // A host that submits its own form does not touch this field.
+    field().markAsTouched();
+
+    return true;
+  };
+
+  const holdCode = (err: HttpErrorResponse): boolean => {
+    const field = codeForm.code;
+
+    if (!refusedCode.hold(err, field, sent)) return false;
+
+    field().markAsTouched();
+
+    return true;
+  };
 
   const fieldOfFactor = (): FieldTree<unknown> | null => {
     switch (factor()) {
@@ -86,11 +130,26 @@ export function createStepUpFactorForm(
 
       return field ? submit(field, action) : Promise.resolve(false);
     },
-    request: () =>
-      factor() === 'code'
-        ? { code: codeModel().code.trim() }
-        : { currentPassword: passwordModel().currentPassword },
+    request: () => {
+      sent = { ...passwordModel(), ...codeModel() };
+
+      return factor() === 'code'
+        ? { code: sent.code.trim() }
+        : { currentPassword: sent.currentPassword };
+    },
+    hold: (err) => {
+      switch (factor()) {
+        case 'password':
+          return holdPassword(err);
+        case 'code':
+          return holdCode(err);
+        default:
+          return false;
+      }
+    },
     reset: () => {
+      refusedPassword.clear();
+      refusedCode.clear();
       passwordForm().reset({ currentPassword: '' });
       codeForm().reset({ code: '' });
     }

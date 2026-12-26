@@ -5,7 +5,7 @@ import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideNoopMaterialAnimations } from '../../../../../test-utils/material-animations';
 import { HttpErrorResponse } from '@angular/common/http';
 import { NEVER, of, throwError } from 'rxjs';
-import { STEP_UP_OPERATION } from '@app/shared/constants';
+import { ErrorKeys, STEP_UP_OPERATION } from '@app/shared/constants';
 import type { EvaluatedFeatureFlagsResponse } from '@app/shared/types';
 import { TranslocoTestingModuleWithLangs } from '../../../../../test-utils/transloco-testing';
 import { NotifyService } from '@core/services/notify.service';
@@ -333,6 +333,31 @@ describe('LinkedProvidersComponent', () => {
         httpError,
         'auth.profile.errorDisconnectFailed'
       );
+    });
+
+    it('shows a wrong password on its field and no snackbar', async () => {
+      authServiceMock.unlinkOAuthAccount.mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 403,
+              error: { errorKey: ErrorKeys.AUTH.INVALID_CURRENT_PASSWORD }
+            })
+        )
+      );
+
+      component.disconnectProvider('google');
+      component.passwordModel.set({ currentPassword: 'wrong' });
+      await fixture.whenStable();
+      component['confirmStepUp']();
+      await fixture.whenStable();
+
+      const host = fixture.nativeElement as HTMLElement;
+
+      expect(host.querySelector('mat-error')?.textContent).toBe(
+        'Current password is incorrect'
+      );
+      expect(notifyMock.error).not.toHaveBeenCalled();
     });
 
     it('sends a code with the unlink request on an account with no password', async () => {

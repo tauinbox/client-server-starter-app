@@ -250,6 +250,8 @@ export class ActiveSessionsComponent {
         this.load();
       },
       error: (err: HttpErrorResponse) => {
+        if (this.#stepUp.hold(err)) return;
+
         this.#notify.error(err, 'auth.sessions.errorEndFailed');
 
         // A 404 means the session ended on its own in the meantime.

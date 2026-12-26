@@ -320,13 +320,16 @@ export class LinkedProvidersComponent {
     operation: ProviderChange['operation']
   ): Partial<Observer<unknown>> {
     return {
-      error: (err: HttpErrorResponse) =>
+      error: (err: HttpErrorResponse) => {
+        if (this.#stepUp.hold(err)) return;
+
         this.#notify.error(
           err,
           operation === STEP_UP_OPERATION.OAUTH_LINK
             ? 'auth.profile.errorInitiateLinkFailed'
             : 'auth.profile.errorDisconnectFailed'
-        )
+        );
+      }
     };
   }
 }

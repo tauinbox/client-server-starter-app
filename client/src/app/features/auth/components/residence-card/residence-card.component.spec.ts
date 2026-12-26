@@ -231,4 +231,28 @@ describe('ResidenceCardComponent', () => {
     );
     expect(component['editing']()).toBe(true);
   });
+
+  it('shows a wrong password on its field, not in the general line', async () => {
+    await setUp({});
+    authServiceMock.changeResidence.mockReturnValue(
+      throwError(
+        () =>
+          new HttpErrorResponse({
+            status: 403,
+            error: { errorKey: ErrorKeys.AUTH.INVALID_CURRENT_PASSWORD }
+          })
+      )
+    );
+    await chooseAndSave('FR', () =>
+      component.passwordModel.set({ currentPassword: 'wrong' })
+    );
+    await fixture.whenStable();
+
+    const host = fixture.nativeElement as HTMLElement;
+
+    expect(host.querySelector('mat-error')?.textContent).toBe(
+      'Current password is incorrect'
+    );
+    expect(component['error']()).toBeNull();
+  });
 });

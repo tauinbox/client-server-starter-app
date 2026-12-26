@@ -242,7 +242,10 @@ test.describe('two-factor authentication', () => {
 
     await page.getByLabel('Authentication code').fill('000000');
     await page.getByRole('button', { name: 'Turn on' }).click();
-    await expect(page.locator('mat-snack-bar-container')).toBeVisible();
+    await expect(
+      page.getByLabel('Authentication code')
+    ).toHaveAccessibleDescription(/^That verification code is incorrect/);
+    await expect(page.locator('mat-snack-bar-container')).toHaveCount(0);
 
     expect(calls).toEqual(['POST /api/v1/auth/mfa/enable']);
 

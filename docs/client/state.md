@@ -183,6 +183,12 @@ only field is the factor (two-factor, devices, linked providers, MFA reset) conf
 runs sends nothing; its `submitting` signal drives the progress state of the confirm button. The
 residence card and the user edit page submit their own form instead.
 
+A wrong password or code shows below its field, not in a snackbar or in the general line of the form.
+The error callback of each prompt first calls `hold(err)` of the helper. This function returns true
+when the error names the factor that the prompt sent. The error stays until the user changes the
+value. If the user changed the value during the request, `hold` returns false and the prompt reports
+the error itself. The profile form has its own two fields for the factor and obeys the same rule.
+
 A logout in one tab also ends the session in the other tabs. The constructor listens for the
 `storage` event. That event fires in each other tab of the same origin, and never in the tab that
 made the change. When `auth_user` goes away, the listener calls
