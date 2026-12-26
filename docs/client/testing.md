@@ -139,12 +139,15 @@ The busy value appears in `[disabled]` only as `!value`, so the busy button keep
 press does nothing because the form refuses it: the form uses `submission: { action }` of signal
 forms, the button submits it (`[formRoot]`, or `submit()` from a handler), and the button reads
 `form().submitting()`. `submitRequest()` (`client/src/app/shared/utils/submit-request.utils.ts`) runs an
-`Observable` request as that action. Its `refusal` callback gives a server refusal to the field that it
-names, for example a taken email address. The error shows below that field, the field gets the focus,
-and an edit of the field removes the error. Any other refusal goes to the `error` callback and shows
-in the general line of the form. Some refusals depend on more than one field: the server refuses a
-password that contains the name. `HeldRefusal` (`client/src/app/shared/forms/held-refusal.ts`) keeps
-such an error only until one of these fields changes. A button with no form keeps a check of its busy signal in the
+`Observable` request as that action. Its `refusal` option names a field and the error keys that refuse
+the value of that field, for example a taken email address. The error shows below that field, the field
+gets the focus, and an edit of the field removes the error. Any other refusal goes to the `error`
+callback and shows in the general line of the form. A refusal also goes there when the user changed
+the field during the request, because it is not about the new value. Some refusals depend on more than
+one field: the server refuses a password that contains the name. `HeldRefusal`
+(`client/src/app/shared/forms/held-refusal.ts`) keeps such an error only until one of these fields
+changes. A change during the request sends the refusal to the general line here too. A button with no
+form keeps a check of its busy signal in the
 handler. The check fails on a spinner placed by hand in a button, on a `[showProgress]` button with
 no indicator or no `aria-busy`, and on a `[disabled]` that the busy value turns on.
 

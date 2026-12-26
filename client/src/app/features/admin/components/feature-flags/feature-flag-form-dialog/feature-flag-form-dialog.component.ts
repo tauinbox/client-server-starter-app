@@ -20,7 +20,6 @@ import {
   submit as submitForm
 } from '@angular/forms/signals';
 import {
-  fieldRefusal,
   submitRequest,
   type FieldRefusal
 } from '@shared/utils/submit-request.utils';
@@ -330,10 +329,10 @@ export class FeatureFlagFormDialogComponent implements OnInit, OnDestroy {
 
     return submitRequest(save$, this.#destroyRef, {
       next: (saved) => this.#dialogRef.close(saved),
-      refusal: (err) =>
-        fieldRefusal(err, this.flagForm.key, [
-          ErrorKeys.FEATURE_FLAGS.KEY_EXISTS
-        ]),
+      refusal: {
+        field: this.flagForm.key,
+        keys: [ErrorKeys.FEATURE_FLAGS.KEY_EXISTS]
+      },
       error: (err: HttpErrorResponse) => {
         this.errorMessage.set(
           parseHttpErrorMessage(

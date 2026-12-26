@@ -63,7 +63,6 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { Observable } from 'rxjs';
 import { concat, defer, EMPTY, NEVER, tap } from 'rxjs';
 import {
-  fieldRefusal,
   PASSWORD_REFUSALS,
   submitRequest,
   type FieldRefusal
@@ -271,10 +270,11 @@ export class ProfileComponent implements OnInit {
   );
 
   readonly profileModel = signal<ProfileData>({ ...INITIAL_PROFILE });
-  readonly #refusedPassword = new HeldRefusal<ProfileData>(PASSWORD_REFUSALS, [
-    'password',
-    'name'
-  ]);
+  readonly #refusedPassword = new HeldRefusal(
+    this.profileModel,
+    PASSWORD_REFUSALS,
+    ['password', 'name']
+  );
 
   readonly #refusedCurrentPassword = new HeldRefusal<ProfileData>(
     [ErrorKeys.AUTH.INVALID_CURRENT_PASSWORD],
@@ -298,9 +298,7 @@ export class ProfileComponent implements OnInit {
       maxLength(path.password, MAX_PASSWORD_LENGTH, {
         message: 'auth.profile.passwordMaxLength'
       });
-      validate(path.password, () =>
-        this.#refusedPassword.error(this.profileModel())
-      );
+      validate(path.password, () => this.#refusedPassword.error());
       // Each field is demanded only from the account whose step-up factor it is.
       requiredNotBlank(path.currentPassword, {
         message: 'auth.profile.currentPasswordRequired',
@@ -909,11 +907,10 @@ export class ProfileComponent implements OnInit {
         this.#applySavedProfile(savedUser);
         this.#notify.success(this.#successKey(newEmail !== null, !!savedUser));
       },
-      refusal: (err) =>
-        fieldRefusal(err, this.profileForm.email, [
-          ErrorKeys.USERS.EMAIL_EXISTS,
-          ErrorKeys.AUTH.SAME_EMAIL
-        ]),
+      refusal: {
+        field: this.profileForm.email,
+        keys: [ErrorKeys.USERS.EMAIL_EXISTS, ErrorKeys.AUTH.SAME_EMAIL]
+      },
       error: (err: HttpErrorResponse) => {
         if (
           this.#refusedPassword.hold(err, this.profileForm.password, values) ||

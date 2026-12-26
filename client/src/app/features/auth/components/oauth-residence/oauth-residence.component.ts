@@ -23,11 +23,17 @@ import {
 } from '@app/shared/constants';
 import { RegionConfigService } from '@core/services/region-config.service';
 import { parseHttpErrorMessage } from '@shared/utils/http-error.utils';
-import { submitRequest } from '@shared/utils/submit-request.utils';
+import {
+  submitRequest,
+  type FieldRefusal
+} from '@shared/utils/submit-request.utils';
 import { LegalLinksComponent } from '@features/legal/components/legal-links/legal-links.component';
 import { AuthService } from '../../services/auth.service';
 import { AuthStore } from '../../store/auth.store';
-import { presetResidenceCountry } from '../../utils/residence-country';
+import {
+  presetResidenceCountry,
+  SIGN_UP_COUNTRY_REFUSALS
+} from '../../utils/residence-country';
 import { ResidenceCountryFieldComponent } from '../residence-country-field/residence-country-field.component';
 
 /** The refusals after which this sign-up cannot go on: it restarts at /login. */
@@ -104,7 +110,7 @@ export class OAuthResidenceComponent {
     { submission: { action: () => this.#complete() } }
   );
 
-  #complete(): Promise<undefined> {
+  #complete(): Promise<FieldRefusal | undefined> {
     const { residenceCountry } = this.residenceModel();
 
     if (!residenceCountry) return Promise.resolve(undefined);
@@ -127,6 +133,10 @@ export class OAuthResidenceComponent {
       this.#destroyRef,
       {
         next: () => this.completed.emit(),
+        refusal: {
+          field: this.residenceForm.residenceCountry,
+          keys: SIGN_UP_COUNTRY_REFUSALS
+        },
         error: (err: HttpErrorResponse) => {
           const errorKey = err.error?.errorKey as string | undefined;
           const restart = errorKey ? RESTART_ERRORS[errorKey] : undefined;

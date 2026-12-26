@@ -91,7 +91,9 @@ test.describe('OAuth sign-up - country of residence', () => {
     await chooseOption(page, COUNTRY, 'Russia');
     await page.getByRole('button', { name: 'Create account' }).click();
 
-    await expect(page.getByRole('alert')).toHaveText(
+    await expect(
+      page.getByRole('combobox', { name: COUNTRY })
+    ).toHaveAccessibleDescription(
       'Accounts for this country are not available yet'
     );
     await expect(page).toHaveURL(/\/oauth\/callback/);

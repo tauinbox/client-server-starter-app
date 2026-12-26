@@ -9,7 +9,12 @@
       }
     </mat-select>
     @if (country.touched() && country.invalid()) {
-      <mat-error>{{ t('auth.register.residenceCountryRequired') }}</mat-error>
+      <mat-error>{{
+        t(
+          country.errors()[0].message ||
+            'auth.register.residenceCountryRequired'
+        )
+      }}</mat-error>
     } @else {
       <mat-hint>{{ t('auth.register.residenceCountryHint') }}</mat-hint>
     }

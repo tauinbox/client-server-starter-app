@@ -32,7 +32,8 @@ import { AppRouteSegmentEnum } from '../../../../app.route-segment.enum';
 import { concatMap, map, switchMap } from 'rxjs';
 import {
   PASSWORD_REFUSALS,
-  submitRequest
+  submitRequest,
+  type FieldRefusal
 } from '@shared/utils/submit-request.utils';
 import { HeldRefusal } from '@shared/forms/held-refusal';
 import { SignInRegionService } from '../../services/sign-in-region.service';
@@ -50,7 +51,10 @@ import {
 import { parseHttpErrorMessage } from '@shared/utils/http-error.utils';
 import { LegalLinksComponent } from '@features/legal/components/legal-links/legal-links.component';
 import { RegionConfigService } from '@core/services/region-config.service';
-import { presetResidenceCountry } from '../../utils/residence-country';
+import {
+  presetResidenceCountry,
+  SIGN_UP_COUNTRY_REFUSALS
+} from '../../utils/residence-country';
 import { ResidenceCountryFieldComponent } from '../residence-country-field/residence-country-field.component';
 
 type RegisterData = {
@@ -109,16 +113,17 @@ export class RegisterComponent {
   });
 
   // The country chooses the pool, and another pool can accept the address.
-  readonly #refusedEmail = new HeldRefusal<RegisterData>(
+  readonly #refusedEmail = new HeldRefusal(
+    this.registerModel,
     [ErrorKeys.USERS.EMAIL_EXISTS],
     ['email', 'residenceCountry']
   );
 
-  readonly #refusedPassword = new HeldRefusal<RegisterData>(PASSWORD_REFUSALS, [
-    'password',
-    'name',
-    'email'
-  ]);
+  readonly #refusedPassword = new HeldRefusal(
+    this.registerModel,
+    PASSWORD_REFUSALS,
+    ['password', 'name', 'email']
+  );
 
   readonly registerForm = form(
     this.registerModel,
@@ -128,9 +133,7 @@ export class RegisterComponent {
       });
       required(path.email, { message: 'auth.register.emailRequired' });
       emailValidator(path.email, { message: 'auth.register.emailInvalid' });
-      validate(path.email, () =>
-        this.#refusedEmail.error(this.registerModel())
-      );
+      validate(path.email, () => this.#refusedEmail.error());
       requiredNotBlank(path.name, { message: 'auth.register.nameRequired' });
       required(path.password, { message: 'auth.register.passwordRequired' });
       minLength(path.password, MIN_PASSWORD_LENGTH, {
@@ -139,9 +142,7 @@ export class RegisterComponent {
       maxLength(path.password, MAX_PASSWORD_LENGTH, {
         message: 'auth.register.passwordMaxLength'
       });
-      validate(path.password, () =>
-        this.#refusedPassword.error(this.registerModel())
-      );
+      validate(path.password, () => this.#refusedPassword.error());
     },
     { submission: { action: () => this.#register() } }
   );
@@ -162,7 +163,7 @@ export class RegisterComponent {
     return true;
   }
 
-  #register(): Promise<undefined> {
+  #register(): Promise<FieldRefusal | undefined> {
     const sent = this.registerModel();
     const { residenceCountry, ...fields } = sent;
 
@@ -201,6 +202,10 @@ export class RegisterComponent {
       ),
       this.#destroyRef,
       {
+        refusal: {
+          field: this.registerForm.residenceCountry,
+          keys: SIGN_UP_COUNTRY_REFUSALS
+        },
         error: (err: HttpErrorResponse) => {
           const errorKey = err.error?.errorKey as string | undefined;
 

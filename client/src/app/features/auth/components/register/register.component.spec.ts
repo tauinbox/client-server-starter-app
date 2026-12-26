@@ -6,7 +6,7 @@ import {
   HttpTestingController,
   provideHttpClientTesting
 } from '@angular/common/http/testing';
-import { of, throwError } from 'rxjs';
+import { NEVER, of, throwError } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { submit as submitForm } from '@angular/forms/signals';
 import { provideNoopMaterialAnimations } from '../../../../../test-utils/material-animations';
@@ -400,12 +400,18 @@ describe('RegisterComponent', () => {
         { ...validForm, residenceCountry: 'RU' },
         { captchaToken: null, region: HOME_DATA_REGION }
       );
-      expect(component['error']()).toBe(
-        'Accounts for this country are not available yet'
-      );
+      await fixture.whenStable();
+      expect(component.registerForm.residenceCountry().errors()).toMatchObject([
+        { message: ErrorKeys.AUTH.RESIDENCE_REGION_NOT_SERVED }
+      ]);
+      expect(component['error']()).toBeNull();
+
+      component.registerModel.set({ ...validForm, residenceCountry: 'DE' });
+
+      expect(component['canSubmit']()).toBe(true);
     });
 
-    it('says the country belongs to another region, with no request after the refusal', async () => {
+    it('lets the same country go again after a registry that did not load sent it to the wrong region', async () => {
       authServiceMock.register.mockReturnValue(
         throwError(
           () =>
@@ -422,10 +428,23 @@ describe('RegisterComponent', () => {
       component.registerModel.set({ ...validForm, residenceCountry: 'RU' });
       await fixture.whenStable();
       void send();
-      flushPublicRegions(['intl']);
+      httpTesting
+        .expectOne(REGION_CONFIG_API_V1)
+        .flush(null, { status: 503, statusText: 'Unavailable' });
+      await fixture.whenStable();
 
       expect(component['error']()).toBe(
         'Accounts for this country are kept in another region'
+      );
+      expect(component['canSubmit']()).toBe(true);
+
+      authServiceMock.register.mockReturnValue(NEVER);
+      void send();
+      flushPublicRegions(['intl', 'ru']);
+
+      expect(authServiceMock.register).toHaveBeenLastCalledWith(
+        { ...validForm, residenceCountry: 'RU' },
+        { captchaToken: null, region: 'ru' }
       );
     });
 

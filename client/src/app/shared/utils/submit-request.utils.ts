@@ -19,23 +19,22 @@ export type FieldRefusal = {
 };
 
 type RefusalObserver<T> = Partial<Observer<T>> & {
-  /** Names the field of a refusal; `error` gets only a refusal of no field. */
-  refusal: (err: HttpErrorResponse) => FieldRefusal | undefined;
+  /** The error keys that refuse the value of `field`; `error` gets the rest. */
+  refusal: {
+    field: ReadonlyFieldTree<unknown>;
+    keys: readonly ErrorKey[];
+  };
 };
 
 /**
- * The refusal as an error of `field`, or undefined when its key is not one of
- * `keys`. The message comes from `keys`, never from the response, so it always
- * has a translation.
+ * The key of the refusal when it is one of `keys`. The result comes from
+ * `keys`, never from the response, so it always has a translation.
  */
-export function fieldRefusal(
+export function refusedKey(
   err: HttpErrorResponse,
-  field: ReadonlyFieldTree<unknown>,
   keys: readonly ErrorKey[]
-): FieldRefusal | undefined {
-  const message = keys.find((key) => key === err.error?.errorKey);
-
-  return message && { kind: 'server', message, fieldTree: field };
+): ErrorKey | undefined {
+  return keys.find((key) => key === err.error?.errorKey);
 }
 
 /**
@@ -44,7 +43,8 @@ export function fieldRefusal(
  * submission in that time. The request stops when the host is destroyed.
  *
  * A refusal of one field goes to that field, which takes the focus: the
- * invalid form disables the button that had it.
+ * invalid form disables the button that had it. When the user changed the field
+ * while the request ran, the refusal is not about its value and goes to `error`.
  */
 export function submitRequest<T>(
   request: Observable<T>,
@@ -62,6 +62,7 @@ export function submitRequest<T>(
   observer: Partial<RefusalObserver<T>>
 ): Promise<FieldRefusal | undefined> {
   const { refusal, ...handlers } = observer;
+  const sent = refusal?.field().value();
 
   return new Promise((resolve) => {
     let refused: FieldRefusal | undefined;
@@ -79,9 +80,12 @@ export function submitRequest<T>(
           ? {
               ...handlers,
               error: (err: HttpErrorResponse) => {
-                refused = refusal(err);
+                const { field, keys } = refusal;
+                const message = refusedKey(err, keys);
 
-                if (!refused) handlers.error?.(err);
+                if (message && field().value() === sent)
+                  refused = { kind: 'server', message, fieldTree: field };
+                else handlers.error?.(err);
               }
             }
           : handlers
