@@ -2,7 +2,7 @@ import type { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import type { ReadonlyFieldTree } from '@angular/forms/signals';
 import type { ErrorKey } from '@app/shared/constants';
-import { fieldRefusal } from '@shared/utils/submit-request.utils';
+import { refusedKey } from '@shared/utils/submit-request.utils';
 
 /**
  * A server refusal of one field that other fields decide too, such as a
@@ -26,11 +26,11 @@ export class HeldRefusal<T extends object> {
     field: ReadonlyFieldTree<unknown>,
     sent: T
   ): boolean {
-    const refusal = fieldRefusal(err, field, this.#keys);
+    const message = refusedKey(err, this.#keys);
 
-    if (!refusal) return false;
+    if (!message) return false;
 
-    this.#held.set({ message: refusal.message, sent });
+    this.#held.set({ message, sent });
     field().focusBoundControl();
 
     return true;

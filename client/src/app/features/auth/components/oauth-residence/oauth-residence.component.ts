@@ -24,7 +24,6 @@ import {
 import { RegionConfigService } from '@core/services/region-config.service';
 import { parseHttpErrorMessage } from '@shared/utils/http-error.utils';
 import {
-  fieldRefusal,
   submitRequest,
   type FieldRefusal
 } from '@shared/utils/submit-request.utils';
@@ -134,12 +133,10 @@ export class OAuthResidenceComponent {
       this.#destroyRef,
       {
         next: () => this.completed.emit(),
-        refusal: (err) =>
-          fieldRefusal(
-            err,
-            this.residenceForm.residenceCountry,
-            COUNTRY_REFUSALS
-          ),
+        refusal: {
+          field: this.residenceForm.residenceCountry,
+          keys: COUNTRY_REFUSALS
+        },
         error: (err: HttpErrorResponse) => {
           const errorKey = err.error?.errorKey as string | undefined;
           const restart = errorKey ? RESTART_ERRORS[errorKey] : undefined;

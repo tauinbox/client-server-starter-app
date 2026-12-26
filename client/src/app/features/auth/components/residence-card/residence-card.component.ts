@@ -14,7 +14,6 @@ import type { HttpErrorResponse } from '@angular/common/http';
 import { form, required, submit } from '@angular/forms/signals';
 import { finalize, type Observable, type Observer } from 'rxjs';
 import {
-  fieldRefusal,
   submitRequest,
   type FieldRefusal
 } from '@shared/utils/submit-request.utils';
@@ -220,8 +219,10 @@ export class ResidenceCardComponent {
       this.#destroyRef,
       {
         ...this.#changeObserver,
-        refusal: (err) =>
-          fieldRefusal(err, this.countryForm.residenceCountry, COUNTRY_REFUSALS)
+        refusal: {
+          field: this.countryForm.residenceCountry,
+          keys: COUNTRY_REFUSALS
+        }
       }
     );
   }

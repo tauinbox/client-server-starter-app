@@ -55,7 +55,6 @@ import type { HttpErrorResponse } from '@angular/common/http';
 import type { Observable } from 'rxjs';
 import { catchError, concatMap, EMPTY, forkJoin, of, tap } from 'rxjs';
 import {
-  fieldRefusal,
   PASSWORD_REFUSALS,
   submitRequest,
   type FieldRefusal
@@ -514,10 +513,10 @@ export class UserEditComponent implements OnInit, OnDestroy {
       ),
       this.#destroyRef,
       {
-        refusal: (err) =>
-          fieldRefusal(err, this.userForm.email, [
-            ErrorKeys.USERS.EMAIL_EXISTS
-          ]),
+        refusal: {
+          field: this.userForm.email,
+          keys: [ErrorKeys.USERS.EMAIL_EXISTS]
+        },
         error: (err: HttpErrorResponse) => {
           if (!this.#refusedPassword.hold(err, this.userForm.password, sent))
             this.#handleUpdateError(err);

@@ -17,7 +17,6 @@ import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { ErrorKeys, type CountryCode } from '@app/shared/constants';
 import { parseHttpErrorMessage } from '@shared/utils/http-error.utils';
 import {
-  fieldRefusal,
   submitRequest,
   type FieldRefusal
 } from '@shared/utils/submit-request.utils';
@@ -97,12 +96,10 @@ export class ResidenceComponent {
       ),
       this.#destroyRef,
       {
-        refusal: (err) =>
-          fieldRefusal(
-            err,
-            this.residenceForm.residenceCountry,
-            COUNTRY_REFUSALS
-          ),
+        refusal: {
+          field: this.residenceForm.residenceCountry,
+          keys: COUNTRY_REFUSALS
+        },
         error: (err: HttpErrorResponse) => this.#showError(err)
       }
     );

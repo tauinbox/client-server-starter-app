@@ -31,7 +31,6 @@ import type { HttpErrorResponse } from '@angular/common/http';
 import { AppRouteSegmentEnum } from '../../../../app.route-segment.enum';
 import { concatMap, map, switchMap } from 'rxjs';
 import {
-  fieldRefusal,
   PASSWORD_REFUSALS,
   submitRequest,
   type FieldRefusal
@@ -206,12 +205,10 @@ export class RegisterComponent {
       ),
       this.#destroyRef,
       {
-        refusal: (err) =>
-          fieldRefusal(
-            err,
-            this.registerForm.residenceCountry,
-            COUNTRY_REFUSALS
-          ),
+        refusal: {
+          field: this.registerForm.residenceCountry,
+          keys: COUNTRY_REFUSALS
+        },
         error: (err: HttpErrorResponse) => {
           const errorKey = err.error?.errorKey as string | undefined;
 
