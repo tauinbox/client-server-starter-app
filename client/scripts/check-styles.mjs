@@ -506,6 +506,18 @@ function selfTest() {
       []
     ],
     [
+      'the colour of a card inside a mix or a gradient passes',
+      analyse({
+        styles: {},
+        sources: [],
+        scss: {
+          'app/a':
+            '.x {\n  background: color-mix(in srgb, red 8%, var(--app-card-background));\n}\n.y {\n  background: linear-gradient(red, var(--app-card-background));\n}'
+        }
+      }).cards,
+      []
+    ],
+    [
       'a global Material override passes',
       analyse({
         styles: {},
