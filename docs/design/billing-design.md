@@ -849,6 +849,9 @@ interceptor also waits one macrotask and stays quiet when the caller reported th
 message even without the flag; the flag stays, because it also covers a caller that shows the
 failure in another way.
 
+The billing stores share one `working` signal feature, `withWorking`. It counts the running
+actions, thus the buttons stay disabled until the last action ends.
+
 **A refusal of the current state reads that state again (decided 2026-11-11).** A 404 or a 409
 from a mutation tells the client that the data on screen is out of date, so the page must not
 keep the action that the server refused. `isStaleStateRefusal` (`client/src/app/shared/utils/http-error.utils.ts`)

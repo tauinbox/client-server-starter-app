@@ -35,6 +35,7 @@ import {
   type CursorListFetcher,
   withCursorList
 } from '@shared/store/with-cursor-list';
+import { withWorking } from '@shared/store/with-working';
 import { isStaleStateRefusal } from '@shared/utils/http-error.utils';
 import { LegalJurisdictionService } from '@features/legal/services/legal-jurisdiction.service';
 import {
@@ -70,7 +71,6 @@ type BillingState = {
   paymentMethodFailed: boolean;
   usageFailed: boolean;
   productsFailed: boolean;
-  working: boolean;
 };
 
 const initialState: BillingState = {
@@ -86,13 +86,13 @@ const initialState: BillingState = {
   creditsFailed: false,
   paymentMethodFailed: false,
   usageFailed: false,
-  productsFailed: false,
-  working: false
+  productsFailed: false
 };
 
 export const BillingStore = signalStore(
   withEntities<InvoiceResponse>(),
   withState(initialState),
+  withWorking(),
   withCursorList<InvoiceResponse>({
     fallbackKey: 'billing.store.errorLoadFailed'
   }),
@@ -341,67 +341,63 @@ export const BillingStore = signalStore(
      * Start a checkout for a plan and return the provider session (the caller
      * performs the redirect). Returns `null` on failure (error is surfaced).
      */
-    async function checkout(
+    function checkout(
       planKey: string,
       acceptedTermsVersion?: string
     ): Promise<CheckoutSessionResponse | null> {
-      patchState(store, { working: true });
+      return store._whileWorking(async () => {
+        try {
+          return await act(billing.checkout(planKey, acceptedTermsVersion));
+        } catch (error) {
+          notify.error(
+            error as HttpErrorResponse,
+            'billing.store.errorCheckoutFailed'
+          );
+          await Promise.all([
+            rereadAfterRefusal(error),
+            isTermsRefusal(error) ? loadRegion() : Promise.resolve(),
+            (error as HttpErrorResponse).error?.errorKey ===
+            ErrorKeys.BILLING.PLAN_NOT_FOUND
+              ? loadPlans()
+              : Promise.resolve()
+          ]);
 
-      try {
-        return await act(billing.checkout(planKey, acceptedTermsVersion));
-      } catch (error) {
-        notify.error(
-          error as HttpErrorResponse,
-          'billing.store.errorCheckoutFailed'
-        );
-        await Promise.all([
-          rereadAfterRefusal(error),
-          isTermsRefusal(error) ? loadRegion() : Promise.resolve(),
-          (error as HttpErrorResponse).error?.errorKey ===
-          ErrorKeys.BILLING.PLAN_NOT_FOUND
-            ? loadPlans()
-            : Promise.resolve()
-        ]);
-
-        return null;
-      } finally {
-        patchState(store, { working: false });
-      }
+          return null;
+        }
+      });
     }
 
     /**
      * Start a one-time purchase and return the provider session (the caller
      * persists the pending ref and performs the redirect). `null` on failure.
      */
-    async function purchase(
+    function purchase(
       request: PurchaseRequest
     ): Promise<PurchaseSessionResponse | null> {
-      patchState(store, { working: true });
+      return store._whileWorking(async () => {
+        try {
+          return await act(billing.purchase(request));
+        } catch (error) {
+          notify.error(
+            error as HttpErrorResponse,
+            'billing.store.errorPurchaseFailed'
+          );
 
-      try {
-        return await act(billing.purchase(request));
-      } catch (error) {
-        notify.error(
-          error as HttpErrorResponse,
-          'billing.store.errorPurchaseFailed'
-        );
+          // The catalog depends on the provider of the region, so a product
+          // that is gone or has no price for that provider re-reads both.
+          if (
+            isStaleStateRefusal(error) ||
+            (error as HttpErrorResponse).error?.errorKey ===
+              ErrorKeys.BILLING.PRODUCT_NOT_FOUND
+          ) {
+            await Promise.all([loadProducts(), loadRegion()]);
+          } else if (isTermsRefusal(error)) {
+            await loadRegion();
+          }
 
-        // The catalog depends on the provider of the region, so a product
-        // that is gone or has no price for that provider re-reads both.
-        if (
-          isStaleStateRefusal(error) ||
-          (error as HttpErrorResponse).error?.errorKey ===
-            ErrorKeys.BILLING.PRODUCT_NOT_FOUND
-        ) {
-          await Promise.all([loadProducts(), loadRegion()]);
-        } else if (isTermsRefusal(error)) {
-          await loadRegion();
+          return null;
         }
-
-        return null;
-      } finally {
-        patchState(store, { working: false });
-      }
+      });
     }
 
     /**
@@ -427,32 +423,34 @@ export const BillingStore = signalStore(
      * plan bills the closing window with credits).
      */
     async function changePlan(planKey: string): Promise<boolean> {
-      patchState(store, { working: true });
+      const changed = await store._whileWorking(async () => {
+        try {
+          const subscription = await act(billing.changePlan(planKey));
 
-      try {
-        const subscription = await act(billing.changePlan(planKey));
+          patchState(store, { subscription });
+          notify.success('billing.changePlan.successChanged');
 
-        patchState(store, { subscription });
-        notify.success('billing.changePlan.successChanged');
-      } catch (error) {
-        notify.error(
-          error as HttpErrorResponse,
-          'billing.store.errorChangeFailed'
-        );
-        await Promise.all([
-          rereadAfterRefusal(error),
-          // The refused switch may have charged the caller; the message
-          // sends them to the invoices, so the list must show that charge.
-          (error as HttpErrorResponse).error?.errorKey ===
-          ErrorKeys.BILLING.PLAN_CHANGE_PAYMENT_CONFLICT
-            ? refreshInvoices()
-            : Promise.resolve()
-        ]);
+          return true;
+        } catch (error) {
+          notify.error(
+            error as HttpErrorResponse,
+            'billing.store.errorChangeFailed'
+          );
+          await Promise.all([
+            rereadAfterRefusal(error),
+            // The refused switch may have charged the caller; the message
+            // sends them to the invoices, so the list must show that charge.
+            (error as HttpErrorResponse).error?.errorKey ===
+            ErrorKeys.BILLING.PLAN_CHANGE_PAYMENT_CONFLICT
+              ? refreshInvoices()
+              : Promise.resolve()
+          ]);
 
-        return false;
-      } finally {
-        patchState(store, { working: false });
-      }
+          return false;
+        }
+      });
+
+      if (!changed) return false;
 
       try {
         const [usage, credits] = await Promise.all([
@@ -479,91 +477,83 @@ export const BillingStore = signalStore(
      * Start the provider-hosted payment-method update flow and return the
      * session (the caller performs the redirect). `null` on failure.
      */
-    async function startPaymentMethodUpdate(): Promise<CheckoutSessionResponse | null> {
-      patchState(store, { working: true });
+    function startPaymentMethodUpdate(): Promise<CheckoutSessionResponse | null> {
+      return store._whileWorking(async () => {
+        try {
+          return await act(billing.updatePaymentMethod());
+        } catch (error) {
+          notify.error(
+            error as HttpErrorResponse,
+            'billing.store.errorPaymentMethodFailed'
+          );
+          await rereadAfterRefusal(error);
 
-      try {
-        return await act(billing.updatePaymentMethod());
-      } catch (error) {
-        notify.error(
-          error as HttpErrorResponse,
-          'billing.store.errorPaymentMethodFailed'
-        );
-        await rereadAfterRefusal(error);
-
-        return null;
-      } finally {
-        patchState(store, { working: false });
-      }
-    }
-
-    async function removePaymentMethod(): Promise<boolean> {
-      patchState(store, { working: true });
-
-      try {
-        const subscription = await act(billing.removePaymentMethod());
-
-        patchState(store, { subscription, paymentMethod: null });
-        notify.success('billing.settings.successCardRemoved');
-
-        return true;
-      } catch (error) {
-        notify.error(
-          error as HttpErrorResponse,
-          'billing.store.errorRemoveCardFailed'
-        );
-        await rereadAfterRefusal(error);
-
-        return false;
-      } finally {
-        patchState(store, { working: false });
-      }
-    }
-
-    async function cancel(mode: CancelMode = 'period_end'): Promise<boolean> {
-      patchState(store, { working: true });
-
-      try {
-        const subscription = await act(billing.cancel(mode));
-
-        patchState(store, { subscription });
-        notify.success('billing.settings.successCancelled');
-
-        return true;
-      } catch (error) {
-        notify.error(
-          error as HttpErrorResponse,
-          'billing.store.errorCancelFailed'
-        );
-        await rereadAfterRefusal(error);
-
-        return false;
-      } finally {
-        patchState(store, { working: false });
-      }
-    }
-
-    async function setRegion(region: BillingRegion): Promise<boolean> {
-      patchState(store, { working: true });
-
-      try {
-        storeRegion(await act(billing.setRegion(region)));
-
-        return true;
-      } catch (error) {
-        notify.error(
-          error as HttpErrorResponse,
-          'billing.store.errorRegionFailed'
-        );
-
-        if (isStaleStateRefusal(error)) {
-          await Promise.all([refreshSubscription(), loadRegion()]);
+          return null;
         }
+      });
+    }
 
-        return false;
-      } finally {
-        patchState(store, { working: false });
-      }
+    function removePaymentMethod(): Promise<boolean> {
+      return store._whileWorking(async () => {
+        try {
+          const subscription = await act(billing.removePaymentMethod());
+
+          patchState(store, { subscription, paymentMethod: null });
+          notify.success('billing.settings.successCardRemoved');
+
+          return true;
+        } catch (error) {
+          notify.error(
+            error as HttpErrorResponse,
+            'billing.store.errorRemoveCardFailed'
+          );
+          await rereadAfterRefusal(error);
+
+          return false;
+        }
+      });
+    }
+
+    function cancel(mode: CancelMode = 'period_end'): Promise<boolean> {
+      return store._whileWorking(async () => {
+        try {
+          const subscription = await act(billing.cancel(mode));
+
+          patchState(store, { subscription });
+          notify.success('billing.settings.successCancelled');
+
+          return true;
+        } catch (error) {
+          notify.error(
+            error as HttpErrorResponse,
+            'billing.store.errorCancelFailed'
+          );
+          await rereadAfterRefusal(error);
+
+          return false;
+        }
+      });
+    }
+
+    function setRegion(region: BillingRegion): Promise<boolean> {
+      return store._whileWorking(async () => {
+        try {
+          storeRegion(await act(billing.setRegion(region)));
+
+          return true;
+        } catch (error) {
+          notify.error(
+            error as HttpErrorResponse,
+            'billing.store.errorRegionFailed'
+          );
+
+          if (isStaleStateRefusal(error)) {
+            await Promise.all([refreshSubscription(), loadRegion()]);
+          }
+
+          return false;
+        }
+      });
     }
 
     return {
