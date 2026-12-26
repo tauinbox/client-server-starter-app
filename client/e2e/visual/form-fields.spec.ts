@@ -23,7 +23,7 @@ for (const theme of ['light', 'dark'] as const) {
     await expect(box).toHaveCSS('box-shadow', 'none');
     await expect(box).toHaveCSS(
       'background-color',
-      await tokenColor(page, '--app-field-background')
+      await tokenColor(page, '--mat-sys-surface-container-highest')
     );
     await expect(box).not.toHaveCSS(
       'background-color',

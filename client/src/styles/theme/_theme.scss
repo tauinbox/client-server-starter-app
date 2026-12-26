@@ -21,10 +21,7 @@
     var(--mat-sys-surface-container-low),
     var(--mat-sys-surface-container)
   );
-  --app-field-background: light-dark(
-    var(--mat-sys-surface-container),
-    var(--mat-sys-surface-container-high)
-  );
+  --app-field-background: var(--mat-sys-surface-container-highest);
 
   // Two surfaces beside the grounds: a small mark on a card or an inset (a tag,
   // the track of a bar, raw details, a skeleton) and a panel over the page.
