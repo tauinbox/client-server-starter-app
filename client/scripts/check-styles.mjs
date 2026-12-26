@@ -179,7 +179,10 @@ export function literalTextSizes(css) {
 
 export function handmadeCards(css) {
   return [...stripComments(css).matchAll(CARD_GROUND_RULE)]
-    .filter(([, , declarations]) => !/(?<![\w-])border\s*:/.test(declarations))
+    .filter(
+      ([, , declarations]) =>
+        !/(?<![\w-])border\s*:(?!\s*(?:none|0)\s*(?:[;}]|$))/.test(declarations)
+    )
     .map(([, selector]) => selector.trim());
 }
 
@@ -504,6 +507,18 @@ function selfTest() {
         }
       }).cards,
       []
+    ],
+    [
+      'a border that draws no line does not count as a line',
+      analyse({
+        styles: {},
+        sources: [],
+        scss: {
+          'app/a':
+            '.x {\n  background: var(--app-card-background);\n  border: none;\n}\n.y {\n  border: 0;\n  background: var(--app-card-background);\n}'
+        }
+      }).cards,
+      ['app/a: .x', 'app/a: .y']
     ],
     [
       'the colour of a card inside a mix or a gradient passes',
