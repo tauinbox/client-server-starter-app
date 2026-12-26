@@ -276,12 +276,14 @@ export class ProfileComponent implements OnInit {
     ['password', 'name']
   );
 
-  readonly #refusedCurrentPassword = new HeldRefusal<ProfileData>(
+  readonly #refusedCurrentPassword = new HeldRefusal(
+    this.profileModel,
     [ErrorKeys.AUTH.INVALID_CURRENT_PASSWORD],
     ['currentPassword']
   );
 
-  readonly #refusedCode = new HeldRefusal<ProfileData>(
+  readonly #refusedCode = new HeldRefusal(
+    this.profileModel,
     [ErrorKeys.AUTH.MFA_STEP_UP_INVALID_CODE],
     ['code']
   );
@@ -315,13 +317,11 @@ export class ProfileComponent implements OnInit {
       // A hidden field must not keep the form invalid.
       validate(path.currentPassword, () =>
         this.requiresCurrentPassword()
-          ? this.#refusedCurrentPassword.error(this.profileModel())
+          ? this.#refusedCurrentPassword.error()
           : null
       );
       validate(path.code, () =>
-        this.requiresCode()
-          ? this.#refusedCode.error(this.profileModel())
-          : null
+        this.requiresCode() ? this.#refusedCode.error() : null
       );
       validate(path.confirmPassword, ({ value, valueOf }) => {
         const confirm = value();
@@ -729,16 +729,9 @@ export class ProfileComponent implements OnInit {
     const { currentPassword, code } = this.profileForm;
 
     if (this.requiresCurrentPassword())
-      return (
-        sent.currentPassword === currentPassword().value() &&
-        this.#refusedCurrentPassword.hold(err, currentPassword, sent)
-      );
+      return this.#refusedCurrentPassword.hold(err, currentPassword, sent);
 
-    return (
-      this.requiresCode() &&
-      sent.code === code().value() &&
-      this.#refusedCode.hold(err, code, sent)
-    );
+    return this.requiresCode() && this.#refusedCode.hold(err, code, sent);
   }
 
   loadProfile(): void {

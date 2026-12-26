@@ -5,7 +5,7 @@ import { ErrorKeys } from '@app/shared/constants';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideNoopMaterialAnimations } from '../../../../../test-utils/material-animations';
 import { HttpErrorResponse } from '@angular/common/http';
-import { NEVER, of, throwError } from 'rxjs';
+import { NEVER, of, Subject, throwError } from 'rxjs';
 import type { RoleResponse, UserResponse } from '@app/shared/types';
 import { TranslocoTestingModuleWithLangs } from '../../../../../test-utils/transloco-testing';
 import { NotifyService } from '@core/services/notify.service';
@@ -261,6 +261,30 @@ describe('TwoFactorComponent', () => {
     expect(fixture.nativeElement.textContent).not.toContain(
       'AAAAAAAA-AAAAAAAA-AAAAAAAA'
     );
+  });
+
+  it('reports a refused enrolment code that changed during the request', async () => {
+    const request = new Subject<never>();
+
+    authServiceMock.enableMfa.mockReturnValue(request);
+    component.startEnrolment();
+    component.passwordModel.set({ currentPassword: 'Password1' });
+    component.requestSecret();
+    await fixture.whenStable();
+
+    component.codeModel.set({ code: '000000' });
+    component.confirmCode();
+    component.codeModel.set({ code: '123456' });
+    request.error(
+      new HttpErrorResponse({
+        status: 401,
+        error: { errorKey: ErrorKeys.AUTH.MFA_ENROLMENT_INVALID_CODE }
+      })
+    );
+    await fixture.whenStable();
+
+    expect(component.codeForm.code().errors()).toEqual([]);
+    expect(notifyMock.error).toHaveBeenCalledTimes(1);
   });
 
   it('replaces the codes and says the earlier set stopped working', async () => {

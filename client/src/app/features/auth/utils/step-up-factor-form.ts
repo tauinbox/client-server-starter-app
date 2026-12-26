@@ -33,7 +33,7 @@ export type StepUpFactorForm = {
   passwordForm: FieldTree<{ currentPassword: string }>;
   codeModel: WritableSignal<{ code: string }>;
   codeForm: FieldTree<{ code: string }>;
-  /** True while the field of the current factor has no value, and always for `none`. */
+  /** True while the current factor is empty or refused, and always for `none`. */
   invalid: Signal<boolean>;
   /** True while a submission of the field of the current factor runs. */
   submitting: Signal<boolean>;
@@ -60,25 +60,25 @@ export function createStepUpFactorForm(
   messages: StepUpFactorMessages
 ): StepUpFactorForm {
   const passwordModel = signal({ currentPassword: '' });
-  const refusedPassword = new HeldRefusal<{ currentPassword: string }>(
+  const refusedPassword = new HeldRefusal(
+    passwordModel,
     [ErrorKeys.AUTH.INVALID_CURRENT_PASSWORD],
     ['currentPassword']
   );
   const passwordForm = form(passwordModel, (path) => {
     required(path.currentPassword, { message: messages.passwordRequired });
-    validate(path.currentPassword, () =>
-      refusedPassword.error(passwordModel())
-    );
+    validate(path.currentPassword, () => refusedPassword.error());
   });
 
   const codeModel = signal({ code: '' });
-  const refusedCode = new HeldRefusal<{ code: string }>(
+  const refusedCode = new HeldRefusal(
+    codeModel,
     [ErrorKeys.AUTH.MFA_STEP_UP_INVALID_CODE],
     ['code']
   );
   const codeForm = form(codeModel, (path) => {
     required(path.code, { message: messages.codeRequired });
-    validate(path.code, () => refusedCode.error(codeModel()));
+    validate(path.code, () => refusedCode.error());
   });
 
   let sent = { ...passwordModel(), ...codeModel() };
@@ -86,11 +86,7 @@ export function createStepUpFactorForm(
   const holdPassword = (err: HttpErrorResponse): boolean => {
     const field = passwordForm.currentPassword;
 
-    if (
-      sent.currentPassword !== passwordModel().currentPassword ||
-      !refusedPassword.hold(err, field, sent)
-    )
-      return false;
+    if (!refusedPassword.hold(err, field, sent)) return false;
 
     // A host that submits its own form does not touch this field.
     field().markAsTouched();
@@ -101,8 +97,7 @@ export function createStepUpFactorForm(
   const holdCode = (err: HttpErrorResponse): boolean => {
     const field = codeForm.code;
 
-    if (sent.code !== codeModel().code || !refusedCode.hold(err, field, sent))
-      return false;
+    if (!refusedCode.hold(err, field, sent)) return false;
 
     field().markAsTouched();
 

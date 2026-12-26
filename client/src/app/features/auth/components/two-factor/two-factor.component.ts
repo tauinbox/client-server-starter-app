@@ -23,10 +23,7 @@ import type { HttpErrorResponse } from '@angular/common/http';
 import { submit } from '@angular/forms/signals';
 import { finalize } from 'rxjs';
 import { TranslocoDirective } from '@jsverse/transloco';
-import {
-  fieldRefusal,
-  submitRequest
-} from '@shared/utils/submit-request.utils';
+import { submitRequest } from '@shared/utils/submit-request.utils';
 import { ErrorKeys } from '@app/shared/constants';
 import type { MfaSetupResponse, UserResponse } from '@app/shared/types';
 import { NxsFormFieldComponent } from '@shared/forms/nxs-form-field/nxs-form-field.component';
@@ -216,10 +213,10 @@ export class TwoFactorComponent {
             // The reload this emit asks for rebuilds the profile page and takes
             // this card with it, so it waits until the codes have been read.
           },
-          refusal: (err) =>
-            fieldRefusal(err, this.codeForm.code, [
-              ErrorKeys.AUTH.MFA_ENROLMENT_INVALID_CODE
-            ]),
+          refusal: {
+            field: this.codeForm.code,
+            keys: [ErrorKeys.AUTH.MFA_ENROLMENT_INVALID_CODE]
+          },
           error: (err: HttpErrorResponse) =>
             this.#notify.error(err, 'auth.twoFactor.errorInvalidCode')
         }
