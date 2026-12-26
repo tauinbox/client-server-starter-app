@@ -41,9 +41,11 @@ describe('withLoadOnce', () => {
     const { store, requests } = setup();
     const loads = [store.load(), store.load()];
 
+    expect(requests).toHaveLength(1);
+
     requests[0].next({ data: 'a' });
     await Promise.all(loads);
-    await store.load();
+    void store.load();
 
     expect(requests).toHaveLength(1);
     expect(store.name()).toBe('a');
