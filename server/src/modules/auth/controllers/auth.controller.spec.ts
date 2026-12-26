@@ -444,9 +444,6 @@ describe('AuthController', () => {
       expect(res.cookie).not.toHaveBeenCalled();
     });
 
-    // Login response.user.roles must be RoleResponse[] objects — the client
-    // relies on this to decide the admin badge without a reload. A regression
-    // to `string[]` here would resurrect a fixed bug.
     it('should log USER_LOGIN_SUCCESS audit event', async () => {
       const req = mockLocalAuthRequest(
         'user-42',

@@ -1,5 +1,10 @@
 [
   {
+    "sentence": "- `helpers.ts` holds `loginViaApi()`, `loginViaUiKeepSse()`, `expectAuthRedirect()`, `expectForbiddenRedirect()` and `routeApiToMockServer()`.",
+    "kept": "- `helpers.ts` holds `loginViaApi()`, `loginViaUiKeepSse()`, `openedDialog()` and `routeApiToMockServer()`.",
+    "file": "docs/design/architecture.md"
+  },
+  {
     "sentence": "- `helpers.ts` holds `loginViaApi()`, `loginViaUiKeepSse()`, `expectAuthRedirect()`, `expectForbiddenRedirect()`, `openedDialog()` and `routeApiToMockServer()`.",
     "kept": "- `helpers.ts` holds `loginViaApi()`, `loginViaUiKeepSse()`, `openedDialog()` and `routeApiToMockServer()`.",
     "file": "docs/client/testing.md"
