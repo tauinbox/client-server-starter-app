@@ -15,7 +15,6 @@ import {
   submit as submitForm
 } from '@angular/forms/signals';
 import {
-  fieldRefusal,
   submitRequest,
   type FieldRefusal
 } from '@shared/utils/submit-request.utils';
@@ -137,8 +136,10 @@ export class RoleFormDialogComponent implements OnInit, OnDestroy {
 
     return submitRequest(save$, this.#destroyRef, {
       next: (saved) => this.#dialogRef.close(saved),
-      refusal: (err) =>
-        fieldRefusal(err, this.roleForm.name, [ErrorKeys.ROLES.NAME_EXISTS]),
+      refusal: {
+        field: this.roleForm.name,
+        keys: [ErrorKeys.ROLES.NAME_EXISTS]
+      },
       error: (err: HttpErrorResponse) => {
         this.errorMessage.set(
           parseHttpErrorMessage(

@@ -129,11 +129,16 @@ describe('ResidenceComponent', () => {
 
     await submit('RU');
 
-    expect(component['error']()).toBe(
-      'Accounts for this country are not available yet'
-    );
+    expect(component.residenceForm.residenceCountry().errors()).toMatchObject([
+      { message: ErrorKeys.AUTH.RESIDENCE_REGION_NOT_SERVED }
+    ]);
+    expect(component['error']()).toBeNull();
     expect(component.residenceForm().submitting()).toBe(false);
     expect(navigateByUrl).not.toHaveBeenCalled();
+
+    component.residenceModel.set({ residenceCountry: 'DE' });
+
+    expect(component.residenceForm().valid()).toBe(true);
   });
 
   it('says the country belongs to another region, with no request after the refusal', async () => {
@@ -144,9 +149,10 @@ describe('ResidenceComponent', () => {
 
     await submit('RU');
 
-    expect(component['error']()).toBe(
-      'Accounts for this country are kept in another region'
-    );
+    expect(component.residenceForm.residenceCountry().errors()).toMatchObject([
+      { message: ErrorKeys.AUTH.RESIDENCE_OTHER_REGION }
+    ]);
+    expect(component['error']()).toBeNull();
     expect(navigateByUrl).not.toHaveBeenCalled();
   });
 

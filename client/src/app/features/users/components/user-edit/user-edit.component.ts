@@ -55,7 +55,6 @@ import type { HttpErrorResponse } from '@angular/common/http';
 import type { Observable } from 'rxjs';
 import { catchError, concatMap, EMPTY, forkJoin, of, tap } from 'rxjs';
 import {
-  fieldRefusal,
   PASSWORD_REFUSALS,
   submitRequest,
   type FieldRefusal
@@ -154,11 +153,11 @@ export class UserEditComponent implements OnInit, OnDestroy {
 
   readonly userModel = signal<UserFormData>({ ...INITIAL_USER_FORM });
   readonly #initialFormData = signal<UserFormData>({ ...INITIAL_USER_FORM });
-  readonly #refusedPassword = new HeldRefusal<UserFormData>(PASSWORD_REFUSALS, [
-    'password',
-    'name',
-    'email'
-  ]);
+  readonly #refusedPassword = new HeldRefusal(
+    this.userModel,
+    PASSWORD_REFUSALS,
+    ['password', 'name', 'email']
+  );
 
   readonly userForm = form(
     this.userModel,
@@ -172,9 +171,7 @@ export class UserEditComponent implements OnInit, OnDestroy {
       maxLength(path.password, MAX_PASSWORD_LENGTH, {
         message: 'users.edit.passwordMaxLength'
       });
-      validate(path.password, () =>
-        this.#refusedPassword.error(this.userModel())
-      );
+      validate(path.password, () => this.#refusedPassword.error());
     },
     { submission: { action: () => this.#performSave() } }
   );
@@ -514,10 +511,10 @@ export class UserEditComponent implements OnInit, OnDestroy {
       ),
       this.#destroyRef,
       {
-        refusal: (err) =>
-          fieldRefusal(err, this.userForm.email, [
-            ErrorKeys.USERS.EMAIL_EXISTS
-          ]),
+        refusal: {
+          field: this.userForm.email,
+          keys: [ErrorKeys.USERS.EMAIL_EXISTS]
+        },
         error: (err: HttpErrorResponse) => {
           if (!this.#refusedPassword.hold(err, this.userForm.password, sent))
             this.#handleUpdateError(err);

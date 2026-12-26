@@ -1,13 +1,16 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import {
   createEnvironmentInjector,
   DestroyRef,
   EnvironmentInjector,
   Injector,
-  signal
+  signal,
+  type WritableSignal
 } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { form, required, submit } from '@angular/forms/signals';
 import { Subject, throwError } from 'rxjs';
+import { ErrorKeys } from '@app/shared/constants';
 import { submitRequest } from './submit-request.utils';
 
 describe('submitRequest', () => {
@@ -64,6 +67,52 @@ describe('submitRequest', () => {
     );
 
     expect(error).toHaveBeenCalled();
+  });
+
+  describe('a refusal of the value of one field', () => {
+    async function refuseAfter(edit: (email: WritableSignal<string>) => void) {
+      const request = new Subject<string>();
+      const destroyRef = TestBed.inject(DestroyRef);
+      const error = vi.fn();
+      const probeForm = form(signal({ email: 'a@b.c' }), {
+        injector: TestBed.inject(Injector),
+        submission: {
+          action: ({ email }) =>
+            submitRequest(request, destroyRef, {
+              refusal: { field: email, keys: [ErrorKeys.USERS.EMAIL_EXISTS] },
+              error
+            })
+        }
+      });
+      const done = submit(probeForm);
+
+      edit(probeForm.email().value);
+      request.error(
+        new HttpErrorResponse({
+          status: 409,
+          error: { errorKey: ErrorKeys.USERS.EMAIL_EXISTS }
+        })
+      );
+      await done;
+
+      return { errors: probeForm.email().errors(), error };
+    }
+
+    it('goes to the field that still holds the value', async () => {
+      const { errors, error } = await refuseAfter(() => undefined);
+
+      expect(errors).toMatchObject([{ message: ErrorKeys.USERS.EMAIL_EXISTS }]);
+      expect(error).not.toHaveBeenCalled();
+    });
+
+    it('goes to the error handler when the user changed the value while the request ran', async () => {
+      const { errors, error } = await refuseAfter((email) =>
+        email.set('d@e.f')
+      );
+
+      expect(errors).toEqual([]);
+      expect(error).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('drops the request and ends the submission when the host is destroyed', async () => {

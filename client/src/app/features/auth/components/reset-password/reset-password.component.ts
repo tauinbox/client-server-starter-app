@@ -28,7 +28,6 @@ import { AuthService } from '../../services/auth.service';
 import type { HttpErrorResponse } from '@angular/common/http';
 import { concatMap } from 'rxjs';
 import {
-  fieldRefusal,
   PASSWORD_REFUSALS,
   submitRequest,
   type FieldRefusal
@@ -163,8 +162,10 @@ export class ResetPasswordComponent implements OnInit {
         ),
       this.#destroyRef,
       {
-        refusal: (err) =>
-          fieldRefusal(err, this.resetPasswordForm.password, PASSWORD_REFUSALS),
+        refusal: {
+          field: this.resetPasswordForm.password,
+          keys: PASSWORD_REFUSALS
+        },
         error: (err: HttpErrorResponse) => {
           this.error.set(
             parseHttpErrorMessage(

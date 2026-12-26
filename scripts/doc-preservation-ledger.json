@@ -1,17 +1,7 @@
 [
   {
-    "sentence": "- `helpers.ts` holds `loginViaApi()`, `loginViaUiKeepSse()`, `expectAuthRedirect()`, `expectForbiddenRedirect()` and `routeApiToMockServer()`.",
-    "kept": "- `helpers.ts` holds `loginViaApi()`, `loginViaUiKeepSse()`, `openedDialog()` and `routeApiToMockServer()`.",
-    "file": "docs/design/architecture.md"
-  },
-  {
-    "sentence": "- `helpers.ts` holds `loginViaApi()`, `loginViaUiKeepSse()`, `expectAuthRedirect()`, `expectForbiddenRedirect()`, `openedDialog()` and `routeApiToMockServer()`.",
-    "kept": "- `helpers.ts` holds `loginViaApi()`, `loginViaUiKeepSse()`, `openedDialog()` and `routeApiToMockServer()`.",
-    "file": "docs/client/testing.md"
-  },
-  {
-    "sentence": "An ownership grant admits the owner of the record on `/users/<own-id>/edit`, and the seeded `user` role, which cannot read another record, goes to `/forbidden`.",
-    "kept": "The seeded `user` role, which cannot read another record, goes to `/forbidden` (`client/e2e/auth/guarded-routes.spec.ts`).",
+    "sentence": "Its `refusal` callback gives a server refusal to the field that it names, for example a taken email address.",
+    "kept": "Its `refusal` option names a field and the error keys that refuse the value of that field, for example a taken email address.",
     "file": "docs/client/testing.md"
   }
 ]
