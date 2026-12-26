@@ -660,6 +660,29 @@ describe('BillingStore', () => {
     expect(store.region()?.effectiveProvider).toBe('yookassa');
   });
 
+  it('stays working until the last of two actions ends', async () => {
+    const cancelled = new Subject<SubscriptionResponse>();
+    const removed = new Subject<SubscriptionResponse>();
+
+    billingMock.cancel.mockReturnValue(cancelled);
+    billingMock.removePaymentMethod.mockReturnValue(removed);
+    const store = createStore();
+    const cancelling = store.cancel();
+    const removing = store.removePaymentMethod();
+
+    cancelled.next(activeSub);
+    cancelled.complete();
+    await cancelling;
+
+    expect(store.working()).toBe(true);
+
+    removed.next(activeSub);
+    removed.complete();
+    await removing;
+
+    expect(store.working()).toBe(false);
+  });
+
   describe('after a refusal', () => {
     function refused(status: number, errorKey: string) {
       return throwError(

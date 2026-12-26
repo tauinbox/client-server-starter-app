@@ -4,8 +4,7 @@ import {
   patchState,
   signalStore,
   withComputed,
-  withMethods,
-  withState
+  withMethods
 } from '@ngrx/signals';
 import { updateEntity } from '@ngrx/signals/entities';
 import type { HttpErrorResponse } from '@angular/common/http';
@@ -14,6 +13,7 @@ import type { CancelMode } from '@app/shared/types';
 import { NotifyService } from '@core/services/notify.service';
 import { RunningWritesService } from '@shared/services/running-writes.service';
 import { withList } from '@shared/store/with-list';
+import { withWorking } from '@shared/store/with-working';
 import { isStaleStateRefusal } from '@shared/utils/http-error.utils';
 import { BillingAdminService } from '../services/billing-admin.service';
 
@@ -24,7 +24,7 @@ import { BillingAdminService } from '../services/billing-admin.service';
  * collections into one.
  */
 export const BillingSubscriptionsStore = signalStore(
-  withState({ working: false }),
+  withWorking(),
   withList({
     spec: SUBSCRIPTION_LIST_QUERY,
     urlKey: 'subs',
@@ -45,33 +45,31 @@ export const BillingSubscriptionsStore = signalStore(
     const writes = inject(RunningWritesService);
 
     return {
-      async cancelSubscription(
+      cancelSubscription(
         id: string,
         mode: CancelMode = 'period_end'
       ): Promise<boolean> {
-        patchState(store, { working: true });
+        return store._whileWorking(async () => {
+          try {
+            const updated = await firstValueFrom(
+              writes.run(billing.cancelSubscription(id, mode))
+            );
 
-        try {
-          const updated = await firstValueFrom(
-            writes.run(billing.cancelSubscription(id, mode))
-          );
+            patchState(store, updateEntity({ id, changes: updated }));
+            notify.success('admin.billing.successCancelled');
 
-          patchState(store, updateEntity({ id, changes: updated }));
-          notify.success('admin.billing.successCancelled');
+            return true;
+          } catch (error) {
+            notify.error(
+              error as HttpErrorResponse,
+              'admin.billing.errorCancelFailed'
+            );
 
-          return true;
-        } catch (error) {
-          notify.error(
-            error as HttpErrorResponse,
-            'admin.billing.errorCancelFailed'
-          );
+            if (isStaleStateRefusal(error)) store.load();
 
-          if (isStaleStateRefusal(error)) store.load();
-
-          return false;
-        } finally {
-          patchState(store, { working: false });
-        }
+            return false;
+          }
+        });
       }
     };
   })
