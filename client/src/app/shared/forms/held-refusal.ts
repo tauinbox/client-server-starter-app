@@ -48,6 +48,11 @@ export class HeldRefusal<T extends object> {
     return true;
   }
 
+  /** Drops the refusal, so a form that starts again accepts the same values. */
+  clear(): void {
+    this.#held.set(null);
+  }
+
   error(): { kind: 'server'; message: ErrorKey } | null {
     const held = this.#held();
     const model = this.#model();

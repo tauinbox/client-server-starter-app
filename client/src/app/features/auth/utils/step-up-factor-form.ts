@@ -50,7 +50,7 @@ export type StepUpFactorForm = {
    * changed while the request ran: the caller then reports the error itself.
    */
   hold(err: HttpErrorResponse): boolean;
-  /** Clears both values and the touched state, so a reopened prompt shows no stale error. */
+  /** Clears the values, the touched state and a held refusal, so a reopened prompt starts clean. */
   reset(): void;
 };
 
@@ -148,6 +148,8 @@ export function createStepUpFactorForm(
       }
     },
     reset: () => {
+      refusedPassword.clear();
+      refusedCode.clear();
       passwordForm().reset({ currentPassword: '' });
       codeForm().reset({ code: '' });
     }

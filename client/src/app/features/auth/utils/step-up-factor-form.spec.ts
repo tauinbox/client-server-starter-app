@@ -184,6 +184,29 @@ describe('createStepUpFactorForm', () => {
         expect(stepUp.invalid()).toBe(false);
       }
     );
+
+    it.each([
+      ['password', ErrorKeys.AUTH.INVALID_CURRENT_PASSWORD],
+      ['code', ErrorKeys.AUTH.MFA_STEP_UP_INVALID_CODE]
+    ] as const)(
+      'accepts the same %s again after a reset',
+      (factor, errorKey) => {
+        const { stepUp } = create(factor);
+        const fill = () => {
+          stepUp.passwordModel.set({ currentPassword: 'refused' });
+          stepUp.codeModel.set({ code: '000000' });
+        };
+
+        fill();
+        stepUp.request();
+        expect(stepUp.hold(refusal(errorKey))).toBe(true);
+
+        stepUp.reset();
+        fill();
+
+        expect(stepUp.invalid()).toBe(false);
+      }
+    );
   });
 
   it('clears both values and the touched state on reset', () => {
