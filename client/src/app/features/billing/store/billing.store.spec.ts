@@ -1,6 +1,8 @@
 import type { MockInstance } from 'vitest';
-import { createEnvironmentInjector, EnvironmentInjector } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter, withAutoCleanupInjectors } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import {
   HttpErrorResponse,
   provideHttpClient,
@@ -860,6 +862,42 @@ describe('BillingStore', () => {
       'getInvoices'
     ] as const;
 
+    @Component({ selector: 'nxs-test-billing', template: '' })
+    class BillingPageComponent {
+      readonly store = inject(BillingStore);
+    }
+
+    @Component({ selector: 'nxs-test-other', template: '' })
+    class OtherPageComponent {}
+
+    /** The billing page behind the real router, which ends its store. */
+    async function openPage() {
+      TestBed.configureTestingModule({
+        providers: [
+          provideRouter(
+            [
+              {
+                path: 'billing',
+                providers: [BillingStore],
+                component: BillingPageComponent
+              },
+              { path: 'other', component: OtherPageComponent }
+            ],
+            withAutoCleanupInjectors()
+          )
+        ]
+      });
+      const harness = await RouterTestingHarness.create();
+      const open = async () =>
+        (await harness.navigateByUrl('/billing', BillingPageComponent)).store;
+
+      return {
+        store: await open(),
+        leave: () => harness.navigateByUrl('/other', OtherPageComponent),
+        reopen: open
+      };
+    }
+
     it.each([
       [
         'loadSettings',
@@ -874,12 +912,12 @@ describe('BillingStore', () => {
 
       for (const name of reads) billingMock[name].mockReturnValue(held);
 
-      const store = createStore();
+      const { store, leave } = await openPage();
       const loaded = load(store);
 
       expect(held.observed).toBe(true);
 
-      TestBed.resetTestingModule();
+      await leave();
 
       expect(held.observed).toBe(false);
 
@@ -894,9 +932,10 @@ describe('BillingStore', () => {
       const answer = new Subject<{ region: string }>();
 
       billingMock.setRegion.mockReturnValue(answer);
-      const changed = createStore().setRegion('ru');
+      const { store, leave } = await openPage();
+      const changed = store.setRegion('ru');
 
-      TestBed.resetTestingModule();
+      await leave();
       answer.next({ region: 'ru' });
 
       expect(await changed).toBe(true);
@@ -929,12 +968,14 @@ describe('BillingStore', () => {
             return of(business);
           })
         );
-        const changed = createStore().changePlan('business');
-        const reopened = createEnvironmentInjector(
-          [BillingStore],
-          TestBed.inject(EnvironmentInjector)
-        ).get(BillingStore);
+        const { store, leave, reopen } = await openPage();
+        const changed = store.changePlan('business');
+
+        await leave();
+        const reopened = await reopen();
         const loaded = load(reopened);
+
+        expect(reopened).not.toBe(store);
 
         expect(reopened.pageLoading()).toBe(true);
         expect(read).not.toHaveBeenCalled();
@@ -957,9 +998,10 @@ describe('BillingStore', () => {
 
       billingMock.cancel.mockReturnValue(answer);
       billingMock.getSubscription.mockReturnValue(reread);
-      const cancelled = createStore().cancel();
+      const { store, leave } = await openPage();
+      const cancelled = store.cancel();
 
-      TestBed.resetTestingModule();
+      await leave();
       answer.error(refusal);
 
       expect(await cancelled).toBe(false);
