@@ -68,6 +68,7 @@ import {
   submitRequest,
   type FieldRefusal
 } from '@shared/utils/submit-request.utils';
+import { HeldRefusal } from '@shared/forms/held-refusal';
 import {
   isOAuthProvider,
   type OAuthProvider
@@ -270,6 +271,10 @@ export class ProfileComponent implements OnInit {
   );
 
   readonly profileModel = signal<ProfileData>({ ...INITIAL_PROFILE });
+  readonly #refusedPassword = new HeldRefusal<ProfileData>(PASSWORD_REFUSALS, [
+    'password',
+    'name'
+  ]);
 
   readonly profileForm = form(
     this.profileModel,
@@ -283,6 +288,9 @@ export class ProfileComponent implements OnInit {
       maxLength(path.password, MAX_PASSWORD_LENGTH, {
         message: 'auth.profile.passwordMaxLength'
       });
+      validate(path.password, () =>
+        this.#refusedPassword.error(this.profileModel())
+      );
       // Each field is demanded only from the account whose step-up factor it is.
       requiredNotBlank(path.currentPassword, {
         message: 'auth.profile.currentPasswordRequired',
@@ -864,8 +872,11 @@ export class ProfileComponent implements OnInit {
         fieldRefusal(err, this.profileForm.email, [
           ErrorKeys.USERS.EMAIL_EXISTS,
           ErrorKeys.AUTH.SAME_EMAIL
-        ]) ?? fieldRefusal(err, this.profileForm.password, PASSWORD_REFUSALS),
+        ]),
       error: (err: HttpErrorResponse) => {
+        if (this.#refusedPassword.hold(err, this.profileForm.password, values))
+          return;
+
         // A proof that expired between the round trip and this submit leaves
         // the form with nothing to retry against, so the next submit has to
         // start a fresh round trip rather than repeat this failure.

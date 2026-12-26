@@ -1298,6 +1298,31 @@ describe('UserEditComponent', () => {
       ]);
       expect(component.error()).toBeNull();
     });
+
+    it.each([{ name: 'Other Name' }, { email: 'other@example.com' }])(
+      'lets a refused password go again after a change of %o',
+      async (change) => {
+        usersStoreMock.updateUser.mockReturnValue(
+          throwError(
+            () =>
+              new HttpErrorResponse({
+                error: { errorKey: ErrorKeys.AUTH.PASSWORD_TOO_COMMON },
+                status: 400
+              })
+          )
+        );
+        changePassword();
+        component.stepUpPasswordModel.set({ currentPassword: 'AdminPass1' });
+        await fixture.whenStable();
+        component.onSubmit();
+        await fixture.whenStable();
+        expect(component.userForm().invalid()).toBe(true);
+
+        component.userModel.update((m) => ({ ...m, ...change }));
+
+        expect(component.userForm().invalid()).toBe(false);
+      }
+    );
   });
 
   describe('email change confirmation', () => {

@@ -567,6 +567,8 @@ client/src/app/
     │                       # a mat-autocomplete. It has a free-text mode and a
     │                       # mode with static or asynchronous option lists.
     │                       # DEFAULT_ERROR_KEYS is the error registry.
+    │                       # HeldRefusal keeps a server refusal on its field
+    │                       # until one of the named values changes.
     │                       # NxsListFiltersComponent (<nxs-list-filters>) is
     │                       # the search and filter bar of every list page. It
     │                       # renders a search field and one select or checkbox

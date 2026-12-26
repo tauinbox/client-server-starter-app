@@ -346,24 +346,36 @@ describe('RegisterComponent', () => {
       }
     );
 
-    it('shows a refused password on the password field', async () => {
-      authServiceMock.register.mockReturnValue(
-        throwError(
-          () =>
-            new HttpErrorResponse({
-              error: { errorKey: ErrorKeys.AUTH.PASSWORD_BREACHED },
-              status: 422
-            })
-        )
-      );
+    // The server also refuses a password that contains the name or the address.
+    it.each([
+      ['the password', { password: 'Sunrise-Kettle-20' }],
+      ['the name', { name: 'Other Name' }],
+      ['the address', { email: 'other@example.com' }]
+    ])(
+      'shows a refused password on the password field until %s changes',
+      async (_what, change) => {
+        authServiceMock.register.mockReturnValue(
+          throwError(
+            () =>
+              new HttpErrorResponse({
+                error: { errorKey: ErrorKeys.AUTH.PASSWORD_TOO_COMMON },
+                status: 400
+              })
+          )
+        );
 
-      component.registerModel.set(validForm);
-      await fixture.whenStable();
-      await send();
+        component.registerModel.set(validForm);
+        await fixture.whenStable();
+        await send();
 
-      expect(component.registerForm.password().invalid()).toBe(true);
-      expect(component['error']()).toBeNull();
-    });
+        expect(component.registerForm.password().invalid()).toBe(true);
+        expect(component['error']()).toBeNull();
+
+        component.registerModel.update((model) => ({ ...model, ...change }));
+
+        expect(component['canSubmit']()).toBe(true);
+      }
+    );
 
     it('says a region with no site is not served', async () => {
       authServiceMock.register.mockReturnValue(

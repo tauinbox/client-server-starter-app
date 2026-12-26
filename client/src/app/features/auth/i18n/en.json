@@ -57,7 +57,6 @@
     "registering": "Registering...",
     "haveAccount": "Already have an account?",
     "login": "Login",
-    "errorEmailExists": "User with this email already exists",
     "errorFailed": "Registration failed. Please try again."
   },
   "forgotPassword": {

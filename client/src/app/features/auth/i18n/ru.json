@@ -57,7 +57,6 @@
     "registering": "Регистрация...",
     "haveAccount": "Уже есть аккаунт?",
     "login": "Войти",
-    "errorEmailExists": "Пользователь с таким email уже существует",
     "errorFailed": "Ошибка регистрации. Попробуйте снова."
   },
   "forgotPassword": {
