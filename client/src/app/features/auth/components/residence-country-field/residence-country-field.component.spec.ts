@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
-import { form, required } from '@angular/forms/signals';
-import type { CountryCode } from '@app/shared/constants';
+import { form, required, submit } from '@angular/forms/signals';
+import { ErrorKeys, type CountryCode } from '@app/shared/constants';
 import { provideNoopMaterialAnimations } from '../../../../../test-utils/material-animations';
 import { TranslocoTestingModuleWithLangs } from '../../../../../test-utils/transloco-testing';
 import { ResidenceCountryFieldComponent } from './residence-country-field.component';
@@ -55,5 +55,27 @@ describe('ResidenceCountryFieldComponent', () => {
     expect(element.querySelector('mat-hint')?.textContent?.trim()).toBe(
       'It decides where your data is stored'
     );
+  });
+
+  it('shows the refusal of the server in place of the hint', async () => {
+    const fixture = TestBed.createComponent(HostComponent);
+    const { residenceForm } = fixture.componentInstance;
+
+    fixture.detectChanges();
+    await submit(residenceForm, () =>
+      Promise.resolve({
+        kind: 'server',
+        message: ErrorKeys.AUTH.RESIDENCE_REGION_NOT_SERVED,
+        fieldTree: residenceForm.country
+      })
+    );
+    await fixture.whenStable();
+
+    const element = fixture.nativeElement as HTMLElement;
+
+    expect(element.querySelector('mat-error')?.textContent?.trim()).toBe(
+      'Accounts for this country are not available yet'
+    );
+    expect(element.querySelector('mat-hint')).toBeNull();
   });
 });

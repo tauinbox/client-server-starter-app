@@ -16,9 +16,16 @@ import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { ErrorKeys, type CountryCode } from '@app/shared/constants';
 import { parseHttpErrorMessage } from '@shared/utils/http-error.utils';
-import { submitRequest } from '@shared/utils/submit-request.utils';
+import {
+  fieldRefusal,
+  submitRequest,
+  type FieldRefusal
+} from '@shared/utils/submit-request.utils';
 import { AuthService } from '../../services/auth.service';
-import { presetResidenceCountry } from '../../utils/residence-country';
+import {
+  COUNTRY_REFUSALS,
+  presetResidenceCountry
+} from '../../utils/residence-country';
 import { afterResidenceUrl } from '../../utils/residence-redirect';
 import { ResidenceCountryFieldComponent } from '../residence-country-field/residence-country-field.component';
 
@@ -69,7 +76,7 @@ export class ResidenceComponent {
     this.#authService.logout();
   }
 
-  #declare(): Promise<undefined> {
+  #declare(): Promise<FieldRefusal | undefined> {
     const { residenceCountry } = this.residenceModel();
 
     if (!residenceCountry) return Promise.resolve(undefined);
@@ -89,7 +96,15 @@ export class ResidenceComponent {
         concatMap(() => this.#continue())
       ),
       this.#destroyRef,
-      { error: (err: HttpErrorResponse) => this.#showError(err) }
+      {
+        refusal: (err) =>
+          fieldRefusal(
+            err,
+            this.residenceForm.residenceCountry,
+            COUNTRY_REFUSALS
+          ),
+        error: (err: HttpErrorResponse) => this.#showError(err)
+      }
     );
   }
 

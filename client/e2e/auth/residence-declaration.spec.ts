@@ -90,7 +90,9 @@ test.describe('Country of residence declaration at sign-in', () => {
     await chooseOption(page, COUNTRY, 'Russia');
     await page.getByRole('button', { name: 'Continue' }).click();
 
-    await expect(page.getByRole('alert')).toHaveText(
+    await expect(
+      page.getByRole('combobox', { name: COUNTRY })
+    ).toHaveAccessibleDescription(
       'Accounts for this country are not available yet'
     );
     await expect(page).toHaveURL(/\/residence/);
@@ -150,6 +152,32 @@ test.describe('Country of residence declaration at sign-in', () => {
     expect(
       users.find((u) => u.email === 'user@example.com')?.residenceCountry
     ).toBe('FR');
+  });
+
+  test('a refused country shows on the field of the profile card', async ({
+    _mockServer,
+    page
+  }) => {
+    await signInWithCountry(page);
+
+    const card = page.locator('nxs-residence-card');
+
+    await card.getByRole('button', { name: 'Change' }).click();
+    await chooseOption(page, COUNTRY, 'Russia');
+    await card.getByLabel('Current password', { exact: true }).fill(PASSWORD);
+    await card.getByRole('button', { name: 'Save' }).click();
+
+    const country = card.getByRole('combobox', { name: COUNTRY });
+
+    await expect(country).toHaveAccessibleDescription(
+      'Accounts for this country are not available yet'
+    );
+    await expect(country).toBeFocused();
+
+    await chooseOption(page, COUNTRY, 'France');
+    await card.getByRole('button', { name: 'Save' }).click();
+    await expect(card.getByRole('button', { name: 'Change' })).toBeVisible();
+    await expect(card).toContainText('France');
   });
 
   test('a wrong password changes no country', async ({ _mockServer, page }) => {

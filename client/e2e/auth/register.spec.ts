@@ -188,10 +188,17 @@ test.describe('Register page', () => {
       country: 'Russia'
     });
 
-    await expect(page.locator('.error-message')).toHaveText(
-      'Accounts for this country are not available yet'
-    );
-    await expect(page).toHaveURL(/.*\/register$/);
+    const country = page.getByRole('combobox', { name: COUNTRY });
+    const refusal = 'Accounts for this country are not available yet';
+
+    await expect(country).toHaveAccessibleDescription(refusal);
+    await expect(country).toBeFocused();
+    await expect(registerButton(page)).toBeDisabled();
+
+    await chooseOption(page, COUNTRY, 'Germany');
+    await expect(page.getByText(refusal)).toHaveCount(0);
+    await registerButton(page).click();
+    await expect(page).toHaveURL(/.*\/login\?registered=pending-verification$/);
   });
 
   test('should have a link to login page', async ({ _mockServer, page }) => {

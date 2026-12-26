@@ -184,8 +184,7 @@ describe('ResidenceCardComponent', () => {
     expect(authServiceMock.changeResidence).toHaveBeenCalledWith('FR', {});
   });
 
-  it('keeps the form open with the refusal', async () => {
-    await setUp({});
+  const refuseCountry = () =>
     authServiceMock.changeResidence.mockReturnValue(
       throwError(
         () =>
@@ -198,9 +197,34 @@ describe('ResidenceCardComponent', () => {
           })
       )
     );
+
+  it('keeps the form open with the refusal on the country until another one is chosen', async () => {
+    await setUp({});
+    refuseCountry();
     await chooseAndSave('RU', () =>
       component.passwordModel.set({ currentPassword: 'Lantern-Orchard-47' })
     );
+    await fixture.whenStable();
+
+    expect(component.countryForm.residenceCountry().errors()).toMatchObject([
+      { message: ErrorKeys.AUTH.RESIDENCE_REGION_NOT_SERVED }
+    ]);
+    expect(component['error']()).toBeNull();
+    expect(component['editing']()).toBe(true);
+    expect(component['saveBlocked']()).toBe(true);
+
+    component.countryModel.set({ residenceCountry: 'FR' });
+
+    expect(component['saveBlocked']()).toBe(false);
+  });
+
+  // The form of this load never held the country of the round trip.
+  it('shows a refusal after the round trip in the general line', async () => {
+    await setUp({ user: { ...USER, hasPassword: false, mfaEnabled: false } });
+    refuseCountry();
+
+    fixture.componentRef.setInput('resumeChange', 'RU');
+    fixture.detectChanges();
 
     expect(component['error']()).toBe(
       'Accounts for this country are not available yet'

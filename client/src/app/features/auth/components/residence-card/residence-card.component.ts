@@ -13,7 +13,11 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { HttpErrorResponse } from '@angular/common/http';
 import { form, required, submit } from '@angular/forms/signals';
 import { finalize, type Observable, type Observer } from 'rxjs';
-import { submitRequest } from '@shared/utils/submit-request.utils';
+import {
+  fieldRefusal,
+  submitRequest,
+  type FieldRefusal
+} from '@shared/utils/submit-request.utils';
 import {
   MatCard,
   MatCardContent,
@@ -30,7 +34,10 @@ import { NxsFormFieldComponent } from '@shared/forms/nxs-form-field/nxs-form-fie
 import { PasswordToggleComponent } from '@shared/components/password-toggle/password-toggle.component';
 import { parseHttpErrorMessage } from '@shared/utils/http-error.utils';
 import { AuthService } from '../../services/auth.service';
-import { countryOptions } from '../../utils/residence-country';
+import {
+  COUNTRY_REFUSALS,
+  countryOptions
+} from '../../utils/residence-country';
 import {
   createStepUpFactorForm,
   stepUpFactorOf
@@ -203,7 +210,7 @@ export class ResidenceCardComponent {
     void submit(this.countryForm);
   }
 
-  #save(): Promise<undefined> {
+  #save(): Promise<FieldRefusal | undefined> {
     const { residenceCountry } = this.countryModel();
 
     if (!residenceCountry) return Promise.resolve(undefined);
@@ -211,7 +218,11 @@ export class ResidenceCardComponent {
     return submitRequest(
       this.#change(residenceCountry, this.#stepUp.request()),
       this.#destroyRef,
-      this.#changeObserver
+      {
+        ...this.#changeObserver,
+        refusal: (err) =>
+          fieldRefusal(err, this.countryForm.residenceCountry, COUNTRY_REFUSALS)
+      }
     );
   }
 

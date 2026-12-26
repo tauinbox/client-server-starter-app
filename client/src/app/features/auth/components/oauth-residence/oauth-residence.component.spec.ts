@@ -173,12 +173,17 @@ describe('OAuthResidenceComponent', () => {
     await submit('RU');
     flushPublicRegions([]);
 
-    expect(component['error']()).toBe(
-      'Accounts for this country are not available yet'
-    );
-    expect(failed).not.toHaveBeenCalled();
     await fixture.whenStable();
+    expect(component.residenceForm.residenceCountry().errors()).toMatchObject([
+      { message: ErrorKeys.AUTH.RESIDENCE_REGION_NOT_SERVED }
+    ]);
+    expect(component['error']()).toBeNull();
+    expect(failed).not.toHaveBeenCalled();
     expect(component.residenceForm().submitting()).toBe(false);
+
+    component.residenceModel.set({ residenceCountry: 'DE' });
+
+    expect(component.residenceForm().valid()).toBe(true);
   });
 
   // The sign-up cannot go on: the cookie is gone, or the address belongs to

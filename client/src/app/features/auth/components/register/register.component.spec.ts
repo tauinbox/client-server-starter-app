@@ -400,9 +400,15 @@ describe('RegisterComponent', () => {
         { ...validForm, residenceCountry: 'RU' },
         { captchaToken: null, region: HOME_DATA_REGION }
       );
-      expect(component['error']()).toBe(
-        'Accounts for this country are not available yet'
-      );
+      await fixture.whenStable();
+      expect(component.registerForm.residenceCountry().errors()).toMatchObject([
+        { message: ErrorKeys.AUTH.RESIDENCE_REGION_NOT_SERVED }
+      ]);
+      expect(component['error']()).toBeNull();
+
+      component.registerModel.set({ ...validForm, residenceCountry: 'DE' });
+
+      expect(component['canSubmit']()).toBe(true);
     });
 
     it('says the country belongs to another region, with no request after the refusal', async () => {
@@ -424,9 +430,11 @@ describe('RegisterComponent', () => {
       void send();
       flushPublicRegions(['intl']);
 
-      expect(component['error']()).toBe(
-        'Accounts for this country are kept in another region'
-      );
+      await fixture.whenStable();
+      expect(component.registerForm.residenceCountry().errors()).toMatchObject([
+        { message: ErrorKeys.AUTH.RESIDENCE_OTHER_REGION }
+      ]);
+      expect(component['error']()).toBeNull();
     });
 
     it('should show fallback translation on non-409 error without errorKey', async () => {

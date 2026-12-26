@@ -1,8 +1,16 @@
 import {
   COUNTRY_CODES,
+  ErrorKeys,
   isCountryCode,
-  type CountryCode
+  type CountryCode,
+  type ErrorKey
 } from '@app/shared/constants';
+
+/** The refusals of a declared country, which only another country ends. */
+export const COUNTRY_REFUSALS: readonly ErrorKey[] = [
+  ErrorKeys.AUTH.RESIDENCE_REGION_NOT_SERVED,
+  ErrorKeys.AUTH.RESIDENCE_OTHER_REGION
+];
 
 export type CountryOption = {
   code: CountryCode;

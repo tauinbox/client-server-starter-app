@@ -31,8 +31,10 @@ import type { HttpErrorResponse } from '@angular/common/http';
 import { AppRouteSegmentEnum } from '../../../../app.route-segment.enum';
 import { concatMap, map, switchMap } from 'rxjs';
 import {
+  fieldRefusal,
   PASSWORD_REFUSALS,
-  submitRequest
+  submitRequest,
+  type FieldRefusal
 } from '@shared/utils/submit-request.utils';
 import { HeldRefusal } from '@shared/forms/held-refusal';
 import { SignInRegionService } from '../../services/sign-in-region.service';
@@ -50,7 +52,10 @@ import {
 import { parseHttpErrorMessage } from '@shared/utils/http-error.utils';
 import { LegalLinksComponent } from '@features/legal/components/legal-links/legal-links.component';
 import { RegionConfigService } from '@core/services/region-config.service';
-import { presetResidenceCountry } from '../../utils/residence-country';
+import {
+  COUNTRY_REFUSALS,
+  presetResidenceCountry
+} from '../../utils/residence-country';
 import { ResidenceCountryFieldComponent } from '../residence-country-field/residence-country-field.component';
 
 type RegisterData = {
@@ -162,7 +167,7 @@ export class RegisterComponent {
     return true;
   }
 
-  #register(): Promise<undefined> {
+  #register(): Promise<FieldRefusal | undefined> {
     const sent = this.registerModel();
     const { residenceCountry, ...fields } = sent;
 
@@ -201,6 +206,12 @@ export class RegisterComponent {
       ),
       this.#destroyRef,
       {
+        refusal: (err) =>
+          fieldRefusal(
+            err,
+            this.registerForm.residenceCountry,
+            COUNTRY_REFUSALS
+          ),
         error: (err: HttpErrorResponse) => {
           const errorKey = err.error?.errorKey as string | undefined;
 
