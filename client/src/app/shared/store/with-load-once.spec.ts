@@ -100,6 +100,13 @@ describe('withLoadOnce', () => {
     expect(store.name()).toBe('a');
   });
 
+  it('joins a running reload when the state is already loaded', async () => {
+    const { store } = await loadedWith('a');
+    const reloading = store.reload();
+
+    expect(store.load()).toBe(reloading);
+  });
+
   it('keeps the loaded state when a reload fails', async () => {
     const { store, requests } = await loadedWith('a');
     const reloading = store.reload();
