@@ -3,11 +3,13 @@ import {
   Component,
   computed,
   input,
+  model,
   output,
   signal,
   viewChild
 } from '@angular/core';
 import type { ElementRef } from '@angular/core';
+import type { FormValueControl } from '@angular/forms/signals';
 import { COMMA, ENTER } from '@angular/cdk/keycodes';
 import {
   MatAutocompleteModule,
@@ -56,15 +58,16 @@ export type ChipOption = {
   styleUrl: './nxs-chips-autocomplete.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class NxsChipsAutocompleteComponent {
-  readonly selected = input.required<ChipOption[]>();
+export class NxsChipsAutocompleteComponent implements FormValueControl<
+  ChipOption[]
+> {
+  readonly value = model.required<ChipOption[]>();
   readonly options = input<ChipOption[]>([]);
   readonly allowFreeText = input(false);
   readonly label = input<string>('');
   readonly placeholder = input<string>('');
   readonly ariaLabel = input<string>('');
 
-  readonly selectedChange = output<ChipOption[]>();
   readonly searchTermChange = output<string>();
 
   protected readonly separators = [ENTER, COMMA];
@@ -75,7 +78,7 @@ export class NxsChipsAutocompleteComponent {
 
   protected readonly filteredOptions = computed<ChipOption[]>(() => {
     const term = this.inputValue().trim().toLowerCase();
-    const taken = new Set(this.selected().map((c) => c.value));
+    const taken = new Set(this.value().map((c) => c.value));
 
     return this.options().filter((opt) => {
       if (taken.has(opt.value)) return false;
@@ -101,9 +104,9 @@ export class NxsChipsAutocompleteComponent {
 
     if (!this.allowFreeText() || raw.length === 0) return;
 
-    if (this.selected().some((c) => c.value === raw)) return;
+    if (this.value().some((c) => c.value === raw)) return;
 
-    this.selectedChange.emit([...this.selected(), { value: raw, label: raw }]);
+    this.value.set([...this.value(), { value: raw, label: raw }]);
   }
 
   protected addFromOption(event: MatAutocompleteSelectedEvent): void {
@@ -111,15 +114,13 @@ export class NxsChipsAutocompleteComponent {
 
     this.#clearInput();
 
-    if (this.selected().some((c) => c.value === option.value)) return;
+    if (this.value().some((c) => c.value === option.value)) return;
 
-    this.selectedChange.emit([...this.selected(), option]);
+    this.value.set([...this.value(), option]);
   }
 
   protected removeChip(option: ChipOption): void {
-    const next = this.selected().filter((c) => c.value !== option.value);
-
-    this.selectedChange.emit(next);
+    this.value.set(this.value().filter((c) => c.value !== option.value));
   }
 
   #clearInput(): void {

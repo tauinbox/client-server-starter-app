@@ -569,6 +569,7 @@ client/src/app/
     │                       # (<nxs-chips-autocomplete>) is a mat-chip-grid with
     │                       # a mat-autocomplete. It has a free-text mode and a
     │                       # mode with static or asynchronous option lists.
+    │                       # A form binds it to a field with [formField].
     │                       # DEFAULT_ERROR_KEYS is the error registry.
     │                       # HeldRefusal keeps a server refusal on its field
     │                       # until one of the named values changes.

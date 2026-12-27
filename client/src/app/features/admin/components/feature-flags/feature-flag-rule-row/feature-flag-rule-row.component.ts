@@ -11,6 +11,7 @@ import {
   signal
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import type { FormValueControl, ValidationError } from '@angular/forms/signals';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatIconButton } from '@angular/material/button';
 import {
@@ -61,7 +62,6 @@ import {
 } from '../../../utils/user-chip-search';
 
 export type FeatureFlagRuleDraft = {
-  id?: string;
   effect: FeatureFlagRuleEffect;
   payload: FeatureFlagRulePayload;
 };
@@ -125,10 +125,13 @@ function parseAttributeScalar(raw: string): AttributeScalar {
   styleUrl: './feature-flag-rule-row.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class FeatureFlagRuleRowComponent implements OnInit, OnDestroy {
-  readonly rule = model.required<FeatureFlagRuleDraft>();
-  // Translation key for the reason the server would reject this draft, or null.
-  readonly error = input<string | null>(null);
+export class FeatureFlagRuleRowComponent
+  implements FormValueControl<FeatureFlagRuleDraft>, OnInit, OnDestroy
+{
+  readonly value = model.required<FeatureFlagRuleDraft>();
+  // The message of an error is a translation key: the reason the server would
+  // reject this draft.
+  readonly errors = input<readonly ValidationError.WithOptionalFieldTree[]>([]);
   // The custom attribute keys the server has registered. Empty while the
   // catalog request is in flight, or after it failed.
   readonly customKeyOptions = input<readonly string[]>([]);
@@ -156,7 +159,7 @@ export class FeatureFlagRuleRowComponent implements OnInit, OnDestroy {
   protected readonly userOptions = signal<ChipOption[]>([]);
 
   protected readonly userChips = computed<ChipOption[]>(() => {
-    const { payload } = this.rule();
+    const { payload } = this.value();
 
     if (payload.type !== 'user') return [];
 
@@ -168,7 +171,7 @@ export class FeatureFlagRuleRowComponent implements OnInit, OnDestroy {
   });
 
   protected readonly roleChips = computed<ChipOption[]>(() => {
-    const { payload } = this.rule();
+    const { payload } = this.value();
 
     if (payload.type !== 'role') return [];
 
@@ -180,7 +183,7 @@ export class FeatureFlagRuleRowComponent implements OnInit, OnDestroy {
   });
 
   protected readonly attrValueChips = computed<ChipOption[]>(() => {
-    const { payload } = this.rule();
+    const { payload } = this.value();
 
     if (payload.type !== 'attribute' || payload.op !== 'in') return [];
 
@@ -197,25 +200,25 @@ export class FeatureFlagRuleRowComponent implements OnInit, OnDestroy {
   readonly #userSearch$ = new Subject<string>();
 
   protected get percentValue(): number {
-    const p = this.rule().payload;
+    const p = this.value().payload;
 
     return p.type === 'percentage' ? p.percent : 0;
   }
 
   protected get bucketByValue(): FeatureFlagBucketBy {
-    const p = this.rule().payload;
+    const p = this.value().payload;
 
     return p.type === 'percentage' ? (p.bucketBy ?? 'user') : 'user';
   }
 
   protected get attributeField(): FeatureFlagAttributeField {
-    const p = this.rule().payload;
+    const p = this.value().payload;
 
     return p.type === 'attribute' ? p.field : 'email';
   }
 
   protected get attributeOp(): FeatureFlagAttributeOp {
-    const p = this.rule().payload;
+    const p = this.value().payload;
 
     return p.type === 'attribute' ? p.op : 'eq';
   }
@@ -225,7 +228,7 @@ export class FeatureFlagRuleRowComponent implements OnInit, OnDestroy {
   }
 
   protected get attributeValueText(): string {
-    const p = this.rule().payload;
+    const p = this.value().payload;
 
     if (p.type !== 'attribute') return '';
 
@@ -241,13 +244,13 @@ export class FeatureFlagRuleRowComponent implements OnInit, OnDestroy {
   }
 
   protected get attributeCustomKey(): string {
-    const p = this.rule().payload;
+    const p = this.value().payload;
 
     return p.type === 'attribute' ? (p.customKey ?? '') : '';
   }
 
   protected get attributeDateValue(): Date | null {
-    const p = this.rule().payload;
+    const p = this.value().payload;
 
     if (p.type !== 'attribute') return null;
 
@@ -270,7 +273,7 @@ export class FeatureFlagRuleRowComponent implements OnInit, OnDestroy {
   });
 
   protected readonly isDateOp = computed(() => {
-    const p = this.rule().payload;
+    const p = this.value().payload;
 
     return p.type === 'attribute' && (p.op === 'before' || p.op === 'after');
   });
@@ -304,7 +307,7 @@ export class FeatureFlagRuleRowComponent implements OnInit, OnDestroy {
   }
 
   #preloadUserLabelsFromExistingRule(): void {
-    const { payload } = this.rule();
+    const { payload } = this.value();
 
     if (payload.type !== 'user' || payload.userIds.length === 0) return;
 
@@ -359,11 +362,11 @@ export class FeatureFlagRuleRowComponent implements OnInit, OnDestroy {
   onTypeChange(type: FeatureFlagRuleType): void {
     const next: FeatureFlagRulePayload = this.#defaultPayloadFor(type);
 
-    this.rule.set({ ...this.rule(), payload: next });
+    this.value.set({ ...this.value(), payload: next });
   }
 
   onEffectChange(effect: FeatureFlagRuleEffect): void {
-    this.rule.set({ ...this.rule(), effect });
+    this.value.set({ ...this.value(), effect });
   }
 
   onUserChipsChange(chips: ChipOption[]): void {
@@ -407,7 +410,7 @@ export class FeatureFlagRuleRowComponent implements OnInit, OnDestroy {
   }
 
   #updatePercentage(partial: Partial<Omit<PercentagePayload, 'type'>>): void {
-    const current = this.rule().payload;
+    const current = this.value().payload;
     const percent =
       partial.percent ?? (current.type === 'percentage' ? current.percent : 0);
     const bucketBy =
@@ -422,7 +425,7 @@ export class FeatureFlagRuleRowComponent implements OnInit, OnDestroy {
   }
 
   onAttributeFieldChange(field: FeatureFlagAttributeField): void {
-    const current = this.rule().payload;
+    const current = this.value().payload;
     const allowedOps = FEATURE_FLAG_ATTRIBUTE_FIELD_OPS[field];
     const currentOp = current.type === 'attribute' ? current.op : 'eq';
     const keepOp = allowedOps.includes(currentOp);
@@ -450,7 +453,7 @@ export class FeatureFlagRuleRowComponent implements OnInit, OnDestroy {
   }
 
   onAttributeOpChange(op: FeatureFlagAttributeOp): void {
-    const current = this.rule().payload;
+    const current = this.value().payload;
 
     if (current.type !== 'attribute') return;
 
@@ -483,7 +486,7 @@ export class FeatureFlagRuleRowComponent implements OnInit, OnDestroy {
   }
 
   onAttributeDateChange(date: Date | null): void {
-    const current = this.rule().payload;
+    const current = this.value().payload;
 
     if (current.type !== 'attribute') return;
 
@@ -498,7 +501,7 @@ export class FeatureFlagRuleRowComponent implements OnInit, OnDestroy {
   }
 
   onAttributeChipsChange(chips: ChipOption[]): void {
-    const current = this.rule().payload;
+    const current = this.value().payload;
 
     if (current.type !== 'attribute' || current.op !== 'in') return;
 
@@ -531,7 +534,7 @@ export class FeatureFlagRuleRowComponent implements OnInit, OnDestroy {
   }
 
   #updatePayload(payload: FeatureFlagRulePayload): void {
-    this.rule.set({ ...this.rule(), payload });
+    this.value.set({ ...this.value(), payload });
   }
 
   // Rebuilds the attribute payload, preserving `field` and `customKey` unless
@@ -541,7 +544,7 @@ export class FeatureFlagRuleRowComponent implements OnInit, OnDestroy {
   #patchAttributePayload(
     partial: Partial<Pick<AttributePayload, 'op' | 'value' | 'customKey'>>
   ): void {
-    const current = this.rule().payload;
+    const current = this.value().payload;
 
     if (current.type !== 'attribute') return;
 

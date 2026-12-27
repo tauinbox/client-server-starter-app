@@ -42,20 +42,17 @@
           t('admin.resourceForm.allowedActions')
         }}</span>
         <mat-slide-toggle
-          [checked]="isCustomMode()"
-          (change)="toggleCustomMode($event.checked)"
+          [formField]="resourceForm.isCustom"
+          (change)="resetUnstoredActions()"
         >
           {{ t('admin.resourceForm.customToggle') }}
         </mat-slide-toggle>
       </div>
 
-      @if (isCustomMode()) {
+      @if (resourceModel().isCustom) {
         <div class="allowed-actions__checkboxes">
           @for (name of actionNames; track name) {
-            <mat-checkbox
-              [checked]="isActionSelected(name)"
-              (change)="toggleAction(name)"
-            >
+            <mat-checkbox [formField]="resourceForm.actions[name]">
               {{ t(`rbacActions.${name}`) }}
             </mat-checkbox>
           }
@@ -87,7 +84,7 @@
     <button
       matButton="filled"
       type="button"
-      [disabled]="!saving && (resourceForm().invalid() || !isDirty)"
+      [disabled]="!saving && (resourceForm().invalid() || !changed())"
       [showProgress]="saving"
       [attr.aria-label]="saving ? t('common.save') : null"
       [attr.aria-busy]="saving"

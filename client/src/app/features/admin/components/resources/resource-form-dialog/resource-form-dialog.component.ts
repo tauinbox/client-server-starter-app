@@ -9,6 +9,7 @@ import {
 } from '@angular/core';
 import {
   form,
+  FormField,
   FormRoot,
   maxLength,
   submit as submitForm
@@ -36,6 +37,7 @@ import { KeyboardShortcutsService } from '@core/services/keyboard-shortcuts.serv
 import { NotifyService } from '@core/services/notify.service';
 import { NxsFormFieldComponent } from '@shared/forms/nxs-form-field/nxs-form-field.component';
 import { requiredNotBlank } from '@shared/forms/required-not-blank';
+import { deepEqual } from '@shared/utils/deep-equal.utils';
 
 export type ResourceFormDialogData = {
   resource: ResourceResponse;
@@ -44,7 +46,26 @@ export type ResourceFormDialogData = {
 type ResourceFormData = {
   displayName: string;
   description: string;
+  /** False: every declared action is allowed, and `actions` is not sent. */
+  isCustom: boolean;
+  actions: Record<string, boolean>;
 };
+
+function toFormData(resource: ResourceResponse): ResourceFormData {
+  const { allowedActionNames: allowed, actionNames } = resource;
+  // A stored name that the code no longer checks has no checkbox, but the
+  // save keeps it.
+  const names = new Set([...actionNames, ...(allowed ?? [])]);
+
+  return {
+    displayName: resource.displayName,
+    description: resource.description ?? '',
+    isCustom: allowed !== null,
+    actions: Object.fromEntries(
+      [...names].map((name) => [name, allowed?.includes(name) ?? true])
+    )
+  };
+}
 
 @Component({
   selector: 'nxs-resource-form-dialog',
@@ -57,6 +78,7 @@ type ResourceFormData = {
     MatDividerModule,
     MatIconModule,
     MatTooltipModule,
+    FormField,
     FormRoot,
     TranslocoDirective,
     NxsFormFieldComponent
@@ -76,10 +98,8 @@ export class ResourceFormDialogComponent implements OnInit, OnDestroy {
 
   #cleanupSave: (() => void) | null = null;
 
-  readonly resourceModel = signal<ResourceFormData>({
-    displayName: this.data.resource.displayName,
-    description: this.data.resource.description ?? ''
-  });
+  readonly #initial = toFormData(this.data.resource);
+  readonly resourceModel = signal(this.#initial);
 
   readonly resourceForm = form(
     this.resourceModel,
@@ -90,12 +110,8 @@ export class ResourceFormDialogComponent implements OnInit, OnDestroy {
     { submission: { action: () => this.#save() } }
   );
 
-  protected readonly isCustomMode = signal(
-    this.data.resource.allowedActionNames !== null
-  );
-
-  protected readonly selectedActionNames = signal<Set<string>>(
-    new Set(this.data.resource.allowedActionNames ?? [])
+  protected readonly changed = computed(
+    () => !deepEqual(this.resourceModel(), this.#initial)
   );
 
   protected readonly errorMessage = signal<string | null>(null);
@@ -120,53 +136,14 @@ export class ResourceFormDialogComponent implements OnInit, OnDestroy {
     this.#cleanupSave?.();
   }
 
-  get isDirty(): boolean {
-    const current = this.resourceModel();
-    const { resource } = this.data;
+  /**
+   * With no stored narrowing, custom mode starts from every action each time,
+   * so leaving it again is no change.
+   */
+  resetUnstoredActions(): void {
+    const { isCustom, actions } = this.#initial;
 
-    if (
-      current.displayName !== resource.displayName ||
-      current.description !== (resource.description ?? '')
-    ) {
-      return true;
-    }
-
-    const original = resource.allowedActionNames;
-    const isCustom = this.isCustomMode();
-
-    if (original === null) return isCustom;
-
-    if (!isCustom) return true;
-
-    const selected = this.selectedActionNames();
-
-    if (original.length !== selected.size) return true;
-
-    return original.some((name) => !selected.has(name));
-  }
-
-  toggleCustomMode(enabled: boolean): void {
-    this.isCustomMode.set(enabled);
-
-    if (enabled && this.data.resource.allowedActionNames === null) {
-      this.selectedActionNames.set(new Set(this.actionNames));
-    }
-  }
-
-  toggleAction(actionName: string): void {
-    const next = new Set(this.selectedActionNames());
-
-    if (next.has(actionName)) {
-      next.delete(actionName);
-    } else {
-      next.add(actionName);
-    }
-
-    this.selectedActionNames.set(next);
-  }
-
-  isActionSelected(actionName: string): boolean {
-    return this.selectedActionNames().has(actionName);
+    if (!isCustom) this.resourceForm.actions().value.set(actions);
   }
 
   submit(): void {
@@ -174,14 +151,15 @@ export class ResourceFormDialogComponent implements OnInit, OnDestroy {
   }
 
   async #save(): Promise<undefined> {
-    if (!this.isDirty) return;
+    if (!this.changed()) return;
 
-    const { displayName, description } = this.resourceModel();
+    const { displayName, description, isCustom, actions } =
+      this.resourceModel();
     const dto: UpdateResource = {
       displayName: displayName.trim(),
       description: description.trim() || null,
-      allowedActionNames: this.isCustomMode()
-        ? Array.from(this.selectedActionNames())
+      allowedActionNames: isCustom
+        ? Object.keys(actions).filter((name) => actions[name])
         : null
     };
 

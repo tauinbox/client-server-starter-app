@@ -9,12 +9,12 @@ import { NxsChipsAutocompleteComponent } from './nxs-chips-autocomplete.componen
 @Component({
   imports: [NxsChipsAutocompleteComponent],
   template: `<nxs-chips-autocomplete
-    [selected]="selected()"
+    [value]="selected()"
     [options]="options()"
     [allowFreeText]="allowFreeText"
     label="featureFlagRule.users"
     placeholder="featureFlagRule.users"
-    (selectedChange)="onSelected($event)"
+    (valueChange)="onSelected($event)"
     (searchTermChange)="onTerm($event)"
   />`
 })
@@ -56,7 +56,7 @@ describe('NxsChipsAutocompleteComponent', () => {
     }).compileComponents();
   });
 
-  it('renders the chips passed via [selected]', () => {
+  it('renders the chips passed via [value]', () => {
     const fixture = TestBed.createComponent(HostComponent);
 
     fixture.componentInstance.selected.set([
@@ -67,7 +67,7 @@ describe('NxsChipsAutocompleteComponent', () => {
     expect(getChipTexts(fixture)).toEqual(['production', 'staging']);
   });
 
-  it('emits selectedChange with a new chip on free-text Enter when allowFreeText=true', () => {
+  it('emits valueChange with a new chip on free-text Enter when allowFreeText=true', () => {
     const fixture = TestBed.createComponent(HostComponent);
 
     fixture.componentInstance.allowFreeText = true;
@@ -123,7 +123,7 @@ describe('NxsChipsAutocompleteComponent', () => {
     expect(fixture.componentInstance.lastEmitted).toBeNull();
   });
 
-  it('emits selectedChange without the removed chip', () => {
+  it('emits valueChange without the removed chip', () => {
     const fixture = TestBed.createComponent(HostComponent);
     const chip: ChipOption = { value: 'production', label: 'production' };
 

@@ -1,6 +1,7 @@
 import { Component, signal } from '@angular/core';
 import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
+import type { ValidationError } from '@angular/forms/signals';
 import type { MatSelect } from '@angular/material/select';
 import { By } from '@angular/platform-browser';
 import { provideNativeDateAdapter } from '@angular/material/core';
@@ -21,8 +22,8 @@ import { FeatureFlagRuleRowComponent } from './feature-flag-rule-row.component';
 @Component({
   imports: [FeatureFlagRuleRowComponent],
   template: `<nxs-feature-flag-rule-row
-    [(rule)]="rule"
-    [error]="error()"
+    [(value)]="rule"
+    [errors]="errors()"
     [customKeyOptions]="customKeyOptions()"
     [roleOptions]="roleOptions()"
     (remove)="onRemove()"
@@ -34,7 +35,7 @@ class HostComponent {
     payload: { type: 'percentage', percent: 25 }
   });
 
-  readonly error = signal<string | null>(null);
+  readonly errors = signal<ValidationError[]>([]);
   readonly customKeyOptions = signal<readonly string[]>([]);
   readonly roleOptions = signal<ChipOption[]>([]);
   removed = 0;
@@ -1145,9 +1146,9 @@ describe('FeatureFlagRuleRowComponent', () => {
         (fixture.nativeElement as HTMLElement).querySelector('.rule-error')
       ).toBeNull();
 
-      fixture.componentInstance.error.set(
-        'admin.featureFlagRule.errorValueDate'
-      );
+      fixture.componentInstance.errors.set([
+        { kind: 'rule', message: 'admin.featureFlagRule.errorValueDate' }
+      ]);
       fixture.detectChanges();
 
       const el = (fixture.nativeElement as HTMLElement).querySelector(

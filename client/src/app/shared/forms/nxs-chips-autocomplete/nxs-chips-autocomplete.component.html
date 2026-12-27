@@ -7,7 +7,7 @@
       #chipGrid
       [attr.aria-label]="ariaLabel() ? t(ariaLabel()) : null"
     >
-      @for (chip of selected(); track chip.value) {
+      @for (chip of value(); track chip.value) {
         <mat-chip-row (removed)="removeChip(chip)" [removable]="true">
           {{ chip.label }}
           <button
