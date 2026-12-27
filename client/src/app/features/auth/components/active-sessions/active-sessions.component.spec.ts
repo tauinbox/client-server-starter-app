@@ -4,7 +4,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideNoopMaterialAnimations } from '../../../../../test-utils/material-animations';
 import { HttpErrorResponse } from '@angular/common/http';
-import { NEVER, of, throwError } from 'rxjs';
+import { NEVER, of, Subject, throwError } from 'rxjs';
 import { TranslocoService } from '@jsverse/transloco';
 import { ErrorKeys } from '@app/shared/constants';
 import type {
@@ -223,7 +223,25 @@ describe('ActiveSessionsComponent', () => {
       currentPassword: 'secret'
     });
     expect(notifyMock.success).toHaveBeenCalledWith('auth.sessions.endedOne');
+    await fixture.whenStable();
     expect(authServiceMock.getSessions).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows a failed load and loads the list again from the retry button', async () => {
+    authServiceMock.getSessions.mockReturnValueOnce(
+      throwError(() => new HttpErrorResponse({ status: 500 }))
+    );
+    const host = await create();
+
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain(
+      'The list of devices could not be loaded'
+    );
+
+    buttonNamed(host, 'Try again').click();
+    await fixture.whenStable();
+
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+    expect(host.querySelectorAll('.sessions-item')).toHaveLength(3);
   });
 
   it('sends one revocation when End is pressed again while it runs', async () => {
@@ -297,6 +315,24 @@ describe('ActiveSessionsComponent', () => {
 
     expect(authServiceMock.revokeSession).toHaveBeenCalledTimes(1);
     expect(authServiceMock.revokeSession).toHaveBeenCalledWith('other-id', {});
+  });
+
+  it('shows the list after a resumed change that ends before the first load', async () => {
+    const firstLoad = new Subject<ActiveSessionResponse[]>();
+
+    authServiceMock.getSessions
+      .mockReturnValueOnce(firstLoad)
+      .mockReturnValue(of([SESSIONS[0]]));
+    const host = await create(buildUser({ hasPassword: false }), {
+      reauthProviderLabel: 'Google',
+      resumeRevoke: { scope: 'others' }
+    });
+
+    firstLoad.next(SESSIONS);
+    await fixture.whenStable();
+
+    expect(authServiceMock.getSessions).toHaveBeenCalledTimes(2);
+    expect(host.querySelectorAll('.sessions-item')).toHaveLength(1);
   });
 
   it('offers to end the others after a sign-in method changed', async () => {

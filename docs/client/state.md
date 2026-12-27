@@ -183,6 +183,15 @@ only field is the factor (two-factor, devices, linked providers, MFA reset) conf
 runs sends nothing; its `submitting` signal drives the progress state of the confirm button. The
 residence card and the user edit page submit their own form instead.
 
+**Two cards read through `rxResource`.** `ActiveSessionsComponent` and `UserPermissionsComponent` keep no
+request state of their own. To load the data again, they change a counter in `params`.
+The change cancels a request that still runs, so an old answer cannot replace a new one. `reload()` does
+not start a request while the first load runs.
+
+**One resume of a provider round trip.** The four cards of the profile page that resume a change call
+`resumeOnce` (`client/src/app/features/auth/utils/resume-once.ts`). It sends the change one time, for the
+first value of the input.
+
 A wrong password or code shows below its field, not in a snackbar or in the general line of the form.
 The error callback of each prompt first calls `hold(err)` of the helper. This function returns true
 when the error names the factor that the prompt sent. The error stays until the user changes the

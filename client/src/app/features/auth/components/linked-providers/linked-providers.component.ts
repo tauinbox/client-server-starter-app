@@ -3,7 +3,6 @@ import {
   Component,
   DestroyRef,
   computed,
-  effect,
   inject,
   input,
   model,
@@ -40,6 +39,7 @@ import { LocalizedDatePipe } from '@shared/pipes/localized-date.pipe';
 import { NotifyService } from '@core/services/notify.service';
 import { FeatureFlagsStore } from '@features/feature-flags/store/feature-flags.store';
 import { AuthService } from '../../services/auth.service';
+import { resumeOnce } from '../../utils/resume-once';
 import {
   createStepUpFactorForm,
   type StepUpFactor
@@ -166,17 +166,8 @@ export class LinkedProvidersComponent {
     () => this.busy() || this.#stepUp.submitting()
   );
 
-  /** A resumed round trip sends one request, however often the input emits. */
-  #resumed = false;
-
   constructor() {
-    effect(() => {
-      const change = this.resumeChange();
-
-      if (!change || this.#resumed) return;
-
-      this.#resumed = true;
-
+    resumeOnce(this.resumeChange, (change) => {
       // The proof the trip earned is in place, so a link can start at the
       // provider the user picked before leaving, and an unlink needs no second
       // trip.

@@ -78,6 +78,8 @@ client/src/app/
 │   │   │                   # returns), navigateToLogin (imperative, for the
 │   │   │                   # logout paths in a service), and the token-refresh
 │   │   │                   # predicates.
+│   │   │                   # resumeOnce sends the change that a provider round
+│   │   │                   # trip confirmed, one time.
 │   │   ├── interceptors/   # jwtInterceptor; regionInterceptor (last: sends an
 │   │   │                   # /api/ call to the API host of the region of the
 │   │   │                   # request context, else of the session)
