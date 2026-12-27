@@ -1,14 +1,12 @@
-import type { OnInit } from '@angular/core';
 import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  DestroyRef,
   inject,
   input,
   signal
 } from '@angular/core';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { RouterLink } from '@angular/router';
 import {
   MatCard,
@@ -33,9 +31,7 @@ import { TranslocoDirective } from '@jsverse/transloco';
 import type {
   PermissionCondition,
   ResolvedPermission,
-  ResourceResponse,
-  RoleAdminResponse,
-  UserEffectivePermissionsResponse
+  RoleAdminResponse
 } from '@app/shared/types';
 import { UserService } from '../../services/user.service';
 import { AuthStore } from '@features/auth/store/auth.store';
@@ -77,22 +73,39 @@ type ResourceGroup = {
   styleUrl: './user-permissions.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
-export class UserPermissionsComponent implements OnInit {
+export class UserPermissionsComponent {
   readonly #userService = inject(UserService);
-  readonly #destroyRef = inject(DestroyRef);
   readonly #authStore = inject(AuthStore);
   readonly #rbacAdminService = inject(RbacAdminService);
 
   readonly id = input.required<string>();
 
-  readonly #data = signal<UserEffectivePermissionsResponse | null>(null);
-  readonly #resources = signal<ResourceResponse[]>([]);
-  readonly #loading = signal(true);
-  readonly #error = signal(false);
+  /** A new value loads both resources again. */
+  readonly #loads = signal(0);
+
+  readonly #permissions = rxResource({
+    params: () => ({ id: this.id(), load: this.#loads() }),
+    stream: ({ params }) => this.#userService.getPermissions(params.id)
+  });
+
+  readonly #data = computed(() =>
+    this.#permissions.hasValue() ? this.#permissions.value() : null
+  );
+
+  // The route needs `read User` only; a viewer without `read Permission` would
+  // get a 403 here, so the groups keep the resource names.
+  readonly #resources = rxResource({
+    params: () =>
+      this.#authStore.hasPermissions({ action: 'read', subject: 'Permission' })
+        ? this.#loads()
+        : undefined,
+    stream: () => this.#rbacAdminService.getResources()
+  });
+
   readonly #expanded = signal(false);
 
-  readonly loading = this.#loading.asReadonly();
-  readonly error = this.#error.asReadonly();
+  readonly loading = this.#permissions.isLoading;
+  readonly error = computed(() => this.#permissions.status() === 'error');
   readonly expanded = this.#expanded.asReadonly();
   readonly roles = computed<RoleAdminResponse[]>(
     () => this.#data()?.roles ?? []
@@ -105,7 +118,7 @@ export class UserPermissionsComponent implements OnInit {
 
     if (!data) return [];
 
-    const resources = this.#resources();
+    const resources = this.#resources.hasValue() ? this.#resources.value() : [];
     const displayNameByName = new Map(
       resources.map((r) => [r.name, r.displayName])
     );
@@ -164,10 +177,6 @@ export class UserPermissionsComponent implements OnInit {
     return { allow, deny, conditional };
   });
 
-  ngOnInit(): void {
-    this.load();
-  }
-
   toggleAll(): void {
     this.#expanded.update((v) => !v);
   }
@@ -187,39 +196,6 @@ export class UserPermissionsComponent implements OnInit {
   }
 
   load(): void {
-    this.#loading.set(true);
-    this.#error.set(false);
-    this.fetchResourceNames();
-    this.#userService
-      .getPermissions(this.id())
-      .pipe(takeUntilDestroyed(this.#destroyRef))
-      .subscribe({
-        next: (data) => {
-          this.#data.set(data);
-          this.#loading.set(false);
-        },
-        error: () => {
-          this.#error.set(true);
-          this.#loading.set(false);
-        }
-      });
-  }
-
-  // The route needs `read User` only; a viewer without `read Permission` would
-  // get a 403 here, so the groups keep the resource names.
-  private fetchResourceNames(): void {
-    if (
-      !this.#authStore.hasPermissions({ action: 'read', subject: 'Permission' })
-    ) {
-      return;
-    }
-
-    this.#rbacAdminService
-      .getResources()
-      .pipe(takeUntilDestroyed(this.#destroyRef))
-      .subscribe({
-        next: (resources) => this.#resources.set(resources),
-        error: () => undefined
-      });
+    this.#loads.update((count) => count + 1);
   }
 }

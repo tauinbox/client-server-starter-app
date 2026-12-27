@@ -3,7 +3,6 @@ import {
   Component,
   DestroyRef,
   computed,
-  effect,
   inject,
   input,
   output,
@@ -37,6 +36,7 @@ import {
   COUNTRY_REFUSALS,
   countryOptions
 } from '../../utils/residence-country';
+import { resumeOnce } from '../../utils/resume-once';
 import {
   createStepUpFactorForm,
   stepUpFactorOf
@@ -160,16 +160,8 @@ export class ResidenceCardComponent {
       (this.factor() !== 'provider' && this.#stepUp.invalid())
   );
 
-  /** A resumed round trip sends one request, however often the input emits. */
-  #resumed = false;
-
   constructor() {
-    effect(() => {
-      const country = this.resumeChange();
-
-      if (!country || this.#resumed) return;
-
-      this.#resumed = true;
+    resumeOnce(this.resumeChange, (country) => {
       this.#resuming.set(true);
       this.#change(country, {})
         .pipe(
