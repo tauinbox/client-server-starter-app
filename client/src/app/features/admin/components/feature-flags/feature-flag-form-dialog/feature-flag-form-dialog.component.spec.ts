@@ -129,6 +129,20 @@ describe('FeatureFlagFormDialogComponent', () => {
     return fixture;
   };
 
+  const patchForm = (
+    cmp: FeatureFlagFormDialogComponent,
+    patch: Partial<ReturnType<typeof cmp.model>>
+  ): void => cmp.model.update((m) => ({ ...m, ...patch }));
+
+  const ruleErrors = (
+    cmp: FeatureFlagFormDialogComponent
+  ): (string | undefined)[] =>
+    [...cmp.flagForm.rules].flatMap((rule) =>
+      rule()
+        .errors()
+        .map(({ message }) => message)
+    );
+
   const attributeRulePayload = {
     type: 'attribute',
     field: 'emailDomain',
@@ -171,8 +185,8 @@ describe('FeatureFlagFormDialogComponent', () => {
 
     expect(title).toContain('Create');
     expect(fixture.componentInstance.model().key).toBe('');
-    expect(fixture.componentInstance.enabled()).toBe(false);
-    expect(fixture.componentInstance.environments()).toEqual([]);
+    expect(fixture.componentInstance.model().enabled).toBe(false);
+    expect(fixture.componentInstance.model().environments).toEqual([]);
   });
 
   it('opens in edit mode and hydrates environments + rules from the flag', async () => {
@@ -206,14 +220,72 @@ describe('FeatureFlagFormDialogComponent', () => {
 
     expect(title).toContain('Edit');
     expect(fixture.componentInstance.model().key).toBe('new-dashboard');
-    expect(fixture.componentInstance.enabled()).toBe(true);
-    expect(
-      fixture.componentInstance.environments().map((c) => c.value)
-    ).toEqual(['production', 'staging']);
-    expect(fixture.componentInstance.rules().length).toBe(1);
-    expect(fixture.componentInstance.rules()[0].payload.type).toBe(
-      'percentage'
+    const { enabled, environments, rules } = fixture.componentInstance.model();
+
+    expect(enabled).toBe(true);
+    expect(environments.map((c) => c.value)).toEqual(['production', 'staging']);
+    expect(rules.map((r) => r.payload.type)).toEqual(['percentage']);
+  });
+
+  it('saves the values of the checkboxes and of the environment chips', async () => {
+    const fixture = await setup(flagWithAttributeRule());
+
+    await fixture.whenStable();
+    const host = fixture.nativeElement as HTMLElement;
+    const [enabled, isPublic] = Array.from(
+      host.querySelectorAll<HTMLInputElement>('.toggles input')
     );
+
+    expect([enabled.checked, isPublic.checked]).toEqual([true, false]);
+    enabled.click();
+    isPublic.click();
+    host.querySelector<HTMLElement>('[matChipRemove]')?.click();
+    await fixture.whenStable();
+    fixture.componentInstance.submit();
+
+    expect(sentFlag()).toEqual({
+      description: 'rollout',
+      enabled: false,
+      environments: [],
+      public: true
+    });
+  });
+
+  it('writes an edit of a rule row into its own rule and leaves the others', async () => {
+    const fixture = await setup(flagWithAttributeRule());
+    const cmp = fixture.componentInstance;
+
+    cmp.addRule();
+    cmp.addRule();
+    await fixture.whenStable();
+    const rows = (): FeatureFlagRuleRowComponent[] =>
+      fixture.debugElement
+        .queryAll(By.directive(FeatureFlagRuleRowComponent))
+        .map((el) => el.componentInstance as FeatureFlagRuleRowComponent);
+    const [, , last] = rows();
+
+    last.onPercentChange(40);
+    cmp.removeRule(1);
+    await fixture.whenStable();
+
+    // The row of a kept rule stays, so an open editor keeps its state.
+    expect(rows()[1]).toBe(last);
+    expect(cmp.previewDraft().rules).toEqual([
+      { effect: 'include', payload: attributeRulePayload },
+      { effect: 'include', payload: { type: 'percentage', percent: 40 } }
+    ]);
+  });
+
+  it('names the users of a stored rule from the first render', async () => {
+    const fixture = await setup(
+      flagWithAttributeRule({ type: 'user', userIds: ['u-1'] })
+    );
+
+    expect(TestBed.inject(UserService).searchCursor).toHaveBeenCalledWith(
+      { ids: ['u-1'], includeDeleted: true },
+      expect.anything()
+    );
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('u-1');
   });
 
   it('environmentOptions offers exactly the environments the API accepts', async () => {
@@ -223,18 +295,6 @@ describe('FeatureFlagFormDialogComponent', () => {
     );
 
     expect(opts).toEqual([...APP_ENVIRONMENTS]);
-  });
-
-  it('addRule + removeRule mutate the rules signal', async () => {
-    const fixture = await setup({});
-    const cmp = fixture.componentInstance;
-
-    cmp.addRule();
-    cmp.addRule();
-    expect(cmp.rules().length).toBe(2);
-
-    cmp.removeRule(0);
-    expect(cmp.rules().length).toBe(1);
   });
 
   it('loads the role catalog once and passes it to every rule row', async () => {
@@ -308,11 +368,13 @@ describe('FeatureFlagFormDialogComponent', () => {
     const fixture = await setup({});
     const cmp = fixture.componentInstance;
 
-    cmp.model.set({ key: 'new-dashboard', description: '' });
-    cmp.environments.set([
-      { value: 'production', label: 'production' },
-      { value: 'staging', label: 'staging' }
-    ]);
+    patchForm(cmp, { key: 'new-dashboard', description: '' });
+    patchForm(cmp, {
+      environments: [
+        { value: 'production', label: 'production' },
+        { value: 'staging', label: 'staging' }
+      ]
+    });
     cmp.submit();
     expect(createSpy).toHaveBeenCalledTimes(1);
     expect(sentFlag()?.environments).toEqual(['production', 'staging']);
@@ -334,8 +396,8 @@ describe('FeatureFlagFormDialogComponent', () => {
     const fixture = await setup({});
     const cmp = fixture.componentInstance;
 
-    cmp.model.set({ key: 'new-dashboard', description: 'rollout' });
-    cmp.onEnabledChange(true);
+    patchForm(cmp, { key: 'new-dashboard', description: 'rollout' });
+    patchForm(cmp, { enabled: true });
     cmp.submit();
     expect(createSpy).toHaveBeenCalledWith({
       key: 'new-dashboard',
@@ -351,7 +413,7 @@ describe('FeatureFlagFormDialogComponent', () => {
     const fixture = await setup({});
     const cmp = fixture.componentInstance;
 
-    cmp.model.set({ key: 'new-dashboard', description: '' });
+    patchForm(cmp, { key: 'new-dashboard', description: '' });
     cmp.addRule();
     cmp.submit();
     expect(sentFlag()?.rules).toEqual([
@@ -386,7 +448,7 @@ describe('FeatureFlagFormDialogComponent', () => {
     expect(updateSpy).toHaveBeenCalledWith('flag-1', expect.anything(), 3);
     expect(closeSpy).not.toHaveBeenCalled();
     expect(cmp.model().description).toBe('paused');
-    expect(cmp.rules().length).toBe(2);
+    expect(cmp.model().rules.length).toBe(2);
     const host = fixture.nativeElement as HTMLElement;
     const error = host.querySelector('.form-error');
 
@@ -416,7 +478,7 @@ describe('FeatureFlagFormDialogComponent', () => {
     );
     const cmp = fixture.componentInstance;
 
-    cmp.model.set({ key: 'new-dashboard', description: '' });
+    patchForm(cmp, { key: 'new-dashboard', description: '' });
     await fixture.whenStable();
     cmp.submit();
     await fixture.whenStable();
@@ -435,7 +497,7 @@ describe('FeatureFlagFormDialogComponent', () => {
     createSpy.mockReturnValue(NEVER);
     const cmp = fixture.componentInstance;
 
-    cmp.model.set({ key: 'new-dashboard', description: '' });
+    patchForm(cmp, { key: 'new-dashboard', description: '' });
     cmp.submit();
     cmp.submit();
     await fixture.whenStable();
@@ -530,7 +592,7 @@ describe('FeatureFlagFormDialogComponent', () => {
     const fixture = await setup({});
     const cmp = fixture.componentInstance;
 
-    cmp.model.set({ key: 'INVALID_KEY', description: '' });
+    patchForm(cmp, { key: 'INVALID_KEY', description: '' });
     cmp.submit();
     expect(closeSpy).not.toHaveBeenCalled();
   });
@@ -539,8 +601,8 @@ describe('FeatureFlagFormDialogComponent', () => {
     const fixture = await setup({});
     const cmp = fixture.componentInstance;
 
-    cmp.model.set({ key: 'new-dashboard', description: '' });
-    cmp.onEnabledChange(true);
+    patchForm(cmp, { key: 'new-dashboard', description: '' });
+    patchForm(cmp, { enabled: true });
     cmp.submit();
     expect(confirmSpy).toHaveBeenCalledTimes(1);
     expect(closeSpy).toHaveBeenCalledTimes(1);
@@ -552,8 +614,8 @@ describe('FeatureFlagFormDialogComponent', () => {
     confirmSpy.mockReturnValue(of(false));
     const cmp = fixture.componentInstance;
 
-    cmp.model.set({ key: 'new-dashboard', description: '' });
-    cmp.onEnabledChange(true);
+    patchForm(cmp, { key: 'new-dashboard', description: '' });
+    patchForm(cmp, { enabled: true });
     cmp.submit();
     expect(confirmSpy).toHaveBeenCalledTimes(1);
     expect(closeSpy).not.toHaveBeenCalled();
@@ -563,8 +625,8 @@ describe('FeatureFlagFormDialogComponent', () => {
     const fixture = await setup({});
     const cmp = fixture.componentInstance;
 
-    cmp.model.set({ key: 'new-dashboard', description: '' });
-    cmp.onEnabledChange(true);
+    patchForm(cmp, { key: 'new-dashboard', description: '' });
+    patchForm(cmp, { enabled: true });
     cmp.addRule(); // defaults to effect 'include'
     cmp.submit();
     expect(confirmSpy).not.toHaveBeenCalled();
@@ -575,8 +637,7 @@ describe('FeatureFlagFormDialogComponent', () => {
     const fixture = await setup(flagWithAttributeRule());
     const cmp = fixture.componentInstance;
 
-    cmp.updateRule(0, {
-      id: 'rule-1',
+    cmp.flagForm.rules[0]().value.set({
       effect: 'include',
       payload: {
         value: '@acme.com',
@@ -593,8 +654,7 @@ describe('FeatureFlagFormDialogComponent', () => {
     const fixture = await setup(flagWithAttributeRule());
     const cmp = fixture.componentInstance;
 
-    cmp.updateRule(0, {
-      id: 'rule-1',
+    cmp.flagForm.rules[0]().value.set({
       effect: 'include',
       payload: {
         value: '@other.com',
@@ -630,7 +690,7 @@ describe('FeatureFlagFormDialogComponent', () => {
     const fixture = await setup({});
     const cmp = fixture.componentInstance;
 
-    cmp.model.set({ key: 'new-dashboard', description: '' });
+    patchForm(cmp, { key: 'new-dashboard', description: '' });
     cmp.submit();
     expect(sentFlag()).not.toHaveProperty('rules');
   });
@@ -639,8 +699,7 @@ describe('FeatureFlagFormDialogComponent', () => {
     const fixture = await setup(flagWithAttributeRule());
     const cmp = fixture.componentInstance;
 
-    cmp.updateRule(0, {
-      id: 'rule-1',
+    cmp.flagForm.rules[0]().value.set({
       effect: 'include',
       payload: {
         type: 'attribute',
@@ -650,8 +709,8 @@ describe('FeatureFlagFormDialogComponent', () => {
       }
     });
 
-    expect(cmp.hasRuleErrors()).toBe(true);
-    expect(cmp.ruleErrors()).toEqual(['admin.featureFlagRule.errorValueDate']);
+    expect(cmp.flagForm().invalid()).toBe(true);
+    expect(ruleErrors(cmp)).toEqual(['admin.featureFlagRule.errorValueDate']);
     cmp.submit();
 
     expect(closeSpy).not.toHaveBeenCalled();
@@ -661,8 +720,7 @@ describe('FeatureFlagFormDialogComponent', () => {
     const fixture = await setup(flagWithAttributeRule());
     const cmp = fixture.componentInstance;
 
-    cmp.updateRule(0, {
-      id: 'rule-1',
+    cmp.flagForm.rules[0]().value.set({
       effect: 'include',
       payload: {
         type: 'attribute',
@@ -690,8 +748,7 @@ describe('FeatureFlagFormDialogComponent', () => {
     const fixture = await setup(flagWithAttributeRule());
     const cmp = fixture.componentInstance;
 
-    cmp.updateRule(0, {
-      id: 'rule-1',
+    cmp.flagForm.rules[0]().value.set({
       effect: 'include',
       payload: {
         type: 'attribute',
@@ -701,7 +758,7 @@ describe('FeatureFlagFormDialogComponent', () => {
       }
     });
 
-    expect(cmp.hasRuleErrors()).toBe(false);
+    expect(cmp.flagForm().invalid()).toBe(false);
     cmp.submit();
 
     expect(closeSpy).toHaveBeenCalledTimes(1);
@@ -711,8 +768,7 @@ describe('FeatureFlagFormDialogComponent', () => {
     const fixture = await setup(flagWithAttributeRule());
     const cmp = fixture.componentInstance;
 
-    cmp.updateRule(0, {
-      id: 'rule-1',
+    cmp.flagForm.rules[0]().value.set({
       effect: 'include',
       payload: {
         type: 'attribute',
@@ -724,7 +780,7 @@ describe('FeatureFlagFormDialogComponent', () => {
     });
     fixture.detectChanges();
 
-    expect(cmp.ruleErrors()).toEqual([
+    expect(ruleErrors(cmp)).toEqual([
       'admin.featureFlagRule.errorCustomKeyUnknown'
     ]);
     cmp.submit();
@@ -735,8 +791,7 @@ describe('FeatureFlagFormDialogComponent', () => {
     const fixture = await setup(flagWithAttributeRule());
     const cmp = fixture.componentInstance;
 
-    cmp.updateRule(0, {
-      id: 'rule-1',
+    cmp.flagForm.rules[0]().value.set({
       effect: 'include',
       payload: {
         type: 'attribute',
@@ -747,7 +802,7 @@ describe('FeatureFlagFormDialogComponent', () => {
       }
     });
 
-    expect(cmp.hasRuleErrors()).toBe(false);
+    expect(cmp.flagForm().invalid()).toBe(false);
   });
 
   // A catalog the admin cannot read must not block a save the server accepts.
@@ -758,8 +813,7 @@ describe('FeatureFlagFormDialogComponent', () => {
     );
     const cmp = fixture.componentInstance;
 
-    cmp.updateRule(0, {
-      id: 'rule-1',
+    cmp.flagForm.rules[0]().value.set({
       effect: 'include',
       payload: {
         type: 'attribute',
@@ -770,7 +824,7 @@ describe('FeatureFlagFormDialogComponent', () => {
       }
     });
 
-    expect(cmp.hasRuleErrors()).toBe(false);
+    expect(cmp.flagForm().invalid()).toBe(false);
     expect(cmp['customKeyOptions']()).toEqual([]);
   });
 
@@ -800,8 +854,10 @@ describe('FeatureFlagFormDialogComponent', () => {
 
     cmp.removeRule(0);
     cmp.addRule();
-    cmp.onEnabledChange(false);
-    cmp.onEnvironmentsChange([{ value: 'staging', label: 'staging' }]);
+    patchForm(cmp, {
+      enabled: false,
+      environments: [{ value: 'staging', label: 'staging' }]
+    });
 
     expect(cmp.previewDraft()).toEqual({
       rules: [
@@ -819,8 +875,7 @@ describe('FeatureFlagFormDialogComponent', () => {
     const fixture = await setup({});
     const cmp = fixture.componentInstance;
 
-    cmp.model.set({ key: 'new-dashboard', description: '' });
-    cmp.onEnabledChange(false);
+    patchForm(cmp, { key: 'new-dashboard', description: '' });
     cmp.submit();
     expect(confirmSpy).not.toHaveBeenCalled();
     expect(closeSpy).toHaveBeenCalledTimes(1);

@@ -26,23 +26,23 @@
   } @else {
     <div class="structured-grid">
       <nxs-chips-autocomplete
-        [selected]="selectedUser()"
+        [value]="selectedUser()"
         [options]="userOptions()"
         label="admin.featureFlagPreview.userLabel"
         placeholder="admin.featureFlagPreview.userPlaceholder"
         ariaLabel="admin.featureFlagPreview.userLabel"
-        (selectedChange)="onUserChipsChange($event)"
+        (valueChange)="onUserChipsChange($event)"
         (searchTermChange)="onUserSearchTerm($event)"
       />
 
       <nxs-chips-autocomplete
-        [selected]="selectedRoles()"
+        [value]="selectedRoles()"
         [options]="roleOptions()"
         [allowFreeText]="true"
         label="admin.featureFlagPreview.rolesLabel"
         placeholder="admin.featureFlagPreview.rolesPlaceholder"
         ariaLabel="admin.featureFlagPreview.rolesLabel"
-        (selectedChange)="onRolesChange($event)"
+        (valueChange)="onRolesChange($event)"
       />
 
       <mat-form-field appearance="fill">

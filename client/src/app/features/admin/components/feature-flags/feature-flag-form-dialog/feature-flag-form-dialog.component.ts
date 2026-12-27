@@ -11,13 +11,16 @@ import {
   viewChild
 } from '@angular/core';
 import {
+  applyEach,
   form,
+  FormField,
   maxLength,
   minLength,
   pattern,
   readonly,
   required,
-  submit as submitForm
+  submit as submitForm,
+  validate
 } from '@angular/forms/signals';
 import {
   submitRequest,
@@ -79,6 +82,10 @@ export type FeatureFlagFormDialogData = {
 type FlagFormData = {
   key: string;
   description: string;
+  enabled: boolean;
+  public: boolean;
+  environments: ChipOption[];
+  rules: FeatureFlagRuleDraft[];
 };
 
 function envToChip(name: string): ChipOption {
@@ -94,6 +101,7 @@ function envToChip(name: string): ChipOption {
     MatExpansionModule,
     MatIcon,
     MatProgressSpinner,
+    FormField,
     TranslocoDirective,
     NxsFormFieldComponent,
     NxsChipsAutocompleteComponent,
@@ -135,30 +143,24 @@ export class FeatureFlagFormDialogComponent implements OnInit, OnDestroy {
     });
   }
 
-  readonly model = signal<FlagFormData>({
+  readonly #initial: FlagFormData = {
     key: this.data.flag?.key ?? '',
-    description: this.data.flag?.description ?? ''
-  });
+    description: this.data.flag?.description ?? '',
+    enabled: this.data.flag?.enabled ?? false,
+    public: this.data.flag?.public ?? false,
+    environments: (this.data.flag?.environments ?? []).map(envToChip),
+    rules: (this.data.flag?.rules ?? []).map(({ effect, payload }) => ({
+      effect,
+      payload
+    }))
+  };
 
-  readonly enabled = signal(this.data.flag?.enabled ?? false);
-  readonly isPublic = signal(this.data.flag?.public ?? false);
-
-  readonly environments = signal<ChipOption[]>(
-    (this.data.flag?.environments ?? []).map(envToChip)
-  );
+  readonly model = signal(this.#initial);
 
   // Free text is deliberately off: the API rejects anything the server cannot
   // run as, so an invented name would only surface as a save-time 400.
   protected readonly environmentOptions: ChipOption[] =
     APP_ENVIRONMENTS.map(envToChip);
-
-  readonly rules = signal<FeatureFlagRuleDraft[]>(
-    (this.data.flag?.rules ?? []).map((r) => ({
-      id: r.id,
-      effect: r.effect,
-      payload: r.payload
-    }))
-  );
 
   // The registered custom attribute keys, or null while the request is in
   // flight or after it failed. Null keeps the membership check off, so a
@@ -173,23 +175,17 @@ export class FeatureFlagFormDialogComponent implements OnInit, OnDestroy {
   // is in flight, or after it failed.
   protected readonly roleOptions = signal<ChipOption[]>([]);
 
-  // A rules rejection fails the whole save, so the incomplete drafts the
-  // editor can produce are blocked before the request.
-  readonly ruleErrors = computed<(string | null)[]>(() =>
-    this.rules().map((r) => featureFlagRuleError(r.payload, this.#customKeys()))
-  );
-
-  readonly hasRuleErrors = computed(() =>
-    this.ruleErrors().some((e) => e !== null)
-  );
-
   // The preview panel evaluates this instead of the persisted flag, so it
   // answers for the rules and toggles currently on screen.
-  readonly previewDraft = computed<PreviewFlagDraft>(() => ({
-    rules: this.rules().map((r) => ({ effect: r.effect, payload: r.payload })),
-    enabled: this.enabled(),
-    environments: this.environments().map((c) => c.value)
-  }));
+  readonly previewDraft = computed<PreviewFlagDraft>(() => {
+    const { rules, enabled, environments } = this.model();
+
+    return {
+      rules: rules.map(({ effect, payload }) => ({ effect, payload })),
+      enabled,
+      environments: environments.map(({ value }) => value)
+    };
+  });
 
   readonly flagForm = form(
     this.model,
@@ -200,6 +196,18 @@ export class FeatureFlagFormDialogComponent implements OnInit, OnDestroy {
       pattern(path.key, FEATURE_FLAG_KEY_PATTERN);
       readonly(path.key, { when: () => this.isEdit });
       maxLength(path.description, FEATURE_FLAG_DESCRIPTION_MAX_LENGTH);
+      // A rules rejection fails the whole save, so the incomplete drafts the
+      // editor can produce are blocked before the request.
+      applyEach(path.rules, (rule) => {
+        validate(rule, ({ value }) => {
+          const message = featureFlagRuleError(
+            value().payload,
+            this.#customKeys()
+          );
+
+          return message === null ? null : { kind: 'rule', message };
+        });
+      });
     },
     { submission: { action: () => this.#save() } }
   );
@@ -236,40 +244,17 @@ export class FeatureFlagFormDialogComponent implements OnInit, OnDestroy {
     this.#cleanupSave?.();
   }
 
-  onEnabledChange(checked: boolean): void {
-    this.enabled.set(checked);
-  }
-
-  onPublicChange(checked: boolean): void {
-    this.isPublic.set(checked);
-  }
-
-  onEnvironmentsChange(next: ChipOption[]): void {
-    this.environments.set(next);
-  }
-
   addRule(): void {
-    const next = [...this.rules()];
-
-    next.push({
-      effect: 'include',
-      payload: { type: 'percentage', percent: 0 }
-    });
-    this.rules.set(next);
-  }
-
-  updateRule(index: number, draft: FeatureFlagRuleDraft): void {
-    const next = [...this.rules()];
-
-    next[index] = draft;
-    this.rules.set(next);
+    this.flagForm
+      .rules()
+      .value.update((rules) => [
+        ...rules,
+        { effect: 'include', payload: { type: 'percentage', percent: 0 } }
+      ]);
   }
 
   removeRule(index: number): void {
-    const next = [...this.rules()];
-
-    next.splice(index, 1);
-    this.rules.set(next);
+    this.flagForm.rules().value.update((rules) => rules.toSpliced(index, 1));
   }
 
   /**
@@ -277,18 +262,15 @@ export class FeatureFlagFormDialogComponent implements OnInit, OnDestroy {
    * progress while the dialog waits for the user.
    */
   submit(): void {
-    if (
-      this.flagForm().invalid() ||
-      this.hasRuleErrors() ||
-      this.flagForm().submitting()
-    )
-      return;
+    if (this.flagForm().invalid() || this.flagForm().submitting()) return;
 
-    if (this.enabled() && !hasIncludeRule(this.rules())) {
+    const { key, enabled, rules } = this.model();
+
+    if (enabled && !hasIncludeRule(rules)) {
       confirmEnableForEveryone(
         this.#adaptiveDialog,
         this.#transloco,
-        this.model().key.trim()
+        key.trim()
       )
         .pipe(takeUntilDestroyed(this.#destroyRef))
         .subscribe((confirmed) => {
@@ -306,19 +288,12 @@ export class FeatureFlagFormDialogComponent implements OnInit, OnDestroy {
   // rewritten.
   #save(): Promise<FieldRefusal | undefined> {
     const formData = this.model();
+    const { rules, ...draft } = this.previewDraft();
     const flag: UpdateFeatureFlag = {
+      ...draft,
       description: formData.description.trim() || null,
-      enabled: this.enabled(),
-      environments: this.environments().map((c) => c.value),
-      public: this.isPublic(),
-      ...(this.#rulesChanged()
-        ? {
-            rules: this.rules().map((r) => ({
-              effect: r.effect,
-              payload: r.payload
-            }))
-          }
-        : {})
+      public: formData.public,
+      ...(deepEqual(formData.rules, this.#initial.rules) ? {} : { rules })
     };
     const existing = this.data.flag;
     const save$ = existing
@@ -360,20 +335,5 @@ export class FeatureFlagFormDialogComponent implements OnInit, OnDestroy {
     const el = this.previewPanelEl()?.nativeElement as HTMLElement | undefined;
 
     el?.scrollIntoView({ behavior: 'smooth', block: 'end' });
-  }
-
-  #rulesChanged(): boolean {
-    if (!this.data.flag) return this.rules().length > 0;
-
-    const original = this.data.flag.rules.map((r) => ({
-      effect: r.effect,
-      payload: r.payload
-    }));
-    const current = this.rules().map((r) => ({
-      effect: r.effect,
-      payload: r.payload
-    }));
-
-    return !deepEqual(original, current);
   }
 }

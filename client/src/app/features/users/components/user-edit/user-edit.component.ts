@@ -22,8 +22,10 @@ import { Router, RouterLink } from '@angular/router';
 import { MatIcon } from '@angular/material/icon';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import {
+  disabled,
   email,
   form,
+  FormField,
   maxLength,
   minLength,
   required,
@@ -74,6 +76,7 @@ import {
 import { KeyboardShortcutsService } from '@core/services/keyboard-shortcuts.service';
 import { NxsFormFieldComponent } from '@shared/forms/nxs-form-field/nxs-form-field.component';
 import { requiredNotBlank } from '@shared/forms/required-not-blank';
+import { deepEqual } from '@shared/utils/deep-equal.utils';
 import { DialogSize, dialogSizeConfig } from '@shared/utils/dialog.utils';
 import type { MfaResetDialogData } from '../mfa-reset-dialog/mfa-reset-dialog.component';
 import { MfaResetDialogComponent } from '../mfa-reset-dialog/mfa-reset-dialog.component';
@@ -82,13 +85,25 @@ type UserFormData = {
   email: string;
   name: string;
   password: string;
+  isActive: boolean;
+  roleIds: string[];
 };
 
 const INITIAL_USER_FORM: UserFormData = {
   email: '',
   name: '',
-  password: ''
+  password: '',
+  isActive: true,
+  roleIds: []
 };
+
+/** The select gives the roles in the order of its options, not of the record. */
+function sameFormData(a: UserFormData, b: UserFormData): boolean {
+  return deepEqual(
+    { ...a, roleIds: a.roleIds.toSorted() },
+    { ...b, roleIds: b.roleIds.toSorted() }
+  );
+}
 
 @Component({
   selector: 'nxs-user-edit',
@@ -104,6 +119,7 @@ const INITIAL_USER_FORM: UserFormData = {
     MatProgressSpinner,
     MatFormField,
     MatHint,
+    FormField,
     MatCheckbox,
     MatChipSet,
     MatChip,
@@ -144,15 +160,11 @@ export class UserEditComponent implements OnInit, OnDestroy {
   /** A load that failed for a reason other than a missing user. */
   readonly loadFailed = signal(false);
   readonly availableRoles = signal<RoleAdminResponse[]>([]);
-  readonly selectedRoleIds = signal<string[]>([]);
-  readonly #initialRoleIds = signal<string[]>([]);
-  readonly isActive = signal(true);
-  readonly #initialIsActive = signal(true);
 
   #cleanupSave: (() => void) | null = null;
 
-  readonly userModel = signal<UserFormData>({ ...INITIAL_USER_FORM });
-  readonly #initialFormData = signal<UserFormData>({ ...INITIAL_USER_FORM });
+  readonly userModel = signal(INITIAL_USER_FORM);
+  readonly #initialFormData = signal(INITIAL_USER_FORM);
   readonly #refusedPassword = new HeldRefusal(
     this.userModel,
     PASSWORD_REFUSALS,
@@ -172,6 +184,7 @@ export class UserEditComponent implements OnInit, OnDestroy {
         message: 'users.edit.passwordMaxLength'
       });
       validate(path.password, () => this.#refusedPassword.error());
+      disabled(path.roleIds, { when: () => this.busy() });
     },
     { submission: { action: () => this.#performSave() } }
   );
@@ -181,16 +194,9 @@ export class UserEditComponent implements OnInit, OnDestroy {
     () => this.userForm().submitting() || this.moderating()
   );
 
-  protected readonly formChanged = computed(() => {
-    const current = this.userModel();
-    const initial = this.#initialFormData();
-
-    return (
-      current.email !== initial.email ||
-      current.name !== initial.name ||
-      current.password !== initial.password
-    );
-  });
+  protected readonly formChanged = computed(
+    () => !sameFormData(this.userModel(), this.#initialFormData())
+  );
 
   /** The server demands a step-up exactly for these two changes. */
   protected readonly credentialChanged = computed(() => {
@@ -221,19 +227,6 @@ export class UserEditComponent implements OnInit, OnDestroy {
   readonly stepUpCodeModel = this.#stepUp.codeModel;
   readonly stepUpCodeForm = this.#stepUp.codeForm;
 
-  protected readonly rolesChanged = computed(() => {
-    const initial = this.#initialRoleIds();
-    const selected = this.selectedRoleIds();
-
-    if (initial.length !== selected.length) return true;
-
-    return selected.some((id) => !initial.includes(id));
-  });
-
-  protected readonly isActiveChanged = computed(
-    () => this.isActive() !== this.#initialIsActive()
-  );
-
   protected readonly canSubmit = computed(() => {
     const state = this.userForm();
 
@@ -241,7 +234,7 @@ export class UserEditComponent implements OnInit, OnDestroy {
       state.valid() &&
       !this.busy() &&
       (!this.credentialChanged() || !this.#stepUp.invalid()) &&
-      (this.formChanged() || this.rolesChanged() || this.isActiveChanged())
+      this.formChanged()
     );
   });
 
@@ -373,19 +366,14 @@ export class UserEditComponent implements OnInit, OnDestroy {
           const formData: UserFormData = {
             email: user.email,
             name: user.name,
-            password: ''
+            password: '',
+            isActive: user.isActive,
+            roleIds: user.roles.map((role) => role.id)
           };
 
           this.userModel.set(formData);
-          this.#initialFormData.set({ ...formData });
-          this.isActive.set(user.isActive);
-          this.#initialIsActive.set(user.isActive);
+          this.#initialFormData.set(formData);
           this.userForm().reset();
-
-          const roleIds = user.roles.map((role) => role.id);
-
-          this.#initialRoleIds.set(roleIds);
-          this.selectedRoleIds.set([...roleIds]);
 
           this.loading.set(false);
         },
@@ -403,10 +391,6 @@ export class UserEditComponent implements OnInit, OnDestroy {
           this.loadFailed.set(err.status !== 404);
         }
       });
-  }
-
-  onRolesChange(roleIds: string[]): void {
-    this.selectedRoleIds.set(roleIds);
   }
 
   onSubmit(): void {
@@ -452,10 +436,14 @@ export class UserEditComponent implements OnInit, OnDestroy {
     this.error.set(null);
 
     const sent = this.userModel();
+    const initial = this.#initialFormData();
+    const { roleIds } = sent;
+    const { roleIds: initialRoleIds } = initial;
     const ops: Observable<unknown>[] = [];
     let updatedUser: User | null = null;
 
-    if (this.formChanged() || this.isActiveChanged()) {
+    // The roles have routes of their own; the rest goes in one update.
+    if (!sameFormData({ ...sent, roleIds: initialRoleIds }, initial)) {
       const updateData = this.#prepareUpdateData();
 
       ops.push(
@@ -467,19 +455,12 @@ export class UserEditComponent implements OnInit, OnDestroy {
       );
     }
 
-    if (this.rolesChanged()) {
-      const initial = this.#initialRoleIds();
-      const selected = this.selectedRoleIds();
-      const toAdd = selected.filter((id) => !initial.includes(id));
-      const toRemove = initial.filter((id) => !selected.includes(id));
+    for (const roleId of roleIds.filter((id) => !initialRoleIds.includes(id))) {
+      ops.push(this.#userRoleService.assignRole(this.id(), roleId));
+    }
 
-      for (const roleId of toAdd) {
-        ops.push(this.#userRoleService.assignRole(this.id(), roleId));
-      }
-
-      for (const roleId of toRemove) {
-        ops.push(this.#userRoleService.removeRole(this.id(), roleId));
-      }
+    for (const roleId of initialRoleIds.filter((id) => !roleIds.includes(id))) {
+      ops.push(this.#userRoleService.removeRole(this.id(), roleId));
     }
 
     return submitRequest(
@@ -493,10 +474,8 @@ export class UserEditComponent implements OnInit, OnDestroy {
             }
           }
 
-          this.#initialRoleIds.set([...this.selectedRoleIds()]);
-          this.#initialIsActive.set(this.isActive());
           this.userModel.update((m) => ({ ...m, password: '' }));
-          this.#initialFormData.set({ ...this.userModel() });
+          this.#initialFormData.set(this.userModel());
           this.userForm().reset();
           this.#stepUp.reset();
 
@@ -526,7 +505,7 @@ export class UserEditComponent implements OnInit, OnDestroy {
   }
 
   #prepareUpdateData(): UpdateUser {
-    const { email: emailVal, name, password } = this.userModel();
+    const { email: emailVal, name, password, isActive } = this.userModel();
     const updateData: UpdateUser = { email: emailVal, name };
 
     if (password?.trim()) {
@@ -534,7 +513,7 @@ export class UserEditComponent implements OnInit, OnDestroy {
     }
 
     if (this.canModerate()) {
-      updateData.isActive = this.isActive();
+      updateData.isActive = isActive;
     }
 
     return this.credentialChanged()
@@ -566,9 +545,11 @@ export class UserEditComponent implements OnInit, OnDestroy {
       )
       .subscribe((roles) => {
         this.availableRoles.set(roles);
-        this.selectedRoleIds.update((ids) =>
-          ids.filter((id) => roles.some((role) => role.id === id))
-        );
+        this.userForm
+          .roleIds()
+          .value.update((ids) =>
+            ids.filter((id) => roles.some((role) => role.id === id))
+          );
       });
   }
 

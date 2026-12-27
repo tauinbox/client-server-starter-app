@@ -65,6 +65,12 @@ describe('ResourceFormDialogComponent', () => {
     fixture.detectChanges();
   }
 
+  function patchForm(
+    patch: Partial<ReturnType<ResourceFormDialogComponent['resourceModel']>>
+  ): void {
+    component.resourceModel.update((m) => ({ ...m, ...patch }));
+  }
+
   beforeEach(() => {
     TestBed.resetTestingModule();
     resourcesStoreMock = {
@@ -110,7 +116,7 @@ describe('ResourceFormDialogComponent', () => {
 
   it('enables Save button when model changes and form is valid', () => {
     createComponent();
-    component.resourceModel.set({
+    patchForm({
       displayName: 'Updated Name',
       description: 'User management'
     });
@@ -125,7 +131,7 @@ describe('ResourceFormDialogComponent', () => {
 
   it('disables Save button when displayName is empty (required)', () => {
     createComponent();
-    component.resourceModel.set({
+    patchForm({
       displayName: '',
       description: 'User management'
     });
@@ -140,7 +146,7 @@ describe('ResourceFormDialogComponent', () => {
 
   it('reports one required error for an empty displayName', async () => {
     createComponent();
-    component.resourceModel.set({ displayName: '', description: '' });
+    patchForm({ displayName: '', description: '' });
     await fixture.whenStable();
 
     expect(
@@ -153,7 +159,7 @@ describe('ResourceFormDialogComponent', () => {
 
   it('refuses a displayName of spaces only and sends nothing', async () => {
     createComponent();
-    component.resourceModel.set({
+    patchForm({
       displayName: '   ',
       description: 'User management'
     });
@@ -177,7 +183,7 @@ describe('ResourceFormDialogComponent', () => {
 
   it('disables Save button when displayName exceeds 100 chars (maxlength)', () => {
     createComponent();
-    component.resourceModel.set({
+    patchForm({
       displayName: 'a'.repeat(101),
       description: 'User management'
     });
@@ -192,7 +198,7 @@ describe('ResourceFormDialogComponent', () => {
 
   it('calls store.updateResource with trimmed values on submit', () => {
     createComponent();
-    component.resourceModel.set({
+    patchForm({
       displayName: '  Updated  ',
       description: '  A desc  '
     });
@@ -225,7 +231,7 @@ describe('ResourceFormDialogComponent', () => {
     expect((await pressEnter()).defaultPrevented).toBe(true);
     expect(resourcesStoreMock.updateResource).not.toHaveBeenCalled();
 
-    component.resourceModel.set({
+    patchForm({
       displayName: 'Updated',
       description: 'User management'
     });
@@ -238,7 +244,7 @@ describe('ResourceFormDialogComponent', () => {
   it('sends one update when Save is pressed again while it runs', async () => {
     resourcesStoreMock.updateResource.mockReturnValue(NEVER);
     createComponent();
-    component.resourceModel.set({
+    patchForm({
       displayName: 'Updated',
       description: 'User management'
     });
@@ -259,7 +265,7 @@ describe('ResourceFormDialogComponent', () => {
 
   it('passes null description when trimmed value is empty on submit', () => {
     createComponent();
-    component.resourceModel.set({
+    patchForm({
       displayName: 'Name',
       description: '   '
     });
@@ -306,12 +312,81 @@ describe('ResourceFormDialogComponent', () => {
       );
     });
 
-    it('seeds custom mode from every declared action', () => {
+    async function press(control: HTMLElement): Promise<void> {
+      control.click();
+      await fixture.whenStable();
+    }
+
+    function checkboxes(): HTMLInputElement[] {
+      return Array.from(
+        fixture.nativeElement.querySelectorAll('mat-checkbox input')
+      );
+    }
+
+    function saveDisabled(): boolean {
+      return fixture.nativeElement.querySelector('button[matButton="filled"]')
+        .disabled;
+    }
+
+    it('leaves nothing to save when custom mode is left again', async () => {
       createComponent();
 
-      customToggle().click();
-      fixture.detectChanges();
-      component.toggleAction('delete');
+      await press(customToggle());
+      await press(checkboxes()[3]);
+      expect(saveDisabled()).toBe(false);
+
+      await press(customToggle());
+      expect(saveDisabled()).toBe(true);
+
+      await press(customToggle());
+      expect(checkboxes().map(({ checked }) => checked)).toEqual(
+        mockResource.actionNames.map(() => true)
+      );
+    });
+
+    it('counts a stored action as a change until it is put back', async () => {
+      createComponent({
+        resource: { ...mockResource, allowedActionNames: ['read', 'create'] }
+      });
+      await fixture.whenStable();
+      expect(checkboxes().map(({ checked }) => checked)).toEqual([
+        true,
+        true,
+        false,
+        false,
+        false
+      ]);
+      expect(saveDisabled()).toBe(true);
+
+      await press(checkboxes()[0]);
+      expect(saveDisabled()).toBe(false);
+      await press(checkboxes()[0]);
+      expect(saveDisabled()).toBe(true);
+
+      await press(customToggle());
+      expect(saveDisabled()).toBe(false);
+    });
+
+    it('keeps the stored order and an action that the code no longer checks', () => {
+      const stored = ['update', 'retired', 'create'];
+
+      createComponent({
+        resource: { ...mockResource, allowedActionNames: stored }
+      });
+      patchForm({ displayName: 'Updated' });
+      component.submit();
+
+      expect(resourcesStoreMock.updateResource).toHaveBeenCalledWith(
+        'res-1',
+        expect.objectContaining({ allowedActionNames: stored })
+      );
+    });
+
+    it('seeds custom mode from every declared action', async () => {
+      createComponent();
+
+      await press(customToggle());
+      await press(checkboxes()[3]);
       component.submit();
 
       expect(resourcesStoreMock.updateResource).toHaveBeenCalledWith(
@@ -325,7 +400,7 @@ describe('ResourceFormDialogComponent', () => {
 
   it('does not call store.updateResource when form is invalid on submit', () => {
     createComponent();
-    component.resourceModel.set({
+    patchForm({
       displayName: '',
       description: ''
     });
