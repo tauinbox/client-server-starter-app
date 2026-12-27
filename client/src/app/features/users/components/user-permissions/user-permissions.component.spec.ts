@@ -209,6 +209,22 @@ describe('UserPermissionsComponent', () => {
       expect(component.isSuper()).toBe(true);
     });
 
+    it('should show a super role in the colours of the other roles', async () => {
+      await createComponent({
+        userId: 'user-1',
+        roles: [mockRole, mockSuperRole],
+        permissions: []
+      });
+      const chips = (fixture.nativeElement as HTMLElement).querySelectorAll(
+        '.roles-section mat-chip'
+      );
+
+      expect(chips).toHaveLength(2);
+      expect(
+        [...chips].map(({ classList }) => classList.contains('app-chip-danger'))
+      ).toEqual([false, false]);
+    });
+
     it('should be false when no role is super', async () => {
       await createComponent({
         roles: [mockRole],
