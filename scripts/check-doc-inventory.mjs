@@ -7,10 +7,12 @@
  *
  * A marker is an HTML comment on the line before the block:
  *
- *   <!-- doc-inventory: tree root=<dir> complete=<dir>,<dir> -->
+ *   <!-- doc-inventory: tree root=<dir> complete=<dir>,<dir> classes=<dir> -->
  *     The next fenced block is a tree. Its first line stands for `root`. Each
  *     entry must exist. Each `complete` directory must list every child that
- *     git tracks; an entry with `*` matches children as a glob.
+ *     git tracks; an entry with `*` matches children as a glob. The block must
+ *     name every class that a file below a `classes` directory exports, spec
+ *     files excluded; the name can be in the comment of any line.
  *   <!-- doc-inventory: table source=<name> -->
  *     The next table lists, in the keys of its first column, the set of
  *     `SOURCES[name]`, no more and no less: the backticked variables of
@@ -402,6 +404,24 @@ function blockEnd(lines, start) {
   return close === -1 ? lines.length : start + close;
 }
 
+const dirList = (attr = '') => attr.split(',').filter(Boolean);
+
+/** Each class that a tracked file below `dir` exports, with its file. */
+function exportedClasses(dir, repo) {
+  return [...repo.tracked]
+    .filter(
+      (path) =>
+        path.startsWith(`${dir}/`) &&
+        path.endsWith('.ts') &&
+        !path.endsWith('.spec.ts')
+    )
+    .flatMap((path) =>
+      [...repo.read(path).matchAll(/^export (?:abstract )?class (\w+)/gm)].map(
+        ([, name]) => ({ name, path })
+      )
+    );
+}
+
 function checkTree({ lines, index, attrs, file, repo }) {
   const start = blockAfter(lines, index);
   const end = blockEnd(lines, start);
@@ -434,7 +454,7 @@ function checkTree({ lines, index, attrs, file, repo }) {
       errors.push(`${file}:${line}: tree entry ${path} does not exist`);
   }
 
-  for (const dir of (attrs.complete ?? '').split(',').filter(Boolean)) {
+  for (const dir of dirList(attrs.complete)) {
     const listed = entries
       .filter((entry) => entry.parent === dir)
       .map((entry) => entry.name);
@@ -450,6 +470,27 @@ function checkTree({ lines, index, attrs, file, repo }) {
         errors.push(`${file}:${index + 1}: tree misses ${dir}/${child}`);
       }
     }
+  }
+
+  const words = new Set(
+    lines
+      .slice(start + 1, end)
+      .join('\n')
+      .match(/\w+/g)
+  );
+
+  for (const dir of dirList(attrs.classes)) {
+    const classes = exportedClasses(dir, repo);
+
+    // A moved directory must not turn the check off.
+    if (classes.length === 0)
+      errors.push(`${file}:${index + 1}: no file of ${dir} exports a class`);
+
+    for (const { name, path } of classes)
+      if (!words.has(name))
+        errors.push(
+          `${file}:${index + 1}: tree does not name the class ${name} of ${path}`
+        );
   }
 
   return errors;
@@ -714,6 +755,9 @@ function selfTest() {
       ADMIN_SECTIONS_FILE,
       CLIENT_LABELS,
       'client/src/app/features/legal/legal.routes.ts',
+      'client/src/app/shared/card/card.component.ts',
+      'client/src/app/shared/card/card.component.spec.ts',
+      'client/src/app/shared/card/card-base.ts',
       'docs/features/users.md',
       'docs/features/error-tracking.md'
     ]),
@@ -726,6 +770,12 @@ function selfTest() {
             admin: { users: 'Users', errorTracking: 'Error tracking' }
           }
         }),
+        'client/src/app/shared/card/card.component.ts':
+          '@Component({})\nexport class CardComponent {}\n',
+        'client/src/app/shared/card/card.component.spec.ts':
+          'export class CardHostComponent {}\n',
+        'client/src/app/shared/card/card-base.ts':
+          'export abstract class CardBase {}\n',
         'docs/features/users.md': 'The "Users" section is at `/admin/users`.',
         'docs/features/error-tracking.md':
           'The "Error tracking" section is at `/admin/error-tracking`.',
@@ -787,6 +837,15 @@ function selfTest() {
     '        ├── auth/',
     '        └── users/'
   ]);
+  const classTree = (comment, dir = 'client/src/app/shared') =>
+    [
+      `<!-- doc-inventory: tree root=client/src/app classes=${dir} -->`,
+      '```',
+      'client/src/app/',
+      '└── shared/',
+      `    └── card/   # ${comment}`,
+      '```'
+    ].join('\n');
   const table = (rows) =>
     [
       '<!-- doc-inventory: table source=server-env -->',
@@ -974,6 +1033,28 @@ function selfTest() {
         'misses .github/workflows/deploy.yml',
         'misses .github/workflows/deploy-pool.yml'
       ]
+    },
+    {
+      name: 'a tree that names each class passes, a class of a spec file excluded',
+      text: classTree('CardComponent (<nxs-card>) extends CardBase.'),
+      expect: []
+    },
+    {
+      name: 'a class that the tree does not name fails',
+      text: classTree('CardComponent shows a card.'),
+      expect: [
+        'tree does not name the class CardBase of client/src/app/shared/card/card-base.ts'
+      ]
+    },
+    {
+      name: 'a class name inside a longer word does not count',
+      text: classTree('CardComponentHarness uses CardBase.'),
+      expect: ['tree does not name the class CardComponent of']
+    },
+    {
+      name: 'a classes directory that holds no class fails',
+      text: classTree('CardComponent, CardBase', 'client/src/app/common'),
+      expect: ['no file of client/src/app/common exports a class']
     },
     {
       name: 'a schema key absent from .env.example fails',
@@ -1177,7 +1258,10 @@ function selfTest() {
       );
     }
 
-  if (failed) process.exit(1);
+  if (failed) {
+    console.error('check-doc-inventory: self-test FAILED.');
+    process.exit(1);
+  }
 
   console.log('check-doc-inventory: self-test OK.');
 }

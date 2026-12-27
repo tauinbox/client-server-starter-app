@@ -7,7 +7,7 @@ change detection, and the router loads the routes on demand. The client has no z
 detection is zoneless (the Angular default), so a change shows on screen only after a signal write,
 a template event or `markForCheck`. The unit tests run zoneless too.
 
-<!-- doc-inventory: tree root=client/src/app complete=client/src/app/features -->
+<!-- doc-inventory: tree root=client/src/app complete=client/src/app/features classes=client/src/app/shared -->
 ```
 client/src/app/
 ├── core/                   # Header, sidenav, theme toggle, storage and
@@ -536,6 +536,9 @@ client/src/app/
     │   ├── confirm-dialog/
     │   │     # ConfirmDialogComponent for a desktop and
     │   │     # ConfirmBottomSheetComponent for a handset
+    │   ├── create-button/
+    │   │     # CreateButtonComponent is the create action of a list page. It is
+    │   │     # a filled button, and an extended FAB on a handset.
     │   ├── list-empty/
     │   │     # ListEmptyComponent is the empty state of every list page.
     │   │     # With active filters it shows the "nothing matches" text.
@@ -602,6 +605,9 @@ client/src/app/
     │                       # Intl in the active LanguageService language, thus
     │                       # a language switch changes the dates at runtime. It
     │                       # is impure for this reason.
+    │                       # RelativeTimePipe supplies {{ value | relativeTime
+    │                       # }}, for example "3 min ago". It is impure for the
+    │                       # same reason.
     ├── services/           # AdaptiveDialogService opens a confirm dialog as a
     │                       # bottom sheet on a handset and as a dialog on a
     │                       # desktop. RunningWritesService makes a page that
