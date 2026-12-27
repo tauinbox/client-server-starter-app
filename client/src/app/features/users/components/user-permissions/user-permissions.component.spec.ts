@@ -211,9 +211,9 @@ describe('UserPermissionsComponent', () => {
 
     it('should show a super role in the colours of the other roles', async () => {
       await createComponent({
-        userId: 'user-1',
         roles: [mockRole, mockSuperRole],
-        permissions: []
+        permissions: [],
+        rules: []
       });
       const chips = (fixture.nativeElement as HTMLElement).querySelectorAll(
         '.roles-section mat-chip'
