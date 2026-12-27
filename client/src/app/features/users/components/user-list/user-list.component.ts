@@ -102,23 +102,37 @@ export class UserListComponent implements OnInit {
     this.#authStore.hasPermissions({ action: 'read', subject: 'Role' })
   );
 
-  readonly #roleControls = computed<ListFilterControl<UserSearch>[]>(() =>
-    this.#canReadRoles()
+  // A link can carry a role filter to a reader without the catalog, who must
+  // see it and be able to clear it.
+  readonly #roleNames = computed<readonly string[] | null>(() => {
+    if (this.#canReadRoles()) {
+      return this.roles().map(({ name }) => name);
+    }
+
+    const { role } = this.filters();
+
+    return role ? [role] : null;
+  });
+
+  readonly #roleControls = computed<ListFilterControl<UserSearch>[]>(() => {
+    const names = this.#roleNames();
+
+    return names
       ? [
           {
             kind: 'select',
             key: 'role',
             label: 'users.list.filterRole',
             allLabel: 'users.list.roleAll',
-            options: this.roles().map((role) => ({
-              value: role.name,
-              label: role.name,
+            options: names.map((name) => ({
+              value: name,
+              label: name,
               literal: true
             }))
           }
         ]
-      : []
-  );
+      : [];
+  });
 
   readonly filterControls = computed<readonly ListFilterControl<UserSearch>[]>(
     () => [

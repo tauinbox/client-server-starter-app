@@ -44,9 +44,7 @@
                   @let date =
                     renewsOn(sub) | localizedDate: 'mediumDate' : 'UTC';
                   {{
-                    sub.cancelAtPeriodEnd
-                      ? t('admin.billing.endsOn', { date })
-                      : date
+                    isEnding(sub) ? t('admin.billing.endsOn', { date }) : date
                   }}
                 </dd>
               </dl>
@@ -143,11 +141,7 @@
               </th>
               <td mat-cell *matCellDef="let sub">
                 @let date = renewsOn(sub) | localizedDate: 'mediumDate' : 'UTC';
-                {{
-                  sub.cancelAtPeriodEnd
-                    ? t('admin.billing.endsOn', { date })
-                    : date
-                }}
+                {{ isEnding(sub) ? t('admin.billing.endsOn', { date }) : date }}
               </td>
             </ng-container>
 

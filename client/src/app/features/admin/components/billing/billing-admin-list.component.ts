@@ -219,6 +219,11 @@ export class BillingAdminListComponent implements OnInit {
     return isOpenStatus(subscription.status);
   }
 
+  // A cancel that took effect keeps the flag, so the status decides too.
+  isEnding(subscription: SubscriptionResponse): boolean {
+    return isOpenStatus(subscription.status) && subscription.cancelAtPeriodEnd;
+  }
+
   // A period-end cancel needs a paid period that no cancel has claimed yet
   // (mirrors the server guard); an immediate cancel stays available.
   canCancelAtPeriodEnd(subscription: SubscriptionResponse): boolean {

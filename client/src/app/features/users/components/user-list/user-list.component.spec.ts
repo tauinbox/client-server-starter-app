@@ -230,6 +230,20 @@ describe('UserListComponent', () => {
     ).not.toContain('role');
   });
 
+  it('offers the role of the link without the grant, so the reader can clear it', () => {
+    canReadRoles.set(false);
+    usersStoreMock.filters.set({ role: 'admin' });
+    const limited = TestBed.createComponent(UserListComponent);
+
+    limited.detectChanges();
+
+    expect(
+      limited.componentInstance
+        .filterControls()
+        .find(({ key }) => key === 'role')
+    ).toMatchObject({ options: [{ value: 'admin', label: 'admin' }] });
+  });
+
   it('reports no unhandled error when the role catalog is refused', () => {
     const unhandled = vi.fn();
 
