@@ -1,6 +1,6 @@
 <div
   class="rule-row"
-  [attr.data-effect]="rule().effect"
+  [attr.data-effect]="value().effect"
   *transloco="let t; scope: 'admin'"
 >
   <div class="rule-fields" [class.vertical]="layout.isHandset()">
@@ -12,7 +12,7 @@
     >
       <mat-label>{{ t('admin.featureFlagRule.effect') }}</mat-label>
       <mat-select
-        [value]="rule().effect"
+        [value]="value().effect"
         (selectionChange)="onEffectChange($event.value)"
       >
         @for (effect of effects; track effect) {
@@ -30,7 +30,7 @@
     >
       <mat-label>{{ t('admin.featureFlagRule.type') }}</mat-label>
       <mat-select
-        [value]="rule().payload.type"
+        [value]="value().payload.type"
         (selectionChange)="onTypeChange($event.value)"
       >
         @for (type of types; track type) {
@@ -42,28 +42,28 @@
     </mat-form-field>
 
     <div class="rule-payload">
-      @switch (rule().payload.type) {
+      @switch (value().payload.type) {
         @case ('user') {
           <nxs-chips-autocomplete
             class="rule-payload-input"
-            [selected]="userChips()"
+            [value]="userChips()"
             [options]="userOptions()"
             label="admin.featureFlagRule.users"
             placeholder="admin.featureFlagRule.usersPlaceholder"
             ariaLabel="admin.featureFlagRule.users"
-            (selectedChange)="onUserChipsChange($event)"
+            (valueChange)="onUserChipsChange($event)"
             (searchTermChange)="onUserSearchTerm($event)"
           />
         }
         @case ('role') {
           <nxs-chips-autocomplete
             class="rule-payload-input"
-            [selected]="roleChips()"
+            [value]="roleChips()"
             [options]="roleOptions()"
             label="admin.featureFlagRule.roleNames"
             placeholder="admin.featureFlagRule.roleNamesPlaceholder"
             ariaLabel="admin.featureFlagRule.roleNames"
-            (selectedChange)="onRoleChipsChange($event)"
+            (valueChange)="onRoleChipsChange($event)"
           />
         }
         @case ('percentage') {
@@ -171,13 +171,13 @@
             @if (attributeOp === 'in') {
               <nxs-chips-autocomplete
                 class="rule-payload-input"
-                [selected]="attrValueChips()"
+                [value]="attrValueChips()"
                 [options]="[]"
                 [allowFreeText]="true"
                 label="admin.featureFlagRule.attributeValue"
                 placeholder="admin.featureFlagRule.valueListPlaceholder"
                 ariaLabel="admin.featureFlagRule.attributeValue"
-                (selectedChange)="onAttributeChipsChange($event)"
+                (valueChange)="onAttributeChipsChange($event)"
               />
             } @else if (isDateOp()) {
               <mat-form-field appearance="fill" subscriptSizing="dynamic">
@@ -218,7 +218,7 @@
       }
     </div>
 
-    @let ruleError = error();
+    @let ruleError = errors()[0]?.message;
     @if (ruleError) {
       <p class="rule-error" role="alert">{{ t(ruleError) }}</p>
     }

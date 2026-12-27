@@ -110,12 +110,7 @@
               subscriptSizing="dynamic"
             >
               <mat-label>{{ t('users.edit.roles') }}</mat-label>
-              <mat-select
-                [value]="selectedRoleIds()"
-                multiple
-                (selectionChange)="onRolesChange($event.value)"
-                [disabled]="busy()"
-              >
+              <mat-select [formField]="userForm.roleIds" multiple>
                 @for (role of availableRoles(); track role.id) {
                   <mat-option
                     [value]="role.id"
@@ -136,10 +131,7 @@
           @if (canManageUser()) {
             @if (canModerate()) {
               <div class="checkbox-group">
-                <mat-checkbox
-                  [checked]="isActive()"
-                  (change)="isActive.set($event.checked)"
-                >
+                <mat-checkbox [formField]="userForm.isActive">
                   {{ t('users.edit.active') }}
                 </mat-checkbox>
               </div>

@@ -90,6 +90,12 @@ describe('UserEditComponent', () => {
   let dialogMock: { open: ReturnType<typeof vi.fn> };
   let router: Router;
 
+  function patchForm(
+    patch: Partial<ReturnType<UserEditComponent['userModel']>>
+  ): void {
+    component.userModel.update((m) => ({ ...m, ...patch }));
+  }
+
   beforeEach(async () => {
     permittedSignal = signal(true);
     currentUserSignal = signal<{
@@ -172,7 +178,9 @@ describe('UserEditComponent', () => {
       expect(component.userModel()).toEqual({
         email: 'test@example.com',
         name: 'Test User',
-        password: ''
+        password: '',
+        isActive: true,
+        roleIds: ['role-user']
       });
     });
 
@@ -261,7 +269,7 @@ describe('UserEditComponent', () => {
     });
 
     it('should require email', async () => {
-      component.userModel.set({
+      patchForm({
         email: '',
         name: 'Test User',
         password: ''
@@ -273,7 +281,7 @@ describe('UserEditComponent', () => {
     });
 
     it('should validate email format', async () => {
-      component.userModel.set({
+      patchForm({
         email: 'not-an-email',
         name: 'Test User',
         password: ''
@@ -285,7 +293,7 @@ describe('UserEditComponent', () => {
     });
 
     it.each(['', '   '])('should refuse the name %j', async (name) => {
-      component.userModel.set({
+      patchForm({
         email: 'test@example.com',
         name,
         password: ''
@@ -300,7 +308,7 @@ describe('UserEditComponent', () => {
     });
 
     it('names the minLength rule instead of the generic unknown message', async () => {
-      component.userModel.set({
+      patchForm({
         email: 'test@example.com',
         name: 'Test User',
         password: 'short'
@@ -315,7 +323,7 @@ describe('UserEditComponent', () => {
     });
 
     it('accepts a password made only of lower-case letters', async () => {
-      component.userModel.set({
+      patchForm({
         email: 'test@example.com',
         name: 'Test User',
         password: 'passwordonly'
@@ -327,7 +335,7 @@ describe('UserEditComponent', () => {
     });
 
     it('rejects a password longer than the server ceiling', async () => {
-      component.userModel.set({
+      patchForm({
         email: 'test@example.com',
         name: 'Test User',
         password: `Aa1${'x'.repeat(126)}`
@@ -353,7 +361,7 @@ describe('UserEditComponent', () => {
     });
 
     it('should be true when form is valid and dirty', async () => {
-      component.userModel.set({
+      patchForm({
         email: 'test@example.com',
         name: 'Changed User',
         password: ''
@@ -363,7 +371,7 @@ describe('UserEditComponent', () => {
     });
 
     it('should be false when form is invalid', async () => {
-      component.userModel.set({
+      patchForm({
         email: '',
         name: 'Test User',
         password: ''
@@ -373,7 +381,7 @@ describe('UserEditComponent', () => {
     });
 
     it('should be false while an unlock or a session revocation is out', async () => {
-      component.userModel.set({
+      patchForm({
         email: 'test@example.com',
         name: 'Changed User',
         password: ''
@@ -563,7 +571,7 @@ describe('UserEditComponent', () => {
     beforeEach(async () => {
       fixture.detectChanges();
       // Make form dirty by changing a value
-      component.userModel.set({
+      patchForm({
         email: 'test@example.com',
         name: 'Test User',
         password: ''
@@ -572,7 +580,7 @@ describe('UserEditComponent', () => {
     });
 
     it('should not submit when form is invalid', async () => {
-      component.userModel.set({
+      patchForm({
         email: '',
         name: 'Test User',
         password: ''
@@ -583,7 +591,7 @@ describe('UserEditComponent', () => {
     });
 
     it('should call updateUser with form values (no password)', async () => {
-      component.userModel.set({
+      patchForm({
         email: 'test@example.com',
         name: 'Changed User',
         password: ''
@@ -600,7 +608,7 @@ describe('UserEditComponent', () => {
 
     it('sends one update when the form is submitted again while it runs', async () => {
       usersStoreMock.updateUser.mockReturnValue(NEVER);
-      component.userModel.set({
+      patchForm({
         email: 'test@example.com',
         name: 'Changed User',
         password: ''
@@ -617,7 +625,7 @@ describe('UserEditComponent', () => {
     });
 
     it('should include password when provided', async () => {
-      component.userModel.set({
+      patchForm({
         email: 'test@example.com',
         name: 'Changed User',
         password: 'newPassword1'
@@ -637,7 +645,7 @@ describe('UserEditComponent', () => {
 
     it('should not include isActive when lacking update permission', async () => {
       permittedSignal.set(false);
-      component.userModel.set({
+      patchForm({
         email: 'test@example.com',
         name: 'Changed User',
         password: ''
@@ -654,7 +662,7 @@ describe('UserEditComponent', () => {
     it('should show snackbar and navigate to user detail on success', async () => {
       const navigateSpy = vi.spyOn(router, 'navigate');
 
-      component.userModel.set({
+      patchForm({
         email: 'test@example.com',
         name: 'Changed User',
         password: ''
@@ -674,7 +682,7 @@ describe('UserEditComponent', () => {
 
       usersStoreMock.updateUser.mockReturnValue(of(updatedUser));
 
-      component.userModel.set({
+      patchForm({
         email: 'test@example.com',
         name: 'Updated User',
         password: ''
@@ -687,7 +695,7 @@ describe('UserEditComponent', () => {
 
     it('should not call updateCurrentUser when editing another user', async () => {
       currentUserSignal.set({ id: 'admin-id' });
-      component.userModel.set({
+      patchForm({
         email: 'test@example.com',
         name: 'Changed User',
         password: ''
@@ -699,7 +707,7 @@ describe('UserEditComponent', () => {
     });
 
     it('should reset password field after successful update', async () => {
-      component.userModel.set({
+      patchForm({
         email: 'test@example.com',
         name: 'Changed User',
         password: 'OldPassword1'
@@ -720,7 +728,7 @@ describe('UserEditComponent', () => {
 
       usersStoreMock.updateUser.mockReturnValue(throwError(() => httpError));
 
-      component.userModel.set({
+      patchForm({
         email: 'test@example.com',
         name: 'Changed User',
         password: ''
@@ -740,7 +748,7 @@ describe('UserEditComponent', () => {
 
       usersStoreMock.updateUser.mockReturnValue(throwError(() => httpError));
 
-      component.userModel.set({
+      patchForm({
         email: 'test@example.com',
         name: 'Changed User',
         password: ''
@@ -976,6 +984,25 @@ describe('UserEditComponent', () => {
       expect(unlockButton()).toBeTruthy();
     });
 
+    it('counts the active checkbox as a change until it is put back, and saves it', async () => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const input = activeCheckbox()?.querySelector('input');
+
+      expect(input?.checked).toBe(true);
+      input?.click();
+      expect(component['canSubmit']()).toBe(true);
+      input?.click();
+      expect(component['canSubmit']()).toBe(false);
+
+      input?.click();
+      component.onSubmit();
+      expect(usersStoreMock.updateUser).toHaveBeenCalledExactlyOnceWith(
+        'user-1',
+        { email: 'test@example.com', name: 'Test User', isActive: false }
+      );
+    });
+
     it('hides the active checkbox and the unlock on the own record', () => {
       userServiceMock.getById.mockReturnValue(of(lockedUser));
       currentUserSignal.set({ id: 'user-1' });
@@ -988,7 +1015,7 @@ describe('UserEditComponent', () => {
     it('leaves isActive out of the update of the own record', async () => {
       currentUserSignal.set({ id: 'user-1' });
       fixture.detectChanges();
-      component.userModel.set({
+      patchForm({
         email: 'test@example.com',
         name: 'Changed User',
         password: ''
@@ -1077,32 +1104,71 @@ describe('UserEditComponent', () => {
       fixture.detectChanges();
     });
 
-    it('should populate selectedRoleIds from user roles on load', () => {
-      expect(component['selectedRoleIds']()).toEqual(['role-user']);
-    });
+    function roleSelect(): HTMLElement {
+      return fixture.nativeElement.querySelector('mat-select');
+    }
 
-    it('should update selectedRoleIds on onRolesChange', () => {
-      component.onRolesChange(['role-admin']);
-      expect(component['selectedRoleIds']()).toEqual(['role-admin']);
-    });
+    async function toggleRole(name: string): Promise<void> {
+      if (roleSelect().getAttribute('aria-expanded') !== 'true') {
+        roleSelect().click();
+        await fixture.whenStable();
+      }
 
-    it('rolesChanged should be true when selection differs from initial', () => {
-      component.onRolesChange(['role-admin']);
-      expect(component['rolesChanged']()).toBe(true);
-    });
+      Array.from(document.querySelectorAll<HTMLElement>('mat-option'))
+        .find((option) => option.textContent?.trim() === name)
+        ?.click();
+      await fixture.whenStable();
+    }
 
-    it('rolesChanged should be false when selection matches initial', () => {
-      component.onRolesChange(['role-user']);
-      expect(component['rolesChanged']()).toBe(false);
-    });
+    it('counts a role picked in the select as a change until it is put back', async () => {
+      await fixture.whenStable();
+      expect(roleSelect().textContent).toContain(SYSTEM_ROLES.USER);
 
-    it('canSubmit should be true when only roles changed (form pristine)', () => {
-      component.onRolesChange(['role-admin']);
+      await toggleRole(SYSTEM_ROLES.ADMIN);
+      expect(component.userModel().roleIds).toEqual([
+        'role-user',
+        'role-admin'
+      ]);
       expect(component['canSubmit']()).toBe(true);
+      // The picked row stays the active one, so the keyboard goes on from it.
+      expect(
+        document.querySelector('.mat-mdc-option-active')?.textContent
+      ).toContain(SYSTEM_ROLES.ADMIN);
+
+      await toggleRole(SYSTEM_ROLES.ADMIN);
+      expect(component['canSubmit']()).toBe(false);
+    });
+
+    it('does not count another order of the same roles as a change', () => {
+      userServiceMock.getById.mockReturnValue(
+        of({ ...mockUser, roles: mockRoles.toReversed() })
+      );
+      component.loadUser();
+      patchForm({ roleIds: ['role-user', 'role-admin'] });
+
+      expect(component['canSubmit']()).toBe(false);
+    });
+
+    it('sends only the role requests when only the roles changed', () => {
+      patchForm({ roleIds: ['role-admin'] });
+      component.onSubmit();
+
+      expect(userRoleServiceMock.assignRole).toHaveBeenCalledOnce();
+      expect(userRoleServiceMock.removeRole).toHaveBeenCalledOnce();
+      expect(usersStoreMock.updateUser).not.toHaveBeenCalled();
+    });
+
+    it('locks the select while a session revocation is out', async () => {
+      await fixture.whenStable();
+      expect(roleSelect().getAttribute('aria-disabled')).toBe('false');
+
+      component.moderating.set(true);
+      await fixture.whenStable();
+      expect(roleSelect().getAttribute('aria-disabled')).toBe('true');
     });
 
     it('should call assignRoleToUser for newly added roles on submit', () => {
-      component.onRolesChange(['role-user', 'role-admin']);
+      patchForm({ roleIds: ['role-user', 'role-admin'] });
       component.onSubmit();
 
       expect(userRoleServiceMock.assignRole).toHaveBeenCalledWith(
@@ -1112,7 +1178,7 @@ describe('UserEditComponent', () => {
     });
 
     it('should call removeRoleFromUser for removed roles on submit', () => {
-      component.onRolesChange([]);
+      patchForm({ roleIds: [] });
       component.onSubmit();
 
       expect(userRoleServiceMock.removeRole).toHaveBeenCalledWith(
@@ -1121,11 +1187,15 @@ describe('UserEditComponent', () => {
       );
     });
 
-    it('should update initialRoleIds after successful role save', () => {
-      component.onRolesChange(['role-admin']);
+    it('starts again from the saved roles after a role save', async () => {
+      patchForm({ roleIds: ['role-admin'] });
       component.onSubmit();
+      await fixture.whenStable();
 
-      expect(component['selectedRoleIds']()).toEqual(['role-admin']);
+      expect(component.userModel().roleIds).toEqual(['role-admin']);
+      expect(component['canSubmit']()).toBe(false);
+      patchForm({ roleIds: ['role-user'] });
+      expect(component['canSubmit']()).toBe(true);
     });
 
     function refusal(errorKey: string, status: number): HttpErrorResponse {
@@ -1137,12 +1207,12 @@ describe('UserEditComponent', () => {
         throwError(() => refusal(ErrorKeys.ROLES.UNKNOWN_ROLE, 422))
       );
       roleCatalogMock.getAll.mockReturnValue(of([mockRoles[0]]));
-      component.onRolesChange(['role-user', 'role-admin']);
+      patchForm({ roleIds: ['role-user', 'role-admin'] });
       component.onSubmit();
 
       expect(roleCatalogMock.getAll).toHaveBeenCalledTimes(2);
       expect(component.availableRoles()).toEqual([mockRoles[0]]);
-      expect(component.selectedRoleIds()).toEqual(['role-user']);
+      expect(component.userModel().roleIds).toEqual(['role-user']);
       expect(component.error()).not.toBeNull();
     });
 
@@ -1152,11 +1222,14 @@ describe('UserEditComponent', () => {
           refusal(ErrorKeys.ROLES.SUPER_ROLE_ASSIGN_FORBIDDEN, 403)
         )
       );
-      component.onRolesChange(['role-user', 'role-admin']);
+      patchForm({ roleIds: ['role-user', 'role-admin'] });
       component.onSubmit();
 
       expect(roleCatalogMock.getAll).toHaveBeenCalledOnce();
-      expect(component.selectedRoleIds()).toEqual(['role-user', 'role-admin']);
+      expect(component.userModel().roleIds).toEqual([
+        'role-user',
+        'role-admin'
+      ]);
     });
 
     it('keeps the selection when the second read fails', () => {
@@ -1166,11 +1239,14 @@ describe('UserEditComponent', () => {
       roleCatalogMock.getAll.mockReturnValue(
         throwError(() => new HttpErrorResponse({ status: 500 }))
       );
-      component.onRolesChange(['role-user', 'role-admin']);
+      patchForm({ roleIds: ['role-user', 'role-admin'] });
       component.onSubmit();
 
       expect(component.availableRoles()).toEqual(mockRoles);
-      expect(component.selectedRoleIds()).toEqual(['role-user', 'role-admin']);
+      expect(component.userModel().roleIds).toEqual([
+        'role-user',
+        'role-admin'
+      ]);
     });
   });
 
@@ -1181,7 +1257,7 @@ describe('UserEditComponent', () => {
     });
 
     function changePassword(): void {
-      component.userModel.set({
+      patchForm({
         email: 'test@example.com',
         name: 'Test User',
         password: 'NewPassword1'
@@ -1195,7 +1271,7 @@ describe('UserEditComponent', () => {
     }
 
     it('asks for nothing while neither the email nor the password changes', async () => {
-      component.userModel.set({
+      patchForm({
         email: 'test@example.com',
         name: 'Renamed User',
         password: ''
@@ -1343,7 +1419,7 @@ describe('UserEditComponent', () => {
 
       dialogMock.open.mockReturnValue(dialogRefMock);
 
-      component.userModel.set({
+      patchForm({
         email: 'new@example.com',
         name: 'Test User',
         password: ''
@@ -1366,7 +1442,7 @@ describe('UserEditComponent', () => {
 
       dialogMock.open.mockReturnValue(dialogRefMock);
 
-      component.userModel.set({
+      patchForm({
         email: 'new@example.com',
         name: 'Test User',
         password: ''
@@ -1385,7 +1461,7 @@ describe('UserEditComponent', () => {
 
       dialogMock.open.mockReturnValue(dialogRefMock);
 
-      component.userModel.set({
+      patchForm({
         email: 'new@example.com',
         name: 'Test User',
         password: ''
@@ -1401,7 +1477,7 @@ describe('UserEditComponent', () => {
     });
 
     it('should not open dialog when only non-email fields changed', async () => {
-      component.userModel.set({
+      patchForm({
         email: 'test@example.com',
         name: 'Changed User',
         password: ''

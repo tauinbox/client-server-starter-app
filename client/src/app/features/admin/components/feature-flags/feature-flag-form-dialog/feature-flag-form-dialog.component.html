@@ -20,24 +20,17 @@
           type="textarea"
         />
         <nxs-chips-autocomplete
-          [selected]="environments()"
+          [formField]="flagForm.environments"
           [options]="environmentOptions"
           label="admin.featureFlagForm.environmentsLabel"
           placeholder="admin.featureFlagForm.environmentsPlaceholder"
           ariaLabel="admin.featureFlagForm.environmentsLabel"
-          (selectedChange)="onEnvironmentsChange($event)"
         />
         <div class="toggles">
-          <mat-checkbox
-            [checked]="enabled()"
-            (change)="onEnabledChange($event.checked)"
-          >
+          <mat-checkbox [formField]="flagForm.enabled">
             {{ t('admin.featureFlagForm.enabledLabel') }}
           </mat-checkbox>
-          <mat-checkbox
-            [checked]="isPublic()"
-            (change)="onPublicChange($event.checked)"
-          >
+          <mat-checkbox [formField]="flagForm.public">
             {{ t('admin.featureFlagForm.publicLabel') }}
           </mat-checkbox>
         </div>
@@ -55,20 +48,18 @@
           </button>
         </header>
 
-        @if (rules().length === 0) {
+        @if (flagForm.rules.length === 0) {
           <p class="rules-empty">
             {{ t('admin.featureFlagForm.rulesEmpty') }}
           </p>
         } @else {
           <div class="rules-list">
-            @for (rule of rules(); track rule.id ?? $index; let i = $index) {
+            @for (rule of flagForm.rules; track rule) {
               <nxs-feature-flag-rule-row
-                [rule]="rule"
-                [error]="ruleErrors()[i]"
+                [formField]="rule"
                 [customKeyOptions]="customKeyOptions()"
                 [roleOptions]="roleOptions()"
-                (ruleChange)="updateRule(i, $event)"
-                (remove)="removeRule(i)"
+                (remove)="removeRule($index)"
               />
             }
           </div>
@@ -117,7 +108,7 @@
     <button
       matButton="filled"
       type="button"
-      [disabled]="!saving && (flagForm().invalid() || hasRuleErrors())"
+      [disabled]="!saving && flagForm().invalid()"
       [showProgress]="saving"
       [attr.aria-label]="saving ? submitLabel : null"
       [attr.aria-busy]="saving"
