@@ -186,7 +186,8 @@ residence card and the user edit page submit their own form instead.
 **Two cards read through `rxResource`.** `ActiveSessionsComponent` and `UserPermissionsComponent` keep no
 request state of their own. To load the data again, they change a counter in `params`.
 The change cancels a request that still runs, so an old answer cannot replace a new one. `reload()` does
-not start a request while the first load runs.
+not start a request while the first load runs. `ChangePlanDialogComponent` reads the price preview in the
+same way. Its `params` also hold the selected plan, so it sends no request before the user selects a plan.
 
 **One resume of a provider round trip.** The four cards of the profile page that resume a change call
 `resumeOnce` (`client/src/app/features/auth/utils/resume-once.ts`). It sends the change one time, for the

@@ -422,16 +422,14 @@ client/src/app/
 │       │   │                      # and shows a usage-paused hint. The positive
 │       │   │                      # state shows an outlined Buy credits button.
 │       │   ├── change-plan-dialog/
-│       │   │     # ChangePlanDialogComponent has a billing-mode toggle for
-│       │   │     # fixed and pay-as-you-go. It shows the plan targets of the
-│       │   │     # same mode, priced for the provider of the subscription. A
+│       │   │     # ChangePlanDialogComponent shows the subscription plans that
+│       │   │     # the user can switch to, priced for the provider of the
+│       │   │     # subscription. It does not offer Free or pay as you go. A
 │       │   │     # live proration mini-ledger comes from /change/preview. For
 │       │   │     # YooKassa the ledger splits the credit and the charge. For
 │       │   │     # Paddle it shows the net value only. A negative net shows
-│       │   │     # "Refund due". A trial shows a note. A switch from a usage
-│       │   │     # plan to a fixed plan shows a note that the closing window is
-│       │   │     # charged now. The dialog closes with the selected plan key,
-│       │   │     # and the settings page applies it.
+│       │   │     # "Refund due". A trial shows a note. The dialog closes with
+│       │   │     # the selected plan key, and the settings page applies it.
 │       │   ├── usage-meter/       # UsageMeterComponent is the usage card for
 │       │   │                      # the current period.
 │       │   │                      # It shows the unit readout and a quota

@@ -3,7 +3,7 @@ import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideNoopMaterialAnimations } from '../../../../../test-utils/material-animations';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { of, throwError } from 'rxjs';
+import { of, Subject, throwError } from 'rxjs';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import type {
   PlanResponse,
@@ -122,6 +122,11 @@ describe('ChangePlanDialogComponent', () => {
     );
   }
 
+  async function pickOption(index: number): Promise<void> {
+    optionButtons()[index].click();
+    await fixture.whenStable();
+  }
+
   function optionNames(): (string | undefined)[] {
     return Array.from(
       nativeEl().querySelectorAll('.plan-option .option-name'),
@@ -156,11 +161,10 @@ describe('ChangePlanDialogComponent', () => {
     expect(confirmButton().disabled).toBe(true);
   });
 
-  it('renders the split proration ledger after selecting a target', () => {
+  it('renders the split proration ledger after selecting a target', async () => {
     createComponent();
 
-    optionButtons()[0].click();
-    fixture.detectChanges();
+    await pickOption(0);
 
     expect(billingMock.previewChange).toHaveBeenCalledWith('business');
     const ledger = fixture.nativeElement.querySelector('.ledger');
@@ -176,7 +180,7 @@ describe('ChangePlanDialogComponent', () => {
     expect(confirmButton().disabled).toBe(false);
   });
 
-  it('renders only the net amount for a delegated-provider preview', () => {
+  it('renders only the net amount for a delegated-provider preview', async () => {
     billingMock.previewChange.mockReturnValue(
       of({
         ...splitPreview,
@@ -189,8 +193,7 @@ describe('ChangePlanDialogComponent', () => {
     );
     createComponent();
 
-    optionButtons()[0].click();
-    fixture.detectChanges();
+    await pickOption(0);
 
     const ledger = fixture.nativeElement.querySelector('.ledger');
 
@@ -202,7 +205,7 @@ describe('ChangePlanDialogComponent', () => {
     ).not.toBeNull();
   });
 
-  it('presents a negative net as a refund of the absolute amount', () => {
+  it('presents a negative net as a refund of the absolute amount', async () => {
     billingMock.previewChange.mockReturnValue(
       of({
         ...splitPreview,
@@ -214,8 +217,7 @@ describe('ChangePlanDialogComponent', () => {
     );
     createComponent();
 
-    optionButtons()[0].click();
-    fixture.detectChanges();
+    await pickOption(0);
 
     const dueNow = fixture.nativeElement.querySelector('.due-now dd');
 
@@ -230,14 +232,13 @@ describe('ChangePlanDialogComponent', () => {
     expect(optionNames()).not.toContain('Pay as you go');
   });
 
-  it('disables confirm and shows an error when the preview fails', () => {
+  it('disables confirm and shows an error when the preview fails', async () => {
     billingMock.previewChange.mockReturnValue(
       throwError(() => new Error('500'))
     );
     createComponent();
 
-    optionButtons()[0].click();
-    fixture.detectChanges();
+    await pickOption(0);
 
     expect(
       fixture.nativeElement.querySelector('.proration-error').textContent
@@ -245,16 +246,15 @@ describe('ChangePlanDialogComponent', () => {
     expect(confirmButton().disabled).toBe(true);
   });
 
-  it('asks for the preview again when the failed preview is retried', () => {
+  it('asks for the preview again when the failed preview is retried', async () => {
     billingMock.previewChange
       .mockReturnValueOnce(throwError(() => new Error('500')))
       .mockReturnValue(of(splitPreview));
     createComponent();
 
-    optionButtons()[0].click();
-    fixture.detectChanges();
+    await pickOption(0);
     retryButton()!.click();
-    fixture.detectChanges();
+    await fixture.whenStable();
 
     expect(billingMock.previewChange).toHaveBeenCalledTimes(2);
     expect(fixture.nativeElement.querySelector('.proration-error')).toBeNull();
@@ -262,18 +262,52 @@ describe('ChangePlanDialogComponent', () => {
     expect(confirmButton().disabled).toBe(false);
   });
 
-  it('does not ask again when the plan on screen is picked again', () => {
+  it('drops the preview of a plan that is no longer selected', async () => {
+    const business = new Subject<ProrationPreviewResponse>();
+    const team = new Subject<ProrationPreviewResponse>();
+
+    billingMock.previewChange.mockImplementation((planKey: string) =>
+      planKey === 'team' ? team : business
+    );
+    createComponent({
+      plans: [...plans, makePlan({ key: 'team', name: 'Team' })]
+    });
+
+    // A held request keeps the fixture unstable, so `whenStable()` never ends.
+    optionButtons()[0].click();
+    fixture.detectChanges();
+    optionButtons()[1].click();
+    fixture.detectChanges();
+
+    expect(team.observed).toBe(true);
+    expect(business.observed).toBe(false);
+
+    business.next(splitPreview);
+    fixture.detectChanges();
+
+    expect(nativeEl().querySelector('.ledger')).toBeNull();
+    expect(nativeEl().querySelector('.proration-loading')).not.toBeNull();
+    expect(confirmButton().disabled).toBe(true);
+
+    team.next({ ...splitPreview, toPlanKey: 'team', dueNowMinor: 51000 });
+    await fixture.whenStable();
+
+    expect(nativeEl().querySelector('.due-now dd')?.textContent).toContain(
+      '510'
+    );
+    expect(confirmButton().disabled).toBe(false);
+  });
+
+  it('does not ask again when the plan on screen is picked again', async () => {
     createComponent();
 
-    optionButtons()[0].click();
-    fixture.detectChanges();
-    optionButtons()[0].click();
-    fixture.detectChanges();
+    await pickOption(0);
+    await pickOption(0);
 
     expect(billingMock.previewChange).toHaveBeenCalledTimes(1);
   });
 
-  it('shows the reason of a refused preview in place of the generic text', () => {
+  it('shows the reason of a refused preview in place of the generic text', async () => {
     billingMock.previewChange.mockReturnValue(
       throwError(
         () =>
@@ -289,8 +323,7 @@ describe('ChangePlanDialogComponent', () => {
     );
     createComponent();
 
-    optionButtons()[0].click();
-    fixture.detectChanges();
+    await pickOption(0);
 
     expect(
       fixture.nativeElement.querySelector('.proration-error').textContent.trim()
@@ -300,20 +333,19 @@ describe('ChangePlanDialogComponent', () => {
     expect(confirmButton().disabled).toBe(true);
   });
 
-  it('shows the trial note for a trialing subscription', () => {
+  it('shows the trial note for a trialing subscription', async () => {
     createComponent({
       subscription: { ...subscription, status: 'trialing' }
     });
 
-    optionButtons()[0].click();
-    fixture.detectChanges();
+    await pickOption(0);
 
     expect(
       fixture.nativeElement.querySelector('.proration-note')
     ).not.toBeNull();
   });
 
-  it('dates the charge row of a trial at the trial end, not the period end', () => {
+  it('dates the charge row of a trial at the trial end, not the period end', async () => {
     billingMock.previewChange.mockReturnValue(
       of({ ...splitPreview, creditMinor: 0, chargeMinor: 0, dueNowMinor: 0 })
     );
@@ -325,8 +357,7 @@ describe('ChangePlanDialogComponent', () => {
       }
     });
 
-    optionButtons()[0].click();
-    fixture.detectChanges();
+    await pickOption(0);
 
     const [, chargeRow] =
       fixture.nativeElement.querySelectorAll('.ledger-row dt');
@@ -335,11 +366,10 @@ describe('ChangePlanDialogComponent', () => {
     expect(chargeRow.textContent).not.toContain('Jul 1, 2026');
   });
 
-  it('confirm closes the dialog with the selected plan key', () => {
+  it('confirm closes the dialog with the selected plan key', async () => {
     createComponent();
 
-    optionButtons()[0].click();
-    fixture.detectChanges();
+    await pickOption(0);
     confirmButton().click();
 
     expect(dialogRefMock.close).toHaveBeenCalledWith({ planKey: 'business' });

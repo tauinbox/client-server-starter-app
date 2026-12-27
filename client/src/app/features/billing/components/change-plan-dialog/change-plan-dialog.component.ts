@@ -2,7 +2,6 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
-  DestroyRef,
   inject,
   signal
 } from '@angular/core';
@@ -18,14 +17,10 @@ import { MatChip } from '@angular/material/chips';
 import { MatIcon } from '@angular/material/icon';
 import { MatRadioButton, MatRadioGroup } from '@angular/material/radio';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { rxResource } from '@angular/core/rxjs-interop';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import { FREE_PLAN_KEY, PAY_AS_YOU_GO_PLAN_KEY } from '@app/shared/constants';
-import type {
-  PlanResponse,
-  ProrationPreviewResponse,
-  SubscriptionResponse
-} from '@app/shared/types';
+import type { PlanResponse, SubscriptionResponse } from '@app/shared/types';
 import { renewalAnchor } from '@app/shared/utils/billing-rules';
 import { parseHttpErrorMessage } from '@shared/utils/http-error.utils';
 import { CatalogTextPipe } from '../../pipes/catalog-text.pipe';
@@ -93,18 +88,37 @@ export class ChangePlanDialogComponent {
 
   readonly #billing = inject(BillingService);
   readonly #transloco = inject(TranslocoService);
-  readonly #destroyRef = inject(DestroyRef);
   protected readonly data = inject<ChangePlanDialogData>(MAT_DIALOG_DATA);
 
   readonly #lang = this.#transloco.activeLang;
 
   protected readonly selectedKey = signal<string | null>(null);
-  protected readonly preview = signal<ProrationPreviewResponse | null>(null);
-  protected readonly previewLoading = signal(false);
-  protected readonly previewError = signal<string | null>(null);
 
-  // Stale-response guard: only the latest selection's preview may land.
-  #previewSeq = 0;
+  /** A new value asks for the preview of the same plan again. */
+  readonly #retries = signal(0);
+
+  readonly #preview = rxResource({
+    params: () => {
+      const planKey = this.selectedKey();
+
+      return planKey ? { planKey, retry: this.#retries() } : undefined;
+    },
+    stream: ({ params }) => this.#billing.previewChange(params.planKey)
+  });
+
+  protected readonly previewLoading = this.#preview.isLoading;
+
+  protected readonly previewError = computed(() => {
+    const error = this.#preview.error();
+
+    return error
+      ? parseHttpErrorMessage(
+          error as HttpErrorResponse,
+          this.#transloco,
+          'billing.changePlan.errorPreviewFailed'
+        )
+      : null;
+  });
 
   protected readonly isTrial = this.data.subscription.status === 'trialing';
   protected readonly periodEnd = renewalAnchor(this.data.subscription);
@@ -152,10 +166,9 @@ export class ChangePlanDialogComponent {
    * value instead of a "due" with a minus sign.
    */
   protected readonly ledger = computed<ProrationLedger | null>(() => {
-    const preview = this.preview();
+    if (!this.#preview.hasValue()) return null;
 
-    if (!preview) return null;
-
+    const preview = this.#preview.value();
     const lang = this.#lang();
     const split = preview.creditMinor !== null && preview.chargeMinor !== null;
     const refundDue = preview.dueNowMinor < 0;
@@ -177,53 +190,16 @@ export class ChangePlanDialogComponent {
     };
   });
 
-  protected readonly canConfirm = computed(
-    () =>
-      this.selectedKey() !== null &&
-      this.preview() !== null &&
-      !this.previewLoading() &&
-      this.previewError() === null
-  );
+  // A new selection or a retry drops the value, so a value is always the
+  // preview of the selected plan.
+  protected readonly canConfirm = computed(() => this.#preview.hasValue());
 
   select(planKey: string): void {
-    if (planKey === this.selectedKey() && this.previewError() === null) return;
-
     this.selectedKey.set(planKey);
-    this.preview.set(null);
-    this.previewError.set(null);
-    this.previewLoading.set(true);
-
-    const seq = ++this.#previewSeq;
-
-    this.#billing
-      .previewChange(planKey)
-      .pipe(takeUntilDestroyed(this.#destroyRef))
-      .subscribe({
-        next: (preview) => {
-          if (seq !== this.#previewSeq) return;
-
-          this.preview.set(preview);
-          this.previewLoading.set(false);
-        },
-        error: (error: HttpErrorResponse) => {
-          if (seq !== this.#previewSeq) return;
-
-          this.previewError.set(
-            parseHttpErrorMessage(
-              error,
-              this.#transloco,
-              'billing.changePlan.errorPreviewFailed'
-            )
-          );
-          this.previewLoading.set(false);
-        }
-      });
   }
 
   retry(): void {
-    const planKey = this.selectedKey();
-
-    if (planKey) this.select(planKey);
+    this.#retries.update((count) => count + 1);
   }
 
   confirm(): void {
