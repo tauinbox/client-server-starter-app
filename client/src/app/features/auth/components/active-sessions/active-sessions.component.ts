@@ -3,7 +3,6 @@ import {
   Component,
   DestroyRef,
   computed,
-  effect,
   inject,
   input,
   output,
@@ -19,7 +18,7 @@ import { MatButton } from '@angular/material/button';
 import { MatChip } from '@angular/material/chips';
 import { MatIcon } from '@angular/material/icon';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import type { HttpErrorResponse } from '@angular/common/http';
 import { finalize, type Observable, type Observer } from 'rxjs';
 import { submitRequest } from '@shared/utils/submit-request.utils';
@@ -32,6 +31,7 @@ import { PasswordToggleComponent } from '@shared/components/password-toggle/pass
 import { NotifyService } from '@core/services/notify.service';
 import { AuthService } from '../../services/auth.service';
 import { describeLocation } from '../../utils/describe-location';
+import { resumeOnce } from '../../utils/resume-once';
 import {
   createStepUpFactorForm,
   stepUpFactorOf
@@ -97,15 +97,24 @@ export class ActiveSessionsComponent {
   /** Asks the page to take an account with no password through its provider. */
   readonly reauthRequested = output<SessionRevokeTarget>();
 
-  readonly #sessions = signal<ActiveSessionResponse[]>([]);
+  // Not `reload()`: it does nothing while the first load runs, and a resumed
+  // revocation can end before that load does.
+  readonly #loads = signal(0);
+  readonly #sessions = rxResource({
+    params: () => this.#loads(),
+    stream: () => this.#authService.getSessions()
+  });
+
   readonly #lang = this.#transloco.activeLang;
 
   protected readonly sessions = computed<SessionRow[]>(() =>
-    this.#sessions().map((s) => ({
-      ...s,
-      ...describeUserAgent(s.userAgent),
-      location: describeLocation(s.countryCode, s.city, this.#lang())
-    }))
+    this.#sessions.hasValue()
+      ? this.#sessions.value().map((s) => ({
+          ...s,
+          ...describeUserAgent(s.userAgent),
+          location: describeLocation(s.countryCode, s.city, this.#lang())
+        }))
+      : []
   );
 
   /** DB-IP Lite is CC BY 4.0: a page that shows its data credits it. */
@@ -116,8 +125,10 @@ export class ActiveSessionsComponent {
   // The license asks for a link back to the provider.
   protected readonly geoProvider = { name: 'DB-IP', url: 'https://db-ip.com' };
 
-  protected readonly loading = signal(true);
-  protected readonly loadFailed = signal(false);
+  protected readonly loading = this.#sessions.isLoading;
+  protected readonly loadFailed = computed(
+    () => this.#sessions.status() === 'error'
+  );
 
   /** The change the open step-up prompt authorises. Null when none is open. */
   protected readonly pending = signal<SessionRevokeTarget | null>(null);
@@ -158,18 +169,8 @@ export class ActiveSessionsComponent {
 
   protected readonly stepUpBlocked = this.#stepUp.invalid;
 
-  /** A resumed round trip sends one request, however often the input emits. */
-  #resumed = false;
-
   constructor() {
-    this.load();
-
-    effect(() => {
-      const target = this.resumeRevoke();
-
-      if (!target || this.#resumed) return;
-
-      this.#resumed = true;
+    resumeOnce(this.resumeRevoke, (target) => {
       this.#resuming.set(true);
       this.#revoke(target, {})
         .pipe(
@@ -181,21 +182,7 @@ export class ActiveSessionsComponent {
   }
 
   load(): void {
-    this.loading.set(true);
-    this.loadFailed.set(false);
-    this.#authService
-      .getSessions()
-      .pipe(takeUntilDestroyed(this.#destroyRef))
-      .subscribe({
-        next: (sessions) => {
-          this.#sessions.set(sessions);
-          this.loading.set(false);
-        },
-        error: () => {
-          this.loading.set(false);
-          this.loadFailed.set(true);
-        }
-      });
+    this.#loads.update((count) => count + 1);
   }
 
   startRevoke(target: SessionRevokeTarget): void {

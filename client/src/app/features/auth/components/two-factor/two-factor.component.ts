@@ -3,7 +3,6 @@ import {
   Component,
   DestroyRef,
   computed,
-  effect,
   inject,
   input,
   output,
@@ -30,6 +29,7 @@ import { NxsFormFieldComponent } from '@shared/forms/nxs-form-field/nxs-form-fie
 import { PasswordToggleComponent } from '@shared/components/password-toggle/password-toggle.component';
 import { NotifyService } from '@core/services/notify.service';
 import { AuthService } from '../../services/auth.service';
+import { resumeOnce } from '../../utils/resume-once';
 import {
   createStepUpFactorForm,
   stepUpFactorOf
@@ -134,16 +134,8 @@ export class TwoFactorComponent {
       this.#resuming()
   );
 
-  /** A resumed round trip asks for one secret, however often the input emits. */
-  #resumed = false;
-
   constructor() {
-    effect(() => {
-      if (!this.resumeSetup() || this.#resumed) return;
-
-      this.#resumed = true;
-      this.#requestSecretWithProof();
-    });
+    resumeOnce(this.resumeSetup, () => this.#requestSecretWithProof());
   }
 
   startEnrolment(): void {
