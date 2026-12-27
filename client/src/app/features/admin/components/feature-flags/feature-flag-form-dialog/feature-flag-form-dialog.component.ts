@@ -58,6 +58,7 @@ import {
 } from '@app/shared/constants';
 import { KeyboardShortcutsService } from '@core/services/keyboard-shortcuts.service';
 import { RoleCatalogService } from '@core/services/role-catalog.service';
+import { AuthStore } from '@features/auth/store/auth.store';
 import { AdaptiveDialogService } from '@shared/services/adaptive-dialog.service';
 import { NxsFormFieldComponent } from '@shared/forms/nxs-form-field/nxs-form-field.component';
 import { deepEqual } from '@shared/utils/deep-equal.utils';
@@ -124,6 +125,7 @@ export class FeatureFlagFormDialogComponent implements OnInit, OnDestroy {
   readonly #destroyRef = inject(DestroyRef);
   readonly #flagsAdmin = inject(FeatureFlagsAdminService);
   readonly #roleCatalog = inject(RoleCatalogService);
+  readonly #authStore = inject(AuthStore);
   protected readonly data = inject<FeatureFlagFormDialogData>(MAT_DIALOG_DATA);
 
   #cleanupSave: (() => void) | null = null;
@@ -225,13 +227,16 @@ export class FeatureFlagFormDialogComponent implements OnInit, OnDestroy {
         this.#customKeys.set(new Set(response.customKeys));
       });
 
-    this.#roleCatalog
-      .getAll()
-      .pipe(
-        catchError(() => of([])),
-        takeUntilDestroyed(this.#destroyRef)
-      )
-      .subscribe((roles) => this.roleOptions.set(roles.map(roleToChip)));
+    // The server refuses the role catalog without this grant.
+    if (this.#authStore.hasPermissions({ action: 'read', subject: 'Role' })) {
+      this.#roleCatalog
+        .getAll()
+        .pipe(
+          catchError(() => of([])),
+          takeUntilDestroyed(this.#destroyRef)
+        )
+        .subscribe((roles) => this.roleOptions.set(roles.map(roleToChip)));
+    }
 
     this.#cleanupSave = this.#shortcuts.registerSave(
       'shortcuts.labelSave',

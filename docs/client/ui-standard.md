@@ -84,6 +84,17 @@ list. A list page gets this state from `<nxs-list-empty>`: bind `failed` and `re
 of its own obeys the same rule. A dialog and the summary beside an error event show the failure without
 the button.
 
+## An error of a field
+
+A `<mat-error>` shows only when its field is in the error state. A `matInput` without a form control never
+gets this state, so bind `[nxsFieldError]` on it. `npm run check:form-fields` finds a field that cannot
+show its error.
+
+## The next page of a list
+
+The spinner of the next page stands in the middle below the rows. Put it in a block with the class
+`app-load-more`.
+
 ## Checks
 
 - `npm run lint` fails on a spacing or a background that this page does not permit
@@ -96,6 +107,9 @@ the button.
   and 375 px. It fails on a text or an icon that is cut without a tooltip. A control that covers a
   different control and a page that scrolls sideways fail too. Add a page that shows a new long value to its
   list `CASES`.
+- `client/e2e/visual/screen-states.spec.ts` opens the states that a plain visit does not show. Examples are
+  a failed request, a missing permission, a cancelled plan and an invalid value.
+- `client/e2e/list-infinite-scroll.spec.ts` compares the place of the spinner with its block in each list.
 
 Add each new form to `FORMS`. A form with more than one step is there with its first step. The permissions dialog of a role is not in the list, because its two columns
 have no common edge. No check judges a composition. A person does this in the review.

@@ -106,4 +106,10 @@
   .form-actions {
     @include mix.form-actions;
   }
+
+  .form-actions-end {
+    display: flex;
+    gap: vars.$space-component-gap;
+    margin-left: auto;
+  }
 }

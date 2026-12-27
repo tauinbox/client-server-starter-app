@@ -52,6 +52,10 @@
 .preview-result {
   margin-top: vars.$spacing-sm;
 
+  .result-chip {
+    --mat-chip-outline-width: 0;
+  }
+
   .result-chip mat-icon {
     color: inherit;
   }
@@ -66,7 +70,12 @@
     background-color: var(--mat-sys-error-container);
   }
 
-  .mute-chip {
+  p {
+    margin: vars.$spacing-xs 0 0;
+  }
+
+  .match-note {
+    font-size: vars.$font-size-sm;
     color: var(--mat-sys-on-surface-variant);
   }
 }

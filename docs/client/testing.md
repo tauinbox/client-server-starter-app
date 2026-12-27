@@ -189,6 +189,7 @@ resolves to `--mat-sys-error`. `client/e2e/visual/sidenav-width.spec.ts` asserts
 and the content offset resolve to the `--nav-width-*` custom properties. An undeclared token collapses
 the layout silently. `client/e2e/visual/form-layout.spec.ts` compares each form with the
 [UI standard](./ui-standard.md), and `client/e2e/visual/long-text.spec.ts` does this for long values.
+`client/e2e/visual/screen-states.spec.ts` checks the states that a plain visit does not show.
 
 **Coverage.** The Playwright tests cover auth, users, admin, billing, notifications, a11y,
 keyboard and visual. The Vitest unit tests cover login, register and profile.

@@ -492,6 +492,35 @@ describe('RolePermissionsDialogComponent', () => {
       expect(roleServiceMock.setPermissions).not.toHaveBeenCalled();
     });
 
+    it('the fields of the conditions take no input when readonly: true', () => {
+      const { fixture, component } = setup(
+        [
+          {
+            ...makeRolePermItem('perm-a'),
+            conditions: {
+              ownership: { userField: 'id' },
+              fieldMatch: { name: ['a'] },
+              userAttr: { id: 'id' }
+            }
+          }
+        ],
+        { readonly: true }
+      );
+
+      component.setExpanded('perm-a', true);
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      const fields = host.querySelectorAll<
+        HTMLInputElement | HTMLTextAreaElement
+      >('.condition-input :is(input, textarea)');
+
+      expect([...fields].map(({ readOnly }) => readOnly)).toEqual([
+        true,
+        true,
+        true
+      ]);
+    });
+
     it('save button is absent from DOM when readonly: true', () => {
       const { fixture } = setup([makeRolePermItem('perm-a')], {
         readonly: true
@@ -673,6 +702,37 @@ describe('RolePermissionsDialogComponent', () => {
     });
   });
 
+  it('invalid raw JSON of a custom condition shows an error and disables save', () => {
+    const { fixture, component } = setup([
+      {
+        ...makeRolePermItem('perm-a'),
+        conditions: { custom: '{ "name": "a" }' }
+      }
+    ]);
+    const host = fixture.nativeElement as HTMLElement;
+
+    component.setExpanded('perm-a', true);
+    fixture.detectChanges();
+    host
+      .querySelectorAll<HTMLButtonElement>('.builder-toolbar button')[1]
+      .click();
+    fixture.detectChanges();
+
+    const area = host.querySelector<HTMLTextAreaElement>(
+      '.builder-raw textarea'
+    )!;
+
+    area.value = '{ not json';
+    area.dispatchEvent(new Event('input'));
+    area.dispatchEvent(new Event('blur'));
+    fixture.detectChanges();
+
+    expect(component.canSave()).toBe(false);
+    expect(host.querySelector('mat-error')?.textContent?.trim()).toBe(
+      component.getCustomError('perm-a')
+    );
+  });
+
   type Comp = RolePermissionsDialogComponent;
 
   describe.each([
@@ -749,6 +809,26 @@ describe('RolePermissionsDialogComponent', () => {
       // condition keeps the last valid value (the seed from toggle)
       expect(editor.condValue(component, 'perm-a')).toEqual(editor.seedValue);
       expect(component.canSave()).toBe(false);
+    });
+
+    it('the field shows its error, and hides it after a valid value', () => {
+      const { fixture, component } = setup([makeRolePermItem('perm-a')]);
+      const host = fixture.nativeElement as HTMLElement;
+      const shown = () => {
+        fixture.detectChanges();
+
+        return host.querySelector('mat-error')?.textContent?.trim();
+      };
+
+      component.setExpanded('perm-a', true);
+      editor.toggle(component, 'perm-a');
+      expect(shown()).toBeUndefined();
+
+      editor.apply(component, 'perm-a', '{ not json');
+      expect(shown()).toBe(editor.getError(component, 'perm-a'));
+
+      editor.apply(component, 'perm-a', editor.validText);
+      expect(shown()).toBeUndefined();
     });
 
     it('valid JSON with a malformed shape sets the error and does not patch', () => {

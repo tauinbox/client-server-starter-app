@@ -43,6 +43,7 @@
   because the browsers do not send the correct one. The list of all events has a "Browser" column. For
   a failed request, that column reads the `User-Agent` header of the request. The stack
   tab names the release when a source map gave the frames.
+  If the shown event did not load, each tab of the event says so and has a "Retry" button.
   The distribution and the history are beside the event, and below it on a narrow screen. A reader
   with `search:AuditLog` also gets a link to the audit entries of the issue.
   Resolve, ignore and reopen need `update:ErrorTracking`. "Copy as Markdown" copies the issue and the

@@ -61,30 +61,32 @@
               }
             </p>
 
-            <div class="card-actions">
-              @if (canChangePlan()) {
-                <button
-                  matButton="outlined"
-                  type="button"
-                  class="change-plan-btn"
-                  [disabled]="store.working()"
-                  (click)="onChangePlan()"
-                >
-                  {{ t('billing.settings.changePlan') }}
-                </button>
-              }
-              @if (canCancel()) {
-                <button
-                  matButton="outlined"
-                  type="button"
-                  class="cancel-btn app-btn-danger"
-                  [disabled]="store.working()"
-                  (click)="onCancel()"
-                >
-                  {{ t('billing.settings.cancel') }}
-                </button>
-              }
-            </div>
+            @if (canChangePlan() || canCancel()) {
+              <div class="card-actions">
+                @if (canChangePlan()) {
+                  <button
+                    matButton="outlined"
+                    type="button"
+                    class="change-plan-btn"
+                    [disabled]="store.working()"
+                    (click)="onChangePlan()"
+                  >
+                    {{ t('billing.settings.changePlan') }}
+                  </button>
+                }
+                @if (canCancel()) {
+                  <button
+                    matButton="outlined"
+                    type="button"
+                    class="cancel-btn app-btn-danger"
+                    [disabled]="store.working()"
+                    (click)="onCancel()"
+                  >
+                    {{ t('billing.settings.cancel') }}
+                  </button>
+                }
+              </div>
+            }
           } @else if (store.payAsYouGoActive()) {
             <div class="plan-line">
               <span class="plan-name">{{ t('billing.mode.usage') }}</span>
@@ -313,7 +315,7 @@
         ></div>
 
         @if (invoicesLoadingMore()) {
-          <div class="load-more-container">
+          <div class="app-load-more">
             <mat-spinner
               [attr.aria-label]="t('common.loading')"
               [diameter]="36"

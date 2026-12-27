@@ -7,7 +7,8 @@
   after 350 ms of idle time), with no Search button. Empty filters load all users. Filled
   filters start a search through `GET /users/search/cursor`. The `q` value matches with an OR across
   the id, the email and the name. The `role` filter narrows the list to the users
-  that have a role with that exact name.
+  that have a role with that exact name. The page shows this filter only to a user with `read:Role`,
+  or when the page URL has a role filter.
 - **Infinite scroll** with column sorting. The page loads 20 users at a time through the cursor
   endpoints. The shared `nxsInfiniteScroll` sentinel requests the next page while the user scrolls. It
   continues until the page fills the viewport or the server gives no more cursors.

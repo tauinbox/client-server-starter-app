@@ -3,7 +3,7 @@
   [attr.data-effect]="value().effect"
   *transloco="let t; scope: 'admin'"
 >
-  <div class="rule-fields" [class.vertical]="layout.isHandset()">
+  <div class="rule-fields" [class.vertical]="!layout.isWeb()">
     <mat-form-field
       appearance="fill"
       class="rule-effect"

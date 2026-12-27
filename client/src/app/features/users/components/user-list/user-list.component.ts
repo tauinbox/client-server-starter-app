@@ -4,12 +4,11 @@ import {
   Component,
   computed,
   DestroyRef,
-  inject,
-  signal
+  inject
 } from '@angular/core';
 import type { HttpErrorResponse } from '@angular/common/http';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { catchError, merge, of } from 'rxjs';
+import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { merge } from 'rxjs';
 import { MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import {
@@ -46,6 +45,7 @@ import {
 } from '@shared/components/list-skeleton/list-skeleton.component';
 import { ListEmptyComponent } from '@shared/components/list-empty/list-empty.component';
 import { RoleCatalogService } from '@core/services/role-catalog.service';
+import { AuthStore } from '../../../auth/store/auth.store';
 import type { RoleAdminResponse } from '@app/shared/types';
 
 @Component({
@@ -79,12 +79,12 @@ export class UserListComponent implements OnInit {
   readonly #notificationsService = inject(NotificationsService);
   readonly #translocoService = inject(TranslocoService);
   readonly #roleCatalog = inject(RoleCatalogService);
+  readonly #authStore = inject(AuthStore);
 
   readonly layout = inject(LayoutService);
 
   readonly #list = bindListToUrl(this.#usersStore);
 
-  readonly roles = signal<RoleAdminResponse[]>([]);
   readonly filters = this.#usersStore.filters;
   readonly hasActiveFilters = this.#usersStore.hasActiveFilters;
 
@@ -95,19 +95,52 @@ export class UserListComponent implements OnInit {
     return { active: SORT_TO_COLUMN_MAP[active] ?? '', direction };
   });
 
+  /** The server refuses the role catalog without this grant. */
+  readonly #canReadRoles = computed(() =>
+    this.#authStore.hasPermissions({ action: 'read', subject: 'Role' })
+  );
+
+  readonly #catalog = rxResource({
+    params: () => this.#canReadRoles() || undefined,
+    stream: () => this.#roleCatalog.getAll()
+  });
+
+  readonly roles = computed<RoleAdminResponse[]>(() =>
+    this.#catalog.hasValue() ? this.#catalog.value() : []
+  );
+
+  // A link can carry a role that the catalog does not hold or did not load yet.
+  // The reader must see it and be able to clear it.
+  readonly #roleNames = computed<readonly string[]>(() => {
+    const names = this.roles().map(({ name }) => name);
+    const { role } = this.filters();
+
+    return role && !names.includes(role) ? [...names, role] : names;
+  });
+
+  readonly #roleControls = computed<ListFilterControl<UserSearch>[]>(() => {
+    const names = this.#roleNames();
+
+    return this.#canReadRoles() || names.length > 0
+      ? [
+          {
+            kind: 'select',
+            key: 'role',
+            label: 'users.list.filterRole',
+            allLabel: 'users.list.roleAll',
+            options: names.map((name) => ({
+              value: name,
+              label: name,
+              literal: true
+            }))
+          }
+        ]
+      : [];
+  });
+
   readonly filterControls = computed<readonly ListFilterControl<UserSearch>[]>(
     () => [
-      {
-        kind: 'select',
-        key: 'role',
-        label: 'users.list.filterRole',
-        allLabel: 'users.list.roleAll',
-        options: this.roles().map((role) => ({
-          value: role.name,
-          label: role.name,
-          literal: true
-        }))
-      },
+      ...this.#roleControls(),
       {
         kind: 'select',
         key: 'isActive',
@@ -191,13 +224,6 @@ export class UserListComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    this.#roleCatalog
-      .getAll()
-      .pipe(
-        catchError(() => of([])),
-        takeUntilDestroyed(this.#destroyRef)
-      )
-      .subscribe((roles) => this.roles.set(roles));
     this.#notificationsService.userCrudEvents$
       .pipe(takeUntilDestroyed(this.#destroyRef))
       .subscribe((event) => this.#usersStore.applyUserEvent(event));

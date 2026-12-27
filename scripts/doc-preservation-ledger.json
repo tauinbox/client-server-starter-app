@@ -1,7 +1,7 @@
 [
   {
-    "sentence": "Its `refusal` callback gives a server refusal to the field that it names, for example a taken email address.",
-    "kept": "Its `refusal` option names a field and the error keys that refuse the value of that field, for example a taken email address.",
-    "file": "docs/client/testing.md"
+    "sentence": "`CaptchaWidgetComponent` shows `status: 'error'` after each of the two rejections.",
+    "kept": "`CaptchaWidgetComponent` shows `status: 'loadFailed'` with a \"Retry\" button after each of the two rejections.",
+    "file": "docs/client/state.md"
   }
 ]

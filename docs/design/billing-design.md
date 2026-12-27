@@ -2002,6 +2002,8 @@ own data. If the plan is not known, the page shows no balance, because the text 
   - "Due now": = 860 RUB, in bold.
 - Actions: "Cancel" and "Confirm".
 
+If the catalog has no other paid plan, the dialog shows only the reason and "Cancel".
+
 The dialog shows no usage note since 2026-11-13: no subscription is on the `usage` plan, thus a
 switch closes no metered window ([section 22.4](#section-22-4)). The cancel dialog shows one text for every plan.
 

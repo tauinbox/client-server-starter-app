@@ -5,7 +5,12 @@
       <mat-spinner [attr.aria-label]="t('common.loading')" [diameter]="36" />
     </div>
   } @else if (!current) {
-    <p class="muted">{{ t('admin.errorTracking.issue.noEvent') }}</p>
+    <nxs-list-empty
+      icon="event_busy"
+      [message]="t('admin.errorTracking.issue.noEvent')"
+      [failed]="failed()"
+      (retry)="retry()"
+    />
   } @else {
     <section class="context-group">
       <h3>{{ t('admin.errorTracking.issue.contextGroup.event') }}</h3>

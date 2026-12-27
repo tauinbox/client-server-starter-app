@@ -171,6 +171,27 @@ describe('ErrorIssueStore', () => {
     expect(store.eventLoading()).toBe(false);
   });
 
+  it('reports a failed event load and asks again for the same event', () => {
+    service.listEvents.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 500 }))
+    );
+
+    store.open(ISSUE.id, 'event-2');
+
+    expect(store.eventFailed()).toBe(true);
+    expect(store.eventLoading()).toBe(false);
+
+    service.listEvents.mockReturnValue(of(page([event('event-2')])));
+    store.retryEvent();
+
+    expect(service.listEvents).toHaveBeenLastCalledWith(ISSUE.id, {
+      request: { limit: 1 },
+      query: { ids: ['event-2'] }
+    });
+    expect(store.eventFailed()).toBe(false);
+    expect(store.event()?.id).toBe('event-2');
+  });
+
   it('loads the neighbors of the latest event', () => {
     store.open(ISSUE.id, null);
 

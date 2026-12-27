@@ -53,6 +53,8 @@
                   <mat-icon matChipAvatar>{{ roleIcon(role.name) }}</mat-icon>
                   {{ role.name }}
                 </mat-chip>
+              } @empty {
+                {{ t('common.emptyPlaceholder') }}
               }
             </div>
           </dd>

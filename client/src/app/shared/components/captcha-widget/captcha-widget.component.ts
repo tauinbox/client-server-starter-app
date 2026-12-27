@@ -11,6 +11,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslocoDirective } from '@jsverse/transloco';
+import { MatButton } from '@angular/material/button';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { from, of } from 'rxjs';
 import { catchError, switchMap } from 'rxjs/operators';
@@ -19,7 +20,7 @@ import { CaptchaService } from '@features/auth/services/captcha.service';
 
 @Component({
   selector: 'nxs-captcha-widget',
-  imports: [MatProgressSpinner, TranslocoDirective],
+  imports: [MatButton, MatProgressSpinner, TranslocoDirective],
   templateUrl: './captcha-widget.component.html',
   styleUrl: './captcha-widget.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush
@@ -34,7 +35,7 @@ export class CaptchaWidgetComponent implements OnInit {
   readonly tokenChange = output<string | null>();
 
   protected readonly status = signal<
-    'loading' | 'ready' | 'unavailable' | 'error'
+    'loading' | 'ready' | 'unavailable' | 'loadFailed' | 'error'
   >('loading');
 
   protected readonly container =
@@ -43,6 +44,11 @@ export class CaptchaWidgetComponent implements OnInit {
   private widgetId: string | null = null;
 
   ngOnInit(): void {
+    this.load();
+  }
+
+  protected load(): void {
+    this.status.set('loading');
     from(this.#captchaService.loadConfig(this.region() ?? undefined))
       .pipe(
         switchMap((cfg) => {
@@ -71,7 +77,7 @@ export class CaptchaWidgetComponent implements OnInit {
           );
         }),
         catchError(() => {
-          this.status.set('error');
+          this.status.set('loadFailed');
 
           return of(null);
         }),

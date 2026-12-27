@@ -32,7 +32,11 @@ describe('ErrorEventActionsComponent', () => {
         provideRouter([]),
         {
           provide: ErrorIssueStore,
-          useValue: { event, eventLoading: signal(false) }
+          useValue: {
+            event,
+            eventLoading: signal(false),
+            eventFailed: signal(false)
+          }
         }
       ]
     });

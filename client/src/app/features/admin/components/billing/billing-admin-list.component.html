@@ -41,7 +41,11 @@
                 <dd>{{ t(`admin.billing.mode.${sub.billingMode}`) }}</dd>
                 <dt>{{ t('admin.billing.colRenews') }}</dt>
                 <dd>
-                  {{ renewsOn(sub) | localizedDate: 'mediumDate' : 'UTC' }}
+                  @let date =
+                    renewsOn(sub) | localizedDate: 'mediumDate' : 'UTC';
+                  {{
+                    isEnding(sub) ? t('admin.billing.endsOn', { date }) : date
+                  }}
                 </dd>
               </dl>
               @if (hasCancelAccess() && canCancel(sub)) {
@@ -136,7 +140,8 @@
                 {{ t('admin.billing.colRenews') }}
               </th>
               <td mat-cell *matCellDef="let sub">
-                {{ renewsOn(sub) | localizedDate: 'mediumDate' : 'UTC' }}
+                @let date = renewsOn(sub) | localizedDate: 'mediumDate' : 'UTC';
+                {{ isEnding(sub) ? t('admin.billing.endsOn', { date }) : date }}
               </td>
             </ng-container>
 
@@ -190,7 +195,7 @@
       ></div>
 
       @if (subscriptionsLoadingMore()) {
-        <div class="load-more-container">
+        <div class="app-load-more">
           <mat-spinner
             [attr.aria-label]="t('common.loading')"
             [diameter]="36"
@@ -348,7 +353,7 @@
       ></div>
 
       @if (invoicesLoadingMore()) {
-        <div class="load-more-container">
+        <div class="app-load-more">
           <mat-spinner
             [attr.aria-label]="t('common.loading')"
             [diameter]="36"

@@ -36,10 +36,4 @@
   .scroll-sentinel {
     height: func.rem(1);
   }
-
-  .load-more-container {
-    display: flex;
-    justify-content: center;
-    padding: vars.$spacing-md 0;
-  }
 }

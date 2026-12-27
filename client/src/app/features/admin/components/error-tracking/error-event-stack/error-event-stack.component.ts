@@ -13,6 +13,7 @@ import {
 import { MatIcon } from '@angular/material/icon';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { TranslocoDirective } from '@jsverse/transloco';
+import { ListEmptyComponent } from '@shared/components/list-empty/list-empty.component';
 import { ErrorIssueStore } from '../../../store/error-issue.store';
 import {
   foldFrames,
@@ -36,6 +37,7 @@ export type StackMode = 'app' | 'all' | 'raw';
     MatButtonToggle,
     MatIcon,
     MatProgressSpinner,
+    ListEmptyComponent,
     TranslocoDirective
   ],
   templateUrl: './error-event-stack.component.html',
@@ -46,6 +48,8 @@ export class ErrorEventStackComponent {
   readonly #store = inject(ErrorIssueStore);
 
   readonly loading = this.#store.eventLoading;
+  readonly failed = this.#store.eventFailed;
+  protected readonly retry = this.#store.retryEvent;
   readonly issue = this.#store.issue;
   readonly payload = computed(() => {
     const event = this.#store.event();

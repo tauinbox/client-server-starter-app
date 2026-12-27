@@ -248,7 +248,9 @@ client/src/app/
 │   │   │             # and a card list on a handset or a tablet.
 │   │   │             # Each list has its own
 │   │   │             # store, its own cursor pagination and its own
-│   │   │             # infinite-scroll sentinel. Each row has a cancel action
+│   │   │             # infinite-scroll sentinel. A plan with a scheduled
+│   │   │             # cancel shows its last day as "Ends <date>".
+│   │   │             # Each row has a cancel action
 │   │   │             # (a menu with period-end and immediate, plus a
 │   │   │             # confirmation; period-end only for a paid row with no
 │   │   │             # scheduled cancel) and a refund action (a confirmation;
@@ -600,6 +602,8 @@ client/src/app/
     │                       # ng-template the item type of the list. Use it on a
     │                       # row template that ngTemplateOutlet shows, thus the
     │                       # template is type-checked.
+    │                       # FieldErrorDirective ([nxsFieldError]) puts the
+    │                       # error state on a matInput with no form control.
     ├── pipes/              # LocalizedDatePipe supplies {{ value |
     │                       # localizedDate: 'mediumDate' : 'UTC' }}. Use it for
     │                       # all dates, not Angular's DatePipe. It formats with

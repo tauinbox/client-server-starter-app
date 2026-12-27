@@ -113,25 +113,21 @@
               : t('admin.featureFlagPreview.resultFalse')
           }}
         </mat-chip>
-        <mat-chip>
-          {{ t(reasonKey(r.reason)) }}
-        </mat-chip>
-        @if (r.matchedRule; as m) {
-          <mat-chip>
-            {{
-              t('admin.featureFlagPreview.matchedRule', {
-                index: m.index + 1,
-                effect: m.effect,
-                type: m.type
-              })
-            }}
-          </mat-chip>
-        } @else {
-          <mat-chip class="mute-chip">
-            {{ t('admin.featureFlagPreview.noMatch') }}
-          </mat-chip>
-        }
       </mat-chip-set>
+      <p>{{ t(reasonKey(r.reason)) }}</p>
+      <p class="match-note">
+        @if (r.matchedRule; as m) {
+          {{
+            t('admin.featureFlagPreview.matchedRule', {
+              index: m.index + 1,
+              effect: m.effect,
+              type: m.type
+            })
+          }}
+        } @else {
+          {{ t('admin.featureFlagPreview.noMatch') }}
+        }
+      </p>
     </div>
   }
 </ng-container>

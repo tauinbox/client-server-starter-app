@@ -104,6 +104,9 @@
     "assign": "Assign",
     "refund": "Refund"
   },
+  "captcha": {
+    "errorLoadFailed": "The CAPTCHA could not be loaded"
+  },
   "legal": {
     "kinds": {
       "terms": "Terms of service",

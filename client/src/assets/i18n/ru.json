@@ -104,6 +104,9 @@
     "assign": "Назначение",
     "refund": "Возврат"
   },
+  "captcha": {
+    "errorLoadFailed": "Не удалось загрузить CAPTCHA"
+  },
   "legal": {
     "kinds": {
       "terms": "Пользовательское соглашение",

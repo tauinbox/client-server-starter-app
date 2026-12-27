@@ -46,7 +46,7 @@
   The `ownership`, `fieldMatch` and `userAttr` editors validate the shape of the condition inline. They
   use the shared finders of `permission-condition-shape.ts`, which are the rules that the server DTO
   applies. Thus a malformed condition blocks the save with a translated error and needs no 422 round
-  trip. An example of a malformed condition is a `fieldMatch` value that is not a non-empty array.
+  trip. Raw JSON of a `custom` condition that does not parse also blocks the save. An example of a malformed condition is a `fieldMatch` value that is not a non-empty array.
 
 ## Condition safety
 

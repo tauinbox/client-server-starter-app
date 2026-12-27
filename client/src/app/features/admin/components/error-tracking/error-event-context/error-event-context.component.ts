@@ -8,6 +8,7 @@ import { RouterLink } from '@angular/router';
 import { MatProgressSpinner } from '@angular/material/progress-spinner';
 import { TranslocoDirective } from '@jsverse/transloco';
 import { LocalizedDatePipe } from '@shared/pipes/localized-date.pipe';
+import { ListEmptyComponent } from '@shared/components/list-empty/list-empty.component';
 import { ErrorIssueStore } from '../../../store/error-issue.store';
 import { contextGroups } from '../../../utils/error-event-view';
 import { auditLogLink } from '../../../utils/audit-log-link';
@@ -19,6 +20,7 @@ import { auditLogLink } from '../../../utils/audit-log-link';
     RouterLink,
     LocalizedDatePipe,
     MatProgressSpinner,
+    ListEmptyComponent,
     TranslocoDirective
   ],
   templateUrl: './error-event-context.component.html',
@@ -29,6 +31,8 @@ export class ErrorEventContextComponent {
   readonly #store = inject(ErrorIssueStore);
 
   readonly loading = this.#store.eventLoading;
+  readonly failed = this.#store.eventFailed;
+  protected readonly retry = this.#store.retryEvent;
   readonly event = this.#store.event;
   readonly groups = computed(() => {
     const event = this.event();

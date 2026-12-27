@@ -85,7 +85,7 @@
     "currentPassword": "Your current password",
     "currentPasswordRequired": "Enter your current password",
     "stepUpPasswordNote": "Changing the email or the password needs your own password.",
-    "stepUpCode": "Code from your authenticator app",
+    "stepUpCode": "Authentication code",
     "stepUpCodeRequired": "Enter the code from your authenticator app",
     "stepUpCodeNote": "Changing the email or the password needs a code from your own authenticator app.",
     "stepUpUnavailable": "To change the email or the password, first set a password or turn on two-factor authentication on your profile.",

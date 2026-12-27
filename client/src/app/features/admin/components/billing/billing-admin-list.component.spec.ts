@@ -162,6 +162,30 @@ describe('BillingAdminListComponent', () => {
     );
   });
 
+  it.each([true, false])(
+    'says that a plan ends only while it is open (handset: %s)',
+    async (handset) => {
+      layoutHandset.set(handset);
+      invoicesMock.invoices.set([]);
+      subscriptionsMock.subscriptions.set([
+        { ...activeSub, id: 'sub-open', cancelAtPeriodEnd: true },
+        {
+          ...activeSub,
+          id: 'sub-over',
+          status: 'canceled',
+          cancelAtPeriodEnd: true
+        }
+      ]);
+      const fixture = await setup();
+
+      fixture.detectChanges();
+      const text = (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+      expect(text.match(/Jul 1, 2026/g)).toHaveLength(2);
+      expect(text.match(/Ends Jul 1, 2026/g)).toHaveLength(1);
+    }
+  );
+
   it('switches to card lists on handset', async () => {
     layoutHandset.set(true);
     const fixture = await setup();

@@ -39,10 +39,15 @@
   } @else {
     <!-- Raw JSON editor -->
     <div class="builder-raw">
-      <mat-form-field appearance="fill" class="raw-field">
+      <mat-form-field
+        appearance="fill"
+        class="raw-field"
+        subscriptSizing="dynamic"
+      >
         <mat-label>{{ t('admin.conditionBuilder.rawLabel') }}</mat-label>
         <textarea
           matInput
+          [nxsFieldError]="parseError() || !!error()"
           [value]="rawText()"
           [readonly]="readonly()"
           (input)="onRawInput($event)"
@@ -53,6 +58,8 @@
         ></textarea>
         @if (parseError()) {
           <mat-error>{{ t('admin.conditionBuilder.parseError') }}</mat-error>
+        } @else if (error()) {
+          <mat-error>{{ error() }}</mat-error>
         }
       </mat-form-field>
     </div>
@@ -108,7 +115,11 @@
       ) {
         @if (child.type === 'rule') {
           <div class="rule-row">
-            <mat-form-field appearance="fill" class="field-input">
+            <mat-form-field
+              appearance="fill"
+              class="field-input"
+              subscriptSizing="dynamic"
+            >
               <mat-label>{{
                 t('admin.conditionBuilder.fieldLabel')
               }}</mat-label>
@@ -122,7 +133,11 @@
               />
             </mat-form-field>
 
-            <mat-form-field appearance="fill" class="operator-select">
+            <mat-form-field
+              appearance="fill"
+              class="operator-select"
+              subscriptSizing="dynamic"
+            >
               <mat-label>{{
                 t('admin.conditionBuilder.operatorLabel')
               }}</mat-label>
@@ -137,7 +152,11 @@
               </mat-select>
             </mat-form-field>
 
-            <mat-form-field appearance="fill" class="value-input">
+            <mat-form-field
+              appearance="fill"
+              class="value-input"
+              subscriptSizing="dynamic"
+            >
               <mat-label>{{
                 t('admin.conditionBuilder.valueLabel')
               }}</mat-label>
