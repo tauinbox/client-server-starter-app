@@ -53,9 +53,9 @@ type ResourceFormData = {
 
 function toFormData(resource: ResourceResponse): ResourceFormData {
   const { allowedActionNames: allowed, actionNames } = resource;
-  // A stored name that the code no longer checks has no checkbox, but the
-  // save keeps it.
-  const names = new Set([...actionNames, ...(allowed ?? [])]);
+  // The save keeps the stored order, and a stored name that the code no longer
+  // checks, which has no checkbox.
+  const names = new Set([...(allowed ?? []), ...actionNames]);
 
   return {
     displayName: resource.displayName,

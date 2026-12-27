@@ -367,16 +367,18 @@ describe('ResourceFormDialogComponent', () => {
       expect(saveDisabled()).toBe(false);
     });
 
-    it('keeps a stored action that the code no longer checks', () => {
+    it('keeps the stored order and an action that the code no longer checks', () => {
+      const stored = ['update', 'retired', 'create'];
+
       createComponent({
-        resource: { ...mockResource, allowedActionNames: ['read', 'retired'] }
+        resource: { ...mockResource, allowedActionNames: stored }
       });
       patchForm({ displayName: 'Updated' });
       component.submit();
 
       expect(resourcesStoreMock.updateResource).toHaveBeenCalledWith(
         'res-1',
-        expect.objectContaining({ allowedActionNames: ['read', 'retired'] })
+        expect.objectContaining({ allowedActionNames: stored })
       );
     });
 
