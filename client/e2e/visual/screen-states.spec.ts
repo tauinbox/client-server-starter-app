@@ -336,6 +336,7 @@ test.describe('Billing', () => {
 
     await expect(dialog.locator('.no-options')).toBeVisible();
     await expect(dialog.locator('mat-dialog-content > *')).toHaveCount(1);
+    await expect(dialog.getByRole('button')).toHaveText(['Cancel']);
   });
 
   test('a plan that ends says when and leaves no empty row of actions', async ({

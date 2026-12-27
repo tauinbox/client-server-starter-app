@@ -212,7 +212,7 @@
     "currentPassword": "Current password",
     "passwordRequired": "Current password is required",
     "code": "Authentication code",
-    "codeRequired": "Authenticator code is required",
+    "codeRequired": "Authentication code is required",
     "reauthNotice": "To confirm the change, you sign in again with {{ provider }}.",
     "needsFactor": "To change it, add a password, an authenticator or a sign-in provider to your account.",
     "successChanged": "Your country of residence was changed",

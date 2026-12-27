@@ -4,12 +4,11 @@ import {
   Component,
   computed,
   DestroyRef,
-  inject,
-  signal
+  inject
 } from '@angular/core';
 import type { HttpErrorResponse } from '@angular/common/http';
-import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { catchError, merge, of } from 'rxjs';
+import { rxResource, takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { merge } from 'rxjs';
 import { MatButton } from '@angular/material/button';
 import { MatIcon } from '@angular/material/icon';
 import {
@@ -86,7 +85,6 @@ export class UserListComponent implements OnInit {
 
   readonly #list = bindListToUrl(this.#usersStore);
 
-  readonly roles = signal<RoleAdminResponse[]>([]);
   readonly filters = this.#usersStore.filters;
   readonly hasActiveFilters = this.#usersStore.hasActiveFilters;
 
@@ -102,22 +100,28 @@ export class UserListComponent implements OnInit {
     this.#authStore.hasPermissions({ action: 'read', subject: 'Role' })
   );
 
-  // A link can carry a role filter to a reader without the catalog, who must
-  // see it and be able to clear it.
-  readonly #roleNames = computed<readonly string[] | null>(() => {
-    if (this.#canReadRoles()) {
-      return this.roles().map(({ name }) => name);
-    }
+  readonly #catalog = rxResource({
+    params: () => this.#canReadRoles() || undefined,
+    stream: () => this.#roleCatalog.getAll()
+  });
 
+  readonly roles = computed<RoleAdminResponse[]>(() =>
+    this.#catalog.hasValue() ? this.#catalog.value() : []
+  );
+
+  // A link can carry a role that the catalog does not hold or did not load yet.
+  // The reader must see it and be able to clear it.
+  readonly #roleNames = computed<readonly string[]>(() => {
+    const names = this.roles().map(({ name }) => name);
     const { role } = this.filters();
 
-    return role ? [role] : null;
+    return role && !names.includes(role) ? [...names, role] : names;
   });
 
   readonly #roleControls = computed<ListFilterControl<UserSearch>[]>(() => {
     const names = this.#roleNames();
 
-    return names
+    return this.#canReadRoles() || names.length > 0
       ? [
           {
             kind: 'select',
@@ -220,16 +224,6 @@ export class UserListComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    if (this.#canReadRoles()) {
-      this.#roleCatalog
-        .getAll()
-        .pipe(
-          catchError(() => of([])),
-          takeUntilDestroyed(this.#destroyRef)
-        )
-        .subscribe((roles) => this.roles.set(roles));
-    }
-
     this.#notificationsService.userCrudEvents$
       .pipe(takeUntilDestroyed(this.#destroyRef))
       .subscribe((event) => this.#usersStore.applyUserEvent(event));

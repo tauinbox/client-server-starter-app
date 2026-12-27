@@ -244,6 +244,20 @@ describe('UserListComponent', () => {
     ).toMatchObject({ options: [{ value: 'admin', label: 'admin' }] });
   });
 
+  it('loads the roles when the grant arrives on the open page, and keeps the role of the link', async () => {
+    canReadRoles.set(false);
+    usersStoreMock.filters.set({ role: 'admin' });
+    const open = TestBed.createComponent(UserListComponent);
+
+    await open.whenStable();
+    canReadRoles.set(true);
+    await open.whenStable();
+
+    expect(
+      open.componentInstance.filterControls().find(({ key }) => key === 'role')
+    ).toMatchObject({ options: [{ value: 'user' }, { value: 'admin' }] });
+  });
+
   it('reports no unhandled error when the role catalog is refused', () => {
     const unhandled = vi.fn();
 

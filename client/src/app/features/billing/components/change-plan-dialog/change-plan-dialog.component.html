@@ -121,13 +121,15 @@
     <button matButton="text" type="button" (click)="cancel()">
       {{ t('common.cancel') }}
     </button>
-    <button
-      matButton="filled"
-      type="button"
-      [disabled]="!canConfirm()"
-      (click)="confirm()"
-    >
-      {{ t('billing.changePlan.confirm') }}
-    </button>
+    @if (options().length > 0) {
+      <button
+        matButton="filled"
+        type="button"
+        [disabled]="!canConfirm()"
+        (click)="confirm()"
+      >
+        {{ t('billing.changePlan.confirm') }}
+      </button>
+    }
   </mat-dialog-actions>
 </ng-container>
