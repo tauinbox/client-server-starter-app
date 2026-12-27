@@ -492,6 +492,35 @@ describe('RolePermissionsDialogComponent', () => {
       expect(roleServiceMock.setPermissions).not.toHaveBeenCalled();
     });
 
+    it('the fields of the conditions take no input when readonly: true', () => {
+      const { fixture, component } = setup(
+        [
+          {
+            ...makeRolePermItem('perm-a'),
+            conditions: {
+              ownership: { userField: 'id' },
+              fieldMatch: { name: ['a'] },
+              userAttr: { id: 'id' }
+            }
+          }
+        ],
+        { readonly: true }
+      );
+
+      component.setExpanded('perm-a', true);
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+      const fields = host.querySelectorAll<
+        HTMLInputElement | HTMLTextAreaElement
+      >('.condition-input :is(input, textarea)');
+
+      expect([...fields].map(({ readOnly }) => readOnly)).toEqual([
+        true,
+        true,
+        true
+      ]);
+    });
+
     it('save button is absent from DOM when readonly: true', () => {
       const { fixture } = setup([makeRolePermItem('perm-a')], {
         readonly: true

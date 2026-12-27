@@ -163,38 +163,6 @@ test.describe('Role permissions dialog', () => {
       dialog.getByRole('button', { name: 'Сохранить' })
     ).toBeDisabled();
   });
-
-  test('the fields of a system role are read-only', async ({
-    _mockServer,
-    page
-  }) => {
-    const readOnly = 'reviewed';
-
-    await seedUserRole(_mockServer, readOnly, { update: ALL_CONDITIONS });
-    await patchAnswer<{ data: { name: string; isSystem: boolean }[] }>(
-      page,
-      _mockServer,
-      {
-        path: '/roles/cursor',
-        change: (list) => ({
-          ...list,
-          data: list.data.map((role) =>
-            role.name === readOnly ? { ...role, isSystem: true } : role
-          )
-        })
-      }
-    );
-    const dialog = await openPermissions(page, readOnly);
-
-    await dialog.locator('mat-expansion-panel-header').click();
-    const fields = dialog.locator('.condition-input :is(input, textarea)');
-
-    await expect(fields).toHaveCount(3);
-
-    for (const field of await fields.all()) {
-      await expect(field).not.toBeEditable();
-    }
-  });
 });
 
 test.describe('Error issue page', () => {
