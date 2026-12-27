@@ -237,7 +237,7 @@ describe('ActiveSessionsComponent', () => {
       'The list of devices could not be loaded'
     );
 
-    buttonNamed(host, 'Try again').click();
+    buttonNamed(host, 'Retry').click();
     await fixture.whenStable();
 
     expect(host.querySelector('[role="alert"]')).toBeNull();

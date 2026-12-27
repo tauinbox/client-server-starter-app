@@ -22,9 +22,12 @@ type ErrorIssueState = {
   issueLoading: boolean;
   /** HTTP status of the failed issue load; 0 when no response arrived. */
   issueError: number | null;
+  /** The id of `?event=`; null asks for the latest event. */
+  eventId: string | null;
   /** The event that the tabs show: `?event=`, or the latest one. */
   event: ErrorEventResponse | null;
   eventLoading: boolean;
+  eventFailed: boolean;
   /** The events beside `event`; null until they load. */
   neighbors: ErrorEventNeighborsResponse | null;
   /** The distribution of the events and the status history. */
@@ -39,8 +42,10 @@ const initialState: ErrorIssueState = {
   issue: null,
   issueLoading: false,
   issueError: null,
+  eventId: null,
   event: null,
   eventLoading: false,
+  eventFailed: false,
   neighbors: null,
   summary: null,
   summaryFailed: false,
@@ -75,7 +80,9 @@ export const ErrorIssueStore = signalStore(
 
     const loadEvent = rxMethod<{ issueId: string; eventId: string | null }>(
       pipe(
-        tap(() => patchState(store, { eventLoading: true })),
+        tap(() =>
+          patchState(store, { eventLoading: true, eventFailed: false })
+        ),
         switchMap(({ issueId, eventId }) =>
           service
             .listEvents(issueId, {
@@ -91,11 +98,11 @@ export const ErrorIssueStore = signalStore(
                     eventLoading: false,
                     neighbors: null
                   }),
-                // The issue load reports the failure of the page.
                 error: () =>
                   patchState(store, {
                     event: null,
                     eventLoading: false,
+                    eventFailed: true,
                     neighbors: null
                   })
               }),
@@ -155,7 +162,13 @@ export const ErrorIssueStore = signalStore(
           return;
         }
 
+        patchState(store, { eventId });
         loadEvent({ issueId, eventId });
+      },
+
+      /** Asks again for the event whose load failed. */
+      retryEvent(): void {
+        loadEvent({ issueId: store.issueId(), eventId: store.eventId() });
       },
 
       /** Forgets the issue, so the next `open` loads it again. */

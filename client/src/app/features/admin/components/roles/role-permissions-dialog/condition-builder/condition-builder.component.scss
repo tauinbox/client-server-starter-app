@@ -37,11 +37,17 @@
     );
     border: func.rem(1) dashed var(--mat-sys-outline-variant);
     border-radius: vars.$border-radius-sm;
+
+    // The button that removes the group lies in this corner.
+    > .group-header {
+      padding-right: func.rem(40);
+    }
   }
 }
 
 .group-header {
   display: flex;
+  flex-wrap: wrap;
   gap: vars.$spacing-xs;
   align-items: center;
 }
@@ -57,21 +63,16 @@
 
 .rule-row {
   display: flex;
+  flex-wrap: wrap;
   gap: vars.$spacing-xs;
   align-items: flex-start;
 }
 
-.field-input {
-  flex: 2;
-}
-
-.operator-select {
-  flex: 1.5;
-  min-width: func.rem(100);
-}
-
+.field-input,
+.operator-select,
 .value-input {
-  flex: 2;
+  flex: 1 1 func.rem(120);
+  min-width: 0;
 }
 
 .remove-btn {

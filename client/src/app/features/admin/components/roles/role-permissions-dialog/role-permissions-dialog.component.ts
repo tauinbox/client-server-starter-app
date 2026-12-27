@@ -41,6 +41,7 @@ import {
   findUserAttrShapeError
 } from '@app/shared/utils/permission-condition-shape';
 import { NotifyService } from '@core/services/notify.service';
+import { FieldErrorDirective } from '@shared/directives/field-error.directive';
 import type { RolePermissionItem } from '../../../services/role.service';
 import { RoleService } from '../../../services/role.service';
 import { ConditionBuilderComponent } from './condition-builder/condition-builder.component';
@@ -90,7 +91,8 @@ const JSON_EDITOR_SEEDS: Record<JsonObjectEditor, string> = {
     MatTooltipModule,
     MatIconModule,
     TranslocoDirective,
-    ConditionBuilderComponent
+    ConditionBuilderComponent,
+    FieldErrorDirective
   ],
   templateUrl: './role-permissions-dialog.component.html',
   styleUrl: './role-permissions-dialog.component.scss',

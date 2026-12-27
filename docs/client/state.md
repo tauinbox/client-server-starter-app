@@ -95,8 +95,8 @@ to a widget that can no longer get a site key.
 
 A failed script load also removes the cached promise. The dead `<script>` element goes out of the
 DOM, because an element that gave one `error` event never gives a second event. Thus a retry must
-append a new element. `CaptchaWidgetComponent` shows `status: 'error'` after each of the two
-rejections.
+append a new element. `CaptchaWidgetComponent` shows `status: 'loadFailed'` with a "Retry" button after
+each of the two rejections. The button calls the two methods again.
 
 ## AuthService
 

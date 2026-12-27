@@ -1307,7 +1307,7 @@ describe('UserEditComponent', () => {
       component.stepUpCodeModel.set({ code: ' 123456 ' });
       await fixture.whenStable();
 
-      expect(rendered()).toContain('Code from your authenticator app');
+      expect(rendered()).toContain('Authentication code');
       component.onSubmit();
 
       const sent = usersStoreMock.updateUser.mock.calls[0][1] as Record<

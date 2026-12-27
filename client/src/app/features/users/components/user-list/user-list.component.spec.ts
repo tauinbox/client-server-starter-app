@@ -4,13 +4,14 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { provideRouter, Router } from '@angular/router';
 import { provideNoopMaterialAnimations } from '../../../../../test-utils/material-animations';
 import { config, of, Subject, throwError } from 'rxjs';
-import { signal } from '@angular/core';
+import { signal, type WritableSignal } from '@angular/core';
 import { MatDialog } from '@angular/material/dialog';
 import type { Sort } from '@angular/material/sort';
 import { TranslocoTestingModuleWithLangs } from '../../../../../test-utils/transloco-testing';
 
 import { UserListComponent } from './user-list.component';
 import { UsersStore } from '../../store/users.store';
+import { AuthStore } from '../../../auth/store/auth.store';
 import { NotifyService } from '@core/services/notify.service';
 import { RoleCatalogService } from '@core/services/role-catalog.service';
 import { NotificationsService } from '@core/services/notifications.service';
@@ -82,6 +83,7 @@ describe('UserListComponent', () => {
   };
   let dialogMock: { open: ReturnType<typeof vi.fn> };
   let roleCatalogMock: { getAll: ReturnType<typeof vi.fn> };
+  let canReadRoles: WritableSignal<boolean>;
   let userCrudEvents$: Subject<unknown>;
   let userListStale$: Subject<unknown>;
   let reconnected$: Subject<void>;
@@ -109,6 +111,7 @@ describe('UserListComponent', () => {
     };
     dialogMock = { open: vi.fn() };
     roleCatalogMock = { getAll: vi.fn().mockReturnValue(of([mockUserRole])) };
+    canReadRoles = signal(true);
     userCrudEvents$ = new Subject();
     userListStale$ = new Subject();
     reconnected$ = new Subject();
@@ -122,6 +125,10 @@ describe('UserListComponent', () => {
         { provide: NotifyService, useValue: notifyMock },
         { provide: MatDialog, useValue: dialogMock },
         { provide: RoleCatalogService, useValue: roleCatalogMock },
+        {
+          provide: AuthStore,
+          useValue: { hasPermissions: () => canReadRoles() }
+        },
         {
           provide: NotificationsService,
           useValue: { userCrudEvents$, userListStale$, reconnected$ }
@@ -208,6 +215,19 @@ describe('UserListComponent', () => {
   it('should fetch roles on init and expose them for the filter select', () => {
     expect(roleCatalogMock.getAll).toHaveBeenCalled();
     expect(component.roles()).toEqual([mockUserRole]);
+  });
+
+  it('neither requests the roles nor offers their filter without the grant', () => {
+    canReadRoles.set(false);
+    roleCatalogMock.getAll.mockClear();
+    const limited = TestBed.createComponent(UserListComponent);
+
+    limited.detectChanges();
+
+    expect(roleCatalogMock.getAll).not.toHaveBeenCalled();
+    expect(
+      limited.componentInstance.filterControls().map(({ key }) => key)
+    ).not.toContain('role');
   });
 
   it('reports no unhandled error when the role catalog is refused', () => {

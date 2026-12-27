@@ -171,8 +171,33 @@ mat-divider {
 
 // ── Condition panels ───────────────────────────────────────────────────────
 
+// The chips of a permission can need more than one row.
+mat-accordion {
+  --mat-expansion-header-collapsed-state-height: auto;
+  --mat-expansion-header-expanded-state-height: auto;
+}
+
+.perm-title {
+  flex-wrap: wrap;
+  gap: vars.$spacing-xs;
+  margin-block: vars.$spacing-xs;
+}
+
 .perm-label {
+  flex: 2 1 func.rem(140);
+  align-content: center;
+  min-width: 0;
+
+  // The height of a chip, so a row with no chips is as tall as the others.
+  min-height: func.rem(32);
   font-family: monospace;
+  overflow-wrap: anywhere;
+}
+
+.perm-summary {
+  // The longest chip needs this width, so the chips take a row of their own.
+  flex: 3 1 func.rem(240);
+  min-width: 0;
 }
 
 .condition-editor {
@@ -215,9 +240,4 @@ mat-divider {
 
 .json-textarea {
   font-family: monospace;
-}
-
-.custom-error {
-  display: block;
-  margin-top: vars.$spacing-xxs;
 }

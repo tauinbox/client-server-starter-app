@@ -21,6 +21,7 @@ import { TranslocoTestingModuleWithLangs } from '../../../../../../test-utils/tr
 import { KeyboardShortcutsService } from '@core/services/keyboard-shortcuts.service';
 import { AdaptiveDialogService } from '@shared/services/adaptive-dialog.service';
 import { RoleCatalogService } from '@core/services/role-catalog.service';
+import { AuthStore } from '@features/auth/store/auth.store';
 import { UserService } from '../../../../users/services/user.service';
 import type {
   CreateFeatureFlag,
@@ -61,6 +62,10 @@ describe('FeatureFlagFormDialogComponent', () => {
       ) => Observable<FeatureFlagResponse>
     >
   >;
+
+  const hasPermissionsSpy = vi.fn(() => true);
+
+  beforeEach(() => hasPermissionsSpy.mockReset().mockReturnValue(true));
 
   // The body of the one save request, create or update.
   const sentFlag = (): UpdateFeatureFlag | CreateFeatureFlag | undefined =>
@@ -103,6 +108,10 @@ describe('FeatureFlagFormDialogComponent', () => {
         {
           provide: RoleCatalogService,
           useValue: { getAll: getAllRolesSpy }
+        },
+        {
+          provide: AuthStore,
+          useValue: { hasPermissions: hasPermissionsSpy }
         },
         {
           provide: FeatureFlagsAdminService,
@@ -333,6 +342,17 @@ describe('FeatureFlagFormDialogComponent', () => {
         }
       ]);
     }
+  });
+
+  it('does not ask for the role catalog without the permission to read roles', async () => {
+    hasPermissionsSpy.mockReturnValue(false);
+    await setup();
+
+    expect(hasPermissionsSpy).toHaveBeenCalledWith({
+      action: 'read',
+      subject: 'Role'
+    });
+    expect(getAllRolesSpy).not.toHaveBeenCalled();
   });
 
   it('gives the rule rows no roles, and reports no error, when the role catalog is refused', async () => {

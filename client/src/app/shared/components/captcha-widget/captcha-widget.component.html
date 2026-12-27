@@ -11,6 +11,25 @@
     <p class="captcha-widget__error" role="alert">
       {{ t('errors.auth.captchaInvalid') }}
     </p>
+  } @else if (status() === 'loadFailed') {
+    <p class="captcha-widget__error" role="alert">
+      {{ t('captcha.errorLoadFailed') }}
+    </p>
+    <button
+      matButton="outlined"
+      type="button"
+      class="captcha-widget__retry"
+      (click)="load()"
+    >
+      {{ t('common.retry') }}
+    </button>
   }
-  <div #container class="captcha-widget__host" data-testid="captcha-host"></div>
+  <div
+    #container
+    class="captcha-widget__host"
+    [class.captcha-widget__host--shown]="
+      status() === 'ready' || status() === 'error'
+    "
+    data-testid="captcha-host"
+  ></div>
 </div>

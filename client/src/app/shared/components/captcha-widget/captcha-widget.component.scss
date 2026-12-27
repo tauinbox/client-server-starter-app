@@ -22,7 +22,11 @@
     color: var(--mat-sys-error);
   }
 
-  &__host {
+  &__retry {
+    align-self: flex-start;
+  }
+
+  &__host--shown {
     min-height: func.rem(65);
   }
 }

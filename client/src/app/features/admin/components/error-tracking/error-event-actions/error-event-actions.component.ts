@@ -43,6 +43,8 @@ export class ErrorEventActionsComponent {
   readonly #store = inject(ErrorIssueStore);
 
   readonly loading = this.#store.eventLoading;
+  readonly failed = this.#store.eventFailed;
+  protected readonly retry = this.#store.retryEvent;
   readonly breadcrumbs = computed(() => {
     const event = this.#store.event();
 

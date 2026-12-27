@@ -219,7 +219,7 @@ describe('ConditionBuilderComponent', () => {
     });
 
     it('shows parse error when switching to visual with invalid JSON', () => {
-      const { component } = setup('');
+      const { fixture, component } = setup('');
 
       component.setMode('raw');
       component.onRawInput(
@@ -230,6 +230,12 @@ describe('ConditionBuilderComponent', () => {
 
       expect(component.parseError()).toBe(true);
       expect(component.mode()).toBe('raw');
+
+      fixture.detectChanges();
+      const host = fixture.nativeElement as HTMLElement;
+
+      expect(host.querySelector('mat-error')?.textContent?.trim()).toBeTruthy();
+      expect(host.querySelector('textarea')?.ariaInvalid).toBe('true');
     });
   });
 

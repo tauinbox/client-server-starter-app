@@ -86,6 +86,7 @@ export class ErrorIssuePageComponent implements OnChanges {
   readonly loading = this.#store.issueLoading;
   readonly shownEvent = this.#store.event;
   readonly eventLoading = this.#store.eventLoading;
+  readonly eventFailed = this.#store.eventFailed;
   readonly neighbors = this.#store.neighbors;
   readonly pendingStatus = this.#store.pendingStatus;
   readonly showsLatest = computed(() => !this.event());

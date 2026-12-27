@@ -40,7 +40,12 @@ describe('ErrorEventStackComponent', () => {
       providers: [
         {
           provide: ErrorIssueStore,
-          useValue: { event, eventLoading: signal(false), issue: signal(null) }
+          useValue: {
+            event,
+            eventLoading: signal(false),
+            eventFailed: signal(false),
+            issue: signal(null)
+          }
         }
       ]
     });

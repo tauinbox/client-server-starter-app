@@ -46,6 +46,7 @@ import {
 } from '@shared/components/list-skeleton/list-skeleton.component';
 import { ListEmptyComponent } from '@shared/components/list-empty/list-empty.component';
 import { RoleCatalogService } from '@core/services/role-catalog.service';
+import { AuthStore } from '../../../auth/store/auth.store';
 import type { RoleAdminResponse } from '@app/shared/types';
 
 @Component({
@@ -79,6 +80,7 @@ export class UserListComponent implements OnInit {
   readonly #notificationsService = inject(NotificationsService);
   readonly #translocoService = inject(TranslocoService);
   readonly #roleCatalog = inject(RoleCatalogService);
+  readonly #authStore = inject(AuthStore);
 
   readonly layout = inject(LayoutService);
 
@@ -95,19 +97,32 @@ export class UserListComponent implements OnInit {
     return { active: SORT_TO_COLUMN_MAP[active] ?? '', direction };
   });
 
+  /** The server refuses the role catalog without this grant. */
+  readonly #canReadRoles = computed(() =>
+    this.#authStore.hasPermissions({ action: 'read', subject: 'Role' })
+  );
+
+  readonly #roleControls = computed<ListFilterControl<UserSearch>[]>(() =>
+    this.#canReadRoles()
+      ? [
+          {
+            kind: 'select',
+            key: 'role',
+            label: 'users.list.filterRole',
+            allLabel: 'users.list.roleAll',
+            options: this.roles().map((role) => ({
+              value: role.name,
+              label: role.name,
+              literal: true
+            }))
+          }
+        ]
+      : []
+  );
+
   readonly filterControls = computed<readonly ListFilterControl<UserSearch>[]>(
     () => [
-      {
-        kind: 'select',
-        key: 'role',
-        label: 'users.list.filterRole',
-        allLabel: 'users.list.roleAll',
-        options: this.roles().map((role) => ({
-          value: role.name,
-          label: role.name,
-          literal: true
-        }))
-      },
+      ...this.#roleControls(),
       {
         kind: 'select',
         key: 'isActive',
@@ -191,13 +206,16 @@ export class UserListComponent implements OnInit {
   }
 
   ngOnInit(): void {
-    this.#roleCatalog
-      .getAll()
-      .pipe(
-        catchError(() => of([])),
-        takeUntilDestroyed(this.#destroyRef)
-      )
-      .subscribe((roles) => this.roles.set(roles));
+    if (this.#canReadRoles()) {
+      this.#roleCatalog
+        .getAll()
+        .pipe(
+          catchError(() => of([])),
+          takeUntilDestroyed(this.#destroyRef)
+        )
+        .subscribe((roles) => this.roles.set(roles));
+    }
+
     this.#notificationsService.userCrudEvents$
       .pipe(takeUntilDestroyed(this.#destroyRef))
       .subscribe((event) => this.#usersStore.applyUserEvent(event));

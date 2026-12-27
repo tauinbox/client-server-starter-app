@@ -2087,6 +2087,7 @@ src/styles/
 │   │                       + app tokens)
 │   └── _density.scss      (runtime density levels)
 ├── layout/
+│   ├── _load-more.scss    (.app-load-more, the spinner below a list)
 │   ├── _sidenav.scss      (sidenav width tokens and the app shell)
 │   └── _spacer.scss       (.spacer, the flex filler of toolbars and card
 │                           headers)

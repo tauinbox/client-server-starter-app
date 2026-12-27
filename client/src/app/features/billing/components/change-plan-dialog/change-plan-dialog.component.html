@@ -7,107 +7,114 @@
   <h2 mat-dialog-title>{{ t('billing.changePlan.title') }}</h2>
 
   <mat-dialog-content>
-    <p class="plan-transition">
-      <mat-chip>{{ currentPlanName }}</mat-chip>
-      <mat-icon aria-hidden="true">arrow_forward</mat-icon>
-      <mat-chip [highlighted]="!!selectedPlanName">
-        {{ selectedPlanName || t('billing.changePlan.pickTarget') }}
-      </mat-chip>
-    </p>
+    @if (options().length === 0) {
+      <p class="no-options">{{ t('billing.changePlan.noTargets') }}</p>
+    } @else {
+      <p class="plan-transition">
+        <mat-chip>{{ currentPlanName }}</mat-chip>
+        <mat-icon aria-hidden="true">arrow_forward</mat-icon>
+        <mat-chip [highlighted]="!!selectedPlanName">
+          {{ selectedPlanName || t('billing.changePlan.pickTarget') }}
+        </mat-chip>
+      </p>
 
-    <mat-radio-group
-      class="plan-options"
-      [value]="selectedKey()"
-      (change)="select($event.value)"
-      [attr.aria-label]="t('billing.changePlan.targetLabel')"
-    >
-      @for (option of options(); track option.key) {
-        <mat-radio-button class="plan-option" [value]="option.key">
-          <span class="option-name">{{
-            option | catalogText: 'plans' : 'name'
-          }}</span>
-          <span class="option-price"
-            >{{ option.price }}{{ t('billing.pricing.perMonth') }}</span
-          >
-          @if (option.description) {
-            <span class="option-description">{{
-              option | catalogText: 'plans' : 'description'
+      <mat-radio-group
+        class="plan-options"
+        [value]="selectedKey()"
+        (change)="select($event.value)"
+        [attr.aria-label]="t('billing.changePlan.targetLabel')"
+      >
+        @for (option of options(); track option.key) {
+          <mat-radio-button class="plan-option" [value]="option.key">
+            <span class="option-name">{{
+              option | catalogText: 'plans' : 'name'
             }}</span>
-          }
-        </mat-radio-button>
-      } @empty {
-        <p class="no-options">{{ t('billing.changePlan.noTargets') }}</p>
-      }
-    </mat-radio-group>
-
-    <section class="proration" aria-live="polite">
-      <h3 class="proration-heading">
-        {{ t('billing.changePlan.prorationTitle') }}
-      </h3>
-
-      @if (previewLoading()) {
-        <div class="proration-loading">
-          <mat-spinner [attr.aria-label]="t('common.loading')" diameter="24" />
-        </div>
-      } @else if (previewError(); as message) {
-        <p class="proration-error">{{ message }}</p>
-        <button
-          class="proration-retry"
-          matButton
-          type="button"
-          (click)="retry()"
-        >
-          {{ t('common.retry') }}
-        </button>
-      } @else if (ledger(); as ledger) {
-        <dl class="ledger">
-          @if (ledger.split) {
-            <div class="ledger-row">
-              <dt>
-                {{
-                  t('billing.changePlan.unusedCredit', {
-                    plan: currentPlanName
-                  })
-                }}
-              </dt>
-              <dd class="credit">{{ ledger.credit }}</dd>
-            </div>
-            <div class="ledger-row">
-              <dt>
-                {{
-                  t('billing.changePlan.chargeUntil', {
-                    plan: selectedPlanName,
-                    date: periodEnd | localizedDate: 'mediumDate' : 'UTC'
-                  })
-                }}
-              </dt>
-              <dd class="charge">{{ ledger.charge }}</dd>
-            </div>
-          }
-          <div class="ledger-row due-now">
-            <dt>
-              {{
-                t(
-                  ledger.refundDue
-                    ? 'billing.changePlan.refundDue'
-                    : 'billing.changePlan.dueNow'
-                )
-              }}
-            </dt>
-            <dd>{{ ledger.dueNow }}</dd>
-          </div>
-        </dl>
-        @if (isTrial) {
-          <p class="proration-note">{{ t('billing.changePlan.trialNote') }}</p>
-        } @else if (!ledger.split) {
-          <p class="proration-note">
-            {{ t('billing.changePlan.providerSettles') }}
-          </p>
+            <span class="option-price"
+              >{{ option.price }}{{ t('billing.pricing.perMonth') }}</span
+            >
+            @if (option.description) {
+              <span class="option-description">{{
+                option | catalogText: 'plans' : 'description'
+              }}</span>
+            }
+          </mat-radio-button>
         }
-      } @else {
-        <p class="proration-hint">{{ t('billing.changePlan.selectHint') }}</p>
-      }
-    </section>
+      </mat-radio-group>
+
+      <section class="proration" aria-live="polite">
+        <h3 class="proration-heading">
+          {{ t('billing.changePlan.prorationTitle') }}
+        </h3>
+
+        @if (previewLoading()) {
+          <div class="proration-loading">
+            <mat-spinner
+              [attr.aria-label]="t('common.loading')"
+              diameter="24"
+            />
+          </div>
+        } @else if (previewError(); as message) {
+          <p class="proration-error">{{ message }}</p>
+          <button
+            class="proration-retry"
+            matButton="outlined"
+            type="button"
+            (click)="retry()"
+          >
+            {{ t('common.retry') }}
+          </button>
+        } @else if (ledger(); as ledger) {
+          <dl class="ledger">
+            @if (ledger.split) {
+              <div class="ledger-row">
+                <dt>
+                  {{
+                    t('billing.changePlan.unusedCredit', {
+                      plan: currentPlanName
+                    })
+                  }}
+                </dt>
+                <dd class="credit">{{ ledger.credit }}</dd>
+              </div>
+              <div class="ledger-row">
+                <dt>
+                  {{
+                    t('billing.changePlan.chargeUntil', {
+                      plan: selectedPlanName,
+                      date: periodEnd | localizedDate: 'mediumDate' : 'UTC'
+                    })
+                  }}
+                </dt>
+                <dd class="charge">{{ ledger.charge }}</dd>
+              </div>
+            }
+            <div class="ledger-row due-now">
+              <dt>
+                {{
+                  t(
+                    ledger.refundDue
+                      ? 'billing.changePlan.refundDue'
+                      : 'billing.changePlan.dueNow'
+                  )
+                }}
+              </dt>
+              <dd>{{ ledger.dueNow }}</dd>
+            </div>
+          </dl>
+          @if (isTrial) {
+            <p class="proration-note">
+              {{ t('billing.changePlan.trialNote') }}
+            </p>
+          } @else if (!ledger.split) {
+            <p class="proration-note">
+              {{ t('billing.changePlan.providerSettles') }}
+            </p>
+          }
+        } @else {
+          <p class="proration-hint">{{ t('billing.changePlan.selectHint') }}</p>
+        }
+      </section>
+    }
   </mat-dialog-content>
 
   <mat-dialog-actions align="end">

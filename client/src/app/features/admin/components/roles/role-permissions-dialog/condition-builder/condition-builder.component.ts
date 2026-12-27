@@ -16,6 +16,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatTooltipModule } from '@angular/material/tooltip';
 import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { TranslocoDirective } from '@jsverse/transloco';
+import { FieldErrorDirective } from '@shared/directives/field-error.directive';
 import type {
   ConditionGroup,
   ConditionNode,
@@ -43,7 +44,8 @@ import {
     MatIconModule,
     MatTooltipModule,
     MatButtonToggleModule,
-    TranslocoDirective
+    TranslocoDirective,
+    FieldErrorDirective
   ],
   templateUrl: './condition-builder.component.html',
   styleUrl: './condition-builder.component.scss',
@@ -52,6 +54,7 @@ import {
 export class ConditionBuilderComponent implements OnInit {
   readonly value = input<string>('');
   readonly readonly = input<boolean>(false);
+  readonly error = input<string>('');
   readonly valueChange = output<string>();
 
   readonly operators = CONDITION_OPERATORS;
@@ -122,20 +125,7 @@ export class ConditionBuilderComponent implements OnInit {
   }
 
   applyRaw(): void {
-    const text = this.rawText().trim();
-
-    if (!text) {
-      this.#emitValue('');
-
-      return;
-    }
-
-    try {
-      JSON.parse(text);
-      this.#emitValue(text);
-    } catch {
-      // Keep the text but don't emit — parent will see validation error
-    }
+    this.#emitValue(this.rawText().trim());
   }
 
   // ─── Group operations ─────────────────────────────────────────────────

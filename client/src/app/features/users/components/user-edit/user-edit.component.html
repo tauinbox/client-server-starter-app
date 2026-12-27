@@ -219,25 +219,32 @@
 
             <div class="spacer"></div>
 
-            <button
-              matButton="text"
-              type="button"
-              [routerLink]="['/admin/users', id()]"
-            >
-              {{ t('common.cancel') }}
-            </button>
+            <div class="form-actions-end">
+              <button
+                matButton="text"
+                type="button"
+                [routerLink]="['/admin/users', id()]"
+              >
+                {{ t('common.cancel') }}
+              </button>
 
-            @let saving = userForm().submitting();
-            <button
-              matButton="filled"
-              type="submit"
-              [showProgress]="saving"
-              [attr.aria-label]="saving ? t('users.edit.saving') : null"
-              [attr.aria-busy]="saving"
-            >
-              <mat-spinner progressIndicator aria-hidden="true" diameter="24" />
-              {{ t('common.save') }}
-            </button>
+              @let saving = userForm().submitting();
+              <button
+                matButton="filled"
+                type="submit"
+                [disabled]="!saving && !canSubmit()"
+                [showProgress]="saving"
+                [attr.aria-label]="saving ? t('users.edit.saving') : null"
+                [attr.aria-busy]="saving"
+              >
+                <mat-spinner
+                  progressIndicator
+                  aria-hidden="true"
+                  diameter="24"
+                />
+                {{ t('common.save') }}
+              </button>
+            </div>
           </div>
         </form>
       } @else if (loadFailed()) {

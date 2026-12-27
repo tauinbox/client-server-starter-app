@@ -38,12 +38,6 @@ td.browser {
   min-width: func.rem(112);
 }
 
-.load-more-container {
-  display: flex;
-  justify-content: center;
-  padding: vars.$spacing-md 0;
-}
-
 .event-card-list {
   display: flex;
   flex-direction: column;

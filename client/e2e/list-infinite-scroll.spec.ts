@@ -274,6 +274,17 @@ const cases: Record<ListUrlKey, ListCase> = {
   }
 };
 
+/** If the spinner stands in the middle of its block, away from the rows. */
+const placeInBlock = (spinner: Element) => {
+  const own = spinner.getBoundingClientRect();
+  const block = spinner.parentElement?.getBoundingClientRect() ?? own;
+
+  return {
+    centred: Math.abs(own.left + own.right - block.left - block.right) <= 2,
+    apart: own.top - block.top >= 8
+  };
+};
+
 test.describe('List infinite scroll', () => {
   for (const [key, list] of Object.entries(cases)) {
     test(`loads every page of the ${key} list`, async ({
@@ -300,9 +311,30 @@ test.describe('List infinite scroll', () => {
         }
       });
 
+      const { promise: nextPage, resolve: sendNextPage } =
+        Promise.withResolvers<void>();
+
+      await page.route(
+        (url) => url.pathname === list.api && url.searchParams.has('cursor'),
+        async (route) => {
+          await nextPage;
+          await route.fallback();
+        }
+      );
       await page.goto(list.url);
 
       const rows = list.rows(page);
+      const spinner = page.getByRole('progressbar');
+
+      await expect(async () => {
+        await rows.last().scrollIntoViewIfNeeded();
+        await expect(spinner).toBeVisible({ timeout: 1000 });
+      }).toPass();
+      expect(await spinner.evaluate(placeInBlock)).toEqual({
+        centred: true,
+        apart: true
+      });
+      sendNextPage();
 
       // A page of tall rows takes the sentinel out of view, as for a user who
       // has to scroll again.

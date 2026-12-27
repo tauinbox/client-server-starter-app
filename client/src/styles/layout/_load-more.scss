@@ -1,0 +1,8 @@
+@use 'abstracts/variables' as vars;
+
+/** The indicator below a list that loads its next page. */
+.app-load-more {
+  display: flex;
+  justify-content: center;
+  padding: vars.$spacing-md 0;
+}

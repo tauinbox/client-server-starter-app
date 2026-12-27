@@ -34,7 +34,7 @@
           } @else {
             <mat-chip-set>
               @for (role of roles(); track role.id) {
-                <mat-chip highlighted [class.app-chip-danger]="role.isSuper">
+                <mat-chip highlighted>
                   {{ role.name }}
                 </mat-chip>
               }

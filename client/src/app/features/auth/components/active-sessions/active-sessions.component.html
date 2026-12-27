@@ -17,8 +17,8 @@
       <p class="sessions-note" role="alert">
         {{ t('auth.sessions.errorLoadFailed') }}
       </p>
-      <button matButton="text" type="button" (click)="load()">
-        {{ t('auth.sessions.retry') }}
+      <button matButton="outlined" type="button" (click)="load()">
+        {{ t('common.retry') }}
       </button>
     } @else {
       @if (offerSignOutOthers() && otherSessions().length > 0 && !pending()) {

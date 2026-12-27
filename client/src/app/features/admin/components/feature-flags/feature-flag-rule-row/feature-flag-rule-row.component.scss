@@ -101,7 +101,7 @@ nxs-chips-autocomplete {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(func.rem(140), 1fr));
   gap: vars.$space-form-row-gap vars.$spacing-sm;
-  align-items: center;
+  align-items: start;
 }
 
 .rule-remove {

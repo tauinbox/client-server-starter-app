@@ -7,7 +7,8 @@
     <nxs-list-empty
       icon="timeline"
       [message]="t('admin.errorTracking.issue.noActions')"
-      [failed]="false"
+      [failed]="failed()"
+      (retry)="retry()"
     />
   } @else {
     <p class="actions-note">

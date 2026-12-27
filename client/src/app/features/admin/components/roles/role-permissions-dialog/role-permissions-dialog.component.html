@@ -113,34 +113,37 @@
                   (expandedChange)="setExpanded(permission.id, $event)"
                 >
                   <mat-expansion-panel-header>
-                    <mat-panel-title class="perm-label">
-                      {{ permission.resource.name }}:{{
-                        permission.action.name
-                      }}
-                    </mat-panel-title>
-                    <mat-panel-description>
-                      <mat-chip-set>
-                        @if (isDeny(permission.id)) {
-                          <mat-chip class="app-chip-danger" highlighted>
-                            {{ t('admin.rolePermissions.effectDenyBadge') }}
-                          </mat-chip>
-                        }
-                        @for (
-                          type of activeConditionTypes(permission.id);
-                          track type
-                        ) {
-                          <mat-chip highlighted>
-                            {{ conditionTypeLabel(type, t) }}
-                          </mat-chip>
-                        }
-                      </mat-chip-set>
+                    <mat-panel-title class="perm-title">
+                      <span class="perm-label"
+                        >{{ permission.resource.name }}:{{
+                          permission.action.name
+                        }}</span
+                      >
                       @if (
                         !hasAnyCondition(permission.id) &&
                         !isDeny(permission.id)
                       ) {
-                        {{ t('admin.rolePermissions.noRestriction') }}
+                        <span class="perm-summary checkbox-hint">{{
+                          t('admin.rolePermissions.noRestriction')
+                        }}</span>
+                      } @else {
+                        <mat-chip-set class="perm-summary">
+                          @if (isDeny(permission.id)) {
+                            <mat-chip class="app-chip-danger" highlighted>
+                              {{ t('admin.rolePermissions.effectDenyBadge') }}
+                            </mat-chip>
+                          }
+                          @for (
+                            type of activeConditionTypes(permission.id);
+                            track type
+                          ) {
+                            <mat-chip highlighted>
+                              {{ conditionTypeLabel(type, t) }}
+                            </mat-chip>
+                          }
+                        </mat-chip-set>
                       }
-                    </mat-panel-description>
+                    </mat-panel-title>
                   </mat-expansion-panel-header>
 
                   <ng-template matExpansionPanelContent>
@@ -194,14 +197,18 @@
                             <mat-form-field
                               appearance="fill"
                               class="condition-input"
+                              subscriptSizing="dynamic"
                             >
                               <mat-label>{{
                                 t('admin.rolePermissions.ownershipFieldLabel')
                               }}</mat-label>
                               <input
                                 matInput
+                                [nxsFieldError]="
+                                  !!getOwnershipError(permission.id)
+                                "
                                 [value]="getOwnershipField(permission.id)"
-                                [readonly]="role.isSystem"
+                                [readonly]="role.isSystem || isReadonly()"
                                 (input)="
                                   setOwnershipField(permission.id, $event)
                                 "
@@ -239,14 +246,18 @@
                             <mat-form-field
                               appearance="fill"
                               class="condition-input condition-input--tall"
+                              subscriptSizing="dynamic"
                             >
                               <mat-label>{{
-                                t('admin.rolePermissions.fieldMatchJsonLabel')
+                                t('admin.rolePermissions.jsonLabel')
                               }}</mat-label>
                               <textarea
                                 matInput
+                                [nxsFieldError]="
+                                  !!getFieldMatchError(permission.id)
+                                "
                                 [value]="getFieldMatchText(permission.id)"
-                                [readonly]="role.isSystem"
+                                [readonly]="role.isSystem || isReadonly()"
                                 (blur)="applyFieldMatch(permission.id, $event)"
                                 rows="4"
                                 spellcheck="false"
@@ -286,16 +297,18 @@
                             <mat-form-field
                               appearance="fill"
                               class="condition-input condition-input--tall"
+                              subscriptSizing="dynamic"
                             >
                               <mat-label>{{
-                                t(
-                                  'admin.rolePermissions.userAttributeJsonLabel'
-                                )
+                                t('admin.rolePermissions.jsonLabel')
                               }}</mat-label>
                               <textarea
                                 matInput
+                                [nxsFieldError]="
+                                  !!getUserAttrError(permission.id)
+                                "
                                 [value]="getUserAttrText(permission.id)"
-                                [readonly]="role.isSystem"
+                                [readonly]="role.isSystem || isReadonly()"
                                 (blur)="applyUserAttr(permission.id, $event)"
                                 rows="4"
                                 spellcheck="false"
@@ -334,17 +347,12 @@
                           @if (hasCustom(permission.id)) {
                             <nxs-condition-builder
                               [value]="getCustomText(permission.id)"
+                              [error]="getCustomError(permission.id)"
                               [readonly]="role.isSystem || isReadonly()"
                               (valueChange)="
                                 onCustomChange(permission.id, $event)
                               "
                             ></nxs-condition-builder>
-                            @let customError = getCustomError(permission.id);
-                            @if (customError) {
-                              <mat-error class="custom-error">{{
-                                customError
-                              }}</mat-error>
-                            }
                           }
                         </div>
                       } @else {

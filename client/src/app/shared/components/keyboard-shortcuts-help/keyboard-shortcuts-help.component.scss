@@ -21,6 +21,11 @@
     padding: vars.$spacing-xxs vars.$spacing-md vars.$spacing-xxs 0;
     vertical-align: middle;
   }
+
+  // Each group is a table of its own, so the labels of all groups share an edge.
+  td:first-child {
+    width: func.rem(120);
+  }
 }
 
 .key-badge {
