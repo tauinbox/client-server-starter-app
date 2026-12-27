@@ -183,8 +183,8 @@ only field is the factor (two-factor, devices, linked providers, MFA reset) conf
 runs sends nothing; its `submitting` signal drives the progress state of the confirm button. The
 residence card and the user edit page submit their own form instead.
 
-**One read pattern for a card.** A component that reads data for its own screen uses `rxResource`. To load
-the data again, `ActiveSessionsComponent` and `UserPermissionsComponent` change a counter in `params`.
+**Two cards read through `rxResource`.** `ActiveSessionsComponent` and `UserPermissionsComponent` keep no
+request state of their own. To load the data again, they change a counter in `params`.
 The change cancels a request that still runs, so an old answer cannot replace a new one. `reload()` does
 not start a request while the first load runs.
 
