@@ -462,5 +462,3 @@ GitHub environment of the pool (`gh variable set <NAME> --env <region> --body <v
 4. Make an empty `server/.env` and an empty root `.env` (`chmod 600`). The deploy writes every key.
 5. Start `deploy.yml` with `workflow_dispatch`. The sync script fills the two env files. The
    stack starts, and `/api/health/ready` reports `database/settingsDatabase/redis/smtp: up`.
-
----

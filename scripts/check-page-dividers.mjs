@@ -2,8 +2,9 @@
  * Finds a divider line of a documentation page that separates no text.
  * VitePress draws a line above each second-level heading. When such a heading
  * comes right after another heading, the line has no text above it, and after
- * a horizontal rule the page shows two lines. The check reads the rendered page,
- * so an anchor or a comment between the two elements does not hide the defect.
+ * a horizontal rule the page shows two lines. A rule at the end of a page has no
+ * text below it. The check reads the rendered page, so an anchor or a comment
+ * between the two elements does not hide the defect.
  * The transformHtml hook of the VitePress config runs it on each page.
  * Usage: node scripts/check-page-dividers.mjs --self-test
  */
@@ -13,13 +14,14 @@ const COMMENT = /<!--[\s\S]*?-->/g;
 const EMPTY_PARAGRAPH = /<p>(?:\s|<a id="[^"]*">\s*<\/a>)*<\/p>/g;
 const STRAY =
   /(<\/h[1-6]>|<hr\b[^>]*>)\s*(?:<h2\b[^>]*>([\s\S]*?)<\/h2>|<hr\b)/g;
+const LAST_RULE = /<hr\b[^>]*>\s*(?:<\/div>|$)/;
 const HEADER_ANCHOR = /<a class="header-anchor"[\s\S]*?<\/a>/g;
 
-/** One text for each line with no text above it. */
+/** One text for each line that separates no text. */
 export function dividerDefects(html) {
   const page = html.replaceAll(COMMENT, '').replaceAll(EMPTY_PARAGRAPH, '');
 
-  return [...page.matchAll(STRAY)].map(([, before, heading]) => {
+  const defects = [...page.matchAll(STRAY)].map(([, before, heading]) => {
     const line =
       heading === undefined
         ? 'a horizontal rule'
@@ -31,6 +33,10 @@ export function dividerDefects(html) {
 
     return `${line} comes right after a ${above}`;
   });
+
+  if (LAST_RULE.test(page)) defects.push('a horizontal rule ends the page');
+
+  return defects;
 }
 
 function selfTest() {
@@ -60,6 +66,11 @@ function selfTest() {
       'a rule right after a heading fails',
       `${h1}<hr><p>x</p>`,
       ['a horizontal rule comes right after a heading']
+    ],
+    [
+      'a rule at the end of a page fails',
+      `${h1}<p>x</p><hr></div></div></main>`,
+      ['a horizontal rule ends the page']
     ],
     ['a title with text before the section passes', `${h1}<p>x</p>${h2}`, []],
     ['a list before the section passes', `${h1}<ul><li>x</li></ul>${h2}`, []],

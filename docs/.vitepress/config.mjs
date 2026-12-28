@@ -40,7 +40,7 @@ export default withMermaid({
       throw new Error(`${id}: a link leaves the site base: ${outside.join(', ')}. Use a relative link.`);
     const dividers = dividerDefects(html);
     if (dividers.length)
-      throw new Error(`${id}: a divider line with no text above it: ${dividers.join('; ')}. Write an introduction or remove the rule.`);
+      throw new Error(`${id}: a divider line that separates no text: ${dividers.join('; ')}. Write an introduction or remove the rule.`);
   },
   vite: { resolve: { alias: [{ find: /^vue(?=$|\/)/, replacement: vue }] } },
   // Inline code such as `${{ secrets.* }}` must not compile as a Vue interpolation.
