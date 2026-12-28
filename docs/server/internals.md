@@ -1,5 +1,8 @@
 # Server internals
 
+This page describes the path of a request through the server, the code that the server shares with
+the other workspaces, and the technology stack.
+
 ## Request Pipeline
 
 ```

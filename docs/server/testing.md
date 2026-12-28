@@ -1,5 +1,7 @@
 # Server tests
 
+The server has two Jest test suites: unit tests and end-to-end tests.
+
 ## Unit Tests (Jest)
 
 - A test file is a `*.spec.ts` file beside its source file.

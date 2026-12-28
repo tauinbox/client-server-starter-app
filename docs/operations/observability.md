@@ -1,5 +1,8 @@
 # Observability
 
+The server exposes metrics for Prometheus. This page describes the endpoint, the scrape
+configuration, the alert recipes and the Grafana dashboard.
+
 ## Prometheus metrics
 
 `MetricsModule` (`server/src/modules/core/metrics/metrics.module.ts`) exposes `GET /metrics`. That route is

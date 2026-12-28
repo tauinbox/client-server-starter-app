@@ -1,5 +1,6 @@
 import { fileURLToPath } from 'node:url';
 import { baseDefects } from '../../scripts/check-site-base.mjs';
+import { dividerDefects } from '../../scripts/check-page-dividers.mjs';
 import { TREE_BRANCH } from '../../scripts/check-doc-diagrams.mjs';
 
 // VitePress is installed in server/, and nothing resolves a package from docs/:
@@ -37,6 +38,9 @@ export default withMermaid({
     const outside = baseDefects(html, siteConfig.site.base);
     if (outside.length)
       throw new Error(`${id}: a link leaves the site base: ${outside.join(', ')}. Use a relative link.`);
+    const dividers = dividerDefects(html);
+    if (dividers.length)
+      throw new Error(`${id}: a divider line with no text above it: ${dividers.join('; ')}. Write an introduction or remove the rule.`);
   },
   vite: { resolve: { alias: [{ find: /^vue(?=$|\/)/, replacement: vue }] } },
   // Inline code such as `${{ secrets.* }}` must not compile as a Vue interpolation.

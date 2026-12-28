@@ -1,5 +1,8 @@
 # Project Specification
 
+This document gives the requirements of the application, its API, its database schema and its
+environment configuration.
+
 <a id="section-1"></a>
 
 ## 1. Overview
@@ -7,8 +10,6 @@
 **Fullstack Starter App** is a full-stack TypeScript SaaS platform that is deployed to production. It combines an Angular 22 client with a NestJS 12 server, PostgreSQL and Redis. It has authentication with OAuth and two-factor sign-in, role- and attribute-based access control, subscription billing, feature flags, an audit log, real-time notifications and data residency by region (today Russia and an international region; in code, a region is a member of the `DataRegion` union and an entry of `REGIONS` in `shared/src/constants/data-region.constants.ts`; step 1 of "Start a new region" in `docs/operations/data-regions.md` lists the other places that a new region needs, and the steps after it open the region).
 
 **Repository:** Single monorepo with `client/`, `server/`, and `mock-server/` directories. There is no root `package.json`. Each workspace manages its own dependencies.
-
----
 
 <a id="section-2"></a>
 
@@ -158,8 +159,6 @@ v1 is binary, that is on or off, with rules that a person can compose. It has no
 | Side navigation | The left panel is collapsible. It is 64 px narrow or 220 px wide. The narrow panel shows icons with tooltips. The wide panel shows icons with labels. The toggle button is at the center of the right edge of the panel. The app keeps the preference in `localStorage` for each user, under `sidenav_wide_<userId>`. On a mobile screen, that is 599 px or less, the panel becomes an overlay. It uses `mode="over"` through `BreakpointObserver`. The hamburger button in the header then opens the drawer. The drawer is always 220 px wide and has no toggle button. The links come from `SidenavStateService.navLinks`: a tree of at most three levels (a rail link, a page, a tab of the page), typed by `NavRoot`, `NavBranch` and `NavLeaf` in `client/src/app/core/services/nav-tree.ts`, so a fourth level does not compile. Each node is a route with an optional `visible` signal; `visibleNavItems` drops a hidden node and a node whose children are all hidden. A tab of a page is a child route that the page shows in a `mat-tab-nav-bar`, so a menu URL opens the same page and tab from a bookmark. The narrow rail opens the pages of a link in a panel on hover or keyboard focus (CDK overlay, rendered inline as a popover, so the panel follows its link in the tab order), and the tabs of a page in a second panel; Escape closes one panel and gives the focus back. The wide rail and the handset drawer show the tree, and a page with tabs has a toggle that is open while one of its routes shows. `client/e2e/nav-tree-routes.spec.ts` opens each URL of the tree in a fresh load and fails on a node that opens another place or the not-found page, and fails on a label that the wide rail cuts in English or Russian. It also fails when the title of an admin page differs from its menu label. The billing link holds the plans page (`/billing/plans`; `/billing` redirects to it) and the subscription page (`/billing/settings`). A route that renders a page and has no node of the tree carries `navExempt(<kind>)` in its `data` (`detail`, `flow`, `entry`, `alias`, `fallback`); `client/src/app/core/services/nav-route-coverage.spec.ts` walks the route config, the lazy sets included, and fails on a page that is neither in the tree nor exempt. The notices page `/notifications` is an `entry`: the bell of the header opens it. After a login, the root route goes to the first available navigation link, or to `/profile` as the fallback, through `defaultRoute()` |
 | Accessibility | Each button with an icon and no text has an `aria-label` attribute. Those are the actions of the user table, the back buttons and the password toggle. Each form error container has `role="alert"`, thus a screen reader announces it immediately. The app moves the focus after an important change of state, for example after a successful forgot-password request |
 | Keyboard shortcuts | `?` and `Ctrl+/` open a help dialog of the shortcuts. `Cmd+S` on a Mac, and `Ctrl+S` on Windows and Linux, submit the active form. Each component registers its shortcuts through `KeyboardShortcutsService`. That service uses a stack, and the scope is the lifecycle of the component. A live `Signal<ShortcutDef[]>` value drives the help dialog. Each label is an i18n key that Transloco renders in EN and RU. A confirm dialog blocks the form-save shortcut while it is open |
-
----
 
 <a id="section-3"></a>
 
@@ -1122,8 +1121,6 @@ type NotificationEvent =
 }
 ```
 
----
-
 <a id="section-4"></a>
 
 ## 4. Database Schema
@@ -1338,8 +1335,6 @@ account and writes no row.
 
 **Retention:** `AuditCleanupService` runs nightly at midnight and deletes entries older than `AUDIT_LOG_RETENTION_DAYS` days (default 90, configurable via env var).
 
----
-
 <a id="section-5"></a>
 
 ## 5. Environment Configuration
@@ -1392,8 +1387,6 @@ whose value is a server default (`APPLICATION_PORT`, the DB pool settings and ot
 |----------|---------|-------------|
 | BACKEND_URL | `http://localhost:3000` | Backend URL for dev proxy |
 
----
-
 <a id="section-6"></a>
 
 ## 6. Versioning
@@ -1406,8 +1399,6 @@ All three workspace packages (`client/`, `server/`, `mock-server/`) share a sing
 - **Release**: `npm run release` from `client/` bumps all three `package.json` files, generates `CHANGELOG.md`, and creates a git tag. Its `postchangelog` hook escapes any mention that reached the generated file; `npm run release:publish` escapes the release body again before posting it
 
 See [Architecture section 8](./architecture.md#section-8) for the full versioning mechanics (scripts, hooks, config files).
-
----
 
 <a id="section-7"></a>
 
@@ -1499,8 +1490,6 @@ See [Architecture section 8](./architecture.md#section-8) for the full file tree
 | `import-x/no-cycle` | Editor-time cycle feedback in all three workspaces (`eslint-plugin-import-x` on ESLint 10). Complements the script rather than replacing it: it never sees `shared/`. Resolves imports through `settings['import-x/resolver-next']` (TypeScript and Node resolvers). Requires `settings['import-x/parsers']` mapping `.ts` to `@typescript-eslint/parser` in every workspace, or it silently passes on everything; `server/` and `mock-server/` exempt `**/*.entity.ts` |
 
 See [Architecture section 8](./architecture.md#section-8) for config file tree, ESLint rules, and hook details.
-
----
 
 <a id="section-8"></a>
 

@@ -1,5 +1,7 @@
 # Client structure
 
+This page describes the source tree of the Angular client, its routes and its import path aliases.
+
 ## Component Structure
 
 All components are standalone components. No component uses an NgModule. All components use `OnPush`

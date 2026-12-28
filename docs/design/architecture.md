@@ -1,5 +1,8 @@
 # System design
 
+This document describes the design of the client, the server, the build and the deployment. It also
+describes the design of the data regions.
+
 <a id="section-1"></a>
 
 ## 1. High-Level Overview
@@ -18,8 +21,6 @@ server modules and the regions. The
 [system overview](https://github.com/tauinbox/client-server-starter-app/blob/master/architecture/README.md)
 shows the topology of each region and the server modules ([section 8](#section-8), "System
 overview").
-
----
 
 <a id="section-2"></a>
 
@@ -395,8 +396,6 @@ The rule reads the minimum of a 15-minute window, and not the sample. One health
 The compose file must declare the membership of the proxy network. Without that declaration, a recreate of a container drops the service from the network. Each image deploy recreates a container. Caddy then answers 502 although the containers are healthy.
 
 `db` and `redis` stay on the `default` network only. Nothing on the shared proxy network can reach them.
-
----
 
 <a id="section-2-4"></a>
 
@@ -1035,8 +1034,6 @@ flowchart LR
   service --> weekly
 ```
 
----
-
 <a id="section-2-5"></a>
 
 ### 2.5 RBAC & ABAC
@@ -1226,8 +1223,6 @@ Operational tooling: `npm run check:role-conditions` (in `server/`) connects to 
 **Client mirror:** `packRules` serialises the server ability into a JSON payload sent on `/auth/me`. The Angular `AuthStore` deserialises it into a matching `AppAbility` used by `*appRequirePermissions` structural directives and route guards. Effective permissions stay source-of-truth on the server; the client mirror is advisory (UI gating) and is re-verified by the guard on every request.
 
 **Client checks of a conditional action (decision, 2026-10-21).** A route guard checks the type only (`permissionGuard(action, subject)`), because a route has an id and not the record. A condition can name any field of a record, so a check against `{ id }` does not match a `fieldMatch` grant. The page loads the record and checks it; `UserEditComponent` returns to the detail page when `update:User` refuses the loaded user, and goes to `/forbidden` when the load answers 403. A check of an action in `conditionalActions` on one record passes the whole record as `instance`: the user form passes the loaded user, and the role, resource and flag lists check each row (`canUpdate(row)`, `canDelete(row)`). A page asks only for data that the caller may read: the user form requests the role catalog only with `read:Role`.
-
----
 
 <a id="section-3"></a>
 
@@ -1954,8 +1949,6 @@ flowchart TB
 
 **Trade-off:** Refresh token lives in HttpOnly cookie (XSS-safe), but access token is in-memory only. On page reload, the user must wait for the `/refresh-token` endpoint to return before the routes activate. `provideAppInitializer` enforces this. If the refresh fails (e.g. token revoked, session expired), the app logs out and redirects to login.
 
----
-
 <a id="section-4"></a>
 
 ## 4. Data Flow
@@ -2037,8 +2030,6 @@ form refuses a new password and a new email in one submit
 is reset to the stored address either way, because the new one is not live until
 the emailed link is opened.
 
----
-
 <a id="section-5"></a>
 
 ## 5. Theming Architecture
@@ -2062,8 +2053,6 @@ flowchart TB
   html -->|data-theme selects| scss
   scss --> components
 ```
-
----
 
 <a id="section-6"></a>
 
@@ -2115,8 +2104,6 @@ Each folder has an `index.scss` that forwards its partials. A component loads a 
 a global class without the `app-` prefix (except a short list with a reason), a `min-width` or
 `max-width` media query (use `(width < vars.$width-small)`), a literal text size, and a `@use` whose
 namespace is never read. It also refuses a component rule with the ground of a card and no line.
-
----
 
 <a id="section-7"></a>
 
@@ -2273,8 +2260,6 @@ namespace is never read. It also refuses a component rule with the ground of a c
   Without Redis, each e2e suite that calls `runWithRedis` skips its tests. CI runs those suites with Redis in a separate step.
 
   The RBAC coverage includes `permission.service.spec.ts`, `role.service.spec.ts`, `permissions.guard.spec.ts`, `resolve-conditions.spec.ts`, `casl-ability.factory.spec.ts` and `permission-condition.dto.spec.ts`
-
----
 
 <a id="section-8"></a>
 
@@ -2623,8 +2608,6 @@ Rule: the `lib` of each workspace is the highest ECMAScript level that its runti
 - **Destructuring and shorthand.** `eslint.base.config.mjs` sets `prefer-destructuring` for declarations only: `const x = obj.x` and `const a = arr[0]` are refused, and any integer index counts, so `const a = fn.mock.calls[0][1]` becomes `const [[, a]] = fn.mock.calls`. An assignment to an existing variable is not checked, because `({ x } = obj);` reads worse than `x = obj.x`. The autofix changes only the object form with the same name; the array form is changed by hand. `object-shorthand` (`always`) refuses `{ value: value }` and the long method form. Both rules reach `shared/src` through `npm run lint:shared` (decided 2026-11-04 and 2026-11-05).
 - **Class fields.** A `target` of ES2022 or later turns on `useDefineForClassFields`. The server keeps the default, and the e2e suite on Postgres covers the TypeORM entities. The client sets it to `false`, as Angular requires.
 - **When to check again.** On each Node, TypeScript or Angular major version, compare the levels with what the new runtime and the new TypeScript support.
-
----
 
 <a id="section-9"></a>
 
@@ -3059,18 +3042,17 @@ This quarterly workflow removes those blocks and scans again. A clean scan means
 
 Deploys the documentation site to GitHub Pages at <https://tauinbox.github.io/client-server-starter-app/>. VitePress builds it from the Markdown pages of `docs/`, and the interactive LikeC4 site ([section 8](#section-8), "LikeC4 model") is its section at `/architecture/`.
 
-- **Trigger:** a push to `master` that changes `docs/**`, `architecture/likec4/**`, `server/package.json` (the `docs:build` and `graph:site` scripts), `server/package-lock.json` (the `vitepress` and `likec4` versions) or the workflow file, and `workflow_dispatch`. A change of `scripts/likec4-site-links.mjs` also starts the workflow. A change of `scripts/check-site-base.mjs` also starts it. One `pages` concurrency group; a run in progress is not cancelled.
+- **Trigger:** a push to `master` that changes `docs/**`, `architecture/likec4/**`, `server/package.json` (the `docs:build` and `graph:site` scripts), `server/package-lock.json` (the `vitepress` and `likec4` versions) or the workflow file, and `workflow_dispatch`. A change of `scripts/likec4-site-links.mjs` also starts the workflow. A change of `scripts/check-site-base.mjs` also starts it. A change of `scripts/check-page-dividers.mjs` also starts it. One `pages` concurrency group; a run in progress is not cancelled.
 - **Steps:** `npm ci` in `server/`, then `npm run docs:build -- --base "/$REPO/"`, then `npm run graph:site -- --use-hash-history --base "/$REPO/architecture/"` and a copy of `architecture/site` into `docs/.vitepress/dist/architecture`. Before the copy, `scripts/likec4-site-links.mjs` adds the page title and a fixed "Documentation" link to the `index.html` of the LikeC4 site. LikeC4 has no option for a header link. `REPO` comes from `github.event.repository.name` through `env:`. Then `actions/configure-pages` and `actions/upload-pages-artifact` of `docs/.vitepress/dist`. These steps are the `build` job.
 - **Deploy:** the `deploy` job (`needs: build`) runs `actions/deploy-pages` in the environment `github-pages`. It reads the artifact after the `build` job ends. A deploy step in the job that uploads the artifact can read the artifact list before the upload shows in it. Then the step fails with "Fetching artifact metadata failed".
 - **Packages:** VitePress is a dev dependency of `server/`, beside `likec4`. Node resolves no package from `docs/`. Thus `docs/.vitepress/config.mjs` imports each package by its path in `server/node_modules`. A Vite alias points the `vue` imports of the pages at `server/node_modules/vue`.
 - **Diagrams:** `vitepress-plugin-mermaid` draws each `mermaid` code block as an SVG diagram in the browser. It accepts `mermaid` 10 or 11. The diagram containers have the class `vp-mermaid`. Mermaid also runs on each element of the class `mermaid` at page load, and it shows a syntax error there until the plugin draws. The labels are SVG text (`htmlLabels: false`), because the page style of a paragraph makes an HTML label taller than its box. The build fails when a page holds a Mermaid code block that is not drawn, or a container of the class `mermaid`.
 - **Dead links:** VitePress fails the build on a link to a page that does not exist. The `Repo - Checks` job of `ci.yml` runs `npm run docs:build`, so a pull request finds a dead link before the merge. A link to the LikeC4 section is outside the VitePress router: it carries `target: '_self'`. VitePress does not check a link with a `target`, so the build accepts it before the Pages workflow copies the LikeC4 site.
 - **Site base:** VitePress adds the site base to the links of the theme and of the pages, but not to a link with a `target`. On GitHub Pages such a link goes outside the site. Thus a page links to the LikeC4 section with a relative path (`architecture/`). The `transformHtml` hook refuses a page with a link or an asset path that starts with `/` but not with the base (`scripts/check-site-base.mjs`). The `Repo - Checks` job builds the site with `DOCS_BASE_CHECK=1`, which sets the base `/docs-base-check/`.
+- **Divider lines:** VitePress draws a line above each second-level heading. The `transformHtml` hook refuses a page with such a heading right after another heading or a horizontal rule (`scripts/check-page-dividers.mjs`). Thus each page has an introduction under its title.
 - **Hash history:** Pages serves `404.html` with status 404 for a path that has no file. With hash history a deep link such as `#/view/region_ru/` loads `index.html` with status 200.
 - **Permissions:** `contents: read`, and `pages: write` and `id-token: write`, which `actions/deploy-pages` needs. The workflow reads no secret. The site shows the same facts as the public repository.
 - **Prerequisite:** the repository setting Pages, Source "GitHub Actions". `GITHUB_TOKEN` cannot enable Pages.
-
----
 
 <a id="section-10"></a>
 
@@ -3117,8 +3099,6 @@ Indexes added to improve query performance and prevent full-table scans. The "Mi
 | `users.deleted_at` | `deleted_at` | Partial, `WHERE deleted_at IS NOT NULL` | `1772600000000-add-partial-index-users-deleted-at` | Soft-delete filter on user list |
 | `users.email` (trigram) | `email` | GIN `gin_trgm_ops` | `1772700000000-add-trigram-indexes` | Accelerates `ILIKE '%pattern%'` search on email |
 | `users.name` (trigram, `idx_users_name_trgm`) | `name` | GIN `gin_trgm_ops` | `1792926122902-replace-user-names-with-name` (replaces the `firstName` and `lastName` indexes of `1772700000000-add-trigram-indexes`) | Accelerates `ILIKE '%pattern%'` search on the name |
-
----
 
 <a id="section-11"></a>
 

@@ -1,5 +1,7 @@
 # Testing
 
+The client has two test suites: unit tests with Vitest and end-to-end tests with Playwright.
+
 ## Unit Tests (Vitest)
 
 - Builder: `@angular/build:unit-test`

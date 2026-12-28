@@ -1,5 +1,8 @@
 # Access control
 
+Roles and permissions control the access to each protected operation. A permission can also have
+conditions that limit it to some records.
+
 ## Roles and permissions
 
 - **Role-Based Access Control (RBAC).** The resources and the actions are dynamic, and
