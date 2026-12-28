@@ -1,5 +1,8 @@
 # Billing
 
+A customer selects a plan, pays for it and manages the subscription without help. An administrator
+manages the subscriptions and the invoices in the admin panel.
+
 ## Self-service
 
 - **Pricing page** (`/billing/plans`; `/billing` redirects to it). The plan tiers are cards. The

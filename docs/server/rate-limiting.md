@@ -1,5 +1,8 @@
 # Reverse proxy and rate limiting
 
+The rate limits count the requests of each client IP address. Thus the server must know the true
+address of the client behind a reverse proxy.
+
 ## Deployment behind a reverse proxy
 
 The app can run behind nginx, Caddy, a Kubernetes ingress or Cloudflare. The TCP peer of each request
