@@ -156,7 +156,7 @@ export async function assertDatabaseReachable(
     const reason = describeConnectionError(error);
 
     throw new Error(
-      `Cannot reach the e2e Postgres (${host}:${port}/${database}): ${reason}. The e2e run needs a database - start it (server/docker-compose.yml), run "npm run build && npm run migrations:run", then try again.`,
+      `Cannot reach the e2e Postgres (${host}:${port}/${database}): ${reason}. The e2e run needs Postgres - start it (server/docker-compose.yml), then try again. Only a database named in DB_NAME must exist and needs "npm run migrations:run" first, with the same DB_NAME.`,
       { cause: error }
     );
   } finally {

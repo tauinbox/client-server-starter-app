@@ -368,11 +368,11 @@ jobs:
 
       # Production keeps both schemas in one database (stage 1), where only
       # the two login roles keep the sources apart. With no DB_NAME the e2e
-      # setup creates and migrates the database itself, as in a run by hand.
+      # setup migrates the database itself, as in a run by hand.
       - name: E2E – role isolation in one database
         env:
           DB_NAME: ''
-          E2E_DB_NAME: testdb_one
+          E2E_DB_NAME: testdb
           SETTINGS_DB_NAME: ''
         run: npm run test:e2e -- --testPathPatterns=database-roles
 
