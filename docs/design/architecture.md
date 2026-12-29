@@ -3138,7 +3138,7 @@ Client: cd client && npm run build           → dist/client/
 cd server
 npm run build
 npm run migrations:run      # Apply schema
-npm run seed:run            # Seed sample data
+npm run seed:run            # Seed RBAC, feature flag and billing data
 ```
 
 Each seeder is idempotent. It matches a row by its natural key (`name` or `key`)
