@@ -841,7 +841,8 @@
       "role": "Records who did what, and shows the audit log",
       "dependsOn": [
         "auth",
-        "core"
+        "core",
+        "core/metrics"
       ],
       "parts": []
     },
@@ -851,6 +852,10 @@
       "dependsOn": [
         "audit",
         "core",
+        "core/metrics",
+        "core/region",
+        "core/region-registry",
+        "core/settings-change-log",
         "entitlements",
         "error-tracking",
         "feature-flags",
@@ -866,6 +871,7 @@
         "audit",
         "auth",
         "core",
+        "core/metrics",
         "entitlements",
         "feature-flags",
         "notifications",
@@ -877,44 +883,69 @@
       "name": "core",
       "role": "Holds the infrastructure that the other modules share",
       "dependsOn": [
-        "audit",
-        "auth",
-        "billing",
-        "error-tracking",
-        "mail"
+        "billing"
       ],
       "parts": [
         {
           "name": "filters",
-          "role": "Gives each error the same response format"
+          "role": "Gives each error the same response format",
+          "dependsOn": [
+            "error-tracking"
+          ]
         },
         {
           "name": "health",
-          "role": "Tells if the server is alive and ready"
+          "role": "Tells if the server is alive and ready",
+          "dependsOn": [
+            "auth",
+            "core/metrics",
+            "mail"
+          ]
         },
         {
           "name": "interceptors",
-          "role": "Removes the hidden fields from each response"
+          "role": "Removes the hidden fields from each response",
+          "dependsOn": []
         },
         {
           "name": "metrics",
-          "role": "Gives Prometheus the metrics of the server"
+          "role": "Gives Prometheus the metrics of the server",
+          "dependsOn": [
+            "auth",
+            "error-tracking"
+          ]
         },
         {
           "name": "middleware",
-          "role": "Adds a request ID, logs each request and checks its origin"
+          "role": "Adds a request ID, logs each request and checks its origin",
+          "dependsOn": [
+            "core/metrics",
+            "core/region"
+          ]
         },
         {
           "name": "region",
-          "role": "Knows the data region of the pool"
+          "role": "Knows the data region of the pool",
+          "dependsOn": [
+            "auth"
+          ]
         },
         {
           "name": "region-registry",
-          "role": "Holds the public status of each region"
+          "role": "Holds the public status of each region",
+          "dependsOn": [
+            "audit",
+            "auth",
+            "core/region",
+            "core/settings-change-log"
+          ]
         },
         {
           "name": "settings-change-log",
-          "role": "Tells each pool which settings changed"
+          "role": "Tells each pool which settings changed",
+          "dependsOn": [
+            "core/region"
+          ]
         }
       ]
     },
@@ -923,7 +954,8 @@
       "role": "Tells which features and limits a user has from the plan and the purchases",
       "dependsOn": [
         "billing",
-        "core"
+        "core/metrics",
+        "core/settings-change-log"
       ],
       "parts": []
     },
@@ -933,7 +965,8 @@
       "dependsOn": [
         "audit",
         "auth",
-        "core"
+        "core",
+        "core/metrics"
       ],
       "parts": []
     },
@@ -943,7 +976,8 @@
       "dependsOn": [
         "audit",
         "auth",
-        "core",
+        "core/metrics",
+        "core/settings-change-log",
         "notifications",
         "users"
       ],
@@ -953,7 +987,9 @@
       "name": "mail",
       "role": "Puts the mail of the application into a queue and sends it",
       "dependsOn": [
-        "core"
+        "core",
+        "core/metrics",
+        "core/region"
       ],
       "parts": []
     },
@@ -963,6 +999,8 @@
       "dependsOn": [
         "auth",
         "core",
+        "core/metrics",
+        "core/settings-change-log",
         "mail",
         "users"
       ],

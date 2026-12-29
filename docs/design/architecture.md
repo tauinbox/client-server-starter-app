@@ -2502,7 +2502,7 @@ deployed part apart (`deployedNodes`).
 | `dataSources`, `replication` | The two sets of `entitySources()` of `data-source-boundary.mjs`; `PUBLISHED_TABLES` of `server/src/settings-replication.ts`, from the home region to each other region |
 | `entities` | Each `*.entity.ts` (TypeScript compiler API): the table, the set, the module folder, and the links. A link comes from a `@ManyToOne` or `@OneToOne`, or from a `*Id` or `*Key` property through the closed map `ID_REFERENCES` (an entity, `external:<object>`, `polymorphic` or `none`). A relation and its join column (`user` and `userId`) give one link; a second column to the same entity (`updatedByUserId`) keeps its own. `crossesSources` marks a link between the two sets, which is a plain id or key column (`Subscription.planKey` to `Plan`) |
 | `queues` | The `registerQueue` and `registerQueueAsync` calls of `server/src`, with a string literal or a string constant as the name; a call whose name the script cannot read fails the run |
-| `serverModules` | The folders of `server/src/modules`, each with its role from the closed map `SERVER_MODULES`. `dependsOn` holds the other modules that it imports as a value, from the result of dependency-cruiser. The type-only imports, the `testing/` folders and `core.module.ts` do not count: that file is the composition root and imports nearly each module. `parts` holds the folders of `core`, each with its role. It is empty for the other modules |
+| `serverModules` | The folders of `server/src/modules`, each with its role from the closed map `SERVER_MODULES`. `dependsOn` holds the other modules that it imports as a value, from the result of dependency-cruiser. The type-only imports, the `testing/` folders and `core.module.ts` do not count: that file is the composition root and imports nearly each module. `parts` holds the folders of `core`, each with its role and its own `dependsOn`. It is empty for the other modules. A file in the folder of a part belongs to that part, and any other file of `core` belongs to `core`. An import between `core` and its own part does not count, because LikeC4 refuses a relation between an element and its child |
 | `routeFiles`, `clientFeatures` | The route count of each file of `contracts/routes/`, the folders of `client/src/app/features` |
 
 The route loader and `PUBLISHED_TABLES` are TypeScript with path aliases, so the script reads them
@@ -2559,8 +2559,11 @@ its own view:
 - One view for each server module: its entities with their table and data source. A solid line is
   a TypeORM relation (`relation`), a dashed line is an id or key column (`reference`). A module with
   no entity shows the modules that it uses and the modules that use it. The view of `core` shows
-  only its parts, because its neighbours make the view too wide to read. A part that holds an entity
-  has a view of its own, which shows the entity.
+  only its parts, their entities and the lines between them, because its neighbours make the view too
+  wide to read.
+- One view for each part of `core` that has a line. It shows the parts and the modules that the part
+  uses, and those that use the part. An entity of the part stands beside it, with a `table` line from
+  the part. LikeC4 draws no line to an element that shows a child.
 - `regions` (deployment): the browser and each region, with the settings replication; a click on
   a region opens its view.
 - One deployment view for each region: the balancer, the API pool, the `Data` zone, the mail

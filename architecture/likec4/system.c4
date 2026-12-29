@@ -183,12 +183,12 @@ model {
         }
         region_registry = part 'region-registry' {
           description 'Holds the public status of each region'
-          RegionRegistryEntry = entity 'RegionRegistryEntry' {
-            description 'table region_registry, settings data source'
-          }
         }
         settings_change_log = part 'settings-change-log' {
           description 'Tells each pool which settings changed'
+        }
+        RegionRegistryEntry = entity 'RegionRegistryEntry' {
+          description 'table region_registry, settings data source'
         }
       }
       entitlements = module 'entitlements' {
@@ -260,8 +260,13 @@ model {
   app.server.mail -> app.redis.queue_mail 'jobs'
   app.server.audit -[uses]-> app.server.auth
   app.server.audit -[uses]-> app.server.core
+  app.server.audit -[uses]-> app.server.core.metrics
   app.server.auth -[uses]-> app.server.audit
   app.server.auth -[uses]-> app.server.core
+  app.server.auth -[uses]-> app.server.core.metrics
+  app.server.auth -[uses]-> app.server.core.region
+  app.server.auth -[uses]-> app.server.core.region_registry
+  app.server.auth -[uses]-> app.server.core.settings_change_log
   app.server.auth -[uses]-> app.server.entitlements
   app.server.auth -[uses]-> app.server.error_tracking
   app.server.auth -[uses]-> app.server.feature_flags
@@ -270,34 +275,53 @@ model {
   app.server.billing -[uses]-> app.server.audit
   app.server.billing -[uses]-> app.server.auth
   app.server.billing -[uses]-> app.server.core
+  app.server.billing -[uses]-> app.server.core.metrics
   app.server.billing -[uses]-> app.server.entitlements
   app.server.billing -[uses]-> app.server.feature_flags
   app.server.billing -[uses]-> app.server.notifications
   app.server.billing -[uses]-> app.server.users
-  app.server.core -[uses]-> app.server.audit
-  app.server.core -[uses]-> app.server.auth
   app.server.core -[uses]-> app.server.billing
-  app.server.core -[uses]-> app.server.error_tracking
-  app.server.core -[uses]-> app.server.mail
+  app.server.core.filters -[uses]-> app.server.error_tracking
+  app.server.core.health -[uses]-> app.server.auth
+  app.server.core.health -[uses]-> app.server.core.metrics
+  app.server.core.health -[uses]-> app.server.mail
+  app.server.core.metrics -[uses]-> app.server.auth
+  app.server.core.metrics -[uses]-> app.server.error_tracking
+  app.server.core.middleware -[uses]-> app.server.core.metrics
+  app.server.core.middleware -[uses]-> app.server.core.region
+  app.server.core.region -[uses]-> app.server.auth
+  app.server.core.region_registry -[uses]-> app.server.audit
+  app.server.core.region_registry -[uses]-> app.server.auth
+  app.server.core.region_registry -[uses]-> app.server.core.region
+  app.server.core.region_registry -[uses]-> app.server.core.settings_change_log
+  app.server.core.settings_change_log -[uses]-> app.server.core.region
   app.server.entitlements -[uses]-> app.server.billing
-  app.server.entitlements -[uses]-> app.server.core
+  app.server.entitlements -[uses]-> app.server.core.metrics
+  app.server.entitlements -[uses]-> app.server.core.settings_change_log
   app.server.error_tracking -[uses]-> app.server.audit
   app.server.error_tracking -[uses]-> app.server.auth
   app.server.error_tracking -[uses]-> app.server.core
+  app.server.error_tracking -[uses]-> app.server.core.metrics
   app.server.feature_flags -[uses]-> app.server.audit
   app.server.feature_flags -[uses]-> app.server.auth
-  app.server.feature_flags -[uses]-> app.server.core
+  app.server.feature_flags -[uses]-> app.server.core.metrics
+  app.server.feature_flags -[uses]-> app.server.core.settings_change_log
   app.server.feature_flags -[uses]-> app.server.notifications
   app.server.feature_flags -[uses]-> app.server.users
   app.server.mail -[uses]-> app.server.core
+  app.server.mail -[uses]-> app.server.core.metrics
+  app.server.mail -[uses]-> app.server.core.region
   app.server.notifications -[uses]-> app.server.auth
   app.server.notifications -[uses]-> app.server.core
+  app.server.notifications -[uses]-> app.server.core.metrics
+  app.server.notifications -[uses]-> app.server.core.settings_change_log
   app.server.notifications -[uses]-> app.server.mail
   app.server.notifications -[uses]-> app.server.users
   app.server.users -[uses]-> app.server.audit
   app.server.users -[uses]-> app.server.auth
   app.server.users -[uses]-> app.server.core
   app.server.users -[uses]-> app.server.mail
+  app.server.core.region_registry -> app.server.core.RegionRegistryEntry 'table'
   app.server.audit.AuditLog -[reference]-> app.server.users.User 'actorId (no FK)'
   app.server.billing.BillingConsent -[reference]-> app.server.users.User 'userId'
   app.server.billing.CreditBalance -[reference]-> app.server.billing.Customer 'customerId'
@@ -481,9 +505,39 @@ views {
     description 'Manages the user accounts and their roles.'
     include *
   }
+  view module_core_filters of app.server.core.filters {
+    title 'Module core: filters'
+    description 'Gives each error the same response format.'
+    include *
+  }
+  view module_core_health of app.server.core.health {
+    title 'Module core: health'
+    description 'Tells if the server is alive and ready.'
+    include *
+  }
+  view module_core_metrics of app.server.core.metrics {
+    title 'Module core: metrics'
+    description 'Gives Prometheus the metrics of the server.'
+    include *
+  }
+  view module_core_middleware of app.server.core.middleware {
+    title 'Module core: middleware'
+    description 'Adds a request ID, logs each request and checks its origin.'
+    include *
+  }
+  view module_core_region of app.server.core.region {
+    title 'Module core: region'
+    description 'Knows the data region of the pool.'
+    include *
+  }
   view module_core_region_registry of app.server.core.region_registry {
     title 'Module core: region-registry'
     description 'Holds the public status of each region.'
+    include *
+  }
+  view module_core_settings_change_log of app.server.core.settings_change_log {
+    title 'Module core: settings-change-log'
+    description 'Tells each pool which settings changed.'
     include *
   }
   deployment view regions {
