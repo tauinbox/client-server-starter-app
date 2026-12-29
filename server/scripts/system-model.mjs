@@ -345,6 +345,24 @@ export function balancerLinks(caddy, serviceNames) {
     .map((to) => ({ from: 'balancer', to }));
 }
 
+/**
+ * A service that starts after another one also calls it. A pair with no link
+ * names a config file that no reader of `docker-graph.mjs` understands.
+ */
+export function requireDependencyLinks(services, links) {
+  const unread = services.flatMap(({ name, dependsOn }) =>
+    dependsOn
+      .filter((to) => !links.some((row) => row.from === name && row.to === to))
+      .map((to) => `${name} -> ${to}`)
+  );
+
+  if (unread.length > 0) {
+    throw new Error(
+      `${PROD_COMPOSE}: depends_on names ${unread.join(', ')}, and scripts/docker-graph.mjs finds no such connection in a config file`
+    );
+  }
+}
+
 /** One call for each pair of `links`, with its label. */
 export function callFacts(links, labels = CALL_LABELS) {
   const pairs = new Map(
@@ -660,14 +678,18 @@ export function systemModel(root) {
   const entities = entityFacts();
   const { routes, publishedTables } = runtimeFacts();
   const home = regions.find(({ home: isHome }) => isHome).name;
+  const services = serviceFacts(prod.services);
+  const links = productionLinks(root);
+
+  requireDependencyLinks(services, links);
 
   return {
     regions,
     pool: poolFacts(prod),
-    services: serviceFacts(prod.services),
+    services,
     calls: callFacts([
       ...balancerLinks(read(CELL_CADDY), Object.keys(prod.services)),
-      ...productionLinks(root)
+      ...links
     ]),
     integrations: integrationFacts(regions),
     dataSources: Object.fromEntries(
@@ -929,6 +951,16 @@ function selfTestCases(expect) {
   const unused = refusal(() => callFacts([], { 'a -> b': 'reads' }));
 
   expect('a label with no call', unused?.includes('names no call'), unused);
+
+  const unlinked = refusal(() =>
+    requireDependencyLinks([{ name: 'a', dependsOn: ['b', 'c'] }], [link])
+  );
+
+  expect(
+    'a dependency with no connection',
+    unlinked?.includes('names a -> c,'),
+    unlinked
+  );
 
   const pool = refusal(() => regionFacts([{ region: 'mars', serverNodes: 1 }]));
 
