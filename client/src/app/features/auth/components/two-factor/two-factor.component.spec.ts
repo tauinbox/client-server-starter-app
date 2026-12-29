@@ -287,6 +287,26 @@ describe('TwoFactorComponent', () => {
     expect(notifyMock.error).toHaveBeenCalledTimes(1);
   });
 
+  it('does not blame the enrolment code when the server does not answer', async () => {
+    const failure = new HttpErrorResponse({ status: 502, error: null });
+
+    authServiceMock.enableMfa.mockReturnValue(throwError(() => failure));
+    component.startEnrolment();
+    component.passwordModel.set({ currentPassword: 'Password1' });
+    component.requestSecret();
+    await fixture.whenStable();
+
+    component.codeModel.set({ code: '123456' });
+    component.confirmCode();
+    await fixture.whenStable();
+
+    expect(component.codeForm.code().errors()).toEqual([]);
+    expect(notifyMock.error).toHaveBeenCalledWith(
+      failure,
+      'auth.twoFactor.errorEnableFailed'
+    );
+  });
+
   it('replaces the codes and says the earlier set stopped working', async () => {
     fixture.componentRef.setInput('user', buildUser({ mfaEnabled: true }));
     fixture.detectChanges();

@@ -29,7 +29,8 @@
     "errorEmailAlreadyRegistered": "This email is already registered. Log in with your password first, then link the provider from your profile.",
     "errorEmailNotVerified": "Your email address is not verified yet. Open the link in the verification email that we sent to you, then sign in again.",
     "errorAuthFailed": "Authentication failed. Please try again.",
-    "errorCredentialsInvalid": "Login failed. Please check your credentials.",
+    "errorLoginFailed": "Could not sign in. Please try again.",
+    "errorMfaVerifyFailed": "The code could not be checked. Please try again.",
     "mfaHint": "Enter the 6-digit code from your authenticator app.",
     "mfaRecoveryHint": "Enter one of the recovery codes you saved.",
     "mfaCode": "Authentication code",
@@ -88,7 +89,7 @@
     "submit": "Reset password",
     "errorNoToken": "No reset token provided",
     "errorUnknownRegion": "This link names a region that this application does not serve",
-    "errorFailed": "Password reset failed. The token may be invalid or expired."
+    "errorFailed": "The password could not be reset. Please try again."
   },
   "verifyEmail": {
     "title": "Email verification",
@@ -99,7 +100,7 @@
     "failedTitle": "Verification failed",
     "errorNoToken": "No verification token provided",
     "errorUnknownRegion": "This link names a region that this application does not serve",
-    "errorFailed": "Email verification failed. The token may be invalid or expired."
+    "errorFailed": "Your email could not be verified. Please try again."
   },
   "forbidden": {
     "code": "403",
@@ -182,7 +183,7 @@
     "failedTitle": "Confirmation failed",
     "errorNoToken": "No confirmation token provided",
     "errorUnknownRegion": "This link names a region that this application does not serve",
-    "errorFailed": "Email change confirmation failed. The token may be invalid or expired."
+    "errorFailed": "The email change could not be confirmed. Please try again."
   },
   "oauthCallback": {
     "completingSignIn": "Completing sign in..."
@@ -251,7 +252,7 @@
     "enabled": "Two-factor authentication is on",
     "disabled": "Two-factor authentication is off",
     "errorSetupFailed": "The setup could not be started",
-    "errorInvalidCode": "That code is incorrect",
+    "errorEnableFailed": "Two-factor authentication could not be turned on. Please try again.",
     "errorDisableFailed": "Two-factor authentication could not be turned off",
     "errorRegenerateFailed": "New recovery codes could not be created"
   },

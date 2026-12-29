@@ -381,7 +381,7 @@ export class LoginComponent implements OnInit, OnDestroy {
     }
 
     this.error.set(
-      this.#resolveErrorMessage(err, 'auth.login.errorCredentialsInvalid')
+      this.#resolveErrorMessage(err, 'auth.login.errorLoginFailed')
     );
   }
 
