@@ -1,17 +1,17 @@
 [
   {
-    "sentence": "The server makes the account at startup when it does not exist.",
-    "kept": "The [boot steps](../docs/operations/server-boot.md) of the container make the account when it does not exist.",
-    "file": "server/README.md"
+    "sentence": "Each change applies at once (the search after 350 ms of idle time); there is no Search or Clear button.",
+    "kept": "Each change applies at once (the search after 350 ms of idle time); there is no Search button.",
+    "file": "docs/client/state.md"
   },
   {
-    "sentence": "It skips this step when the value is empty",
-    "kept": "They skip this step when the value is empty.",
-    "file": "server/README.md"
+    "sentence": "The page renders the filters with `nxs-list-filters` (`client/src/app/shared/forms/nxs-list-filters/`): the search applies after `LIST_SEARCH_DEBOUNCE_MS` (350 ms) of idle time, a select or a checkbox at once, and there is no Search or Reset button.",
+    "kept": "The search applies after `LIST_SEARCH_DEBOUNCE_MS` (350 ms) of idle time, and a select or a checkbox applies at once.",
+    "file": "docs/design/architecture.md"
   },
   {
-    "sentence": "Only the boot steps use it: the migrations, the seeders and the roles below",
-    "kept": "The boot steps use it for the migrations, the roles below and the initial administrator.",
-    "file": "server/README.md"
+    "sentence": "Each filter applies at once (the search after 350 ms of idle time); there is no Search or Clear button.",
+    "kept": "Each filter applies at once (the search after 350 ms of idle time); there is no Search button.",
+    "file": "docs/design/project-spec.md"
   }
 ]

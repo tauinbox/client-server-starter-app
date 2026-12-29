@@ -195,6 +195,21 @@ describe('NxsListFiltersComponent', () => {
       expect(host.filters().searchModel()).toEqual({ q: 'beta' });
     });
 
+    it('drops a text that was not emitted yet on a clear, and takes the focus', async () => {
+      await render({ enabled: true });
+      host.filters().searchModel.set({ q: 'bet' });
+      fixture.detectChanges();
+
+      host.filters().clearTexts();
+      fixture.detectChanges();
+      await vi.runAllTimersAsync();
+      await fixture.whenStable();
+
+      expect(host.filters().searchModel()).toEqual({ q: '' });
+      expect(host.changes).toEqual([]);
+      expect(document.activeElement?.tagName).toBe('NXS-LIST-FILTERS');
+    });
+
     it('does not send a term longer than the cap the API validates', async () => {
       await render();
 

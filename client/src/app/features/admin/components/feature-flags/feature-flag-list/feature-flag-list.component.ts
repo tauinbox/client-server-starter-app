@@ -48,6 +48,7 @@ import {
   type ListSkeletonCell
 } from '@shared/components/list-skeleton/list-skeleton.component';
 import { ListEmptyComponent } from '@shared/components/list-empty/list-empty.component';
+import { ResetFiltersButtonComponent } from '@shared/components/reset-filters-button/reset-filters-button.component';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import type { FeatureFlagResponse } from '@app/shared/types';
 import {
@@ -103,6 +104,7 @@ import { FeatureFlagFormDialogComponent } from '../feature-flag-form-dialog/feat
     TemplateRowOfDirective,
     ListSkeletonComponent,
     ListEmptyComponent,
+    ResetFiltersButtonComponent,
     NxsListFiltersComponent,
     TranslocoDirective
   ],
@@ -181,6 +183,10 @@ export class FeatureFlagListComponent {
 
   applyFilters(filters: FeatureFlagListQuery): void {
     this.#list.setFilters(filters);
+  }
+
+  resetFilters(): void {
+    this.#list.resetFilters();
   }
 
   sortData(sort: Sort): void {

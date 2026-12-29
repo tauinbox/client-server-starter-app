@@ -43,6 +43,7 @@ import {
   type ListSkeletonCell
 } from '@shared/components/list-skeleton/list-skeleton.component';
 import { ListEmptyComponent } from '@shared/components/list-empty/list-empty.component';
+import { ResetFiltersButtonComponent } from '@shared/components/reset-filters-button/reset-filters-button.component';
 import {
   NxsListFiltersComponent,
   type ListFilterControl
@@ -83,6 +84,7 @@ import { auditActionOptions } from './audit-action-groups';
     InfiniteScrollDirective,
     ListSkeletonComponent,
     ListEmptyComponent,
+    ResetFiltersButtonComponent,
     NxsListFiltersComponent,
     TranslocoDirective
   ],
@@ -142,6 +144,10 @@ export class AuditLogListComponent {
 
   applyFilters(filters: AuditLogListQuery): void {
     this.#list.setFilters(filters);
+  }
+
+  resetFilters(): void {
+    this.#list.resetFilters();
   }
 
   sortData(sort: Sort): void {

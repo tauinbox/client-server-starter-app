@@ -2,10 +2,16 @@
   <mat-card>
     <mat-card-header>
       <mat-card-title>{{ t('users.list.title') }}</mat-card-title>
+      <div class="spacer"></div>
+      <nxs-reset-filters-button
+        [active]="hasActiveFilters()"
+        (pressed)="filterBar.clearTexts(); resetFilters()"
+      />
     </mat-card-header>
 
     <mat-card-content>
       <nxs-list-filters
+        #filterBar
         [value]="filters()"
         [controls]="filterControls()"
         searchLabel="users.list.filterSearch"

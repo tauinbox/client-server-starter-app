@@ -44,6 +44,7 @@ import {
   type ListSkeletonCell
 } from '@shared/components/list-skeleton/list-skeleton.component';
 import { ListEmptyComponent } from '@shared/components/list-empty/list-empty.component';
+import { ResetFiltersButtonComponent } from '@shared/components/reset-filters-button/reset-filters-button.component';
 import { RoleCatalogService } from '@core/services/role-catalog.service';
 import { AuthStore } from '../../../auth/store/auth.store';
 import type { RoleAdminResponse } from '@app/shared/types';
@@ -65,7 +66,8 @@ import type { RoleAdminResponse } from '@app/shared/types';
     NxsListFiltersComponent,
     InfiniteScrollDirective,
     ListSkeletonComponent,
-    ListEmptyComponent
+    ListEmptyComponent,
+    ResetFiltersButtonComponent
   ],
   templateUrl: './user-list.component.html',
   styleUrl: './user-list.component.scss',
@@ -247,6 +249,10 @@ export class UserListComponent implements OnInit {
 
   applyFilters(filters: UserSearch): void {
     this.#list.setFilters(filters);
+  }
+
+  resetFilters(): void {
+    this.#list.resetFilters();
   }
 
   confirmDelete(user: User): void {

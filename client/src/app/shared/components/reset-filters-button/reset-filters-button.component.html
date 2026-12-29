@@ -1,0 +1,28 @@
+<ng-container *transloco="let t">
+  @if (active()) {
+    @let name = t('common.resetFilters');
+    @if (layout.isHandset()) {
+      <button
+        matIconButton
+        type="button"
+        [attr.aria-label]="name"
+        [matTooltip]="name"
+        (click)="pressed.emit()"
+      >
+        <mat-icon>filter_alt_off</mat-icon>
+      </button>
+    } @else {
+      <button
+        matButton="text"
+        type="button"
+        class="with-label"
+        [attr.aria-label]="name"
+        [matTooltip]="name"
+        (click)="pressed.emit()"
+      >
+        <mat-icon>filter_alt_off</mat-icon>
+        {{ t('common.reset') }}
+      </button>
+    }
+  }
+</ng-container>

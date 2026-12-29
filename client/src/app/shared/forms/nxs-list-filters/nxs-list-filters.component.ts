@@ -3,6 +3,8 @@ import {
   Component,
   computed,
   effect,
+  ElementRef,
+  inject,
   input,
   output,
   signal
@@ -95,9 +97,12 @@ type TextValues = Readonly<Record<string, string>>;
   ],
   templateUrl: './nxs-list-filters.component.html',
   styleUrl: './nxs-list-filters.component.scss',
+  host: { role: 'search', tabindex: '-1' },
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class NxsListFiltersComponent<F extends { q?: string }> {
+  readonly #host = inject<ElementRef<HTMLElement>>(ElementRef);
+
   /** The filters the list shows now. */
   readonly value = input.required<F>();
 
@@ -185,6 +190,21 @@ export class NxsListFiltersComponent<F extends { q?: string }> {
           )
         });
       });
+  }
+
+  /**
+   * Empties the text fields for a reset of the page, a text that was not
+   * emitted yet too, and emits nothing. It takes the focus, because the reset
+   * button leaves the page with the last filter.
+   */
+  clearTexts(): void {
+    const empty = Object.fromEntries(
+      Object.keys(this.searchModel()).map((key) => [key, ''])
+    );
+
+    this.#terms = empty;
+    this.searchModel.set(empty);
+    this.#host.nativeElement.focus();
   }
 
   #termsOf(value: F): TextValues {

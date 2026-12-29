@@ -50,6 +50,7 @@ import {
   type ListSkeletonCell
 } from '@shared/components/list-skeleton/list-skeleton.component';
 import { ListEmptyComponent } from '@shared/components/list-empty/list-empty.component';
+import { ResetFiltersButtonComponent } from '@shared/components/reset-filters-button/reset-filters-button.component';
 import type { ResourceFormDialogData } from '../resource-form-dialog/resource-form-dialog.component';
 import { ResourceFormDialogComponent } from '../resource-form-dialog/resource-form-dialog.component';
 
@@ -66,6 +67,7 @@ import { ResourceFormDialogComponent } from '../resource-form-dialog/resource-fo
     InfiniteScrollDirective,
     ListSkeletonComponent,
     ListEmptyComponent,
+    ResetFiltersButtonComponent,
     MatTooltip,
     MatChip,
     MatTable,
@@ -133,6 +135,10 @@ export class ResourceListComponent {
 
   applyFilters(filters: ResourceListQuery): void {
     this.#list.setFilters(filters);
+  }
+
+  resetFilters(): void {
+    this.#list.resetFilters();
   }
 
   sortData(sort: Sort): void {
