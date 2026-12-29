@@ -51,7 +51,7 @@ flowchart LR
   subgraph egress["External services that the server calls"]
     ext_paddle["paddle<br/>regions: intl"]
     ext_yookassa["yookassa<br/>regions: ru"]
-    ext_turnstile["turnstile<br/>regions: intl"]
+    ext_turnstile["turnstile<br/>regions: intl<br/>challenges.cloudflare.com"]
     ext_googleOAuth["googleOAuth<br/>regions: intl"]
     ext_facebookOAuth["facebookOAuth<br/>regions: intl"]
     ext_vkOAuth["vkOAuth<br/>regions: intl, ru"]

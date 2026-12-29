@@ -547,25 +547,17 @@ function entrypointSteps(stage) {
 
 // --- egress lists -----------------------------------------------------------
 
-function urlConstants() {
-  const out = execFileSync(
-    'git',
-    [
-      'grep',
-      '-hE',
-      String.raw`const [A-Z_]*URL = '?https://`,
-      '--',
-      'server/src',
-      ':!*.spec.ts'
-    ],
-    { cwd: ROOT, encoding: 'utf8' }
-  );
+/** The `*_URL` constants of `source`; the formatter can wrap a long URL. */
+function urlConstantsIn(source) {
+  return [
+    ...source.matchAll(/const ([A-Z_]*URL) =\s+'(https:\/\/[^'/]+)/g)
+  ].map(([, name, url]) => ({ name, host: new URL(url).hostname }));
+}
 
-  return out
-    .split('\n')
-    .map((line) => /const ([A-Z_]*URL) = '(https:\/\/[^'/]+)/.exec(line))
-    .filter(Boolean)
-    .map(([, name, url]) => ({ name, host: new URL(url).hostname }))
+function urlConstants() {
+  return trackedFiles('server/src/*.ts')
+    .filter((file) => !file.endsWith('.spec.ts'))
+    .flatMap((file) => urlConstantsIn(read(file)))
     .toSorted((a, b) => a.name.localeCompare(b.name));
 }
 
@@ -1672,6 +1664,20 @@ export function dockerGraphSelfTest() {
     if (actual !== expected) {
       failures.push({ input: `assignments ${script}`, expected, actual });
     }
+  }
+
+  const hosts = urlConstantsIn(
+    "const A_URL = 'https://a.test/x';\nexport const B_URL =\n  'https://b.test/y';"
+  )
+    .map(({ name, host }) => `${name}=${host}`)
+    .join(' ');
+
+  if (hosts !== 'A_URL=a.test B_URL=b.test') {
+    failures.push({
+      input: 'a URL constant on one line and on two',
+      expected: 'A_URL=a.test B_URL=b.test',
+      actual: hosts
+    });
   }
 
   const names = new Set(['server', 'loki', 'collector']);
