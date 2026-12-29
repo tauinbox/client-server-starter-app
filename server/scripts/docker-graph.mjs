@@ -569,24 +569,31 @@ function urlConstants() {
     .toSorted((a, b) => a.name.localeCompare(b.name));
 }
 
+function constantsOf(integration, constants) {
+  const prefix = integration.replace(/OAuth$/, '').toUpperCase();
+
+  return constants.filter(({ name }) => name.startsWith(`${prefix}_`));
+}
+
+/** The constants of the services that each region uses: no integration has them. */
+function sharedConstants(constants) {
+  const claimed = new Set(
+    REGION_INTEGRATIONS.flatMap((key) => constantsOf(key, constants))
+  );
+
+  return constants.filter((constant) => !claimed.has(constant));
+}
+
 function egressNodes() {
   const constants = urlConstants();
-  const nodes = REGION_INTEGRATIONS.map((key) => {
-    const regions = integrationRegions(key);
-    const prefix = key.replace(/OAuth$/, '').toUpperCase();
-    const hosts = constants.filter(({ name }) => name.startsWith(`${prefix}_`));
-
-    return {
-      id: nodeId('ext', key),
-      lines: [
-        key,
-        `regions: ${regions.join(', ')}`,
-        ...hosts.map(({ host }) => host)
-      ],
-      claimed: hosts.map(({ name }) => name)
-    };
-  });
-  const claimed = new Set(nodes.flatMap(({ claimed: names }) => names));
+  const nodes = REGION_INTEGRATIONS.map((key) => ({
+    id: nodeId('ext', key),
+    lines: [
+      key,
+      `regions: ${integrationRegions(key).join(', ')}`,
+      ...constantsOf(key, constants).map(({ host }) => host)
+    ]
+  }));
 
   nodes.push({
     id: nodeId('ext', 'smtp'),
@@ -599,9 +606,8 @@ function egressNodes() {
     ]
   });
 
-  for (const { name, host } of constants) {
-    if (!claimed.has(name))
-      nodes.push({ id: nodeId('ext', name), lines: [host, name] });
+  for (const { name, host } of sharedConstants(constants)) {
+    nodes.push({ id: nodeId('ext', name), lines: [host, name] });
   }
 
   return nodes;
@@ -1726,6 +1732,13 @@ export function productionLinks(root) {
   ROOT = root;
 
   return configLinks(loadCompose(PROD_COMPOSE, HOME_CELL)).links;
+}
+
+/** The `*_URL` constant of each outside service that every region uses. */
+export function sharedServiceConstants(root) {
+  ROOT = root;
+
+  return sharedConstants(urlConstants()).map(({ name }) => name);
 }
 
 export function dockerGraphMarkdown(root) {

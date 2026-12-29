@@ -220,6 +220,15 @@ function modelLines(model) {
 
 // --- the deployment model ---------------------------------------------------
 
+/** The outside services that no region names, because every region uses them. */
+function sharedIntegrations({ regions, integrations }) {
+  const named = new Set(regions.flatMap((region) => region.integrations));
+
+  return integrations
+    .map(({ name }) => name)
+    .filter((name) => !named.has(name));
+}
+
 function regionLines(region, model) {
   const { pool, services, replication } = model;
   const { name, home, integrations, smtpProviderRegions } = region;
@@ -266,7 +275,7 @@ function regionLines(region, model) {
     );
   }
 
-  for (const integration of integrations) {
+  for (const integration of [...integrations, ...sharedIntegrations(model)]) {
     body.push(
       ...instance(`${id(integration)} = instanceOf ${id(integration)}`)
     );
@@ -494,7 +503,10 @@ export function likeC4FixtureModel() {
       { from: 'balancer', to: 'server', label: 'API' },
       { from: 'server', to: 'db', label: 'SQL' }
     ],
-    integrations: [{ name: 'pay', title: 'Pay', role: 'Payments' }],
+    integrations: [
+      { name: 'pay', title: 'Pay', role: 'Payments' },
+      { name: 'BREACH_URL', title: 'Breach', role: 'Breached passwords' }
+    ],
     entities: [
       ...model.entities,
       { name: 'Entry', module: 'core', folder: 'registry', links: [] }
@@ -599,6 +611,15 @@ function selfTestCases(expect) {
     text.includes(
       "alpha.data.db -> beta.data.db 'settings replication, 1 table'"
     ),
+    text
+  );
+  expect(
+    'a service that no region names is in the landscape and once in each region',
+    text.includes("\n  BREACH_URL = external 'Breach' {") &&
+      text.includes('app.server -> BREACH_URL\n') &&
+      [alpha, beta].every(
+        (part) => part.match(/= instanceOf BREACH_URL\b/g)?.length === 1
+      ),
     text
   );
   expect(

@@ -217,6 +217,11 @@
       "name": "yookassa",
       "title": "YooKassa",
       "role": "Payments and subscriptions"
+    },
+    {
+      "name": "DEFAULT_PWNED_RANGE_URL",
+      "title": "Pwned Passwords",
+      "role": "Tells if a new password is in a known data breach"
     }
   ],
   "dataSources": {
