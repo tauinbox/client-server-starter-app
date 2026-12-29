@@ -6,9 +6,10 @@
  * `dependency-graph.mjs` writes and checks the file with the other graphs.
  *
  * Every fact is read from a file of the repository. A fact that a script
- * cannot classify by itself has a row in a closed map below (`SERVICE_CLASSES`,
- * `ID_REFERENCES`), and a fact with no row fails the run, so a new service or
- * a new id column gets a class in the change that adds it.
+ * cannot classify or name by itself has a row in a closed map below
+ * (`SERVICES`, `CALL_LABELS`, `INTEGRATIONS`, `ID_REFERENCES`), and a fact with
+ * no row fails the run, so a new service, call or id column gets its row in
+ * the change that adds it.
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -17,6 +18,7 @@ import ts from 'typescript';
 import { parse as parseYaml } from 'yaml';
 
 import { entitySources } from './data-source-boundary.mjs';
+import { productionLinks } from './docker-graph.mjs';
 // A deep path: Node runs this file without the `@app/shared` alias.
 import {
   DATA_REGIONS,
@@ -31,17 +33,84 @@ const POOL_CI_COMPOSE = 'deploy/ci/compose.yml';
 const CELL_CADDY = 'deploy/caddy/cell.caddy';
 const DEPLOY_POOLS = '.github/deploy-pools.json';
 
-/** The class of each service of `docker-compose.yml`. */
-const SERVICE_CLASSES = {
-  client: 'app',
-  db: 'data',
-  grafana: 'observability',
-  loki: 'observability',
-  'log-collector': 'observability',
-  mail: 'mail',
-  prometheus: 'observability',
-  redis: 'data',
-  server: 'app'
+/** The class, the name for a reader and the role of each compose service. */
+const SERVICES = {
+  client: {
+    class: 'app',
+    title: 'Web client',
+    role: 'Gives the browser the files of the Angular application'
+  },
+  db: {
+    class: 'data',
+    title: 'PostgreSQL',
+    role: 'Holds the data of the region and the settings'
+  },
+  grafana: {
+    class: 'observability',
+    title: 'Grafana',
+    role: 'Shows the metrics and the logs, and sends the alerts'
+  },
+  loki: {
+    class: 'observability',
+    title: 'Loki',
+    role: 'Stores the logs of the API server'
+  },
+  'log-collector': {
+    class: 'observability',
+    title: 'Log collector',
+    role: 'Receives the log lines and sends them to Loki'
+  },
+  mail: {
+    class: 'mail',
+    title: 'Mail relay',
+    role: 'Delivers the mail of the application'
+  },
+  prometheus: {
+    class: 'observability',
+    title: 'Prometheus',
+    role: 'Collects and stores the metrics'
+  },
+  redis: {
+    class: 'data',
+    title: 'Redis',
+    role: 'Holds the cache, the rate limits, the locks and the job queues'
+  },
+  server: {
+    class: 'app',
+    title: 'API server',
+    role: 'Runs the business logic and the API (NestJS)'
+  }
+};
+
+/** The name for a reader and the role of each outside service of a region. */
+const INTEGRATIONS = {
+  facebookOAuth: { title: 'Facebook', role: 'Sign-in with a Facebook account' },
+  googleOAuth: { title: 'Google', role: 'Sign-in with a Google account' },
+  paddle: { title: 'Paddle', role: 'Payments and subscriptions' },
+  turnstile: {
+    title: 'Cloudflare Turnstile',
+    role: 'Captcha of the public forms'
+  },
+  vkOAuth: { title: 'VK', role: 'Sign-in with a VK account' },
+  yookassa: { title: 'YooKassa', role: 'Payments and subscriptions' }
+};
+
+/**
+ * What each call between two services carries. The calls come from the config
+ * files, not from this map.
+ */
+const CALL_LABELS = {
+  'balancer -> client': 'pages of the application',
+  'balancer -> server': 'API requests',
+  'client -> server': 'API requests that skip the balancer',
+  'grafana -> loki': 'reads the logs',
+  'grafana -> prometheus': 'reads the metrics',
+  'log-collector -> loki': 'writes the logs',
+  'prometheus -> server': 'reads the metrics',
+  'server -> db': 'SQL',
+  'server -> log-collector': 'log lines',
+  'server -> mail': 'SMTP',
+  'server -> redis': 'cache, locks, jobs'
 };
 
 /**
@@ -221,16 +290,27 @@ function poolFacts(prod) {
 
 // --- services ---------------------------------------------------------------
 
-/** Each compose service with its class; a service with no class throws. */
-export function serviceFacts(services, classes = SERVICE_CLASSES) {
-  const names = Object.keys(services).toSorted(byName);
-  const unclassified = names.filter((name) => !Object.hasOwn(classes, name));
+/** `names` and the keys of the closed map `rows` must be the same set. */
+function requireRows(names, rows, { map, what }) {
+  const missing = names.filter((name) => !Object.hasOwn(rows, name));
+  const stale = Object.keys(rows).filter((name) => !names.includes(name));
+  const failures = [
+    ...missing.map((name) => `no row for the ${what} ${name}`),
+    ...stale.map((name) => `the row ${name} names no ${what}`)
+  ];
 
-  if (unclassified.length > 0) {
+  if (failures.length > 0) {
     throw new Error(
-      `${PROD_COMPOSE}: no class in SERVICE_CLASSES of scripts/system-model.mjs for the service ${unclassified.join(', ')}`
+      `${map} of scripts/system-model.mjs: ${failures.join('; ')}`
     );
   }
+}
+
+/** Each compose service with its row; a service with no row throws. */
+export function serviceFacts(services, rows = SERVICES) {
+  const names = Object.keys(services).toSorted(byName);
+
+  requireRows(names, rows, { map: 'SERVICES', what: 'service' });
 
   return names.map((name) => {
     // depends_on is a list of names or a map of name to condition.
@@ -238,13 +318,61 @@ export function serviceFacts(services, classes = SERVICE_CLASSES) {
 
     return {
       name,
-      class: classes[name],
+      ...rows[name],
       dependsOn: (Array.isArray(dependsOn)
         ? dependsOn
         : Object.keys(dependsOn)
       ).toSorted(byName)
     };
   });
+}
+
+/** Each outside service of a region with its row. */
+export function integrationFacts(regions, rows = INTEGRATIONS) {
+  const names = [...new Set(regions.flatMap((row) => row.integrations))];
+
+  requireRows(names, rows, { map: 'INTEGRATIONS', what: 'integration' });
+
+  return names.map((name) => ({ name, ...rows[name] }));
+}
+
+/** The services that the routes of the balancer reach. */
+export function balancerLinks(caddy, serviceNames) {
+  return serviceNames
+    .filter((name) =>
+      new RegExp(String.raw`\bnexus-\{args\[0\]\}-${name}[ :]\d+`).test(caddy)
+    )
+    .map((to) => ({ from: 'balancer', to }));
+}
+
+/**
+ * A service that starts after another one also calls it. A pair with no link
+ * names a config file that no reader of `docker-graph.mjs` understands.
+ */
+export function requireDependencyLinks(services, links) {
+  const unread = services.flatMap(({ name, dependsOn }) =>
+    dependsOn
+      .filter((to) => !links.some((row) => row.from === name && row.to === to))
+      .map((to) => `${name} -> ${to}`)
+  );
+
+  if (unread.length > 0) {
+    throw new Error(
+      `${PROD_COMPOSE}: depends_on names ${unread.join(', ')}, and scripts/docker-graph.mjs finds no such connection in a config file`
+    );
+  }
+}
+
+/** One call for each pair of `links`, with its label. */
+export function callFacts(links, labels = CALL_LABELS) {
+  const pairs = new Map(
+    links.map(({ from, to }) => [`${from} -> ${to}`, { from, to }])
+  );
+  const keys = [...pairs.keys()].toSorted(byName);
+
+  requireRows(keys, labels, { map: 'CALL_LABELS', what: 'call' });
+
+  return keys.map((key) => ({ ...pairs.get(key), label: labels[key] }));
 }
 
 // --- entities ---------------------------------------------------------------
@@ -550,11 +678,20 @@ export function systemModel(root) {
   const entities = entityFacts();
   const { routes, publishedTables } = runtimeFacts();
   const home = regions.find(({ home: isHome }) => isHome).name;
+  const services = serviceFacts(prod.services);
+  const links = productionLinks(root);
+
+  requireDependencyLinks(services, links);
 
   return {
     regions,
     pool: poolFacts(prod),
-    services: serviceFacts(prod.services),
+    services,
+    calls: callFacts([
+      ...balancerLinks(read(CELL_CADDY), Object.keys(prod.services)),
+      ...links
+    ]),
+    integrations: integrationFacts(regions),
     dataSources: Object.fromEntries(
       ['settings', 'regional'].map((set) => [
         set,
@@ -756,10 +893,74 @@ function selfTestCases(expect) {
   );
 
   const service = refusal(() =>
-    serviceFacts({ server: {}, cache: {} }, { server: 'app' })
+    serviceFacts({ server: {}, cache: {} }, { server: { class: 'app' } })
   );
 
-  expect('a service with no class', service?.includes('cache'), service);
+  expect(
+    'a service with no row',
+    service?.includes('no row for the service cache'),
+    service
+  );
+
+  const gone = refusal(() => serviceFacts({}, { server: { class: 'app' } }));
+
+  expect(
+    'a service row with no service',
+    gone?.includes('server names no service'),
+    gone
+  );
+
+  const outside = refusal(() =>
+    integrationFacts([{ integrations: ['pay'] }], { captcha: {} })
+  );
+
+  expect(
+    'an integration with no row',
+    outside?.includes('no row for the integration pay'),
+    outside
+  );
+  expect(
+    'an integration row with no integration',
+    outside?.includes('captcha names no integration'),
+    outside
+  );
+
+  const caddy =
+    'dynamic a nexus-{args[0]}-server 3000 {\nreverse_proxy nexus-{args[0]}-client:8080';
+  const reached = balancerLinks(caddy, ['client', 'db', 'server']);
+
+  expect(
+    'the balancer reaches each upstream of its file',
+    reached.map(({ to }) => to).join() === 'client,server',
+    reached
+  );
+
+  const link = { from: 'a', to: 'b', note: 'x' };
+  const calls = callFacts([link, link], { 'a -> b': 'reads' });
+
+  expect(
+    'two links of one pair give one call',
+    calls.length === 1 && calls[0].label === 'reads',
+    calls
+  );
+
+  const unlabelled = refusal(() => callFacts([link], {}));
+
+  expect('a call with no label', unlabelled?.includes('a -> b'), unlabelled);
+
+  const unused = refusal(() => callFacts([], { 'a -> b': 'reads' }));
+
+  expect('a label with no call', unused?.includes('names no call'), unused);
+
+  const unlinked = refusal(() =>
+    requireDependencyLinks([{ name: 'a', dependsOn: ['b', 'c'] }], [link])
+  );
+
+  expect(
+    'a dependency with no connection',
+    unlinked?.includes('names a -> c,'),
+    unlinked
+  );
 
   const pool = refusal(() => regionFacts([{ region: 'mars', serverNodes: 1 }]));
 

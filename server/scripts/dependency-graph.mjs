@@ -306,7 +306,7 @@ const selfTestFailures = dockerGraphSelfTest();
 
 if (selfTestFailures.length > 0) {
   console.error(
-    `graph: the Docker graph parsers fail their self-test: ${JSON.stringify(selfTestFailures)}`
+    `graph: self-test failed: the Docker graph parsers:${JSON.stringify(selfTestFailures)}`
   );
   process.exit(1);
 }
@@ -315,7 +315,7 @@ const boundaryFailures = dataSourceBoundarySelfTest();
 
 if (boundaryFailures.length > 0) {
   console.error(
-    `graph: the data source boundary check fails its self-test: ${JSON.stringify(boundaryFailures)}`
+    `graph: self-test failed: the data source boundary check:${JSON.stringify(boundaryFailures)}`
   );
   process.exit(1);
 }
@@ -324,7 +324,7 @@ const modelFailures = systemModelSelfTest();
 
 if (modelFailures.length > 0) {
   console.error(
-    `graph: the system model readers fail their self-test: ${JSON.stringify(modelFailures)}`
+    `graph: self-test failed: the system model readers:${JSON.stringify(modelFailures)}`
   );
   process.exit(1);
 }
@@ -333,7 +333,7 @@ const overviewFailures = systemOverviewSelfTest();
 
 if (overviewFailures.length > 0) {
   console.error(
-    `graph: the system overview writer fails its self-test: ${JSON.stringify(overviewFailures)}`
+    `graph: self-test failed: the system overview writer:${JSON.stringify(overviewFailures)}`
   );
   process.exit(1);
 }
@@ -342,7 +342,7 @@ const likeC4Failures = systemLikeC4SelfTest();
 
 if (likeC4Failures.length > 0) {
   console.error(
-    `graph: the LikeC4 model writer fails its self-test: ${JSON.stringify(likeC4Failures)}`
+    `graph: self-test failed: the LikeC4 model writer:${JSON.stringify(likeC4Failures)}`
   );
   process.exit(1);
 }

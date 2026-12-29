@@ -78,8 +78,9 @@ function selfTest() {
       text: clean
         .replace('specification {', 'specification {\n  tag capability')
         .replace(
-          "    title 'Regions'",
-          "    title 'Regions'\n    style element.tag = #capability { color muted }"
+          /^ {2}deployment view regions \{\n(?: {4}(?:title|description) .*\n)+/m,
+          (head) =>
+            `${head}    style element.tag = #capability { color muted }\n`
         ),
       fails: true
     }

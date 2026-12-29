@@ -57,6 +57,8 @@
     {
       "name": "client",
       "class": "app",
+      "title": "Web client",
+      "role": "Gives the browser the files of the Angular application",
       "dependsOn": [
         "server"
       ]
@@ -64,11 +66,15 @@
     {
       "name": "db",
       "class": "data",
+      "title": "PostgreSQL",
+      "role": "Holds the data of the region and the settings",
       "dependsOn": []
     },
     {
       "name": "grafana",
       "class": "observability",
+      "title": "Grafana",
+      "role": "Shows the metrics and the logs, and sends the alerts",
       "dependsOn": [
         "prometheus"
       ]
@@ -76,6 +82,8 @@
     {
       "name": "log-collector",
       "class": "observability",
+      "title": "Log collector",
+      "role": "Receives the log lines and sends them to Loki",
       "dependsOn": [
         "loki"
       ]
@@ -83,16 +91,22 @@
     {
       "name": "loki",
       "class": "observability",
+      "title": "Loki",
+      "role": "Stores the logs of the API server",
       "dependsOn": []
     },
     {
       "name": "mail",
       "class": "mail",
+      "title": "Mail relay",
+      "role": "Delivers the mail of the application",
       "dependsOn": []
     },
     {
       "name": "prometheus",
       "class": "observability",
+      "title": "Prometheus",
+      "role": "Collects and stores the metrics",
       "dependsOn": [
         "server"
       ]
@@ -100,16 +114,109 @@
     {
       "name": "redis",
       "class": "data",
+      "title": "Redis",
+      "role": "Holds the cache, the rate limits, the locks and the job queues",
       "dependsOn": []
     },
     {
       "name": "server",
       "class": "app",
+      "title": "API server",
+      "role": "Runs the business logic and the API (NestJS)",
       "dependsOn": [
         "db",
         "mail",
         "redis"
       ]
+    }
+  ],
+  "calls": [
+    {
+      "from": "balancer",
+      "to": "client",
+      "label": "pages of the application"
+    },
+    {
+      "from": "balancer",
+      "to": "server",
+      "label": "API requests"
+    },
+    {
+      "from": "client",
+      "to": "server",
+      "label": "API requests that skip the balancer"
+    },
+    {
+      "from": "grafana",
+      "to": "loki",
+      "label": "reads the logs"
+    },
+    {
+      "from": "grafana",
+      "to": "prometheus",
+      "label": "reads the metrics"
+    },
+    {
+      "from": "log-collector",
+      "to": "loki",
+      "label": "writes the logs"
+    },
+    {
+      "from": "prometheus",
+      "to": "server",
+      "label": "reads the metrics"
+    },
+    {
+      "from": "server",
+      "to": "db",
+      "label": "SQL"
+    },
+    {
+      "from": "server",
+      "to": "log-collector",
+      "label": "log lines"
+    },
+    {
+      "from": "server",
+      "to": "mail",
+      "label": "SMTP"
+    },
+    {
+      "from": "server",
+      "to": "redis",
+      "label": "cache, locks, jobs"
+    }
+  ],
+  "integrations": [
+    {
+      "name": "paddle",
+      "title": "Paddle",
+      "role": "Payments and subscriptions"
+    },
+    {
+      "name": "turnstile",
+      "title": "Cloudflare Turnstile",
+      "role": "Captcha of the public forms"
+    },
+    {
+      "name": "googleOAuth",
+      "title": "Google",
+      "role": "Sign-in with a Google account"
+    },
+    {
+      "name": "facebookOAuth",
+      "title": "Facebook",
+      "role": "Sign-in with a Facebook account"
+    },
+    {
+      "name": "vkOAuth",
+      "title": "VK",
+      "role": "Sign-in with a VK account"
+    },
+    {
+      "name": "yookassa",
+      "title": "YooKassa",
+      "role": "Payments and subscriptions"
     }
   ],
   "dataSources": {

@@ -2,7 +2,8 @@
  * The LikeC4 model of the system, for `architecture/likec4/system.c4`: the
  * same fact model as the Mermaid overview of `system-overview.mjs`, drawn as
  * views that open one into the other: the landscape, the containers, the
- * server and its modules, all regions, and each region with its pool.
+ * server and its modules, the job queues, all regions, and each region with
+ * its pool.
  * `dependency-graph.mjs` writes and checks the file with the other graphs;
  * `npm run graph:validate` validates it and `npm run graph:site` builds the
  * interactive site from it.
@@ -44,6 +45,11 @@ function block(head, body) {
   return [`${head} {`, ...body.map((line) => `  ${line}`), '}'];
 }
 
+/** The file behind an element: the details panel shows it, the card does not. */
+function sourceLine(source) {
+  return `metadata { source ${quote(source)} }`;
+}
+
 function styleLines(properties) {
   return properties.length > 0 ? [`style { ${properties.join('; ')} }`] : [];
 }
@@ -54,10 +60,6 @@ function required(services, name) {
   if (!services.some((row) => row.name === name)) {
     throw new Error(`the model has no service "${name}" (system-model.json)`);
   }
-}
-
-function integrationsOf({ regions }) {
-  return [...new Set(regions.flatMap(({ integrations }) => integrations))];
 }
 
 function entityLines(module, entities) {
@@ -71,9 +73,12 @@ function entityLines(module, entities) {
 }
 
 function serviceLines(service, model) {
-  const { name, class: kind } = service;
+  const { name, class: kind, title, role } = service;
   const { serverModules, entities, queues } = model;
-  const body = [`description ${quote(`compose service ${name}, ${kind}`)}`];
+  const body = [
+    `description ${quote(role)}`,
+    sourceLine(`compose service ${name}`)
+  ];
 
   if (name === 'server') {
     for (const module of serverModules) {
@@ -95,7 +100,7 @@ function serviceLines(service, model) {
   }
 
   return block(
-    `${id(name)} = ${SERVICE_KINDS[kind] ?? 'container'} ${quote(name)}`,
+    `${id(name)} = ${SERVICE_KINDS[kind] ?? 'container'} ${quote(title)}`,
     body
   );
 }
@@ -107,23 +112,15 @@ function entityPath(entities, name) {
 }
 
 function relationLines(model) {
-  const { pool, services, entities, queues } = model;
-  const { policy, port } = pool.balancer;
+  const { services, calls, integrations, entities, queues } = model;
   const lines = [
-    `user -> ${ROOT}.client ${quote('opens')}`,
-    `user -> ${ROOT}.balancer ${quote('API requests')}`,
-    `${ROOT}.balancer -> ${ROOT}.server ${quote(`${policy}, port ${port}`)}`
+    `user -> ${ROOT}.balancer ${quote('HTTPS')}`,
+    ...calls.map(
+      ({ from, to, label }) =>
+        `${ROOT}.${id(from)} -> ${ROOT}.${id(to)} ${quote(label)}`
+    ),
+    ...integrations.map(({ name }) => `${ROOT}.server -> ${id(name)}`)
   ];
-
-  for (const { name, dependsOn } of services) {
-    for (const target of dependsOn) {
-      lines.push(`${ROOT}.${id(name)} -> ${ROOT}.${id(target)}`);
-    }
-  }
-
-  for (const integration of integrationsOf(model)) {
-    lines.push(`${ROOT}.server -> ${id(integration)}`);
-  }
 
   if (services.some(({ name }) => name === 'mail')) {
     lines.push(`${ROOT}.mail -> smtp ${quote('SMTP')}`);
@@ -153,26 +150,35 @@ function relationLines(model) {
 }
 
 function modelLines(model) {
-  const { pool, services } = model;
+  const { pool, services, integrations } = model;
   const { file, policy, port } = pool.balancer;
 
   required(services, 'client');
+  required(services, 'redis');
   required(services, 'server');
 
   const system = [
-    ...block(`balancer = container ${quote('balancer')}`, [
-      `description ${quote(`${file}, ${policy}, port ${port}`)}`
+    `description ${quote('The web client, the API server and their services')}`,
+    ...block(`balancer = container ${quote('Balancer')}`, [
+      `description ${quote('Gets each request and sends it to the web client or to a node of the API server')}`,
+      sourceLine(`${file}, ${policy}, port ${port}`)
     ]),
     ...services.flatMap((service) => serviceLines(service, model))
   ];
 
   return block('model', [
-    `user = actor ${quote('browser')}`,
-    ...integrationsOf(model).map(
-      (name) => `${id(name)} = external ${quote(name)}`
+    ...block(`user = actor ${quote('Browser')}`, [
+      `description ${quote('A person who uses the application')}`
+    ]),
+    ...integrations.flatMap(({ name, title, role }) =>
+      block(`${id(name)} = external ${quote(title)}`, [
+        `description ${quote(role)}`
+      ])
     ),
-    `smtp = external ${quote('SMTP provider')}`,
-    ...block(`${ROOT} = system ${quote('application')}`, system),
+    ...block(`smtp = external ${quote('Mail servers')}`, [
+      `description ${quote('The mail servers of the recipients')}`
+    ]),
+    ...block(`${ROOT} = system ${quote('Application')}`, system),
     ...relationLines(model)
   ]);
 }
@@ -220,7 +226,7 @@ function regionLines(region, model) {
     body.push(
       ...instance(`mail = instanceOf ${ROOT}.mail`),
       ...instance(`smtp = instanceOf smtp`, {
-        description: `SMTP provider ${smtpProviderRegions.join(', ')}`
+        description: `The mail leaves from the region ${smtpProviderRegions.join(', ')}`
       })
     );
   }
@@ -257,36 +263,98 @@ function deploymentLines(model) {
 
 // --- views ------------------------------------------------------------------
 
-function view(head, title, rules) {
-  return block(head, [`title ${quote(title)}`, ...rules]);
+function view(head, { title, description }, rules) {
+  return block(head, [
+    `title ${quote(title)}`,
+    ...(description ? [`description ${quote(description)}`] : []),
+    ...rules
+  ]);
 }
 
-function viewLines({ regions, serverModules }) {
+// The start page sorts the views by title and ignores the `order` property,
+// so a number puts the overviews first.
+function viewLines({ regions, serverModules, queues }) {
   const regionView = (name) => id('region', name);
+  const queueModules = new Set(
+    queues.filter(({ module }) => module).map(({ module }) => module)
+  );
 
   return block('views', [
-    ...view('view index', 'Landscape', ['include *']),
-    ...view(`view containers of ${ROOT}`, 'Containers', ['include *']),
-    ...view(`view server of ${ROOT}.server`, 'Server modules', ['include *']),
+    ...view(
+      'view index',
+      {
+        title: '1. Landscape',
+        description:
+          'Start here: who uses the application, and the outside services that it calls. Click the application to open its containers.'
+      },
+      ['include *']
+    ),
+    ...view(
+      `view containers of ${ROOT}`,
+      {
+        title: '2. Containers',
+        description:
+          'The services of the application. An arrow goes from the caller to the service that it calls. The landscape shows the outside services.'
+      },
+      ['include *', 'exclude element.kind = external']
+    ),
+    ...view(
+      `view server of ${ROOT}.server`,
+      {
+        title: '3. Server modules',
+        description:
+          'The modules of the API server and the links between their tables. A solid line is a relation in the code, a dashed line is a column that holds an id, or jobs for a queue. "cross-set" marks a link between the settings and the regional data.'
+      },
+      ['include *']
+    ),
+    ...view(
+      `view queues of ${ROOT}.redis`,
+      {
+        title: 'Job queues',
+        description:
+          'The job queues in Redis. A line goes from the server module that adds and runs the jobs.'
+      },
+      [
+        'include *',
+        ...[...queueModules].map(
+          (module) => `include ${ROOT}.server.${id(module)}`
+        )
+      ]
+    ),
     ...serverModules.flatMap((module) =>
       view(
         `view ${id('module', module)} of ${ROOT}.server.${id(module)}`,
-        `Module ${module}`,
+        { title: `Module ${module}` },
         ['include *']
       )
     ),
-    ...view('deployment view regions', 'Regions', [
-      `include ${ENVIRONMENT}.browser`,
-      ...regions.map(
-        ({ name }) =>
-          `include ${ENVIRONMENT}.${id(name)} with { navigateTo ${regionView(name)} }`
-      )
-    ]),
-    ...regions.flatMap(({ name }) =>
-      view(`deployment view ${regionView(name)}`, `Region ${name}`, [
+    ...view(
+      'deployment view regions',
+      {
+        title: '4. Regions',
+        description:
+          'Each data region has its own servers and data. The home region sends its settings to the other regions. A dashed, pale region is supported by the code and not deployed. Click a region to open it.'
+      },
+      [
         `include ${ENVIRONMENT}.browser`,
-        `include ${ENVIRONMENT}.${id(name)}.**`
-      ])
+        ...regions.map(
+          ({ name }) =>
+            `include ${ENVIRONMENT}.${id(name)} with { navigateTo ${regionView(name)} }`
+        )
+      ]
+    ),
+    ...regions.flatMap(({ name, deployedNodes }) =>
+      view(
+        `deployment view ${regionView(name)}`,
+        {
+          title: `Region ${name}`,
+          description: `The balancer, the API servers, the data and the outside services of the region ${name}${deployedNodes === null ? ', which is supported by the code and not deployed' : ''}.`
+        },
+        [
+          `include ${ENVIRONMENT}.browser`,
+          `include ${ENVIRONMENT}.${id(name)}.**`
+        ]
+      )
     )
   ]);
 }
@@ -348,12 +416,22 @@ export function likeC4FixtureModel() {
       balancer: { ...model.pool.balancer, file: "the cell's file" }
     },
     services: [
-      { name: 'client', class: 'app', dependsOn: ['server'] },
-      { name: 'db', class: 'data', dependsOn: [] },
-      ...model.services,
-      { name: 'redis', class: 'data', dependsOn: [] },
-      { name: 'server', class: 'app', dependsOn: ['db', 'mail', 'redis'] }
+      { name: 'client', class: 'app' },
+      { name: 'db', class: 'data' },
+      { name: 'mail', class: 'mail' },
+      { name: 'redis', class: 'data' },
+      { name: 'server', class: 'app' }
+    ].map((service) => ({
+      ...service,
+      title: `the ${service.name}`,
+      role: `role of ${service.name}`
+    })),
+    calls: [
+      { from: 'balancer', to: 'client', label: 'pages' },
+      { from: 'balancer', to: 'server', label: 'API' },
+      { from: 'server', to: 'db', label: 'SQL' }
     ],
+    integrations: [{ name: 'pay', title: 'Pay', role: 'Payments' }],
     entities: model.entities.map((entity) => ({
       table: entity.name.toLowerCase(),
       source: 'settings',
@@ -457,9 +535,33 @@ function selfTestCases(expect) {
     text
   );
   expect(
-    'a quote in a description is escaped',
-    text.includes(String.raw`description 'the cell\'s file, round_robin`),
+    'a quote in a text is escaped',
+    text.includes(String.raw`source 'the cell\'s file, round_robin`),
     text
+  );
+  expect(
+    'the browser reaches the client through the balancer',
+    text.includes('user -> app.balancer ') &&
+      text.includes("app.balancer -> app.client 'pages'") &&
+      !text.includes('user -> app.client'),
+    text
+  );
+  expect(
+    'redis has a view with the module of its queue',
+    /view queues of app\.redis \{[^}]*include app\.server\.users\n/.test(text),
+    text
+  );
+
+  const undescribed = text
+    .split(/^ {2}(?=(?:deployment )?view )/m)
+    .slice(1)
+    .filter((part) => !/^view module_/.test(part))
+    .filter((part) => !/\n {4}description '.+'\n/.test(part));
+
+  expect(
+    'each overview and region view has a description',
+    undescribed.length === 0,
+    undescribed
   );
 
   let refusal = null;

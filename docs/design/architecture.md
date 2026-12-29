@@ -2433,7 +2433,7 @@ in the graph.
 | `npm run graph` | `architecture/dependency-graph.md` (committed): Mermaid views of the workspaces, of the module folders of the server, of the Nest modules of the server (one node for each `*.module.ts`), and of the modules of the client and the mock server |
 | `npm run graph -- --html` | Also `architecture/html/` (gitignored): an interactive page for each view, and a page for each module with its files and the modules that it imports or that import it. Needs Graphviz `dot` on `PATH` or in `C:\Program Files\Graphviz\bin` |
 | `npm run graph -- --focus <regex>` | Also `architecture/html/focus.html`: the files that match and their direct neighbours |
-| `npm run graph:check` | Fails when a committed file (`dependency-graph.md`, `docker-graph.md`, `system-model.json`, `README.md` or `architecture/likec4/system.c4`) differs from what the tree gives, when the system model finds a fact with no class, or when a view of the overview is over its readability budget. CI runs it in `Repo - Checks` |
+| `npm run graph:check` | Fails when a committed file (`dependency-graph.md`, `docker-graph.md`, `system-model.json`, `README.md` or `architecture/likec4/system.c4`) differs from what the tree gives, when the system model finds a fact with no class, or when a view of the overview is over its readability budget. It also fails when a `depends_on` pair has no connection in a config file. CI runs it in `Repo - Checks` |
 | `npm run graph:validate` | Runs `likec4 validate` on `architecture/likec4/` and fails on an error and on a warning. `-- --self-test` validates the output for a fixture model and two mutations that must fail. CI runs both in `Repo - Checks` |
 | `npm run graph:site` | `architecture/site/` (gitignored): the interactive LikeC4 site of `architecture/likec4/` |
 
@@ -2455,7 +2455,8 @@ makes `graph:check` fail until the file is generated again:
 | `docker-compose.yml` | The production services, their networks and aliases, host ports, `depends_on` with its condition, volumes (external or created by compose), bind mounts of repository files, and a table of image, healthcheck, memory, capabilities and restart policy. The names that `CELL` changes are resolved for each region of `REGIONS`: the home region with `CELL` unset, each other region with `CELL=<region>` |
 | The environment values of each service | An arrow to another service whose name is the value or the host of a URL value (`DB_HOST=db`, `REDIS_URL=redis://redis:6379`) |
 | The nginx config that a Dockerfile copies (`client/nginx.conf`) | An arrow for each `location` whose `proxy_pass` reaches a service, and the third-party hosts of the CSP |
-| The files that a service mounts (`monitoring/prometheus.yml`, `monitoring/grafana/provisioning/`, `monitoring/loki/`, `monitoring/fluent-bit/`) | The scrape targets, the datasources and the alert receivers |
+| The files that a service mounts (`monitoring/prometheus.yml`, `monitoring/grafana/provisioning/`, `monitoring/loki/`, `monitoring/fluent-bit/`) | The scrape targets, the datasources and the alert receivers. A scrape target is an address or a DNS name. An output of Fluent Bit is an arrow too |
+| The log driver of a service (`fluentd-address`) | An arrow to the service that publishes this port. The run fails when no service publishes it |
 | `REGION_INTEGRATIONS` and `REGIONS` (`shared/src/constants/data-region.constants.ts`) and the `const *_URL = 'https://...'` lines of `server/src` | The external services that the server calls, with their regions |
 | `server/Dockerfile`, `client/Dockerfile`, the root `.dockerignore`, `server/docker-entrypoint.sh` | The build stages with their base images, the `COPY` inputs and `COPY --from` links, downloads at build time, the final user, the entrypoint steps, every instruction, and the patterns of the `.dockerignore` file that the builds read |
 | `.github/workflows/deploy.yml` and the local workflows that it calls | The triggers, the jobs and their steps, the registry repositories and tags, and an outline of the SSH script (its conditions and the commands that change state) |
@@ -2466,7 +2467,8 @@ cases for the compose interpolation (`${VAR:-x}`, `${VAR-x}`, `${VAR:+x}`, `${VA
 an unknown variable kept as written) and for the port split. A wrong interpolation gives a plausible
 but wrong cell name, which the comparison with the committed file cannot see. The self-test also
 covers the Docker ignore matcher (`**`, a folder match, `!`) and the example paths that a
-`.gitignore` pattern gives.
+`.gitignore` pattern gives. It has cases for the readers of the scrape targets, the Fluent Bit
+outputs and the log driver too.
 
 **Build context check.** Each image builds with the repository root as the context, and Docker
 reads only `<Dockerfile>.dockerignore` or `<context>/.dockerignore`: an ignore file in a subfolder
@@ -2494,7 +2496,9 @@ deployed part apart (`deployedNodes`).
 |------|------|
 | `regions` | `REGIONS` and `writesSettings` of `shared/src/constants/data-region.constants.ts`; `deployedNodes` is the `serverNodes` of the row of `.github/deploy-pools.json`, or `null`. A pool row of a region that `REGIONS` does not hold fails the run |
 | `pool` | The balancer policy and the dynamic upstream of `deploy/caddy/cell.caddy`; the `deploy.replicas` of `server` in `docker-compose.yml`; the failover parts of `deploy/ci/compose.yml` (the `DB_HOST` list and the `redis-sentinel://` URL) |
-| `services` | Each service of `docker-compose.yml` with its `depends_on`, and a class from the closed map `SERVICE_CLASSES` (`app`, `data`, `mail`, `observability`) |
+| `services` | Each service of `docker-compose.yml` with its `depends_on`, and its row of the closed map `SERVICES`. A row holds a class (`app`, `data`, `mail`, `observability`), a name for a reader and a role |
+| `calls` | Each call between two services. The upstreams of `deploy/caddy/cell.caddy` give the calls of the balancer, and `productionLinks()` of `docker-graph.mjs` gives the other calls from the config files. The start order (`depends_on`) is not a source of calls. A pair of it with no call fails the run, because the script cannot read the config file of that call. The closed map `CALL_LABELS` holds only the label of each call |
+| `integrations` | The outside services of all regions (`REGIONS`), each with a name for a reader and a role from the closed map `INTEGRATIONS` |
 | `dataSources`, `replication` | The two sets of `entitySources()` of `data-source-boundary.mjs`; `PUBLISHED_TABLES` of `server/src/settings-replication.ts`, from the home region to each other region |
 | `entities` | Each `*.entity.ts` (TypeScript compiler API): the table, the set, the module folder, and the links. A link comes from a `@ManyToOne` or `@OneToOne`, or from a `*Id` or `*Key` property through the closed map `ID_REFERENCES` (an entity, `external:<object>`, `polymorphic` or `none`). A relation and its join column (`user` and `userId`) give one link; a second column to the same entity (`updatedByUserId`) keeps its own. `crossesSources` marks a link between the two sets, which is a plain id or key column (`Subscription.planKey` to `Plan`) |
 | `queues` | The `registerQueue` and `registerQueueAsync` calls of `server/src`, with a string literal or a string constant as the name; a call whose name the script cannot read fails the run |
@@ -2504,7 +2508,8 @@ The route loader and `PUBLISHED_TABLES` are TypeScript with path aliases, so the
 through the `ts-node` of `server/`. The run fails on a `*Id` or `*Key` property with no row in
 `ID_REFERENCES`, on a row with no property, on a row whose `@ForeignKey` or relation names another
 entity, on a service with no class and on a queue name that it cannot read, so the change that adds
-such a fact also classifies it. A key column with another suffix is not seen: name a new reference
+such a fact also classifies it. The run also fails on a call or an integration with no row, and on a
+row of `SERVICES`, `CALL_LABELS` or `INTEGRATIONS` that names nothing. A key column with another suffix is not seen: name a new reference
 column `*Id` or `*Key`. `systemModelSelfTest()` runs before each graph run, with a case for each of
 these refusals; a case that throws is reported as a failed case.
 
@@ -2541,15 +2546,23 @@ from it an interactive site into the gitignored `architecture/site/`. A click on
 its own view:
 
 - `index` (Landscape): the browser, the application and the external systems.
-- `containers`: the compose services, the balancer, their links and the external systems.
+- `containers`: the balancer, the compose services and the calls between them. The external
+  systems are not in this view, because they make it too wide to read.
 - `server`: the server modules, their links through the entities, and a `jobs` edge to Redis from
-  each module that owns a queue. The queues are children of `redis` and show in its own view.
+  each module that owns a queue.
+- `queues`: the job queues and the module that owns each queue. The queues are children of `redis`
+  and show in its own view.
 - One view for each server module: its entities with their table and data source. A solid line is
   a TypeORM relation (`relation`), a dashed line is an id or key column (`reference`).
 - `regions` (deployment): the browser and each region, with the settings replication; a click on
   a region opens its view.
 - One deployment view for each region: the balancer, the API pool, the `Data` zone, the mail
-  relay, the SMTP provider and the integrations of that region.
+  relay and the integrations of that region. It also shows the mail servers of the recipients.
+
+Each view has a description, except the module views. The start page shows it below the picture of
+the view. The start page sorts the views by title and ignores the `order` property of LikeC4 1.62.0.
+Thus the titles of the four overviews start with a number. An element shows its name and its role.
+Its file or its compose service is in `metadata`, which only the details of the element show.
 
 The API pool holds one server instance with `multiple true`, which LikeC4 draws as a stack, and
 the pool title carries the node count: two instances draw each edge twice. A region with no deploy
@@ -2560,7 +2573,7 @@ block. `systemLikeC4SelfTest()` runs before each graph run.
 
 `architecture/likec4/likec4.config.json` is a committed file, not a generated one. It gives the
 project the name `architecture` and the title `Architecture`, so the browser tab shows
-`Regions - Architecture` and not `default`. `.github/workflows/pages.yml` publishes the site at
+`4. Regions - Architecture` and not `default`. `.github/workflows/pages.yml` publishes the site at
 <https://tauinbox.github.io/client-server-starter-app/architecture/>, a section of the documentation
 site ([section 9](#section-9)).
 
