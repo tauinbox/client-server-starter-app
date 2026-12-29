@@ -173,7 +173,7 @@ export function endMarkOf(text) {
 
 const FAILED_KEY = /^error\w*Failed$/;
 const CAUSE =
-  /\b(?:invalid|incorrect|(?<!went )wrong|expired)\b|check your|недействит|неверн|просроч|проверьте/i;
+  /\b(?:invalid|incorrect|(?<!went )wrong|expired)\b|check your|недействит|неверн|неправильн|некорректн|просроч|ист[её]к|проверьте/i;
 
 /** True when the text of an error<X>Failed key blames a cause. */
 export function namesCause(path, text) {
@@ -184,6 +184,11 @@ const CAUSE_CASES = [
   ['a.errorFailed', 'Reset failed. The token may be expired.', true],
   ['a.errorLoginFailed', 'Login failed. Please check your password.', true],
   ['a.errorLoginFailed', 'Ошибка входа. Проверьте пароль.', true],
+  ['a.errorLoginFailed', 'Не удалось войти. Неправильный код.', true],
+  ['a.errorLoginFailed', 'Не удалось войти. Данные некорректны.', true],
+  ['a.errorFailed', 'Не удалось сбросить пароль. Токен истёк.', true],
+  ['a.errorFailed', 'Не удалось сбросить пароль. Токен истек.', true],
+  ['a.errorLoginFailed', 'Не удалось войти. Попробуйте снова.', false],
   ['a.errorLoginFailed', 'Could not sign in. Please try again.', false],
   ['a.errorCodeFailed', 'The code is wrong', true],
   ['a.errorFailed', 'Something went wrong. Please try again.', false],
