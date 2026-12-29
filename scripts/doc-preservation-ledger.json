@@ -1,17 +1,12 @@
 [
   {
-    "sentence": "The route count of each file of `contracts/routes/`, the folders of `server/src/modules` and of `client/src/app/features`",
-    "kept": "The route count of each file of `contracts/routes/`, the folders of `client/src/app/features`",
+    "sentence": "`REGION_INTEGRATIONS` and `REGIONS` (`shared/src/constants/data-region.constants.ts`) and the `const *_URL = 'https://...'` lines of `server/src`",
+    "kept": "`REGION_INTEGRATIONS` and `REGIONS` (`shared/src/constants/data-region.constants.ts`) and the `const *_URL = 'https://...'` constants of `server/src`",
     "file": "docs/design/architecture.md"
   },
   {
-    "sentence": "- `server`: the server modules, their links through the entities, and a `jobs` edge to Redis from each module that owns a queue.",
-    "kept": "- `server`: the server modules, with a `uses` line from a module to each module that it imports.",
-    "file": "docs/design/architecture.md"
-  },
-  {
-    "sentence": "Each view has a description, except the module views.",
-    "kept": "The description of a module view is the role of the module.",
+    "sentence": "The outside services of all regions (`REGIONS`), each with a name for a reader and a role from the closed map `INTEGRATIONS`",
+    "kept": "Each service has a name for a reader and a role from the closed map `INTEGRATIONS`",
     "file": "docs/design/architecture.md"
   }
 ]

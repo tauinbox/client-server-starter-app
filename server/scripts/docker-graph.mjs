@@ -547,46 +547,45 @@ function entrypointSteps(stage) {
 
 // --- egress lists -----------------------------------------------------------
 
+/** The `*_URL` constants of `source`; the formatter can wrap a long URL. */
+function urlConstantsIn(source) {
+  return [
+    ...source.matchAll(/const ([A-Z_]*URL) =\s+'(https:\/\/[^'/]+)/g)
+  ].map(([, name, url]) => ({ name, host: new URL(url).hostname }));
+}
+
 function urlConstants() {
-  const out = execFileSync(
-    'git',
-    [
-      'grep',
-      '-hE',
-      String.raw`const [A-Z_]*URL = '?https://`,
-      '--',
-      'server/src',
-      ':!*.spec.ts'
-    ],
-    { cwd: ROOT, encoding: 'utf8' }
+  return trackedFiles('server/src/*.ts')
+    .filter((file) => !file.endsWith('.spec.ts'))
+    .flatMap((file) => urlConstantsIn(read(file)))
+    .toSorted((a, b) => a.name.localeCompare(b.name));
+}
+
+function constantsOf(integration, constants) {
+  const prefix = integration.replace(/OAuth$/, '').toUpperCase();
+
+  return constants.filter(({ name }) => name.startsWith(`${prefix}_`));
+}
+
+/** The constants of the services that each region uses: no integration has them. */
+function sharedConstants(constants) {
+  const claimed = new Set(
+    REGION_INTEGRATIONS.flatMap((key) => constantsOf(key, constants))
   );
 
-  return out
-    .split('\n')
-    .map((line) => /const ([A-Z_]*URL) = '(https:\/\/[^'/]+)/.exec(line))
-    .filter(Boolean)
-    .map(([, name, url]) => ({ name, host: new URL(url).hostname }))
-    .toSorted((a, b) => a.name.localeCompare(b.name));
+  return constants.filter((constant) => !claimed.has(constant));
 }
 
 function egressNodes() {
   const constants = urlConstants();
-  const nodes = REGION_INTEGRATIONS.map((key) => {
-    const regions = integrationRegions(key);
-    const prefix = key.replace(/OAuth$/, '').toUpperCase();
-    const hosts = constants.filter(({ name }) => name.startsWith(`${prefix}_`));
-
-    return {
-      id: nodeId('ext', key),
-      lines: [
-        key,
-        `regions: ${regions.join(', ')}`,
-        ...hosts.map(({ host }) => host)
-      ],
-      claimed: hosts.map(({ name }) => name)
-    };
-  });
-  const claimed = new Set(nodes.flatMap(({ claimed: names }) => names));
+  const nodes = REGION_INTEGRATIONS.map((key) => ({
+    id: nodeId('ext', key),
+    lines: [
+      key,
+      `regions: ${integrationRegions(key).join(', ')}`,
+      ...constantsOf(key, constants).map(({ host }) => host)
+    ]
+  }));
 
   nodes.push({
     id: nodeId('ext', 'smtp'),
@@ -599,9 +598,8 @@ function egressNodes() {
     ]
   });
 
-  for (const { name, host } of constants) {
-    if (!claimed.has(name))
-      nodes.push({ id: nodeId('ext', name), lines: [host, name] });
+  for (const { name, host } of sharedConstants(constants)) {
+    nodes.push({ id: nodeId('ext', name), lines: [host, name] });
   }
 
   return nodes;
@@ -1668,6 +1666,20 @@ export function dockerGraphSelfTest() {
     }
   }
 
+  const hosts = urlConstantsIn(
+    "const A_URL = 'https://a.test/x';\nexport const B_URL =\n  'https://b.test/y';"
+  )
+    .map(({ name, host }) => `${name}=${host}`)
+    .join(' ');
+
+  if (hosts !== 'A_URL=a.test B_URL=b.test') {
+    failures.push({
+      input: 'a URL constant on one line and on two',
+      expected: 'A_URL=a.test B_URL=b.test',
+      actual: hosts
+    });
+  }
+
   const names = new Set(['server', 'loki', 'collector']);
   const collector = {
     name: 'collector',
@@ -1726,6 +1738,13 @@ export function productionLinks(root) {
   ROOT = root;
 
   return configLinks(loadCompose(PROD_COMPOSE, HOME_CELL)).links;
+}
+
+/** The `*_URL` constant of each outside service that every region uses. */
+export function sharedServiceConstants(root) {
+  ROOT = root;
+
+  return sharedConstants(urlConstants()).map(({ name }) => name);
 }
 
 export function dockerGraphMarkdown(root) {

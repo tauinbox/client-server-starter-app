@@ -2457,7 +2457,7 @@ makes `graph:check` fail until the file is generated again:
 | The nginx config that a Dockerfile copies (`client/nginx.conf`) | An arrow for each `location` whose `proxy_pass` reaches a service, and the third-party hosts of the CSP |
 | The files that a service mounts (`monitoring/prometheus.yml`, `monitoring/grafana/provisioning/`, `monitoring/loki/`, `monitoring/fluent-bit/`) | The scrape targets, the datasources and the alert receivers. A scrape target is an address or a DNS name. An output of Fluent Bit is an arrow too |
 | The log driver of a service (`fluentd-address`) | An arrow to the service that publishes this port. The run fails when no service publishes it |
-| `REGION_INTEGRATIONS` and `REGIONS` (`shared/src/constants/data-region.constants.ts`) and the `const *_URL = 'https://...'` lines of `server/src` | The external services that the server calls, with their regions |
+| `REGION_INTEGRATIONS` and `REGIONS` (`shared/src/constants/data-region.constants.ts`) and the `const *_URL = 'https://...'` constants of `server/src` (the URL can be on the next line) | The external services that the server calls, with their regions |
 | `server/Dockerfile`, `client/Dockerfile`, the root `.dockerignore`, `server/docker-entrypoint.sh` | The build stages with their base images, the `COPY` inputs and `COPY --from` links, downloads at build time, the final user, the entrypoint steps, every instruction, and the patterns of the `.dockerignore` file that the builds read |
 | `.github/workflows/deploy.yml` and the local workflows that it calls | The triggers, the jobs and their steps, the registry repositories and tags, and an outline of the SSH script (its conditions and the commands that change state) |
 | `server/docker-compose.yml`, `server/.env.example`, `client/proxy.conf.mjs`, the `docker run` and image build steps of `.github/workflows/ci.yml` | The development processes and backing containers, the setting that points the server at each container, and the containers of each CI job |
@@ -2498,7 +2498,7 @@ deployed part apart (`deployedNodes`).
 | `pool` | The balancer policy and the dynamic upstream of `deploy/caddy/cell.caddy`; the `deploy.replicas` of `server` in `docker-compose.yml`; the failover parts of `deploy/ci/compose.yml` (the `DB_HOST` list and the `redis-sentinel://` URL) |
 | `services` | Each service of `docker-compose.yml` with its `depends_on`, and its row of the closed map `SERVICES`. A row holds a class (`app`, `data`, `mail`, `observability`), a name for a reader and a role |
 | `calls` | Each call between two services. The upstreams of `deploy/caddy/cell.caddy` give the calls of the balancer, and `productionLinks()` of `docker-graph.mjs` gives the other calls from the config files. The start order (`depends_on`) is not a source of calls. A pair of it with no call fails the run, because the script cannot read the config file of that call. The closed map `CALL_LABELS` holds only the label of each call |
-| `integrations` | The outside services of all regions (`REGIONS`), each with a name for a reader and a role from the closed map `INTEGRATIONS` |
+| `integrations` | The outside services of all regions (`REGIONS`), and each `*_URL` constant of `server/src` that belongs to no integration. Every region uses such a service (Pwned Passwords). Each service has a name for a reader and a role from the closed map `INTEGRATIONS` |
 | `dataSources`, `replication` | The two sets of `entitySources()` of `data-source-boundary.mjs`; `PUBLISHED_TABLES` of `server/src/settings-replication.ts`, from the home region to each other region |
 | `entities` | Each `*.entity.ts` (TypeScript compiler API): the table, the set, the module folder, and the links. A link comes from a `@ManyToOne` or `@OneToOne`, or from a `*Id` or `*Key` property through the closed map `ID_REFERENCES` (an entity, `external:<object>`, `polymorphic` or `none`). A relation and its join column (`user` and `userId`) give one link; a second column to the same entity (`updatedByUserId`) keeps its own. `crossesSources` marks a link between the two sets, which is a plain id or key column (`Subscription.planKey` to `Plan`) |
 | `queues` | The `registerQueue` and `registerQueueAsync` calls of `server/src`, with a string literal or a string constant as the name; a call whose name the script cannot read fails the run |
@@ -2522,7 +2522,8 @@ first when a person opens the folder. It holds Mermaid views:
 - Topology: the browser, and for each region its balancer, its API pool (the deployed node count,
   else the `deploy.replicas` setting), a `Data` group (the regional database with its failover
   host, the settings database as primary or replica, Redis with its sentinel), the mail relay and
-  the integrations. A thick edge from the home region to each other region is the settings
+  the integrations. One more node of each region holds the outside services that every region uses.
+  A thick edge from the home region to each other region is the settings
   replication. A region with no deploy pool is dashed.
 - Capability map: the server modules with their entity count and their queues, the route count of
   each route file, and the client features.
@@ -2563,7 +2564,8 @@ its own view:
 - `regions` (deployment): the browser and each region, with the settings replication; a click on
   a region opens its view.
 - One deployment view for each region: the balancer, the API pool, the `Data` zone, the mail
-  relay and the integrations of that region. It also shows the mail servers of the recipients.
+  relay and the integrations of that region. It also shows the mail servers of the recipients and
+  the outside services that every region uses.
 
 Each view has a description. The description of a module view is the role of the module. The start page shows it below the picture of
 the view. The start page sorts the views by title and ignores the `order` property of LikeC4 1.62.0.

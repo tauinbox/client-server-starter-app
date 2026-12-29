@@ -42,6 +42,9 @@ model {
   yookassa = external 'YooKassa' {
     description 'Payments and subscriptions'
   }
+  DEFAULT_PWNED_RANGE_URL = external 'Pwned Passwords' {
+    description 'Tells if a new password is in a known data breach'
+  }
   smtp = external 'Mail servers' {
     description 'The mail servers of the recipients'
   }
@@ -250,6 +253,7 @@ model {
   app.server -> facebookOAuth
   app.server -> vkOAuth
   app.server -> yookassa
+  app.server -> DEFAULT_PWNED_RANGE_URL
   app.mail -> smtp 'SMTP'
   app.server.billing -> app.redis.queue_billing_renewal 'jobs'
   app.server.billing -> app.redis.queue_billing_webhook 'jobs'
@@ -356,6 +360,7 @@ deployment {
       googleOAuth = instanceOf googleOAuth
       facebookOAuth = instanceOf facebookOAuth
       vkOAuth = instanceOf vkOAuth
+      DEFAULT_PWNED_RANGE_URL = instanceOf DEFAULT_PWNED_RANGE_URL
     }
     region ru 'ru (ru-api)' {
       description 'supported by the code, not deployed'
@@ -390,6 +395,9 @@ deployment {
         style { color muted; border dashed; opacity 40% }
       }
       vkOAuth = instanceOf vkOAuth {
+        style { color muted; border dashed; opacity 40% }
+      }
+      DEFAULT_PWNED_RANGE_URL = instanceOf DEFAULT_PWNED_RANGE_URL {
         style { color muted; border dashed; opacity 40% }
       }
     }

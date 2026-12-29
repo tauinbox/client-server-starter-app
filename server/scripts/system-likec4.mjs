@@ -16,7 +16,8 @@ import {
   linkNote,
   poolNodes,
   regionTitle,
-  RELATIONS
+  RELATIONS,
+  sharedIntegrations
 } from './system-overview.mjs';
 
 export const SYSTEM_LIKEC4_FILE = 'architecture/likec4/system.c4';
@@ -266,7 +267,9 @@ function regionLines(region, model) {
     );
   }
 
-  for (const integration of integrations) {
+  const shared = sharedIntegrations(model).map((row) => row.name);
+
+  for (const integration of [...integrations, ...shared]) {
     body.push(
       ...instance(`${id(integration)} = instanceOf ${id(integration)}`)
     );
@@ -494,7 +497,6 @@ export function likeC4FixtureModel() {
       { from: 'balancer', to: 'server', label: 'API' },
       { from: 'server', to: 'db', label: 'SQL' }
     ],
-    integrations: [{ name: 'pay', title: 'Pay', role: 'Payments' }],
     entities: [
       ...model.entities,
       { name: 'Entry', module: 'core', folder: 'registry', links: [] }
@@ -599,6 +601,15 @@ function selfTestCases(expect) {
     text.includes(
       "alpha.data.db -> beta.data.db 'settings replication, 1 table'"
     ),
+    text
+  );
+  expect(
+    'a service that no region names is in the landscape and once in each region',
+    text.includes("\n  BREACH_URL = external 'Breach' {") &&
+      text.includes('app.server -> BREACH_URL\n') &&
+      [alpha, beta].every(
+        (part) => part.match(/= instanceOf BREACH_URL\b/g)?.length === 1
+      ),
     text
   );
   expect(

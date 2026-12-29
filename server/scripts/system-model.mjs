@@ -18,7 +18,7 @@ import ts from 'typescript';
 import { parse as parseYaml } from 'yaml';
 
 import { entitySources } from './data-source-boundary.mjs';
-import { productionLinks } from './docker-graph.mjs';
+import { productionLinks, sharedServiceConstants } from './docker-graph.mjs';
 // A deep path: Node runs this file without the `@app/shared` alias.
 import {
   DATA_REGIONS,
@@ -123,8 +123,16 @@ const SERVER_MODULES = {
   users: { role: 'Manages the user accounts and their roles' }
 };
 
-/** The name for a reader and the role of each outside service of a region. */
+/**
+ * The name for a reader and the role of each outside service. The key is the
+ * integration of a region, or the `*_URL` constant of a service that every
+ * region uses.
+ */
 const INTEGRATIONS = {
+  DEFAULT_PWNED_RANGE_URL: {
+    title: 'Pwned Passwords',
+    role: 'Tells if a new password is in a known data breach'
+  },
   facebookOAuth: { title: 'Facebook', role: 'Sign-in with a Facebook account' },
   googleOAuth: { title: 'Google', role: 'Sign-in with a Google account' },
   paddle: { title: 'Paddle', role: 'Payments and subscriptions' },
@@ -372,9 +380,17 @@ export function serviceFacts(services, rows = SERVICES) {
   });
 }
 
-/** Each outside service of a region with its row. */
-export function integrationFacts(regions, rows = INTEGRATIONS) {
-  const names = [...new Set(regions.flatMap((row) => row.integrations))];
+/**
+ * Each outside service with its row: the integrations of the regions, then
+ * the `shared` services, which no region names because each one uses them.
+ */
+export function integrationFacts(
+  regions,
+  { shared = [], rows = INTEGRATIONS } = {}
+) {
+  const names = [
+    ...new Set([...regions.flatMap((row) => row.integrations), ...shared])
+  ];
 
   requireRows(names, rows, { map: 'INTEGRATIONS', what: 'integration' });
 
@@ -816,7 +832,9 @@ export function systemModel(root, files) {
       ...balancerLinks(read(CELL_CADDY), Object.keys(prod.services)),
       ...links
     ]),
-    integrations: integrationFacts(regions),
+    integrations: integrationFacts(regions, {
+      shared: sharedServiceConstants(root)
+    }),
     dataSources: Object.fromEntries(
       ['settings', 'regional'].map((set) => [
         set,
@@ -1036,12 +1054,16 @@ function selfTestCases(expect) {
   );
 
   const outside = refusal(() =>
-    integrationFacts([{ integrations: ['pay'] }], { captcha: {} })
+    integrationFacts([{ integrations: ['pay'] }], {
+      shared: ['BREACH_URL'],
+      rows: { captcha: {} }
+    })
   );
 
   expect(
-    'an integration with no row',
-    outside?.includes('no row for the integration pay'),
+    'an integration with no row, of a region or of every region',
+    outside?.includes('no row for the integration pay') &&
+      outside.includes('no row for the integration BREACH_URL'),
     outside
   );
   expect(
