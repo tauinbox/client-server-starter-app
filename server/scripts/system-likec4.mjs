@@ -88,11 +88,12 @@ function moduleLines(module, entities) {
     `description ${quote(role)}`,
     ...parts.flatMap((part) =>
       block(`${id(part.name)} = part ${quote(part.name)}`, [
-        `description ${quote(part.role)}`,
-        ...entityLines(own.filter((entity) => partOf(module, entity) === part))
+        `description ${quote(part.role)}`
       ])
     ),
-    ...entityLines(own.filter((entity) => !partOf(module, entity)))
+    // Beside its part, not in it: LikeC4 draws no line to an element that shows
+    // a child.
+    ...entityLines(own)
   ]);
 }
 
@@ -124,20 +125,49 @@ function serviceLines(service, model) {
   );
 }
 
+/** The element of a module (`core`) or of a part (`core/health`). */
 function modulePath(name) {
-  return `${ROOT}.server.${id(name)}`;
+  return [ROOT, 'server', ...name.split('/').map((step) => id(step))].join('.');
 }
 
-function entityPath({ entities, serverModules }, name) {
-  const entity = entities.find((row) => row.name === name);
-  const module = serverModules.find((row) => row.name === entity.module);
-  const part = partOf(module, entity);
+function entityPath({ entities }, name) {
+  const { module } = entities.find((row) => row.name === name);
 
-  return [
-    modulePath(module.name),
-    ...(part ? [id(part.name)] : []),
-    id(name)
-  ].join('.');
+  return `${modulePath(module)}.${id(name)}`;
+}
+
+/** Each entity that a part of a module holds, with the name of that part. */
+function partEntities({ entities, serverModules }) {
+  return serverModules.flatMap((module) =>
+    entities.flatMap((entity) => {
+      const part = entity.module === module.name && partOf(module, entity);
+
+      return part
+        ? [{ part: `${module.name}/${part.name}`, entity: entity.name }]
+        : [];
+    })
+  );
+}
+
+/** Each module and each part with the modules and the parts that it uses. */
+function moduleUses(serverModules) {
+  return serverModules.flatMap(({ name, dependsOn, parts }) => [
+    { name, dependsOn },
+    ...parts.map((part) => ({
+      name: `${name}/${part.name}`,
+      dependsOn: part.dependsOn
+    }))
+  ]);
+}
+
+/** The names of the elements with a line to or from them. */
+function connectedNames(model) {
+  return new Set([
+    ...moduleUses(model.serverModules).flatMap(({ name, dependsOn }) =>
+      dependsOn.length > 0 ? [name, ...dependsOn] : []
+    ),
+    ...partEntities(model).map(({ part }) => part)
+  ]);
 }
 
 function relationLines(model) {
@@ -162,10 +192,16 @@ function relationLines(model) {
     );
   }
 
-  for (const { name, dependsOn } of serverModules) {
+  for (const { name, dependsOn } of moduleUses(serverModules)) {
     for (const target of dependsOn) {
       lines.push(`${modulePath(name)} -[uses]-> ${modulePath(target)}`);
     }
+  }
+
+  for (const { part, entity } of partEntities(model)) {
+    lines.push(
+      `${modulePath(part)} -> ${entityPath(model, entity)} ${quote('table')}`
+    );
   }
 
   const names = new Set(entities.map(({ name }) => name));
@@ -311,7 +347,9 @@ function view(head, { title, description }, rules) {
 
 // The start page sorts the views by title and ignores the `order` property,
 // so a number puts the overviews first.
-function viewLines({ regions, serverModules, entities, queues }) {
+function viewLines(model) {
+  const { regions, serverModules, queues } = model;
+  const connected = connectedNames(model);
   const regionView = (name) => id('region', name);
   const queueModules = new Set(
     queues.filter(({ module }) => module).map(({ module }) => module)
@@ -365,8 +403,7 @@ function viewLines({ regions, serverModules, entities, queues }) {
       view(
         `view ${id('module', name)} of ${modulePath(name)}`,
         { title: `Module ${name}`, description: `${role}.` },
-        // With its neighbours, a module with parts is too wide to read. An
-        // entity would turn its part into a frame with no description.
+        // With its neighbours, a module with parts is too wide to read.
         parts.length > 0
           ? [`include ${modulePath(name)}, ${modulePath(name)}.*`]
           : ['include *']
@@ -374,15 +411,10 @@ function viewLines({ regions, serverModules, entities, queues }) {
     ),
     ...serverModules.flatMap((module) =>
       module.parts
-        .filter((part) =>
-          entities.some(
-            (entity) =>
-              entity.module === module.name && partOf(module, entity) === part
-          )
-        )
+        .filter(({ name }) => connected.has(`${module.name}/${name}`))
         .flatMap(({ name, role }) =>
           view(
-            `view ${id('module', module.name, name)} of ${modulePath(module.name)}.${id(name)}`,
+            `view ${id('module', module.name, name)} of ${modulePath(`${module.name}/${name}`)}`,
             {
               title: `Module ${module.name}: ${name}`,
               description: `${role}.`
@@ -464,7 +496,7 @@ export function systemLikeC4(model) {
 /**
  * The fixture of the overview, with the services that the writer needs, a
  * TypeORM relation, a quote in a description, a module with no entity, and a
- * module with an entity in one of its parts.
+ * module with parts: one uses another, one holds an entity, one has no line.
  */
 export function likeC4FixtureModel() {
   const model = fixtureModel();
@@ -515,11 +547,22 @@ export function likeC4FixtureModel() {
         role: 'role of core',
         dependsOn: ['auth'],
         parts: [
-          { name: 'health', role: 'role of health' },
-          { name: 'registry', role: 'role of registry' }
+          { name: 'filters', role: 'role of filters', dependsOn: [] },
+          {
+            name: 'health-check',
+            role: 'role of health',
+            dependsOn: ['core/region', 'auth']
+          },
+          { name: 'region', role: 'role of region', dependsOn: [] },
+          { name: 'registry', role: 'role of registry', dependsOn: [] }
         ]
       },
-      { name: 'limits', role: 'role of limits', dependsOn: ['auth'], parts: [] }
+      {
+        name: 'limits',
+        role: 'role of limits',
+        dependsOn: ['auth', 'core/health-check'],
+        parts: []
+      }
     ]
   };
 }
@@ -656,21 +699,44 @@ function selfTestCases(expect) {
     text
   );
   expect(
-    'a module holds its parts with their entities, and its view shows only the parts',
-    /core = module 'core' \{\n\s+description 'role of core'\n\s+health = part 'health' \{\n\s+description 'role of health'\n\s+\}\n\s+registry = part 'registry' \{\n\s+description 'role of registry'\n\s+Entry = entity/.test(
+    'the entity of a part stands beside the part, with a line from the part',
+    /registry = part 'registry' \{\n\s+description 'role of registry'\n\s+\}\n\s+Entry = entity/.test(
       text
     ) &&
-      /view module_core of [^}]*\n {4}include app\.server\.core, app\.server\.core\.\*\n {2}\}/.test(
-        text
+      text.includes(
+        "app.server.core.registry -> app.server.core.Entry 'table'\n"
       ),
     text
   );
   expect(
-    'a part with an entity has a view of its own, a part with none has not',
-    /view module_core_registry of app\.server\.core\.registry \{[^}]*\n {4}include \*\n/.test(
+    'the view of a module with parts shows only what the module holds',
+    /view module_core of [^}]*\n {4}include app\.server\.core, app\.server\.core\.\*\n {2}\}/.test(
       text
-    ) && !text.includes('view module_core_health'),
+    ),
     text
+  );
+  expect(
+    'a part has a line to and from a part and a module',
+    [
+      'core.health_check -[uses]-> app.server.core.region',
+      'core.health_check -[uses]-> app.server.auth',
+      'limits -[uses]-> app.server.core.health_check'
+    ].every((line) => text.includes(`app.server.${line}\n`)),
+    text
+  );
+
+  const partViews = [
+    ...text.matchAll(
+      /view module_core_(\w+) of app\.server\.core\.(\w+) \{[^}]*\n {4}include \*\n/g
+    )
+  ].map(([, name, element]) => `${name}=${element}`);
+
+  expect(
+    'a part that uses, is used or holds an entity has a view, a part with no line has not',
+    partViews.join() ===
+      'health_check=health_check,region=region,registry=registry' &&
+      !text.includes('view module_core_filters'),
+    partViews
   );
 
   let refusal = null;

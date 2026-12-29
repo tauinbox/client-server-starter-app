@@ -225,7 +225,7 @@ const RELATION_DECORATORS = new Set([
 const ID_PROPERTY = /^[a-z][A-Za-z]*(Id|_id|Key)$/;
 const ENTITY_FILE = /^server\/src\/.*\.entity\.ts$/;
 const MODULES = 'server/src/modules';
-const MODULE_DIR = /^server\/src\/modules\/([^/]+)\//;
+const MODULE_DIR = /^server\/src\/modules\/([^/]+)\/(?:([^/]+)\/)?/;
 // It imports nearly every module, so its imports say nothing about `core`.
 const COMPOSITION_ROOT = `${MODULES}/core/core.module.ts`;
 const TEST_FOLDER = 'testing';
@@ -727,15 +727,30 @@ function folders(prefix) {
   ].toSorted(byName);
 }
 
+/** The module of `file`, or `module/part` for a file of one of its parts. */
+function moduleOrPart(file, rows) {
+  const [, module, folder] = MODULE_DIR.exec(file) ?? [];
+
+  return folder && Object.hasOwn(rows[module]?.parts ?? {}, folder)
+    ? `${module}/${folder}`
+    : module;
+}
+
+/** LikeC4 refuses a relation between an element and its own child. */
+function isOwnPart(a, b) {
+  return a.startsWith(`${b}/`) || b.startsWith(`${a}/`);
+}
+
 /**
- * The other modules that each server module imports as a value. `files` are
- * the modules of dependency-cruiser, one for each source file.
+ * The other modules and parts that each server module, and each part of one,
+ * imports as a value. `files` are the modules of dependency-cruiser, one for
+ * each source file. An import between a module and its own part does not count.
  */
-export function moduleImports(files) {
+export function moduleImports(files, rows = SERVER_MODULES) {
   const imports = new Map();
 
   for (const { source, dependencies } of files) {
-    const from = MODULE_DIR.exec(source)?.[1];
+    const from = moduleOrPart(source, rows);
 
     if (
       !from ||
@@ -748,9 +763,14 @@ export function moduleImports(files) {
     const targets = imports.get(from) ?? new Set();
 
     for (const { resolved, dependencyTypes } of dependencies) {
-      const to = MODULE_DIR.exec(resolved)?.[1];
+      const to = moduleOrPart(resolved, rows);
 
-      if (to && to !== from && !dependencyTypes.includes('type-only')) {
+      if (
+        to &&
+        to !== from &&
+        !isOwnPart(to, from) &&
+        !dependencyTypes.includes('type-only')
+      ) {
         targets.add(to);
       }
     }
@@ -773,10 +793,11 @@ export function serverModuleFacts(modules, rows = SERVER_MODULES) {
     const { role, parts } = rows[name];
 
     if (parts) {
-      requireRows(found, parts, {
-        map: `SERVER_MODULES.${name}.parts`,
-        what: 'folder'
-      });
+      requireRows(
+        found.map((folder) => folder.name),
+        parts,
+        { map: `SERVER_MODULES.${name}.parts`, what: 'folder' }
+      );
     }
 
     return {
@@ -784,7 +805,11 @@ export function serverModuleFacts(modules, rows = SERVER_MODULES) {
       role,
       dependsOn,
       parts: parts
-        ? found.map((part) => ({ name: part, role: parts[part] }))
+        ? found.map((part) => ({
+            name: part.name,
+            role: parts[part.name],
+            dependsOn: part.dependsOn
+          }))
         : []
     };
   });
@@ -792,14 +817,18 @@ export function serverModuleFacts(modules, rows = SERVER_MODULES) {
 
 function serverModules(files) {
   const imports = moduleImports(files);
+  const dependsOn = (key) => [...(imports.get(key) ?? [])].toSorted(byName);
 
   return serverModuleFacts(
     folders(MODULES).map((name) => ({
       name,
-      dependsOn: [...(imports.get(name) ?? [])].toSorted(byName),
-      folders: folders(`${MODULES}/${name}`).filter(
-        (folder) => folder !== TEST_FOLDER
-      )
+      dependsOn: dependsOn(name),
+      folders: folders(`${MODULES}/${name}`)
+        .filter((folder) => folder !== TEST_FOLDER)
+        .map((folder) => ({
+          name: folder,
+          dependsOn: dependsOn(`${name}/${folder}`)
+        }))
     }))
   );
 }
@@ -1116,26 +1145,44 @@ function selfTestCases(expect) {
       dependencyTypes: ['local', ...types, 'import']
     }))
   });
-  const imports = moduleImports([
-    file(
-      'a/a.service.ts',
-      ['a/a.types.ts'],
-      ['b/b.service.ts'],
-      ['c/c.types.ts', 'type-only']
-    ),
-    file('a/testing/a.factory.ts', ['d/d.service.ts']),
-    file('core/core.module.ts', ['a/a.module.ts']),
-    file('core/health/health.controller.ts', ['b/b.service.ts'])
-  ]);
+  const imports = moduleImports(
+    [
+      file(
+        'a/a.service.ts',
+        ['a/a.types.ts'],
+        ['b/b.service.ts'],
+        ['c/c.types.ts', 'type-only'],
+        ['core/x/x.service.ts'],
+        ['core/util.ts']
+      ),
+      file('a/dto/a.dto.ts', ['b/dto/b.dto.ts']),
+      file('a/testing/a.factory.ts', ['d/d.service.ts']),
+      file('core/core.module.ts', ['a/a.module.ts']),
+      file('core/util.ts', ['core/x/x.service.ts'], ['b/b.service.ts']),
+      file(
+        'core/x/x.service.ts',
+        ['core/x/x.types.ts'],
+        ['core/util.ts'],
+        ['core/y/y.service.ts'],
+        ['b/b.service.ts']
+      )
+    ],
+    { a: {}, b: {}, c: {}, core: { parts: { x: 'r', y: 'r' } }, d: {} }
+  );
+  const importList = [...imports]
+    .map(([from, to]) => `${from}: ${[...to].join(' ')}`)
+    .join('; ');
 
   expect(
-    'the value imports between modules, with no test file and no composition root',
-    [...(imports.get('a') ?? [])].join() === 'b' &&
-      [...(imports.get('core') ?? [])].join() === 'b',
-    [...imports].map(([from, to]) => [from, ...to])
+    'the value imports between modules and parts, with no test file, no composition root and no line between a module and its own part',
+    importList === 'a: b core/x core; core: b; core/x: core/y b',
+    importList
   );
 
-  const found = [{ name: 'a', dependsOn: [], folders: ['x', 'y'] }];
+  const folder = (name) => ({ name, dependsOn: [] });
+  const found = [
+    { name: 'a', dependsOn: [], folders: [folder('x'), folder('y')] }
+  ];
   const undescribed = refusal(() => serverModuleFacts(found, {}));
 
   expect(

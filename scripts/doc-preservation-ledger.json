@@ -1,12 +1,12 @@
 [
   {
-    "sentence": "`REGION_INTEGRATIONS` and `REGIONS` (`shared/src/constants/data-region.constants.ts`) and the `const *_URL = 'https://...'` lines of `server/src`",
-    "kept": "`REGION_INTEGRATIONS` and `REGIONS` (`shared/src/constants/data-region.constants.ts`) and the `const *_URL = 'https://...'` constants of `server/src`",
+    "sentence": "The view of `core` shows only its parts, because its neighbours make the view too wide to read.",
+    "kept": "The view of `core` shows only its parts, their entities and the lines between them, because its neighbours make the view too wide to read.",
     "file": "docs/design/architecture.md"
   },
   {
-    "sentence": "The outside services of all regions (`REGIONS`), each with a name for a reader and a role from the closed map `INTEGRATIONS`",
-    "kept": "Each service has a name for a reader and a role from the closed map `INTEGRATIONS`",
+    "sentence": "A part that holds an entity has a view of its own, which shows the entity.",
+    "kept": "An entity of the part stands beside it, with a `table` line from the part.",
     "file": "docs/design/architecture.md"
   }
 ]
