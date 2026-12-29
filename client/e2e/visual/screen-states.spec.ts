@@ -260,6 +260,19 @@ test.describe('Feature flag editor', () => {
                 },
                 createdAt: T,
                 updatedAt: T
+              },
+              {
+                id: mockId('state-role-rule'),
+                flagId: flag.id,
+                effect: 'include',
+                payload: {
+                  type: 'role',
+                  roleNames: [
+                    'a-regional-customer-support-lead-with-read-only-billing-access'
+                  ]
+                },
+                createdAt: T,
+                updatedAt: T
               }
             ]
           }))

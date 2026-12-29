@@ -41,7 +41,10 @@
                   <mat-chip>{{ t('auth.profile.statusInactive') }}</mat-chip>
                 }
                 @for (role of roleChips(); track role.id) {
-                  <mat-chip [highlighted]="isAdminRole(role)">
+                  <mat-chip
+                    class="app-chip-wrap"
+                    [highlighted]="isAdminRole(role)"
+                  >
                     <mat-icon matChipAvatar>{{ roleIcon(role.name) }}</mat-icon>
                     {{ role.name }}
                   </mat-chip>

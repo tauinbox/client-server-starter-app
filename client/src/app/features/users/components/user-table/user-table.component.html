@@ -69,7 +69,11 @@
         @if (roles.length) {
           @let primary = roles[0];
           <div class="role-chips">
-            <mat-chip [highlighted]="isAdminRole(primary)">
+            <mat-chip
+              class="role-chip"
+              [highlighted]="isAdminRole(primary)"
+              [matTooltip]="primary.name"
+            >
               <mat-icon matChipAvatar>{{ roleIcon(primary.name) }}</mat-icon>
               {{ primary.name }}
             </mat-chip>

@@ -134,9 +134,9 @@ export async function expectNoSnackbar(page: Page): Promise<void> {
 }
 
 /**
- * By how many pixels the page or an open dialog scrolls sideways. The content
- * of the page scrolls inside the sidenav container, so the root element alone
- * never shows it.
+ * By how many pixels the page, an open dialog or a table scrolls sideways. The
+ * content of the page scrolls inside the sidenav container, so the root element
+ * alone never shows it.
  */
 export function sidewaysOverflow(page: Page): Promise<number> {
   return page.evaluate(() =>
@@ -144,7 +144,7 @@ export function sidewaysOverflow(page: Page): Promise<number> {
       ...[
         document.documentElement,
         ...document.querySelectorAll(
-          '.mat-sidenav-content, .mat-mdc-dialog-content'
+          '.mat-sidenav-content, .mat-mdc-dialog-content, :has(> .mat-mdc-table)'
         )
       ].map(({ scrollWidth, clientWidth }) => scrollWidth - clientWidth)
     )

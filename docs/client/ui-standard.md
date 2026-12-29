@@ -74,6 +74,8 @@ The title, the fields, the checkboxes and the buttons of a card or a dialog shar
 A name, an email address, a key and an ID can be long. The page shows each one in full.
 
 - Wrap a long value. Cut it with an ellipsis only when a tooltip gives the full text.
+- A chip that shows a name from a user or an administrator has the class `app-chip-wrap`. Without the class,
+  Material cuts the name. In a table, the chip has a maximum width and a tooltip.
 - An icon or an avatar beside a long value keeps its size.
 - A table that is too wide for a tablet becomes a list of cards, or it hides its less important columns.
 

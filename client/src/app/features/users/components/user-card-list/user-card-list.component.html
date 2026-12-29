@@ -49,7 +49,10 @@
           <dd>
             <div class="role-chips">
               @for (role of sortedRoles(user); track role.id) {
-                <mat-chip [highlighted]="isAdminRole(role)">
+                <mat-chip
+                  class="app-chip-wrap"
+                  [highlighted]="isAdminRole(role)"
+                >
                   <mat-icon matChipAvatar>{{ roleIcon(role.name) }}</mat-icon>
                   {{ role.name }}
                 </mat-chip>
