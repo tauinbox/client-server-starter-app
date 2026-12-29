@@ -831,16 +831,149 @@
     "users": 10
   },
   "serverModules": [
-    "audit",
-    "auth",
-    "billing",
-    "core",
-    "entitlements",
-    "error-tracking",
-    "feature-flags",
-    "mail",
-    "notifications",
-    "users"
+    {
+      "name": "audit",
+      "role": "Records who did what, and shows the audit log",
+      "dependsOn": [
+        "auth",
+        "core"
+      ],
+      "parts": []
+    },
+    {
+      "name": "auth",
+      "role": "Signs the users in, holds their sessions and checks their permissions",
+      "dependsOn": [
+        "audit",
+        "core",
+        "entitlements",
+        "error-tracking",
+        "feature-flags",
+        "mail",
+        "users"
+      ],
+      "parts": []
+    },
+    {
+      "name": "billing",
+      "role": "Sells the plans and the products, and counts the usage",
+      "dependsOn": [
+        "audit",
+        "auth",
+        "core",
+        "entitlements",
+        "feature-flags",
+        "notifications",
+        "users"
+      ],
+      "parts": []
+    },
+    {
+      "name": "core",
+      "role": "Holds the infrastructure that the other modules share",
+      "dependsOn": [
+        "audit",
+        "auth",
+        "billing",
+        "error-tracking",
+        "mail"
+      ],
+      "parts": [
+        {
+          "name": "filters",
+          "role": "Gives each error the same response format"
+        },
+        {
+          "name": "health",
+          "role": "Tells if the server is alive and ready"
+        },
+        {
+          "name": "interceptors",
+          "role": "Removes the hidden fields from each response"
+        },
+        {
+          "name": "metrics",
+          "role": "Gives Prometheus the metrics of the server"
+        },
+        {
+          "name": "middleware",
+          "role": "Adds a request ID, logs each request and checks its origin"
+        },
+        {
+          "name": "region",
+          "role": "Knows the data region of the pool"
+        },
+        {
+          "name": "region-registry",
+          "role": "Holds the public status of each region"
+        },
+        {
+          "name": "settings-change-log",
+          "role": "Tells each pool which settings changed"
+        }
+      ]
+    },
+    {
+      "name": "entitlements",
+      "role": "Tells which features and limits a user has from the plan and the purchases",
+      "dependsOn": [
+        "billing",
+        "core"
+      ],
+      "parts": []
+    },
+    {
+      "name": "error-tracking",
+      "role": "Groups the errors of the server and of the web client into issues",
+      "dependsOn": [
+        "audit",
+        "auth",
+        "core"
+      ],
+      "parts": []
+    },
+    {
+      "name": "feature-flags",
+      "role": "Turns a feature on or off for all users or for some of them",
+      "dependsOn": [
+        "audit",
+        "auth",
+        "core",
+        "notifications",
+        "users"
+      ],
+      "parts": []
+    },
+    {
+      "name": "mail",
+      "role": "Puts the mail of the application into a queue and sends it",
+      "dependsOn": [
+        "core"
+      ],
+      "parts": []
+    },
+    {
+      "name": "notifications",
+      "role": "Sends live events to the browser and keeps the notifications of each user",
+      "dependsOn": [
+        "auth",
+        "core",
+        "mail",
+        "users"
+      ],
+      "parts": []
+    },
+    {
+      "name": "users",
+      "role": "Manages the user accounts and their roles",
+      "dependsOn": [
+        "audit",
+        "auth",
+        "core",
+        "mail"
+      ],
+      "parts": []
+    }
   ],
   "clientFeatures": [
     "admin",

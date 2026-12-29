@@ -292,7 +292,7 @@ function topology(model) {
 }
 
 function modulesView({ serverModules, entities, queues }) {
-  const nodes = serverModules.map((module) => {
+  const nodes = serverModules.map(({ name: module }) => {
     const count = entities.filter((entity) => entity.module === module).length;
 
     return {
@@ -400,6 +400,7 @@ export function overviewViews(model) {
     topology: topology(model),
     capability: [modulesView(model), routesView(model), featuresView(model)],
     entities: serverModules
+      .map(({ name }) => name)
       .filter((module) => entities.some((entity) => entity.module === module))
       .map((module) => entityView(module, entities))
   };
@@ -535,7 +536,12 @@ export function fixtureModel() {
     ],
     queues: [{ name: 'mail', module: 'users' }],
     routeFiles: { auth: 3 },
-    serverModules: ['auth', 'users'],
+    serverModules: ['auth', 'users'].map((name) => ({
+      name,
+      role: `role of ${name}`,
+      dependsOn: [],
+      parts: []
+    })),
     clientFeatures: ['auth']
   };
 }

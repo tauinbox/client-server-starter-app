@@ -7,9 +7,9 @@
  *
  * Every fact is read from a file of the repository. A fact that a script
  * cannot classify or name by itself has a row in a closed map below
- * (`SERVICES`, `CALL_LABELS`, `INTEGRATIONS`, `ID_REFERENCES`), and a fact with
- * no row fails the run, so a new service, call or id column gets its row in
- * the change that adds it.
+ * (`SERVICES`, `SERVER_MODULES`, `CALL_LABELS`, `INTEGRATIONS`,
+ * `ID_REFERENCES`), and a fact with no row fails the run, so a new service,
+ * server module, call or id column gets its row in the change that adds it.
  */
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -80,6 +80,47 @@ const SERVICES = {
     title: 'API server',
     role: 'Runs the business logic and the API (NestJS)'
   }
+};
+
+/**
+ * The role of each folder of `server/src/modules`. A module with `parts` also
+ * has the role of each of its folders.
+ */
+const SERVER_MODULES = {
+  audit: { role: 'Records who did what, and shows the audit log' },
+  auth: {
+    role: 'Signs the users in, holds their sessions and checks their permissions'
+  },
+  billing: {
+    role: 'Sells the plans and the products, and counts the usage'
+  },
+  core: {
+    role: 'Holds the infrastructure that the other modules share',
+    parts: {
+      filters: 'Gives each error the same response format',
+      health: 'Tells if the server is alive and ready',
+      interceptors: 'Removes the hidden fields from each response',
+      metrics: 'Gives Prometheus the metrics of the server',
+      middleware: 'Adds a request ID, logs each request and checks its origin',
+      region: 'Knows the data region of the pool',
+      'region-registry': 'Holds the public status of each region',
+      'settings-change-log': 'Tells each pool which settings changed'
+    }
+  },
+  entitlements: {
+    role: 'Tells which features and limits a user has from the plan and the purchases'
+  },
+  'error-tracking': {
+    role: 'Groups the errors of the server and of the web client into issues'
+  },
+  'feature-flags': {
+    role: 'Turns a feature on or off for all users or for some of them'
+  },
+  mail: { role: 'Puts the mail of the application into a queue and sends it' },
+  notifications: {
+    role: 'Sends live events to the browser and keeps the notifications of each user'
+  },
+  users: { role: 'Manages the user accounts and their roles' }
 };
 
 /** The name for a reader and the role of each outside service of a region. */
@@ -175,7 +216,11 @@ const RELATION_DECORATORS = new Set([
 ]);
 const ID_PROPERTY = /^[a-z][A-Za-z]*(Id|_id|Key)$/;
 const ENTITY_FILE = /^server\/src\/.*\.entity\.ts$/;
+const MODULES = 'server/src/modules';
 const MODULE_DIR = /^server\/src\/modules\/([^/]+)\//;
+// It imports nearly every module, so its imports say nothing about `core`.
+const COMPOSITION_ROOT = `${MODULES}/core/core.module.ts`;
+const TEST_FOLDER = 'testing';
 const QUEUE_CALL = /registerQueue(?:Async)?\(/g;
 const QUEUE_NAME =
   /registerQueue(?:Async)?\(\{\s*name:\s*(?:([A-Z][A-Z_]*)\b|'([^']+)')/g;
@@ -666,10 +711,90 @@ function folders(prefix) {
   ].toSorted(byName);
 }
 
+/**
+ * The other modules that each server module imports as a value. `files` are
+ * the modules of dependency-cruiser, one for each source file.
+ */
+export function moduleImports(files) {
+  const imports = new Map();
+
+  for (const { source, dependencies } of files) {
+    const from = MODULE_DIR.exec(source)?.[1];
+
+    if (
+      !from ||
+      source === COMPOSITION_ROOT ||
+      source.includes(`/${TEST_FOLDER}/`)
+    ) {
+      continue;
+    }
+
+    const targets = imports.get(from) ?? new Set();
+
+    for (const { resolved, dependencyTypes } of dependencies) {
+      const to = MODULE_DIR.exec(resolved)?.[1];
+
+      if (to && to !== from && !dependencyTypes.includes('type-only')) {
+        targets.add(to);
+      }
+    }
+
+    imports.set(from, targets);
+  }
+
+  return imports;
+}
+
+/** Each server module with its row; a module or a part with no row throws. */
+export function serverModuleFacts(modules, rows = SERVER_MODULES) {
+  requireRows(
+    modules.map(({ name }) => name),
+    rows,
+    { map: 'SERVER_MODULES', what: 'server module' }
+  );
+
+  return modules.map(({ name, dependsOn, folders: found }) => {
+    const { role, parts } = rows[name];
+
+    if (parts) {
+      requireRows(found, parts, {
+        map: `SERVER_MODULES.${name}.parts`,
+        what: 'folder'
+      });
+    }
+
+    return {
+      name,
+      role,
+      dependsOn,
+      parts: parts
+        ? found.map((part) => ({ name: part, role: parts[part] }))
+        : []
+    };
+  });
+}
+
+function serverModules(files) {
+  const imports = moduleImports(files);
+
+  return serverModuleFacts(
+    folders(MODULES).map((name) => ({
+      name,
+      dependsOn: [...(imports.get(name) ?? [])].toSorted(byName),
+      folders: folders(`${MODULES}/${name}`).filter(
+        (folder) => folder !== TEST_FOLDER
+      )
+    }))
+  );
+}
+
 // --- the model --------------------------------------------------------------
 
-/** The fact model of the tree at `root`. */
-export function systemModel(root) {
+/**
+ * The fact model of the tree at `root`. `files` are the modules of
+ * dependency-cruiser, one for each source file.
+ */
+export function systemModel(root, files) {
   ROOT = root;
 
   const prod = parseYaml(read(PROD_COMPOSE));
@@ -708,7 +833,7 @@ export function systemModel(root) {
     routeFiles: Object.fromEntries(
       routes.map(([file, count]) => [file.replace(/\.json$/, ''), count])
     ),
-    serverModules: folders('server/src/modules'),
+    serverModules: serverModules(files),
     clientFeatures: folders('client/src/app/features')
   };
 }
@@ -960,6 +1085,52 @@ function selfTestCases(expect) {
     'a dependency with no connection',
     unlinked?.includes('names a -> c,'),
     unlinked
+  );
+
+  const file = (source, ...targets) => ({
+    source: `${MODULES}/${source}`,
+    dependencies: targets.map(([target, ...types]) => ({
+      resolved: `${MODULES}/${target}`,
+      dependencyTypes: ['local', ...types, 'import']
+    }))
+  });
+  const imports = moduleImports([
+    file(
+      'a/a.service.ts',
+      ['a/a.types.ts'],
+      ['b/b.service.ts'],
+      ['c/c.types.ts', 'type-only']
+    ),
+    file('a/testing/a.factory.ts', ['d/d.service.ts']),
+    file('core/core.module.ts', ['a/a.module.ts']),
+    file('core/health/health.controller.ts', ['b/b.service.ts'])
+  ]);
+
+  expect(
+    'the value imports between modules, with no test file and no composition root',
+    [...(imports.get('a') ?? [])].join() === 'b' &&
+      [...(imports.get('core') ?? [])].join() === 'b',
+    [...imports].map(([from, to]) => [from, ...to])
+  );
+
+  const found = [{ name: 'a', dependsOn: [], folders: ['x', 'y'] }];
+  const undescribed = refusal(() => serverModuleFacts(found, {}));
+
+  expect(
+    'a server module with no description',
+    undescribed?.includes('no row for the server module a'),
+    undescribed
+  );
+
+  const part = refusal(() =>
+    serverModuleFacts(found, { a: { role: 'r', parts: { x: 'r', z: 'r' } } })
+  );
+
+  expect(
+    'a part with no description, and a part row with no folder',
+    part?.includes('no row for the folder y') &&
+      part.includes('the row z names no folder'),
+    part
   );
 
   const pool = refusal(() => regionFacts([{ region: 'mars', serverNodes: 1 }]));

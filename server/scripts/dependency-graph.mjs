@@ -366,7 +366,9 @@ function generated(file, write) {
 }
 
 const result = await cruiseRepo();
-const model = generated(SYSTEM_MODEL_FILE, () => systemModel(ROOT));
+const model = generated(SYSTEM_MODEL_FILE, () =>
+  systemModel(ROOT, result.modules)
+);
 const outputs = [
   { file: OUT_MD, content: await markdown(result) },
   { file: DOCKER_GRAPH_FILE, content: dockerGraphMarkdown(ROOT) },

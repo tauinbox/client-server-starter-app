@@ -24,6 +24,8 @@ export const SYSTEM_LIKEC4_FILE = 'architecture/likec4/system.c4';
 const ROOT = 'app';
 const ENVIRONMENT = 'prod';
 const SERVICE_KINDS = { data: 'database' };
+/** The modules that most modules use: the server view leaves them out. */
+const SHARED_MODULES = ['audit', 'core'];
 
 // A deployment rule cannot select by tag and a node style does not reach its
 // children; only the first style block applies, so one block holds each style.
@@ -62,14 +64,35 @@ function required(services, name) {
   }
 }
 
-function entityLines(module, entities) {
-  return entities
-    .filter((entity) => entity.module === module)
-    .flatMap(({ name, table, source }) =>
-      block(`${id(name)} = entity ${quote(name)}`, [
-        `description ${quote(`table ${table}, ${source} data source`)}`
+function entityLines(entities) {
+  return entities.flatMap(({ name, table, source }) =>
+    block(`${id(name)} = entity ${quote(name)}`, [
+      `description ${quote(`table ${table}, ${source} data source`)}`
+    ])
+  );
+}
+
+/** The part of `module` whose folder holds `entity`; undefined for none. */
+function partOf({ parts }, { module, file }) {
+  return parts.find(({ name }) =>
+    file.startsWith(`server/src/modules/${module}/${name}/`)
+  );
+}
+
+function moduleLines(module, entities) {
+  const { name, role, parts } = module;
+  const own = entities.filter((entity) => entity.module === name);
+
+  return block(`${id(name)} = module ${quote(name)}`, [
+    `description ${quote(role)}`,
+    ...parts.flatMap((part) =>
+      block(`${id(part.name)} = part ${quote(part.name)}`, [
+        `description ${quote(part.role)}`,
+        ...entityLines(own.filter((entity) => partOf(module, entity) === part))
       ])
-    );
+    ),
+    ...entityLines(own.filter((entity) => !partOf(module, entity)))
+  ]);
 }
 
 function serviceLines(service, model) {
@@ -81,14 +104,9 @@ function serviceLines(service, model) {
   ];
 
   if (name === 'server') {
-    for (const module of serverModules) {
-      body.push(
-        ...block(
-          `${id(module)} = module ${quote(module)}`,
-          entityLines(module, entities)
-        )
-      );
-    }
+    body.push(
+      ...serverModules.flatMap((module) => moduleLines(module, entities))
+    );
   }
 
   if (name === 'redis') {
@@ -105,14 +123,25 @@ function serviceLines(service, model) {
   );
 }
 
-function entityPath(entities, name) {
-  const { module } = entities.find((entity) => entity.name === name);
+function modulePath(name) {
+  return `${ROOT}.server.${id(name)}`;
+}
 
-  return `${ROOT}.server.${id(module)}.${id(name)}`;
+function entityPath({ entities, serverModules }, name) {
+  const entity = entities.find((row) => row.name === name);
+  const module = serverModules.find((row) => row.name === entity.module);
+  const part = partOf(module, entity);
+
+  return [
+    modulePath(module.name),
+    ...(part ? [id(part.name)] : []),
+    id(name)
+  ].join('.');
 }
 
 function relationLines(model) {
-  const { services, calls, integrations, entities, queues } = model;
+  const { services, calls, integrations, entities, queues, serverModules } =
+    model;
   const lines = [
     `user -> ${ROOT}.balancer ${quote('HTTPS')}`,
     ...calls.map(
@@ -128,8 +157,14 @@ function relationLines(model) {
 
   for (const { name, module } of queues.filter((queue) => queue.module)) {
     lines.push(
-      `${ROOT}.server.${id(module)} -> ${ROOT}.redis.${id('queue', name)} ${quote('jobs')}`
+      `${modulePath(module)} -> ${ROOT}.redis.${id('queue', name)} ${quote('jobs')}`
     );
+  }
+
+  for (const { name, dependsOn } of serverModules) {
+    for (const target of dependsOn) {
+      lines.push(`${modulePath(name)} -[uses]-> ${modulePath(target)}`);
+    }
   }
 
   const names = new Set(entities.map(({ name }) => name));
@@ -141,7 +176,7 @@ function relationLines(model) {
         : '-[reference]->';
 
       lines.push(
-        `${entityPath(entities, entity.name)} ${arrow} ${entityPath(entities, link.target)} ${quote(linkNote(link))}`
+        `${entityPath(model, entity.name)} ${arrow} ${entityPath(model, link.target)} ${quote(linkNote(link))}`
       );
     }
   }
@@ -266,14 +301,14 @@ function deploymentLines(model) {
 function view(head, { title, description }, rules) {
   return block(head, [
     `title ${quote(title)}`,
-    ...(description ? [`description ${quote(description)}`] : []),
+    `description ${quote(description)}`,
     ...rules
   ]);
 }
 
 // The start page sorts the views by title and ignores the `order` property,
 // so a number puts the overviews first.
-function viewLines({ regions, serverModules, queues }) {
+function viewLines({ regions, serverModules, entities, queues }) {
   const regionView = (name) => id('region', name);
   const queueModules = new Set(
     queues.filter(({ module }) => module).map(({ module }) => module)
@@ -303,9 +338,13 @@ function viewLines({ regions, serverModules, queues }) {
       {
         title: '3. Server modules',
         description:
-          'The modules of the API server and the links between their tables. A solid line is a relation in the code, a dashed line is a column that holds an id, or jobs for a queue. "cross-set" marks a link between the settings and the regional data.'
+          'The modules of the API server. A solid line goes from a module to a module that it uses, a dashed line goes to Redis for its job queue. Most modules use "core" and "audit", so this view leaves them out. Click a module to open its own view.'
       },
-      ['include *']
+      [
+        'include *',
+        `exclude ${SHARED_MODULES.map(modulePath).join(', ')}`,
+        'exclude * -> * where kind is relation or kind is reference'
+      ]
     ),
     ...view(
       `view queues of ${ROOT}.redis`,
@@ -316,17 +355,38 @@ function viewLines({ regions, serverModules, queues }) {
       },
       [
         'include *',
-        ...[...queueModules].map(
-          (module) => `include ${ROOT}.server.${id(module)}`
-        )
+        ...[...queueModules].map((module) => `include ${modulePath(module)}`)
       ]
     ),
-    ...serverModules.flatMap((module) =>
+    ...serverModules.flatMap(({ name, role, parts }) =>
       view(
-        `view ${id('module', module)} of ${ROOT}.server.${id(module)}`,
-        { title: `Module ${module}` },
-        ['include *']
+        `view ${id('module', name)} of ${modulePath(name)}`,
+        { title: `Module ${name}`, description: `${role}.` },
+        // With its neighbours, a module with parts is too wide to read. An
+        // entity would turn its part into a frame with no description.
+        parts.length > 0
+          ? [`include ${modulePath(name)}, ${modulePath(name)}.*`]
+          : ['include *']
       )
+    ),
+    ...serverModules.flatMap((module) =>
+      module.parts
+        .filter((part) =>
+          entities.some(
+            (entity) =>
+              entity.module === module.name && partOf(module, entity) === part
+          )
+        )
+        .flatMap(({ name, role }) =>
+          view(
+            `view ${id('module', module.name, name)} of ${modulePath(module.name)}.${id(name)}`,
+            {
+              title: `Module ${module.name}: ${name}`,
+              description: `${role}.`
+            },
+            ['include *']
+          )
+        )
     ),
     ...view(
       'deployment view regions',
@@ -369,9 +429,11 @@ const SPECIFICATION = block('specification', [
   'element database { style { shape storage } }',
   'element queue { style { shape queue } }',
   'element module { style { color sky } }',
+  'element part { style { color sky } }',
   'element entity { style { color slate } }',
   'relationship relation { line solid }',
   'relationship reference { line dashed }',
+  'relationship uses { line solid }',
   'deploymentNode environment',
   'deploymentNode region',
   'deploymentNode pool',
@@ -398,7 +460,8 @@ export function systemLikeC4(model) {
 
 /**
  * The fixture of the overview, with the services that the writer needs, a
- * TypeORM relation, and a quote in a description.
+ * TypeORM relation, a quote in a description, a module with no entity, and a
+ * module with an entity in one of its parts.
  */
 export function likeC4FixtureModel() {
   const model = fixtureModel();
@@ -432,12 +495,30 @@ export function likeC4FixtureModel() {
       { from: 'server', to: 'db', label: 'SQL' }
     ],
     integrations: [{ name: 'pay', title: 'Pay', role: 'Payments' }],
-    entities: model.entities.map((entity) => ({
+    entities: [
+      ...model.entities,
+      { name: 'Entry', module: 'core', folder: 'registry', links: [] }
+    ].map(({ folder = 'entities', ...entity }) => ({
       table: entity.name.toLowerCase(),
       source: 'settings',
+      file: `server/src/modules/${entity.module}/${folder}/${entity.name}.ts`,
       ...entity,
       links: entity.name === 'Role' ? [relation] : entity.links
-    }))
+    })),
+    serverModules: [
+      ...model.serverModules,
+      { name: 'audit', role: 'role of audit', dependsOn: [], parts: [] },
+      {
+        name: 'core',
+        role: 'role of core',
+        dependsOn: ['auth'],
+        parts: [
+          { name: 'health', role: 'role of health' },
+          { name: 'registry', role: 'role of registry' }
+        ]
+      },
+      { name: 'limits', role: 'role of limits', dependsOn: ['auth'], parts: [] }
+    ]
   };
 }
 
@@ -555,13 +636,30 @@ function selfTestCases(expect) {
   const undescribed = text
     .split(/^ {2}(?=(?:deployment )?view )/m)
     .slice(1)
-    .filter((part) => !/^view module_/.test(part))
     .filter((part) => !/\n {4}description '.+'\n/.test(part));
 
+  expect('each view has a description', undescribed.length === 0, undescribed);
   expect(
-    'each overview and region view has a description',
-    undescribed.length === 0,
-    undescribed
+    'a module with no entity has a line to the module that it uses',
+    text.includes('app.server.limits -[uses]-> app.server.auth\n'),
+    text
+  );
+  expect(
+    'a module holds its parts with their entities, and its view shows only the parts',
+    /core = module 'core' \{\n\s+description 'role of core'\n\s+health = part 'health' \{\n\s+description 'role of health'\n\s+\}\n\s+registry = part 'registry' \{\n\s+description 'role of registry'\n\s+Entry = entity/.test(
+      text
+    ) &&
+      /view module_core of [^}]*\n {4}include app\.server\.core, app\.server\.core\.\*\n {2}\}/.test(
+        text
+      ),
+    text
+  );
+  expect(
+    'a part with an entity has a view of its own, a part with none has not',
+    /view module_core_registry of app\.server\.core\.registry \{[^}]*\n {4}include \*\n/.test(
+      text
+    ) && !text.includes('view module_core_health'),
+    text
   );
 
   let refusal = null;

@@ -1,22 +1,17 @@
 [
   {
-    "sentence": "Each service of `docker-compose.yml` with its `depends_on`, and a class from the closed map `SERVICE_CLASSES` (`app`, `data`, `mail`, `observability`)",
-    "kept": "Each service of `docker-compose.yml` with its `depends_on`, and its row of the closed map `SERVICES`.",
+    "sentence": "The route count of each file of `contracts/routes/`, the folders of `server/src/modules` and of `client/src/app/features`",
+    "kept": "The route count of each file of `contracts/routes/`, the folders of `client/src/app/features`",
     "file": "docs/design/architecture.md"
   },
   {
-    "sentence": "- `containers`: the compose services, the balancer, their links and the external systems.",
-    "kept": "- `containers`: the balancer, the compose services and the calls between them.",
+    "sentence": "- `server`: the server modules, their links through the entities, and a `jobs` edge to Redis from each module that owns a queue.",
+    "kept": "- `server`: the server modules, with a `uses` line from a module to each module that it imports.",
     "file": "docs/design/architecture.md"
   },
   {
-    "sentence": "It gives the project the name `architecture` and the title `Architecture`, so the browser tab shows `Regions - Architecture` and not `default`.",
-    "kept": "It gives the project the name `architecture` and the title `Architecture`, so the browser tab shows `4. Regions - Architecture` and not `default`.",
-    "file": "docs/design/architecture.md"
-  },
-  {
-    "sentence": "- One deployment view for each region: the balancer, the API pool, the `Data` zone, the mail relay, the SMTP provider and the integrations of that region.",
-    "kept": "- One deployment view for each region: the balancer, the API pool, the `Data` zone, the mail relay and the integrations of that region.",
+    "sentence": "Each view has a description, except the module views.",
+    "kept": "The description of a module view is the role of the module.",
     "file": "docs/design/architecture.md"
   }
 ]
