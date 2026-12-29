@@ -2557,7 +2557,7 @@ its own view:
 - `regions` (deployment): the browser and each region, with the settings replication; a click on
   a region opens its view.
 - One deployment view for each region: the balancer, the API pool, the `Data` zone, the mail
-  relay, the SMTP provider and the integrations of that region.
+  relay and the integrations of that region. It also shows the mail servers of the recipients.
 
 Each view has a description, except the module views. The start page shows it below the picture of
 the view. The start page sorts the views by title and ignores the `order` property of LikeC4 1.62.0.

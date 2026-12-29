@@ -328,15 +328,12 @@ export function serviceFacts(services, rows = SERVICES) {
 }
 
 /** Each outside service of a region with its row. */
-function integrationFacts(regions) {
+export function integrationFacts(regions, rows = INTEGRATIONS) {
   const names = [...new Set(regions.flatMap((row) => row.integrations))];
 
-  requireRows(names, INTEGRATIONS, {
-    map: 'INTEGRATIONS',
-    what: 'integration'
-  });
+  requireRows(names, rows, { map: 'INTEGRATIONS', what: 'integration' });
 
-  return names.map((name) => ({ name, ...INTEGRATIONS[name] }));
+  return names.map((name) => ({ name, ...rows[name] }));
 }
 
 /** The services that the routes of the balancer reach. */
@@ -877,7 +874,34 @@ function selfTestCases(expect) {
     serviceFacts({ server: {}, cache: {} }, { server: { class: 'app' } })
   );
 
-  expect('a service with no row', service?.includes('cache'), service);
+  expect(
+    'a service with no row',
+    service?.includes('no row for the service cache'),
+    service
+  );
+
+  const gone = refusal(() => serviceFacts({}, { server: { class: 'app' } }));
+
+  expect(
+    'a service row with no service',
+    gone?.includes('server names no service'),
+    gone
+  );
+
+  const outside = refusal(() =>
+    integrationFacts([{ integrations: ['pay'] }], { captcha: {} })
+  );
+
+  expect(
+    'an integration with no row',
+    outside?.includes('no row for the integration pay'),
+    outside
+  );
+  expect(
+    'an integration row with no integration',
+    outside?.includes('captcha names no integration'),
+    outside
+  );
 
   const caddy =
     'dynamic a nexus-{args[0]}-server 3000 {\nreverse_proxy nexus-{args[0]}-client:8080';

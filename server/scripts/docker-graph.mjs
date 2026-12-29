@@ -6,8 +6,8 @@
  * Inputs, all read from the working tree:
  * - the compose files (services, networks, volumes, ports, start order);
  * - the configs that name another container: the nginx config that a
- *   Dockerfile copies into an image, and the Prometheus and Grafana files that
- *   a service mounts;
+ *   Dockerfile copies into an image, and the Prometheus, Grafana and Fluent Bit
+ *   files that a service mounts;
  * - the Dockerfiles, the `.dockerignore` files and the entrypoint script;
  * - the egress lists of `shared/` and the `*_URL` constants of `server/src`;
  * - the Deploy workflow, and the CI steps that start or build containers.

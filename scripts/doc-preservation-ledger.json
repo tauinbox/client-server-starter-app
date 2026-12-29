@@ -13,5 +13,10 @@
     "sentence": "It gives the project the name `architecture` and the title `Architecture`, so the browser tab shows `Regions - Architecture` and not `default`.",
     "kept": "It gives the project the name `architecture` and the title `Architecture`, so the browser tab shows `4. Regions - Architecture` and not `default`.",
     "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "- One deployment view for each region: the balancer, the API pool, the `Data` zone, the mail relay, the SMTP provider and the integrations of that region.",
+    "kept": "- One deployment view for each region: the balancer, the API pool, the `Data` zone, the mail relay and the integrations of that region.",
+    "file": "docs/design/architecture.md"
   }
 ]
