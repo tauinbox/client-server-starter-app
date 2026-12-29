@@ -122,7 +122,7 @@ Copy `.env.example` to `.env`, and then configure it:
 | `DB_HOST` | `localhost` | PostgreSQL host, or a list `host[:port],...` of a primary and its standbys. With a list, each pool connects to the first host that accepts writes, as libpq does with `target_session_attrs=read-write`, and moves to the next host after a refused connection or a standby (`server/src/postgres-hosts.ts`). Promoting a standby and stopping the old primary is the work of the failover manager. The CI job `Pool – two nodes` runs the drill (`deploy/ci/postgres-failover.sh`) |
 | `DB_PORT` | `5432` | PostgreSQL port, and the port of each entry of a `DB_HOST` list that names none |
 | `DB_NAME` | `my-db` | Database name |
-| `DB_USER` | `postgres` | The administrator login of the database. Only the boot steps use it: the migrations, the seeders and the roles below |
+| `DB_USER` | `postgres` | The administrator login of the database. The boot steps use it for the migrations, the roles below and the initial administrator. The migration commands and `npm run seed:run` use it too. The server does not use it |
 | `DB_PASSWORD` | `password` | The password of `DB_USER`. The container entrypoint starts the server without it |
 | `DB_REGIONAL_PASSWORD` | `regional-password` | Necessary. The password of the login role `app_regional` of the regional data source, which reads and writes only the regional schema. The boot steps (and `npm run migrations:run`) create the role and set the password |
 | `DB_SETTINGS_PASSWORD` | `settings-password` | Necessary. The password of the login role `app_settings` of the settings data source, which reads and writes only the `settings` schema |

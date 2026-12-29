@@ -8,5 +8,10 @@
     "sentence": "It skips this step when the value is empty",
     "kept": "They skip this step when the value is empty.",
     "file": "server/README.md"
+  },
+  {
+    "sentence": "Only the boot steps use it: the migrations, the seeders and the roles below",
+    "kept": "The boot steps use it for the migrations, the roles below and the initial administrator.",
+    "file": "server/README.md"
   }
 ]
