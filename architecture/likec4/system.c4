@@ -9,9 +9,11 @@ specification {
   element database { style { shape storage } }
   element queue { style { shape queue } }
   element module { style { color sky } }
+  element part { style { color sky } }
   element entity { style { color slate } }
   relationship relation { line solid }
   relationship reference { line dashed }
+  relationship uses { line solid }
   deploymentNode environment
   deploymentNode region
   deploymentNode pool
@@ -88,11 +90,13 @@ model {
       description 'Runs the business logic and the API (NestJS)'
       metadata { source 'compose service server' }
       audit = module 'audit' {
+        description 'Records who did what, and shows the audit log'
         AuditLog = entity 'AuditLog' {
           description 'table audit_logs, regional data source'
         }
       }
       auth = module 'auth' {
+        description 'Signs the users in, holds their sessions and checks their permissions'
         Action = entity 'Action' {
           description 'table actions, settings data source'
         }
@@ -116,6 +120,7 @@ model {
         }
       }
       billing = module 'billing' {
+        description 'Sells the plans and the products, and counts the usage'
         BillingConsent = entity 'BillingConsent' {
           description 'table billing_consents, regional data source'
         }
@@ -154,12 +159,40 @@ model {
         }
       }
       core = module 'core' {
-        RegionRegistryEntry = entity 'RegionRegistryEntry' {
-          description 'table region_registry, settings data source'
+        description 'Holds the infrastructure that the other modules share'
+        filters = part 'filters' {
+          description 'Gives each error the same response format'
+        }
+        health = part 'health' {
+          description 'Tells if the server is alive and ready'
+        }
+        interceptors = part 'interceptors' {
+          description 'Removes the hidden fields from each response'
+        }
+        metrics = part 'metrics' {
+          description 'Gives Prometheus the metrics of the server'
+        }
+        middleware = part 'middleware' {
+          description 'Adds a request ID, logs each request and checks its origin'
+        }
+        region = part 'region' {
+          description 'Knows the data region of the pool'
+        }
+        region_registry = part 'region-registry' {
+          description 'Holds the public status of each region'
+          RegionRegistryEntry = entity 'RegionRegistryEntry' {
+            description 'table region_registry, settings data source'
+          }
+        }
+        settings_change_log = part 'settings-change-log' {
+          description 'Tells each pool which settings changed'
         }
       }
-      entitlements = module 'entitlements'
+      entitlements = module 'entitlements' {
+        description 'Tells which features and limits a user has from the plan and the purchases'
+      }
       error_tracking = module 'error-tracking' {
+        description 'Groups the errors of the server and of the web client into issues'
         ErrorEvent = entity 'ErrorEvent' {
           description 'table error_events, regional data source'
         }
@@ -168,6 +201,7 @@ model {
         }
       }
       feature_flags = module 'feature-flags' {
+        description 'Turns a feature on or off for all users or for some of them'
         FeatureFlag = entity 'FeatureFlag' {
           description 'table feature_flags, settings data source'
         }
@@ -178,13 +212,17 @@ model {
           description 'table feature_flag_rule_users, regional data source'
         }
       }
-      mail = module 'mail'
+      mail = module 'mail' {
+        description 'Puts the mail of the application into a queue and sends it'
+      }
       notifications = module 'notifications' {
+        description 'Sends live events to the browser and keeps the notifications of each user'
         UserNotification = entity 'UserNotification' {
           description 'table user_notifications, regional data source'
         }
       }
       users = module 'users' {
+        description 'Manages the user accounts and their roles'
         User = entity 'User' {
           description 'table users, regional data source'
         }
@@ -216,6 +254,46 @@ model {
   app.server.billing -> app.redis.queue_billing_renewal 'jobs'
   app.server.billing -> app.redis.queue_billing_webhook 'jobs'
   app.server.mail -> app.redis.queue_mail 'jobs'
+  app.server.audit -[uses]-> app.server.auth
+  app.server.audit -[uses]-> app.server.core
+  app.server.auth -[uses]-> app.server.audit
+  app.server.auth -[uses]-> app.server.core
+  app.server.auth -[uses]-> app.server.entitlements
+  app.server.auth -[uses]-> app.server.error_tracking
+  app.server.auth -[uses]-> app.server.feature_flags
+  app.server.auth -[uses]-> app.server.mail
+  app.server.auth -[uses]-> app.server.users
+  app.server.billing -[uses]-> app.server.audit
+  app.server.billing -[uses]-> app.server.auth
+  app.server.billing -[uses]-> app.server.core
+  app.server.billing -[uses]-> app.server.entitlements
+  app.server.billing -[uses]-> app.server.feature_flags
+  app.server.billing -[uses]-> app.server.notifications
+  app.server.billing -[uses]-> app.server.users
+  app.server.core -[uses]-> app.server.audit
+  app.server.core -[uses]-> app.server.auth
+  app.server.core -[uses]-> app.server.billing
+  app.server.core -[uses]-> app.server.error_tracking
+  app.server.core -[uses]-> app.server.mail
+  app.server.entitlements -[uses]-> app.server.billing
+  app.server.entitlements -[uses]-> app.server.core
+  app.server.error_tracking -[uses]-> app.server.audit
+  app.server.error_tracking -[uses]-> app.server.auth
+  app.server.error_tracking -[uses]-> app.server.core
+  app.server.feature_flags -[uses]-> app.server.audit
+  app.server.feature_flags -[uses]-> app.server.auth
+  app.server.feature_flags -[uses]-> app.server.core
+  app.server.feature_flags -[uses]-> app.server.notifications
+  app.server.feature_flags -[uses]-> app.server.users
+  app.server.mail -[uses]-> app.server.core
+  app.server.notifications -[uses]-> app.server.auth
+  app.server.notifications -[uses]-> app.server.core
+  app.server.notifications -[uses]-> app.server.mail
+  app.server.notifications -[uses]-> app.server.users
+  app.server.users -[uses]-> app.server.audit
+  app.server.users -[uses]-> app.server.auth
+  app.server.users -[uses]-> app.server.core
+  app.server.users -[uses]-> app.server.mail
   app.server.audit.AuditLog -[reference]-> app.server.users.User 'actorId (no FK)'
   app.server.billing.BillingConsent -[reference]-> app.server.users.User 'userId'
   app.server.billing.CreditBalance -[reference]-> app.server.billing.Customer 'customerId'
@@ -333,8 +411,10 @@ views {
   }
   view server of app.server {
     title '3. Server modules'
-    description 'The modules of the API server and the links between their tables. A solid line is a relation in the code, a dashed line is a column that holds an id, or jobs for a queue. "cross-set" marks a link between the settings and the regional data.'
+    description 'The modules of the API server. A solid line goes from a module to a module that it uses, a dashed line goes to Redis for its job queue. Most modules use "core" and "audit", so this view leaves them out. Click a module to open its own view.'
     include *
+    exclude app.server.audit, app.server.core
+    exclude * -> * where kind is relation or kind is reference
   }
   view queues of app.redis {
     title 'Job queues'
@@ -345,42 +425,57 @@ views {
   }
   view module_audit of app.server.audit {
     title 'Module audit'
+    description 'Records who did what, and shows the audit log.'
     include *
   }
   view module_auth of app.server.auth {
     title 'Module auth'
+    description 'Signs the users in, holds their sessions and checks their permissions.'
     include *
   }
   view module_billing of app.server.billing {
     title 'Module billing'
+    description 'Sells the plans and the products, and counts the usage.'
     include *
   }
   view module_core of app.server.core {
     title 'Module core'
-    include *
+    description 'Holds the infrastructure that the other modules share.'
+    include app.server.core, app.server.core.*
   }
   view module_entitlements of app.server.entitlements {
     title 'Module entitlements'
+    description 'Tells which features and limits a user has from the plan and the purchases.'
     include *
   }
   view module_error_tracking of app.server.error_tracking {
     title 'Module error-tracking'
+    description 'Groups the errors of the server and of the web client into issues.'
     include *
   }
   view module_feature_flags of app.server.feature_flags {
     title 'Module feature-flags'
+    description 'Turns a feature on or off for all users or for some of them.'
     include *
   }
   view module_mail of app.server.mail {
     title 'Module mail'
+    description 'Puts the mail of the application into a queue and sends it.'
     include *
   }
   view module_notifications of app.server.notifications {
     title 'Module notifications'
+    description 'Sends live events to the browser and keeps the notifications of each user.'
     include *
   }
   view module_users of app.server.users {
     title 'Module users'
+    description 'Manages the user accounts and their roles.'
+    include *
+  }
+  view module_core_region_registry of app.server.core.region_registry {
+    title 'Module core: region-registry'
+    description 'Holds the public status of each region.'
     include *
   }
   deployment view regions {
