@@ -284,6 +284,8 @@ error.
 
 `seed:run` does not create an administrator. The boot steps of the server container create the
 administrator from `ADMIN_EMAIL` and `ADMIN_PASSWORD`. `npm run start:dev` does not run these steps.
+To create the administrator on your computer, set the two variables in `server/.env`. Then run
+`node dist/server/src/run-boot-steps.js` from `server/`, after the build.
 See [Server container and boot steps](docs/operations/server-boot.md).
 
 ### 4. Start the development servers

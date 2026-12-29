@@ -11,7 +11,7 @@ cp .env.example .env      # Configure database and JWT settings
 docker compose up -d       # Start backing services (Postgres + Redis + Mailpit)
 npm run build
 npm run migrations:run     # Apply database schema
-npm run seed:run           # Optional: seed sample data
+npm run seed:run           # Optional: seed RBAC, feature flag and billing data
 npm run start:dev          # Dev server at http://localhost:3000
 ```
 
@@ -152,7 +152,7 @@ Copy `.env.example` to `.env`, and then configure it:
 | `CLIENT_URL` | - | Necessary: a missing or malformed value aborts the boot. The local value is `http://localhost:4200`. Client URL for the OAuth callback redirects, the links in the mail and the billing return pages; on a pool whose region has an API host of its own, also the one `Origin` accepted on a request other than GET, HEAD or OPTIONS (the pool refuses to start without it) |
 | `MFA_ENCRYPTION_KEY` | - | Base64 of 32 random bytes. It encrypts the two-factor secret column with AES-256-GCM, because a code check needs the original secret back and thus a hash is the wrong tool. While the value is empty, two-factor enrolment answers HTTP 501 and the rest of the application is unchanged. A value that decodes to any other length stops the boot |
 | `MFA_REQUIRED_FOR_ADMINS` | `false` | Set to `true` to make two-factor authentication mandatory for every account that holds a super role. Such an account signs in and reaches its profile as before, but no route behind an authorization check answers it until the enrolment is complete. The requirement stays off while `MFA_ENCRYPTION_KEY` is empty, because enrolment is unavailable in that state |
-| `ADMIN_EMAIL` | - | Email address of the initial administrator. The server makes the account at startup when it does not exist. It skips this step when the value is empty |
+| `ADMIN_EMAIL` | - | Email address of the initial administrator. The [boot steps](../docs/operations/server-boot.md) of the container make the account when it does not exist. They skip this step when the value is empty. `npm run start:dev` does not run them |
 | `ADMIN_PASSWORD` | - | Password of the initial administrator |
 | `ADMIN_NAME` | `Admin` | Full name of the initial administrator |
 | `SMTP_HOST` | - | SMTP server host. When it is empty, the server writes each email to the console |

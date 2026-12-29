@@ -1,7 +1,12 @@
 [
   {
-    "sentence": "`CaptchaWidgetComponent` shows `status: 'error'` after each of the two rejections.",
-    "kept": "`CaptchaWidgetComponent` shows `status: 'loadFailed'` with a \"Retry\" button after each of the two rejections.",
-    "file": "docs/client/state.md"
+    "sentence": "The server makes the account at startup when it does not exist.",
+    "kept": "The [boot steps](../docs/operations/server-boot.md) of the container make the account when it does not exist.",
+    "file": "server/README.md"
+  },
+  {
+    "sentence": "It skips this step when the value is empty",
+    "kept": "They skip this step when the value is empty.",
+    "file": "server/README.md"
   }
 ]
