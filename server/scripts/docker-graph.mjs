@@ -382,12 +382,15 @@ function nginxLinks(file, serviceNames) {
   return { links, csp: csp[0] };
 }
 
-function prometheusLinks(file, serviceNames) {
-  const doc = parseYaml(read(file));
-
+/** The services that a Prometheus config scrapes, by address or by DNS name. */
+function prometheusLinks(doc, serviceNames) {
   return listOf(doc.scrape_configs).flatMap((job) =>
-    listOf(job.static_configs)
-      .flatMap(({ targets }) => listOf(targets))
+    [
+      ...listOf(job.static_configs).flatMap(({ targets }) => listOf(targets)),
+      ...listOf(job.dns_sd_configs).flatMap(({ names, port }) =>
+        listOf(names).map((name) => (port ? `${name}:${port}` : name))
+      )
+    ]
       .map((target) => ({ target, host: String(target).split(':')[0] }))
       .filter(({ host }) => serviceNames.has(host))
       .map(({ target, host }) => ({
@@ -395,6 +398,38 @@ function prometheusLinks(file, serviceNames) {
         note: `scrape ${job.job_name}: ${target}${job.metrics_path ?? '/metrics'}`
       }))
   );
+}
+
+/** The services that the outputs of a Fluent Bit config write to. */
+function fluentBitLinks(doc, serviceNames) {
+  return listOf(doc.pipeline?.outputs)
+    .filter(({ host }) => serviceNames.has(host))
+    .map(({ name, host, port }) => ({
+      to: host,
+      note: `output ${name}: ${host}:${port}`
+    }));
+}
+
+/** The service that gets the log of `service` through its published port. */
+function logDriverLinks({ name, svc }, services) {
+  const address = svc.logging?.options?.['fluentd-address'];
+
+  if (!address) return [];
+
+  const target = String(address).replace(/^tcp:\/\//, '');
+  const collector = services.find(({ ports }) =>
+    ports.some(({ ip, published }) => `${ip}:${published}` === target)
+  );
+
+  if (!collector) {
+    throw new Error(
+      `${PROD_COMPOSE}: no service publishes ${target}, the fluentd-address of ${name}`
+    );
+  }
+
+  return [
+    { to: collector.name, note: `log driver ${svc.logging.driver}: ${target}` }
+  ];
 }
 
 function grafanaLinks(dir, serviceNames) {
@@ -588,6 +623,11 @@ function cspHosts(policy) {
 
 // --- section: production ----------------------------------------------------
 
+const CONFIG_READERS = [
+  [/prometheus\.ya?ml$/, prometheusLinks],
+  [/fluent-bit\.ya?ml$/, fluentBitLinks]
+];
+
 function configLinks(compose) {
   const links = [];
   const receivers = [];
@@ -602,11 +642,19 @@ function configLinks(compose) {
       }
     }
 
+    for (const link of logDriverLinks(service, compose.services)) {
+      links.push({ from: service.name, ...link });
+    }
+
     for (const mount of service.mounts.filter(({ bind }) => bind)) {
       const source = posix.normalize(mount.source);
+      const [, reader] =
+        CONFIG_READERS.find(([pattern]) => pattern.test(source)) ?? [];
 
-      if (/prometheus\.ya?ml$/.test(source)) {
-        for (const link of prometheusLinks(source, compose.serviceNames)) {
+      if (reader) {
+        const doc = parseYaml(read(source));
+
+        for (const link of reader(doc, compose.serviceNames)) {
           links.push({ from: service.name, ...link });
         }
       } else if (existsSync(join(ROOT, source, 'datasources'))) {
@@ -1620,10 +1668,65 @@ export function dockerGraphSelfTest() {
     }
   }
 
+  const names = new Set(['server', 'loki', 'collector']);
+  const collector = {
+    name: 'collector',
+    svc: {},
+    ports: [parsePort('127.0.0.1:${LOG_PORT:-24224}:24224', {})]
+  };
+  const logging = {
+    driver: 'fluentd',
+    options: { 'fluentd-address': 'tcp://127.0.0.1:${LOG_PORT:-24224}' }
+  };
+  const linkCases = [
+    [
+      'scrape targets',
+      prometheusLinks(
+        {
+          scrape_configs: [
+            {
+              job_name: 'dns',
+              dns_sd_configs: [{ names: ['server'], port: 1 }]
+            },
+            { job_name: 'static', static_configs: [{ targets: ['loki:2'] }] }
+          ]
+        },
+        names
+      ),
+      'server loki'
+    ],
+    [
+      'Fluent Bit outputs',
+      fluentBitLinks(
+        { pipeline: { outputs: [{ name: 'loki', host: 'loki', port: 3 }] } },
+        names
+      ),
+      'loki'
+    ],
+    [
+      'log driver',
+      logDriverLinks({ name: 'server', svc: { logging } }, [collector]),
+      'collector'
+    ]
+  ];
+
+  for (const [input, links, expected] of linkCases) {
+    const actual = links.map(({ to }) => to).join(' ');
+
+    if (actual !== expected) failures.push({ input, expected, actual });
+  }
+
   return failures;
 }
 
 // --- document ---------------------------------------------------------------
+
+/** The connections between the production services that a config file names. */
+export function productionLinks(root) {
+  ROOT = root;
+
+  return configLinks(loadCompose(PROD_COMPOSE, HOME_CELL)).links;
+}
 
 export function dockerGraphMarkdown(root) {
   ROOT = root;
@@ -1641,7 +1744,7 @@ export function dockerGraphMarkdown(root) {
     '',
     `## Production: connections at run time`,
     '',
-    `Source: \`${PROD_COMPOSE}\`. A solid arrow is a connection that a config file names: an environment value of the service, the nginx config of its image, or a Prometheus or Grafana file that it mounts. Each service is also on the network \`default\` of the project.`,
+    `Source: \`${PROD_COMPOSE}\`. A solid arrow is a connection that a config file names: an environment value of the service, its log driver, the nginx config of its image, or a Prometheus, Grafana or Fluent Bit file that it mounts. Each service is also on the network \`default\` of the project.`,
     '',
     ...productionTopology(prod, config),
     '',

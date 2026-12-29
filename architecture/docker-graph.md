@@ -6,7 +6,7 @@ The production names are those of the `intl` cell (`CELL` unset). A value in `${
 
 ## Production: connections at run time
 
-Source: `docker-compose.yml`. A solid arrow is a connection that a config file names: an environment value of the service, the nginx config of its image, or a Prometheus or Grafana file that it mounts. Each service is also on the network `default` of the project.
+Source: `docker-compose.yml`. A solid arrow is a connection that a config file names: an environment value of the service, its log driver, the nginx config of its image, or a Prometheus, Grafana or Fluent Bit file that it mounts. Each service is also on the network `default` of the project.
 
 ```mermaid
 flowchart LR
@@ -40,9 +40,12 @@ flowchart LR
   svc_server -->|"DB_HOST=db"| svc_db
   svc_server -->|"REDIS_URL=redis://redis:6379"| svc_redis
   svc_server -->|"SMTP_HOST=mail"| svc_mail
+  svc_server -->|"log driver fluentd: 127.0.0.1:${LOG_FORWARD_PORT:-24224}"| svc_log_collector
   svc_client -->|"nginx upstream backend: /api/"| svc_server
+  svc_prometheus -->|"scrape nestjs-server: server:3000/metrics"| svc_server
   svc_grafana -->|"datasource Loki: http://loki:3100"| svc_loki
   svc_grafana -->|"datasource Prometheus: http://prometheus:9090"| svc_prometheus
+  svc_log_collector -->|"output loki: loki:3100"| svc_loki
   recv_ops_webhook["Alert receiver ops-webhook (webhook)<br/>$ALERT_WEBHOOK_URL"]
   svc_grafana -->|"alert notification"| recv_ops_webhook
   subgraph egress["External services that the server calls"]

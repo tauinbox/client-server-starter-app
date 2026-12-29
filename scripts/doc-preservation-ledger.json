@@ -1,7 +1,17 @@
 [
   {
-    "sentence": "A 429 then gets `errors.general.tooManyRequests`, because the throttle sends no key and the fallback of a form would name another cause.",
-    "kept": "A 429 then gets `errors.general.tooManyRequests`, because the throttle sends no key and the fallback of a form would not tell the user to slow down.",
-    "file": "docs/client/state.md"
+    "sentence": "Each service of `docker-compose.yml` with its `depends_on`, and a class from the closed map `SERVICE_CLASSES` (`app`, `data`, `mail`, `observability`)",
+    "kept": "Each service of `docker-compose.yml` with its `depends_on`, and its row of the closed map `SERVICES`.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "- `containers`: the compose services, the balancer, their links and the external systems.",
+    "kept": "- `containers`: the balancer, the compose services and the calls between them.",
+    "file": "docs/design/architecture.md"
+  },
+  {
+    "sentence": "It gives the project the name `architecture` and the title `Architecture`, so the browser tab shows `Regions - Architecture` and not `default`.",
+    "kept": "It gives the project the name `architecture` and the title `Architecture`, so the browser tab shows `4. Regions - Architecture` and not `default`.",
+    "file": "docs/design/architecture.md"
   }
 ]

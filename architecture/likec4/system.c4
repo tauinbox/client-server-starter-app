@@ -19,47 +19,74 @@ specification {
 }
 
 model {
-  user = actor 'browser'
-  paddle = external 'paddle'
-  turnstile = external 'turnstile'
-  googleOAuth = external 'googleOAuth'
-  facebookOAuth = external 'facebookOAuth'
-  vkOAuth = external 'vkOAuth'
-  yookassa = external 'yookassa'
-  smtp = external 'SMTP provider'
-  app = system 'application' {
-    balancer = container 'balancer' {
-      description 'deploy/caddy/cell.caddy, round_robin, port 3000'
+  user = actor 'Browser' {
+    description 'A person who uses the application'
+  }
+  paddle = external 'Paddle' {
+    description 'Payments and subscriptions'
+  }
+  turnstile = external 'Cloudflare Turnstile' {
+    description 'Captcha of the public forms'
+  }
+  googleOAuth = external 'Google' {
+    description 'Sign-in with a Google account'
+  }
+  facebookOAuth = external 'Facebook' {
+    description 'Sign-in with a Facebook account'
+  }
+  vkOAuth = external 'VK' {
+    description 'Sign-in with a VK account'
+  }
+  yookassa = external 'YooKassa' {
+    description 'Payments and subscriptions'
+  }
+  smtp = external 'Mail servers' {
+    description 'The mail servers of the recipients'
+  }
+  app = system 'Application' {
+    description 'The web client, the API server and their services'
+    balancer = container 'Balancer' {
+      description 'Gets each request and sends it to the web client or to a node of the API server'
+      metadata { source 'deploy/caddy/cell.caddy, round_robin, port 3000' }
     }
-    client = container 'client' {
-      description 'compose service client, app'
+    client = container 'Web client' {
+      description 'Gives the browser the files of the Angular application'
+      metadata { source 'docker-compose.yml, service client' }
     }
-    db = database 'db' {
-      description 'compose service db, data'
+    db = database 'PostgreSQL' {
+      description 'Holds the data of the region and the settings'
+      metadata { source 'docker-compose.yml, service db' }
     }
-    grafana = container 'grafana' {
-      description 'compose service grafana, observability'
+    grafana = container 'Grafana' {
+      description 'Shows the metrics and the logs, and sends the alerts'
+      metadata { source 'docker-compose.yml, service grafana' }
     }
-    log_collector = container 'log-collector' {
-      description 'compose service log-collector, observability'
+    log_collector = container 'Log collector' {
+      description 'Receives the log lines and sends them to Loki'
+      metadata { source 'docker-compose.yml, service log-collector' }
     }
-    loki = container 'loki' {
-      description 'compose service loki, observability'
+    loki = container 'Loki' {
+      description 'Stores the logs of the API server'
+      metadata { source 'docker-compose.yml, service loki' }
     }
-    mail = container 'mail' {
-      description 'compose service mail, mail'
+    mail = container 'Mail relay' {
+      description 'Delivers the mail of the application'
+      metadata { source 'docker-compose.yml, service mail' }
     }
-    prometheus = container 'prometheus' {
-      description 'compose service prometheus, observability'
+    prometheus = container 'Prometheus' {
+      description 'Collects and stores the metrics'
+      metadata { source 'docker-compose.yml, service prometheus' }
     }
-    redis = database 'redis' {
-      description 'compose service redis, data'
+    redis = database 'Redis' {
+      description 'Holds the cache, the rate limits, the locks and the job queues'
+      metadata { source 'docker-compose.yml, service redis' }
       queue_billing_renewal = queue 'queue billing-renewal'
       queue_billing_webhook = queue 'queue billing-webhook'
       queue_mail = queue 'queue mail'
     }
-    server = container 'server' {
-      description 'compose service server, app'
+    server = container 'API server' {
+      description 'Runs the business logic and the API (NestJS)'
+      metadata { source 'docker-compose.yml, service server' }
       audit = module 'audit' {
         AuditLog = entity 'AuditLog' {
           description 'table audit_logs, regional data source'
@@ -167,16 +194,18 @@ model {
       }
     }
   }
-  user -> app.client 'opens'
-  user -> app.balancer 'API requests'
-  app.balancer -> app.server 'round_robin, port 3000'
-  app.client -> app.server
-  app.grafana -> app.prometheus
-  app.log_collector -> app.loki
-  app.prometheus -> app.server
-  app.server -> app.db
-  app.server -> app.mail
-  app.server -> app.redis
+  user -> app.balancer 'HTTPS'
+  app.balancer -> app.client 'pages of the application'
+  app.balancer -> app.server 'API requests'
+  app.client -> app.server 'API requests that skip the balancer'
+  app.grafana -> app.loki 'reads the logs'
+  app.grafana -> app.prometheus 'reads the metrics'
+  app.log_collector -> app.loki 'writes the logs'
+  app.prometheus -> app.server 'reads the metrics'
+  app.server -> app.db 'SQL'
+  app.server -> app.log_collector 'log lines'
+  app.server -> app.mail 'SMTP'
+  app.server -> app.redis 'cache, locks, jobs'
   app.server -> paddle
   app.server -> turnstile
   app.server -> googleOAuth
@@ -242,7 +271,7 @@ deployment {
       }
       mail = instanceOf app.mail
       smtp = instanceOf smtp {
-        description 'SMTP provider intl'
+        description 'The mail leaves from the region intl'
       }
       paddle = instanceOf paddle
       turnstile = instanceOf turnstile
@@ -276,7 +305,7 @@ deployment {
         style { color muted; border dashed; opacity 40% }
       }
       smtp = instanceOf smtp {
-        description 'SMTP provider ru'
+        description 'The mail leaves from the region ru'
         style { color muted; border dashed; opacity 40% }
       }
       yookassa = instanceOf yookassa {
@@ -292,16 +321,27 @@ deployment {
 
 views {
   view index {
-    title 'Landscape'
+    title '1. Landscape'
+    description 'Start here: who uses the application, and the outside services that it calls. Click the application to open its containers.'
     include *
   }
   view containers of app {
-    title 'Containers'
+    title '2. Containers'
+    description 'The services of the application. An arrow goes from the caller to the service that it calls. The landscape shows the outside services.'
     include *
+    exclude element.kind = external
   }
   view server of app.server {
-    title 'Server modules'
+    title '3. Server modules'
+    description 'The modules of the API server and the links between their tables. A solid line is a relation in the code, a dashed line is a column that holds an id, or jobs for a queue. "cross-set" marks a link between the settings and the regional data.'
     include *
+  }
+  view queues of app.redis {
+    title 'Job queues'
+    description 'The job queues in Redis. A line goes from the server module that adds and runs the jobs.'
+    include *
+    include app.server.billing
+    include app.server.mail
   }
   view module_audit of app.server.audit {
     title 'Module audit'
@@ -344,18 +384,21 @@ views {
     include *
   }
   deployment view regions {
-    title 'Regions'
+    title '4. Regions'
+    description 'Each data region has its own servers and data. The home region sends its settings to the other regions. A dashed, pale region is supported by the code and not deployed. Click a region to open it.'
     include prod.browser
     include prod.intl with { navigateTo region_intl }
     include prod.ru with { navigateTo region_ru }
   }
   deployment view region_intl {
     title 'Region intl'
+    description 'The balancer, the API servers, the data and the outside services of the region intl.'
     include prod.browser
     include prod.intl.**
   }
   deployment view region_ru {
     title 'Region ru'
+    description 'The balancer, the API servers, the data and the outside services of the region ru, which is supported by the code and not deployed.'
     include prod.browser
     include prod.ru.**
   }

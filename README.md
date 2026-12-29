@@ -38,7 +38,7 @@ The [documentation site](https://tauinbox.github.io/client-server-starter-app/) 
 `docs/`. Each page is also readable on GitHub. Its
 [system design section](https://tauinbox.github.io/client-server-starter-app/architecture/) has the
 interactive architecture views. They show the landscape, the containers, the server modules with
-their entities, and each data region with its pool. CI publishes the site on each change of `docs/` or of
+their entities, and each data region with its pool. One more view shows the job queues. CI publishes the site on each change of `docs/` or of
 the model in `master`.
 
 | Subject | Page |
