@@ -16,7 +16,8 @@ import {
   linkNote,
   poolNodes,
   regionTitle,
-  RELATIONS
+  RELATIONS,
+  sharedIntegrations
 } from './system-overview.mjs';
 
 export const SYSTEM_LIKEC4_FILE = 'architecture/likec4/system.c4';
@@ -220,15 +221,6 @@ function modelLines(model) {
 
 // --- the deployment model ---------------------------------------------------
 
-/** The outside services that no region names, because every region uses them. */
-function sharedIntegrations({ regions, integrations }) {
-  const named = new Set(regions.flatMap((region) => region.integrations));
-
-  return integrations
-    .map(({ name }) => name)
-    .filter((name) => !named.has(name));
-}
-
 function regionLines(region, model) {
   const { pool, services, replication } = model;
   const { name, home, integrations, smtpProviderRegions } = region;
@@ -275,7 +267,9 @@ function regionLines(region, model) {
     );
   }
 
-  for (const integration of [...integrations, ...sharedIntegrations(model)]) {
+  const shared = sharedIntegrations(model).map((row) => row.name);
+
+  for (const integration of [...integrations, ...shared]) {
     body.push(
       ...instance(`${id(integration)} = instanceOf ${id(integration)}`)
     );
@@ -502,10 +496,6 @@ export function likeC4FixtureModel() {
       { from: 'balancer', to: 'client', label: 'pages' },
       { from: 'balancer', to: 'server', label: 'API' },
       { from: 'server', to: 'db', label: 'SQL' }
-    ],
-    integrations: [
-      { name: 'pay', title: 'Pay', role: 'Payments' },
-      { name: 'BREACH_URL', title: 'Breach', role: 'Breached passwords' }
     ],
     entities: [
       ...model.entities,

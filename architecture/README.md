@@ -21,6 +21,7 @@ flowchart TB
     intl_pool["API pool<br/>2 nodes deployed"]
     intl_mail["mail relay (mail)<br/>SMTP provider intl"]
     intl_integrations["integrations<br/>paddle, turnstile, googleOAuth,<br/>facebookOAuth, vkOAuth"]
+    intl_shared["used by every region<br/>Pwned Passwords"]
     subgraph intl_data["Data"]
       intl_db["regional database<br/>db, failover db-replica"]
       intl_settings["settings database<br/>primary"]
@@ -32,6 +33,7 @@ flowchart TB
     ru_pool["API pool<br/>SERVER_NODES nodes, default 1"]
     ru_mail["mail relay (mail)<br/>SMTP provider ru"]
     ru_integrations["integrations<br/>yookassa, vkOAuth"]
+    ru_shared["used by every region<br/>Pwned Passwords"]
     subgraph ru_data["Data"]
       ru_db["regional database<br/>db, failover db-replica"]
       ru_settings["settings database<br/>replica"]
@@ -43,14 +45,16 @@ flowchart TB
   intl_pool --> intl_data
   intl_pool --> intl_mail
   intl_pool --> intl_integrations
+  intl_pool --> intl_shared
   browser --> ru_balancer
   ru_balancer --> ru_pool
   ru_pool --> ru_data
   ru_pool --> ru_mail
   ru_pool --> ru_integrations
+  ru_pool --> ru_shared
   region_intl ==>|"settings replication, 13 tables"| region_ru
   classDef capability stroke-dasharray: 5 5
-  class ru_balancer,ru_pool,ru_db,ru_settings,ru_redis,ru_mail,ru_integrations capability
+  class ru_balancer,ru_pool,ru_db,ru_settings,ru_redis,ru_mail,ru_integrations,ru_shared capability
   style region_ru stroke-dasharray: 5 5
   style ru_data stroke-dasharray: 5 5
 ```

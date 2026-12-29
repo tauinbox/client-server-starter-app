@@ -2457,7 +2457,7 @@ makes `graph:check` fail until the file is generated again:
 | The nginx config that a Dockerfile copies (`client/nginx.conf`) | An arrow for each `location` whose `proxy_pass` reaches a service, and the third-party hosts of the CSP |
 | The files that a service mounts (`monitoring/prometheus.yml`, `monitoring/grafana/provisioning/`, `monitoring/loki/`, `monitoring/fluent-bit/`) | The scrape targets, the datasources and the alert receivers. A scrape target is an address or a DNS name. An output of Fluent Bit is an arrow too |
 | The log driver of a service (`fluentd-address`) | An arrow to the service that publishes this port. The run fails when no service publishes it |
-| `REGION_INTEGRATIONS` and `REGIONS` (`shared/src/constants/data-region.constants.ts`) and the `const *_URL = 'https://...'` lines of `server/src` | The external services that the server calls, with their regions |
+| `REGION_INTEGRATIONS` and `REGIONS` (`shared/src/constants/data-region.constants.ts`) and the `const *_URL = 'https://...'` constants of `server/src` (the URL can be on the next line) | The external services that the server calls, with their regions |
 | `server/Dockerfile`, `client/Dockerfile`, the root `.dockerignore`, `server/docker-entrypoint.sh` | The build stages with their base images, the `COPY` inputs and `COPY --from` links, downloads at build time, the final user, the entrypoint steps, every instruction, and the patterns of the `.dockerignore` file that the builds read |
 | `.github/workflows/deploy.yml` and the local workflows that it calls | The triggers, the jobs and their steps, the registry repositories and tags, and an outline of the SSH script (its conditions and the commands that change state) |
 | `server/docker-compose.yml`, `server/.env.example`, `client/proxy.conf.mjs`, the `docker run` and image build steps of `.github/workflows/ci.yml` | The development processes and backing containers, the setting that points the server at each container, and the containers of each CI job |
@@ -2522,7 +2522,8 @@ first when a person opens the folder. It holds Mermaid views:
 - Topology: the browser, and for each region its balancer, its API pool (the deployed node count,
   else the `deploy.replicas` setting), a `Data` group (the regional database with its failover
   host, the settings database as primary or replica, Redis with its sentinel), the mail relay and
-  the integrations. A thick edge from the home region to each other region is the settings
+  the integrations. One more node of each region holds the outside services that every region uses.
+  A thick edge from the home region to each other region is the settings
   replication. A region with no deploy pool is dashed.
 - Capability map: the server modules with their entity count and their queues, the route count of
   each route file, and the client features.

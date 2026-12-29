@@ -212,6 +212,13 @@ export function regionTitle({ name, home, apiSubdomain }) {
   return notes.length > 0 ? `${name} (${notes.join(', ')})` : name;
 }
 
+/** The outside services that no region names, because every region uses them. */
+export function sharedIntegrations({ regions, integrations }) {
+  const named = new Set(regions.flatMap((region) => region.integrations));
+
+  return integrations.filter(({ name }) => !named.has(name));
+}
+
 function topology(model) {
   const { regions, pool, services, replication } = model;
   const { balancer, nodes: poolSize, failover } = pool;
@@ -219,6 +226,7 @@ function topology(model) {
   const mailServices = services
     .filter(({ class: kind }) => kind === 'mail')
     .map(({ name }) => name);
+  const shared = sharedIntegrations(model).map(({ title }) => title);
   const nodes = [{ id: 'browser', lines: ['browser'] }];
   const groups = [];
   const edges = [];
@@ -267,6 +275,11 @@ function topology(model) {
     if (integrations.length > 0) {
       add('integrations', ['integrations', ...wrapList(integrations)]);
       edges.push({ from: id('pool'), to: id('integrations') });
+    }
+
+    if (shared.length > 0) {
+      add('shared', ['used by every region', ...wrapList(shared)]);
+      edges.push({ from: id('pool'), to: id('shared') });
     }
   }
 
@@ -511,6 +524,10 @@ export function fixtureModel() {
       }
     },
     services: [{ name: 'mail', class: 'mail', dependsOn: [] }],
+    integrations: [
+      { name: 'pay', title: 'Pay', role: 'Payments' },
+      { name: 'BREACH_URL', title: 'Breach', role: 'Breached passwords' }
+    ],
     replication: { from: 'alpha', to: ['beta'], tables: ['roles'] },
     entities: [
       { name: 'Action', module: 'auth', links: [] },
@@ -652,6 +669,16 @@ function selfTestCases(expect) {
     'a deployed pool shows its nodes, the other one the replicas setting',
     markdown.includes('2 nodes deployed') &&
       markdown.includes('SERVER_NODES nodes, default 1'),
+    markdown
+  );
+  expect(
+    'a service that no region names is in each region',
+    ['alpha', 'beta'].every(
+      (name) =>
+        markdown.includes(
+          `${name}_shared["used by every region<br/>Breach"]`
+        ) && markdown.includes(`${name}_pool --> ${name}_shared`)
+    ),
     markdown
   );
   expect(
