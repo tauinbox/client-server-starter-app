@@ -53,8 +53,9 @@ from deep inside the driver.
   `DB_NAME` of `.env` with `_e2e` after it, for example `my-db_e2e`.
 - `global-setup.ts` creates that database when it is absent, and applies the pending migrations of the
   last build. Run `npm run build` first after you add a migration.
-- The settings stay in the same database. The run ignores each `SETTINGS_DB_*` value of `.env`.
+- The settings stay in the same database. The run ignores each `SETTINGS_*` value of `.env`.
 - When the environment gives `DB_NAME`, as CI does, the caller creates and migrates the database.
+  Only the CI step for the role isolation gives none, and thus tests the setup itself.
 - The run stops with an error when a given name is the name of a database of `.env`.
 
 `global-setup.ts` opens one connection before the workers fork. Thus a database that is unreachable

@@ -1,6 +1,8 @@
 import { mkdtempSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
+import { createDatabaseIfMissing } from '../scripts/lib/create-database';
+import { adminOptions, withAdminDataSource } from './admin-data-source';
 import { assertDatabaseReachable, resolveE2eEnv } from './db-e2e-config';
 
 function writeEnvFile(contents: string): string {
@@ -30,7 +32,9 @@ describe('e2e database configuration', () => {
         'DB_NAME=file-db',
         'SETTINGS_DB_HOST=file-settings-host',
         'SETTINGS_DB_NAME=file-settings',
-        'SETTINGS_DB_USER=file-settings-user'
+        'SETTINGS_DB_USER=file-settings-user',
+        'SETTINGS_REPLICATION_PASSWORD=file-replication',
+        'SETTINGS_PRIMARY_URL=postgresql://file-primary'
       ].join('\n')
     );
 
@@ -72,6 +76,8 @@ describe('e2e database configuration', () => {
 
       expect(resolved['SETTINGS_DB_NAME']).toBe('');
       expect(resolved['SETTINGS_DB_HOST']).toBe('');
+      expect(resolved['SETTINGS_REPLICATION_PASSWORD']).toBe('');
+      expect(resolved['SETTINGS_PRIMARY_URL']).toBe('');
       expect(resolved).not.toHaveProperty('SETTINGS_DB_USER');
     });
 
@@ -109,6 +115,28 @@ describe('e2e database configuration', () => {
       );
 
       expect(resolved).toEqual({ DB_HOST: 'env-host' });
+    });
+  });
+
+  describe('createDatabaseIfMissing', () => {
+    const name = `e2e_create_probe_${process.pid}`;
+
+    afterAll(() =>
+      withAdminDataSource(
+        (admin) => admin.query(`DROP DATABASE IF EXISTS "${name}"`),
+        { source: 'regional' }
+      )
+    );
+
+    it('creates the database once when two runs start together', async () => {
+      const admin = adminOptions('regional');
+      const created = await Promise.all([
+        createDatabaseIfMissing(name, admin),
+        createDatabaseIfMissing(name, admin)
+      ]);
+
+      expect(created.toSorted()).toEqual([false, true]);
+      expect(await createDatabaseIfMissing(name, admin)).toBe(false);
     });
   });
 

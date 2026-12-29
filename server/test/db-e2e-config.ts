@@ -27,8 +27,13 @@ export const E2E_ENV_KEYS = [
   'MAILPIT_URL'
 ] as const;
 
-/** The keys of a settings database of its own (`settingsConnection`). */
+/**
+ * The keys of a settings database of its own (`settingsConnection`) and of its
+ * replication (`replicationConfig`), which the migration step reads.
+ */
 const SETTINGS_DB_KEYS = [
+  'SETTINGS_REPLICATION_PASSWORD',
+  'SETTINGS_PRIMARY_URL',
   'SETTINGS_DB_HOST',
   'SETTINGS_DB_PORT',
   'SETTINGS_DB_NAME',
@@ -108,7 +113,7 @@ function assertNotDevelopmentDatabase(
 
   if (refused) {
     throw new Error(
-      `The e2e run refuses the database "${refused}": it is the development database of server/.env, and the tests leave rows in it. Unset DB_NAME and SETTINGS_DB_NAME to use the e2e database, or name another one in E2E_DB_NAME.`
+      `The e2e run refuses the database "${refused}": it is the development database of server/.env, and the tests leave rows in it. Unset DB_NAME and SETTINGS_DB_NAME; the run then uses E2E_DB_NAME, or a database of its own when that is empty.`
     );
   }
 }
