@@ -212,6 +212,28 @@ describe('ErrorReporterService', () => {
     ]);
   });
 
+  it('names the type and the autocomplete of a clicked input, never its value', () => {
+    TestBed.runInInjectionContext(() => service.start());
+
+    const input = document.createElement('input');
+
+    input.type = 'password';
+    input.setAttribute('autocomplete', 'current-password');
+    input.value = 'Secret value';
+    document.body.append(input);
+    input.click();
+    input.remove();
+    service.report(new Error('after click'));
+    service.flush();
+
+    expect(bodies()[0].reports[0].breadcrumbs).toEqual([
+      expect.objectContaining({
+        kind: 'click',
+        message: 'input[type=password][autocomplete=current-password]'
+      })
+    ]);
+  });
+
   it('drops a failed send without a new report', async () => {
     fetchMock.mockRejectedValue(new TypeError('offline'));
     service.report(new Error('lost'));
