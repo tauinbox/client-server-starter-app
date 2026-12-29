@@ -2433,7 +2433,7 @@ in the graph.
 | `npm run graph` | `architecture/dependency-graph.md` (committed): Mermaid views of the workspaces, of the module folders of the server, of the Nest modules of the server (one node for each `*.module.ts`), and of the modules of the client and the mock server |
 | `npm run graph -- --html` | Also `architecture/html/` (gitignored): an interactive page for each view, and a page for each module with its files and the modules that it imports or that import it. Needs Graphviz `dot` on `PATH` or in `C:\Program Files\Graphviz\bin` |
 | `npm run graph -- --focus <regex>` | Also `architecture/html/focus.html`: the files that match and their direct neighbours |
-| `npm run graph:check` | Fails when a committed file (`dependency-graph.md`, `docker-graph.md`, `system-model.json`, `README.md` or `architecture/likec4/system.c4`) differs from what the tree gives, when the system model finds a fact with no class, or when a view of the overview is over its readability budget. CI runs it in `Repo - Checks` |
+| `npm run graph:check` | Fails when a committed file (`dependency-graph.md`, `docker-graph.md`, `system-model.json`, `README.md` or `architecture/likec4/system.c4`) differs from what the tree gives, when the system model finds a fact with no class, or when a view of the overview is over its readability budget. It also fails when a `depends_on` pair has no connection in a config file. CI runs it in `Repo - Checks` |
 | `npm run graph:validate` | Runs `likec4 validate` on `architecture/likec4/` and fails on an error and on a warning. `-- --self-test` validates the output for a fixture model and two mutations that must fail. CI runs both in `Repo - Checks` |
 | `npm run graph:site` | `architecture/site/` (gitignored): the interactive LikeC4 site of `architecture/likec4/` |
 
@@ -2547,7 +2547,7 @@ its own view:
 
 - `index` (Landscape): the browser, the application and the external systems.
 - `containers`: the balancer, the compose services and the calls between them. The external
-  systems show only in the landscape, because they make this view too wide to read.
+  systems are not in this view, because they make it too wide to read.
 - `server`: the server modules, their links through the entities, and a `jobs` edge to Redis from
   each module that owns a queue.
 - `queues`: the job queues and the module that owns each queue. The queues are children of `redis`

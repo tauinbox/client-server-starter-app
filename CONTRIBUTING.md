@@ -202,7 +202,9 @@ model, or the overview has a view over its readability budget: run
 `npm run graph` from `server/` and
 commit the files. Both commands also fail when an entity of the settings data source and an entity
 of the regional data source import each other as a value (`import type` is allowed). They fail too
-when a call between two services or an outside service has no row in its closed map.
+when a call between two services or an outside service has no row in its closed map. A `depends_on`
+pair with no connection in a config file fails them as well. In that case, add a reader of the
+config file to `server/scripts/docker-graph.mjs`.
 
 Concurrency groups cancel a stale run when the pushes are rapid. The unit tests need no database and no
 `.env` file, because each unit test runs against a mock. For the server e2e suites, CI starts Postgres,
