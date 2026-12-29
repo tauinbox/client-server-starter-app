@@ -51,42 +51,42 @@ model {
     }
     client = container 'Web client' {
       description 'Gives the browser the files of the Angular application'
-      metadata { source 'docker-compose.yml, service client' }
+      metadata { source 'compose service client' }
     }
     db = database 'PostgreSQL' {
       description 'Holds the data of the region and the settings'
-      metadata { source 'docker-compose.yml, service db' }
+      metadata { source 'compose service db' }
     }
     grafana = container 'Grafana' {
       description 'Shows the metrics and the logs, and sends the alerts'
-      metadata { source 'docker-compose.yml, service grafana' }
+      metadata { source 'compose service grafana' }
     }
     log_collector = container 'Log collector' {
       description 'Receives the log lines and sends them to Loki'
-      metadata { source 'docker-compose.yml, service log-collector' }
+      metadata { source 'compose service log-collector' }
     }
     loki = container 'Loki' {
       description 'Stores the logs of the API server'
-      metadata { source 'docker-compose.yml, service loki' }
+      metadata { source 'compose service loki' }
     }
     mail = container 'Mail relay' {
       description 'Delivers the mail of the application'
-      metadata { source 'docker-compose.yml, service mail' }
+      metadata { source 'compose service mail' }
     }
     prometheus = container 'Prometheus' {
       description 'Collects and stores the metrics'
-      metadata { source 'docker-compose.yml, service prometheus' }
+      metadata { source 'compose service prometheus' }
     }
     redis = database 'Redis' {
       description 'Holds the cache, the rate limits, the locks and the job queues'
-      metadata { source 'docker-compose.yml, service redis' }
+      metadata { source 'compose service redis' }
       queue_billing_renewal = queue 'queue billing-renewal'
       queue_billing_webhook = queue 'queue billing-webhook'
       queue_mail = queue 'queue mail'
     }
     server = container 'API server' {
       description 'Runs the business logic and the API (NestJS)'
-      metadata { source 'docker-compose.yml, service server' }
+      metadata { source 'compose service server' }
       audit = module 'audit' {
         AuditLog = entity 'AuditLog' {
           description 'table audit_logs, regional data source'

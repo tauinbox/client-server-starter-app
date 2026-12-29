@@ -77,7 +77,7 @@ function serviceLines(service, model) {
   const { serverModules, entities, queues } = model;
   const body = [
     `description ${quote(role)}`,
-    sourceLine(`docker-compose.yml, service ${name}`)
+    sourceLine(`compose service ${name}`)
   ];
 
   if (name === 'server') {
