@@ -170,6 +170,27 @@ describe('KeyboardShortcutsService', () => {
     cleanup();
   });
 
+  it('ignores a keydown event that has no key', () => {
+    const handler = vi.fn();
+    const onError = vi.fn((event: ErrorEvent) => event.preventDefault());
+    const cleanup = service.register(
+      { key: 'ctrl+s', label: 'Save', group: 'Forms' },
+      handler
+    );
+    const input = doc.createElement('input');
+
+    // The DOM reports an error of a listener on the window, not to the caller.
+    window.addEventListener('error', onError);
+    doc.body.appendChild(input);
+    input.dispatchEvent(new Event('keydown', { bubbles: true }));
+    doc.body.removeChild(input);
+    window.removeEventListener('error', onError);
+
+    expect(onError).not.toHaveBeenCalled();
+    expect(handler).not.toHaveBeenCalled();
+    cleanup();
+  });
+
   it('calls preventDefault when handler is registered', () => {
     const cleanup = service.register(
       { key: 'ctrl+s', label: 'Save', group: 'Forms' },
