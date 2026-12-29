@@ -2254,6 +2254,7 @@ namespace is never read. It also refuses a component rule with the ground of a c
 ### Server Tests (Jest)
 - Unit tests: `*.spec.ts` alongside source files
 - E2E tests: separate Jest config
+- Database isolation. A run by hand uses a database of its own, `E2E_DB_NAME`, with the default `DB_NAME` of `.env` plus `_e2e`. `server/test/global-setup.ts` creates and migrates it. A run that names a database of `.env` stops with an error (`resolveE2eEnv`), so no test row gets into the development data. CI gives `DB_NAME` and prepares its databases in its own steps, except in the step for the role isolation, which tests this setup
 - Redis isolation. When a Redis URL is configured, from the environment or from `.env`, `server/test/global-setup.ts` pins the run to a dedicated logical database. That is `E2E_REDIS_DB`, with the default `15`, and it is never `0`; `readE2eRedisDb` reads it from the environment or from `.env`, with the precedence of `readRedisUrl`. The setup clears that database before the first test and after the last test. Thus a throttler counter, a cache entry and a queue key cannot leak between two runs. Without Redis the setup does nothing. CI runs the main e2e step without Redis, and then the `E2E – Redis-backed paths` step with it
 - `npm test` runs the unit tests and `npm run test:e2e` runs the e2e tests. The test output gives the count of each suite.
 
