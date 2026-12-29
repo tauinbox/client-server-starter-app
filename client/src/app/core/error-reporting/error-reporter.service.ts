@@ -30,9 +30,17 @@ export const KEEPALIVE_BUDGET_BYTES = 64 * 1024;
 
 const encoder = new TextEncoder();
 
-// The element that a click names: its role and test id, never its text.
+// The element that a click names: its role and test id, and the kind of an
+// input, never its text or value.
 const CLICK_TARGET =
   'button, a, input, select, textarea, [role], [data-testid]';
+
+function inputKind(input: Element): string {
+  return ['type', 'autocomplete']
+    .filter((name) => input.hasAttribute(name))
+    .map((name) => `[${name}=${input.getAttribute(name)}]`)
+    .join('');
+}
 
 export type BreadcrumbDetails = {
   status?: number;
@@ -165,11 +173,12 @@ export class ErrorReporterService {
     if (!element) return;
 
     const role = element.getAttribute('role') ?? element.localName;
+    const kind = element.localName === 'input' ? inputKind(element) : '';
     const testId = element.getAttribute('data-testid');
 
     this.addBreadcrumb(
       'click',
-      testId === null ? role : `${role} [data-testid=${testId}]`
+      `${role}${kind}${testId === null ? '' : ` [data-testid=${testId}]`}`
     );
   }
 
