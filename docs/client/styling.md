@@ -56,7 +56,7 @@ client/src/styles/
                       # utility, with the colour of the progress indicator of a
                       # filled danger button.
                       # _chips.scss holds .app-chip-danger, the destructive
-                      # utility.
+                      # utility, and .app-chip-wrap, which wraps a long name.
                       # _tables.scss sets the padding of the table cells.
                       # _form-fields.scss sets the fill and the ring of a
                       # form field.

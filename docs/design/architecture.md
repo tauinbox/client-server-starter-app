@@ -2083,7 +2083,7 @@ src/styles/
 └── material/
     ├── _buttons.scss      (.app-btn-danger)
     ├── _cards.scss        (Material card and expansion panel overrides)
-    ├── _chips.scss        (.app-chip-danger)
+    ├── _chips.scss        (.app-chip-danger, .app-chip-wrap)
     ├── _dialogs.scss      (dialog overrides and panel classes)
     ├── _form-fields.scss  (the fill, the focus ring and the error ring)
     ├── _select.scss       (the overlay pane of a select panel)
