@@ -106,6 +106,9 @@ export class KeyboardShortcutsService {
   }
 
   #onKeydown(event: KeyboardEvent): void {
+    // A browser can send a plain `Event` with no `key`, for example on autofill.
+    if (!event.key) return;
+
     const key = this.#normalise(event);
     const isInputTarget = this.#isInputTarget(event);
 
