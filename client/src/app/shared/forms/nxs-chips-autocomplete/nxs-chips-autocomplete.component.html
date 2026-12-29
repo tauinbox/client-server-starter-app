@@ -8,7 +8,11 @@
       [attr.aria-label]="ariaLabel() ? t(ariaLabel()) : null"
     >
       @for (chip of value(); track chip.value) {
-        <mat-chip-row (removed)="removeChip(chip)" [removable]="true">
+        <mat-chip-row
+          class="app-chip-wrap"
+          (removed)="removeChip(chip)"
+          [removable]="true"
+        >
           {{ chip.label }}
           <button
             matChipRemove

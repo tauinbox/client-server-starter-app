@@ -55,6 +55,16 @@ export const textDefects = (page: Page, root = 'body'): Promise<string[]> =>
 
       return false;
     };
+    // The part of a text after its ellipsis is not on the screen.
+    const shown = ({ el, rect }: Box): Box => {
+      if (getComputedStyle(el).textOverflow !== 'ellipsis') return { el, rect };
+
+      const { left, right } = el.getBoundingClientRect();
+      const start = Math.max(rect.left, left);
+      const width = Math.max(0, Math.min(rect.right, right) - start);
+
+      return { el, rect: new DOMRect(start, rect.top, width, rect.height) };
+    };
     const overlaps = ({ el: a, rect: one }: Box, { el: b, rect: two }: Box) =>
       !a.contains(b) &&
       !b.contains(a) &&
@@ -71,7 +81,7 @@ export const textDefects = (page: Page, root = 'body'): Promise<string[]> =>
 
     return [
       ...texts.filter(isCut).map((text) => `cut: ${label(text)}`),
-      ...[...texts, ...covers].flatMap((under) =>
+      ...[...texts.map(shown), ...covers].flatMap((under) =>
         covers
           .filter((over) => overlaps(under, over))
           .map((over) => `covered: ${label(under)} by ${label(over)}`)

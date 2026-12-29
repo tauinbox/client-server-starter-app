@@ -74,8 +74,11 @@ The title, the fields, the checkboxes and the buttons of a card or a dialog shar
 A name, an email address, a key and an ID can be long. The page shows each one in full.
 
 - Wrap a long value. Cut it with an ellipsis only when a tooltip gives the full text.
+- A chip that shows a name from a user or an administrator has the class `app-chip-wrap`. Without the class,
+  Material cuts the name. In a table, the chip has a maximum width and a tooltip.
 - An icon or an avatar beside a long value keeps its size.
 - A table that is too wide for a tablet becomes a list of cards, or it hides its less important columns.
+- A table does not scroll sideways in its card.
 
 ## A load that failed
 
@@ -105,8 +108,8 @@ The spinner of the next page stands in the middle below the rows. Put it in a bl
   little contrast fail too.
 - `client/e2e/visual/long-text.spec.ts` opens the pages that show the longest values, at 1366 px, 768 px
   and 375 px. It fails on a text or an icon that is cut without a tooltip. A control that covers a
-  different control and a page that scrolls sideways fail too. Add a page that shows a new long value to its
-  list `CASES`.
+  different control and a page that scrolls sideways fail too. A table that scrolls sideways in its card also
+  fails. Add a page that shows a new long value to its list `CASES`.
 - `client/e2e/visual/screen-states.spec.ts` opens the states that a plain visit does not show. Examples are
   a failed request, a missing permission, a cancelled plan and an invalid value.
 - `client/e2e/list-infinite-scroll.spec.ts` compares the place of the spinner with its block in each list.

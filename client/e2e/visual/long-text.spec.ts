@@ -36,8 +36,25 @@ const LONG_ROLE =
 const LONG_CULPRIT =
   'src/app/features/users/components/user-permissions/buildMatrix';
 const NEWEST = '2030-01-01T00:00:00.000Z';
-const ROLES = ['admin', 'user', 'editor', 'moderator', 'auditor', 'support'];
+const ROLES = [
+  'admin',
+  'user',
+  'editor',
+  'moderator',
+  'auditor',
+  'support',
+  LONG_ROLE
+];
 
+const longRole = {
+  id: mockId('long-role'),
+  name: LONG_ROLE,
+  description: 'Which team holds the role and who approves it.',
+  isSystem: false,
+  isSuper: false,
+  createdAt: NEWEST,
+  updatedAt: NEWEST
+};
 const user = createMockUser({
   id: mockId('long-user'),
   email: LONG_EMAIL,
@@ -49,33 +66,34 @@ const user = createMockUser({
   createdAt: NEWEST
 });
 const seedUser = (mockServer: MockServerApi) => mockServer.seedUsers([user]);
+// The users table shows the name of the first role only.
+const longRoleUser = createMockUser({
+  id: mockId('long-role-user'),
+  email: 'long-role@example.com',
+  roles: [LONG_ROLE, 'user'],
+  createdAt: NEWEST
+});
 
 const CASES: LongCase[] = [
   { path: '/profile', text: LONG_NAME, seed: seedUser },
-  { path: '/admin/users', text: LONG_NAME, seed: seedUser },
+  {
+    path: '/admin/users',
+    text: LONG_ROLE,
+    seed: (mockServer) => mockServer.seedUsers([user, longRoleUser])
+  },
   { path: `/admin/users/${user.id}`, text: LONG_NAME, seed: seedUser },
   {
     path: `/admin/users/${user.id}/edit`,
     text: 'auditor, editor',
     seed: seedUser
   },
-  { path: '/admin/resources', text: 'permissions' },
   {
-    path: '/admin/roles',
+    path: `/admin/users/${user.id}/permissions`,
     text: LONG_ROLE,
-    seed: (mockServer) =>
-      mockServer.seedRoles([
-        {
-          id: mockId('long-role'),
-          name: LONG_ROLE,
-          description: 'Which team holds the role and who approves it.',
-          isSystem: false,
-          isSuper: false,
-          createdAt: NEWEST,
-          updatedAt: NEWEST
-        }
-      ])
+    seed: seedUser
   },
+  { path: '/admin/resources', text: 'permissions' },
+  { path: '/admin/roles', text: LONG_ROLE },
   {
     path: '/admin/feature-flags',
     text: LONG_KEY,
@@ -161,6 +179,8 @@ test.describe('Long values stay readable', () => {
         localStorage.setItem('preferred-language', 'ru')
       );
       await page.setViewportSize({ width: 1366, height: 900 });
+      // The mock server shows only the roles that it knows.
+      await _mockServer.seedRoles([longRole]);
 
       if (path === '/profile') {
         await loginViaApi(page, _mockServer.url, {

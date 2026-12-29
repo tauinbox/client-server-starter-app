@@ -1,3 +1,6 @@
+@use 'abstracts/variables' as vars;
+@use 'abstracts/functions' as func;
+
 // ── Destructive chip utility ───────────────────────────────────────────────
 // Re-themes a <mat-chip> / <mat-chip-row> to the error-container tone of the
 // system palette. Use for chips that flag a denied or removed permission.
@@ -30,4 +33,18 @@
   --mat-chip-selected-focus-state-layer-color: var(
     --mat-sys-on-error-container
   );
+}
+
+// A chip with a name that an administrator chose. Material cuts a label that
+// is wider than its line, and a touch screen has no tooltip for the rest.
+.app-chip-wrap.mat-mdc-standard-chip {
+  height: auto;
+  min-height: var(--mat-chip-container-height, func.rem(32));
+
+  /* stylelint-disable-next-line selector-class-pattern */
+  .mdc-evolution-chip__text-label {
+    padding-block: vars.$spacing-xxs;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
 }

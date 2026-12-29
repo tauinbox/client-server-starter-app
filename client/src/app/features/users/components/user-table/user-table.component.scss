@@ -44,4 +44,13 @@
     gap: vars.$spacing-xxs;
     align-items: center;
   }
+
+  // A role name has up to 100 characters; the tooltip gives the full one.
+  .role-chip {
+    max-width: func.rem(200);
+  }
+
+  .role-overflow-chip {
+    flex-shrink: 0;
+  }
 }
