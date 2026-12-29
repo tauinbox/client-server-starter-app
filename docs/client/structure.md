@@ -543,6 +543,9 @@ client/src/app/
     │   ├── create-button/
     │   │     # CreateButtonComponent is the create action of a list page. It is
     │   │     # a filled button, and an extended FAB on a handset.
+    │   ├── reset-filters-button/
+    │   │     # ResetFiltersButtonComponent clears all filters of a list page.
+    │   │     # It is in the card header and shows while a filter is active.
     │   ├── list-empty/
     │   │     # ListEmptyComponent is the empty state of every list page.
     │   │     # With active filters it shows the "nothing matches" text.

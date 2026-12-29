@@ -32,6 +32,8 @@ export type ListSortView = { active: string; direction: SortDirection };
 export type ListUrlBinding<S extends ListQuerySpec> = {
   /** Writes new filters to the URL; the list follows the URL. */
   setFilters(filters: Partial<ListFilters<S>>): void;
+  /** Clears the search and every filter, and keeps the sort. */
+  resetFilters(): void;
   /** Writes a sort to the URL; an empty column or direction is the default. */
   setSort(sortBy: string, direction: SortDirection): void;
   readonly sortView: Signal<ListSortView>;
@@ -81,22 +83,41 @@ export function bindListToUrl<S extends ListQuerySpec>(
   const spec = store.listSpec;
   let loaded: string | null = null;
 
+  /** The state that a navigation in progress writes; the store lacks it yet. */
+  let target: ListUrlState<S> | null = null;
+
+  function latest(): ListUrlState<S> {
+    return (
+      target ?? {
+        filters: store.filters(),
+        sortBy: store.sortBy(),
+        sortOrder: store.sortOrder()
+      }
+    );
+  }
+
   function navigate(state: ListUrlState<S>, replaceUrl: boolean): void {
+    target = state;
+
     // `merge` keeps every param it is not given, so a param of this list that
     // the canonical form does not name (an unknown one) is removed explicitly.
     const stale = route.snapshot.queryParamMap.keys
       .filter((name) => name.startsWith(listUrlParam(key, '')))
       .map((name) => [name, null]);
 
-    void router.navigate([], {
-      relativeTo: route,
-      queryParams: {
-        ...Object.fromEntries(stale),
-        ...listUrlParams(key, spec, state)
-      },
-      queryParamsHandling: 'merge',
-      replaceUrl
-    });
+    void router
+      .navigate([], {
+        relativeTo: route,
+        queryParams: {
+          ...Object.fromEntries(stale),
+          ...listUrlParams(key, spec, state)
+        },
+        queryParamsHandling: 'merge',
+        replaceUrl
+      })
+      .finally(() => {
+        if (target === state) target = null;
+      });
   }
 
   const pendingSearch = signal<FilterValues | null>(null);
@@ -140,9 +161,10 @@ export function bindListToUrl<S extends ListQuerySpec>(
 
   return {
     setFilters(filters) {
-      if (sameFilters(store.filters(), filters, { except: typedNames })) {
-        const values: FilterValues = filters;
+      const shown: FilterValues = store.filters();
+      const values: FilterValues = filters;
 
+      if (sameFilters(shown, values, { except: typedNames })) {
         pendingSearch.set(
           Object.fromEntries(
             [...typedNames].map((name) => [name, values[name]])
@@ -152,10 +174,19 @@ export function bindListToUrl<S extends ListQuerySpec>(
         return;
       }
 
-      navigate(
-        { filters, sortBy: store.sortBy(), sortOrder: store.sortOrder() },
-        false
+      // `filters` was built from what the store shows, so only its changes
+      // count: the rest can lack a filter that is still being written.
+      const state = latest();
+      const changes = Object.fromEntries(
+        Object.entries(values).filter(([name, value]) => value !== shown[name])
       );
+
+      navigate({ ...state, filters: { ...state.filters, ...changes } }, false);
+    },
+
+    resetFilters() {
+      pendingSearch.set(null);
+      navigate({ ...latest(), filters: {} }, false);
     },
 
     setSort(sortBy, direction) {
@@ -163,7 +194,7 @@ export function bindListToUrl<S extends ListQuerySpec>(
 
       navigate(
         {
-          filters: store.filters(),
+          filters: latest().filters,
           sortBy: isDefault ? DEFAULT_SORT_BY : sortBy,
           sortOrder: isDefault ? DEFAULT_SORT_ORDER : direction
         },

@@ -3,9 +3,12 @@ import {
   Component,
   computed,
   effect,
+  ElementRef,
+  inject,
   input,
   output,
-  signal
+  signal,
+  viewChildren
 } from '@angular/core';
 import { takeUntilDestroyed, toObservable } from '@angular/core/rxjs-interop';
 import { applyEach, form, maxLength } from '@angular/forms/signals';
@@ -95,9 +98,14 @@ type TextValues = Readonly<Record<string, string>>;
   ],
   templateUrl: './nxs-list-filters.component.html',
   styleUrl: './nxs-list-filters.component.scss',
+  host: { role: 'search', tabindex: '-1' },
   changeDetection: ChangeDetectionStrategy.OnPush
 })
 export class NxsListFiltersComponent<F extends { q?: string }> {
+  readonly #host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly selectFields = viewChildren(MatSelect);
+  private readonly checkboxFields = viewChildren(MatCheckbox);
+
   /** The filters the list shows now. */
   readonly value = input.required<F>();
 
@@ -185,6 +193,24 @@ export class NxsListFiltersComponent<F extends { q?: string }> {
           )
         });
       });
+  }
+
+  /**
+   * Empties every control for a reset of the page and emits nothing. A choice
+   * that `value` does not hold yet goes too: its binding would see no change.
+   * It takes the focus, because the reset button leaves the page with the
+   * last filter.
+   */
+  clear(): void {
+    const empty = Object.fromEntries(
+      Object.keys(this.searchModel()).map((key) => [key, ''])
+    );
+
+    this.#terms = empty;
+    this.searchModel.set(empty);
+    this.selectFields().forEach((select) => (select.value = ''));
+    this.checkboxFields().forEach((checkbox) => (checkbox.checked = false));
+    this.#host.nativeElement.focus();
   }
 
   #termsOf(value: F): TextValues {

@@ -1,0 +1,11 @@
+@use 'abstracts/variables' as vars;
+
+// A long page title wraps; the button keeps its size.
+:host {
+  flex-shrink: 0;
+}
+
+// On a handset the create action leaves the header, so the icon has no margin.
+:host:has(+ nxs-create-button) .with-label {
+  margin-inline-end: vars.$space-component-gap;
+}

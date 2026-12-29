@@ -10,6 +10,8 @@
     "delete": "Delete",
     "search": "Search",
     "all": "All",
+    "reset": "Reset",
+    "resetFilters": "Reset filters",
     "noFilterResults": "Nothing matches these filters",
     "errorLoadFailed": "Could not load the data",
     "loading": "Loading...",

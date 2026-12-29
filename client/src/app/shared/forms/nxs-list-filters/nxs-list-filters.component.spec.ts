@@ -195,6 +195,21 @@ describe('NxsListFiltersComponent', () => {
       expect(host.filters().searchModel()).toEqual({ q: 'beta' });
     });
 
+    it('drops a text that was not emitted yet on a clear, and takes the focus', async () => {
+      await render({ enabled: true });
+      host.filters().searchModel.set({ q: 'bet' });
+      fixture.detectChanges();
+
+      host.filters().clear();
+      fixture.detectChanges();
+      await vi.runAllTimersAsync();
+      await fixture.whenStable();
+
+      expect(host.filters().searchModel()).toEqual({ q: '' });
+      expect(host.changes).toEqual([]);
+      expect(document.activeElement?.tagName).toBe('NXS-LIST-FILTERS');
+    });
+
     it('does not send a term longer than the cap the API validates', async () => {
       await render();
 
@@ -421,6 +436,38 @@ describe('NxsListFiltersComponent', () => {
         { archived: undefined }
       ]);
     });
+  });
+
+  it('clears a select and a checkbox whose choice the value does not hold yet', async () => {
+    await render({ q: 'beta' });
+    host.echo = false;
+    const element = fixture.nativeElement as HTMLElement;
+    const checkbox = element.querySelector<HTMLInputElement>(
+      'input[type=checkbox]'
+    )!;
+
+    element.querySelector<HTMLElement>('.mat-mdc-select-trigger')?.click();
+    fixture.detectChanges();
+    document.querySelector<HTMLElement>('mat-option:not([value=""])')?.click();
+    checkbox.click();
+    fixture.detectChanges();
+    expect(host.changes).toEqual([
+      { q: 'beta', enabled: true },
+      { q: 'beta', archived: true }
+    ]);
+
+    host.filters().clear();
+    host.value.set({});
+    fixture.detectChanges();
+    await vi.runAllTimersAsync();
+
+    const { componentInstance: select } = fixture.debugElement.query(
+      By.directive(MatSelect)
+    ) as { componentInstance: MatSelect };
+
+    expect(select.value).toBe('');
+    expect(checkbox.checked).toBe(false);
+    expect(host.changes).toHaveLength(2);
   });
 
   it('emits nothing when a control does not change the value', async () => {

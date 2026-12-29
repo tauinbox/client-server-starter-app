@@ -46,6 +46,7 @@ describe('ResourceListComponent', () => {
       hasMore: signal(false),
       resources: signal<ResourceResponse[]>([mockResource]),
       filters: signal<ResourceListQuery>({}),
+      hasActiveFilters: signal(false),
       loadMore: vi.fn(),
       updateResource: vi.fn().mockReturnValue(of({} as ResourceResponse)),
       restoreResource: vi.fn().mockReturnValue(of({} as ResourceResponse))

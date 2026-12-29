@@ -44,6 +44,7 @@ import {
   type ListSkeletonCell
 } from '@shared/components/list-skeleton/list-skeleton.component';
 import { ListEmptyComponent } from '@shared/components/list-empty/list-empty.component';
+import { ResetFiltersButtonComponent } from '@shared/components/reset-filters-button/reset-filters-button.component';
 import {
   NxsListFiltersComponent,
   type ListFilterControl
@@ -86,6 +87,7 @@ import { issueTags } from '../../../utils/error-event-view';
     InfiniteScrollDirective,
     ListSkeletonComponent,
     ListEmptyComponent,
+    ResetFiltersButtonComponent,
     NxsListFiltersComponent,
     TranslocoDirective
   ],
@@ -187,6 +189,10 @@ export class ErrorIssueListComponent {
 
   applyFilters(filters: ErrorIssueListFilters): void {
     this.#list.setFilters(filters);
+  }
+
+  resetFilters(): void {
+    this.#list.resetFilters();
   }
 
   sortData(sort: Sort): void {

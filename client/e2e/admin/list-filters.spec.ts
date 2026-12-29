@@ -7,7 +7,7 @@ import {
 } from '../fixtures/base.fixture';
 
 // The admin lists share one search-and-filter bar: the search applies after a
-// pause in typing, a select at once, and neither has a button.
+// pause in typing, a select at once. One button in the card header resets all.
 
 test.describe('Admin list search and filters', () => {
   test.beforeEach(async ({ _mockServer, page }) => {
@@ -99,5 +99,63 @@ test.describe('Admin list search and filters', () => {
     await chooseOption(page, 'Status', 'Active');
     await active;
     await expect(page.locator('table tbody tr').first()).toBeVisible();
+  });
+
+  test('one press resets the search and the selects, and Back restores them', async ({
+    page
+  }) => {
+    const path = '/api/v1/admin/feature-flags/cursor';
+    const reset = page.getByRole('button', { name: 'Reset filters' });
+
+    await page.goto(
+      '/admin/feature-flags?flags.sortBy=key&flags.sortOrder=asc'
+    );
+    await expect(page.getByText('new-dashboard')).toBeVisible();
+    await expect(reset).toBeHidden();
+
+    const filtered = listResponse(page, path, {
+      q: 'dashboard',
+      enabled: 'false'
+    });
+
+    await chooseOption(page, 'Status', 'Disabled');
+    await page.getByLabel('Search').fill('dashboard');
+    await filtered;
+    await expect(page.getByText('beta-export')).toBeHidden();
+
+    await reset.click();
+    await expect(page).toHaveURL(
+      /\/admin\/feature-flags\?flags\.sortBy=key&flags\.sortOrder=asc$/
+    );
+    await expect(page.getByLabel('Search')).toHaveValue('');
+    await expect(page.getByText('beta-export')).toBeVisible();
+    await expect(reset).toBeHidden();
+
+    await page.goBack();
+    await expect(page.getByLabel('Search')).toHaveValue('dashboard');
+    await expect(page.getByText('beta-export')).toBeHidden();
+  });
+
+  test('the reset button stays inside the card header on a narrow phone', async ({
+    page
+  }) => {
+    await page.addInitScript(() =>
+      localStorage.setItem('preferred-language', 'ru')
+    );
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.goto('/admin/audit-log?audit.q=user');
+
+    const reset = page.getByRole('button', { name: 'Сбросить фильтры' });
+
+    await expect(reset).toBeVisible();
+    const button = await reset.boundingBox();
+    const header = await page
+      .locator('mat-card-header')
+      .filter({ has: reset })
+      .boundingBox();
+
+    expect((button?.x ?? 0) + (button?.width ?? 0)).toBeLessThanOrEqual(
+      (header?.x ?? 0) + (header?.width ?? 0)
+    );
   });
 });

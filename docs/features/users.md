@@ -4,7 +4,8 @@
   `search:User`. The shared filter bar is on the same page as the user list. It has one
   unified search field and the selects Role, Status, Email (verified), Two-factor, Lock and Sign-in
   (has a password or provider only), plus Include deleted. Each filter applies at once (the search
-  after 350 ms of idle time), with no Search button. Empty filters load all users. Filled
+  after 350 ms of idle time), with no Search button. While a filter is active, the
+  Reset button in the card header clears all filters. Empty filters load all users. Filled
   filters start a search through `GET /users/search/cursor`. The `q` value matches with an OR across
   the id, the email and the name. The `role` filter narrows the list to the users
   that have a role with that exact name. The page shows this filter only to a user with `read:Role`,

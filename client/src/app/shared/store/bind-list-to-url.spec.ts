@@ -137,4 +137,33 @@ describe('bindListToUrl', () => {
       'errors.requestId': 'req-1'
     });
   });
+
+  it('keeps a filter that is still being written when another filter or a sort follows', async () => {
+    list.list.setFilters({ level: 'error' });
+    list.list.setFilters({ status: 'resolved' });
+    list.list.setSort('eventCount', 'asc');
+    await harness.fixture.whenStable();
+
+    expect(router.parseUrl(router.url).queryParams).toEqual({
+      'errors.level': 'error',
+      'errors.status': 'resolved',
+      'errors.sortBy': 'eventCount',
+      'errors.sortOrder': 'asc'
+    });
+  });
+
+  it('resets every filter, one still being written and a waiting search too, and keeps the sort', async () => {
+    list.list.setSort('eventCount', 'asc');
+    await harness.fixture.whenStable();
+    list.list.setFilters({ level: 'error' });
+    list.list.setFilters({ q: 'beta' });
+    list.list.resetFilters();
+    await harness.fixture.whenStable();
+
+    expect(router.parseUrl(router.url).queryParams).toEqual({
+      'errors.sortBy': 'eventCount',
+      'errors.sortOrder': 'asc'
+    });
+    expect(list.filters()).toEqual({});
+  });
 });

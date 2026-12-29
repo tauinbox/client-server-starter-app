@@ -44,6 +44,7 @@ import {
   type ListSkeletonCell
 } from '@shared/components/list-skeleton/list-skeleton.component';
 import { ListEmptyComponent } from '@shared/components/list-empty/list-empty.component';
+import { ResetFiltersButtonComponent } from '@shared/components/reset-filters-button/reset-filters-button.component';
 import { TranslocoDirective, TranslocoService } from '@jsverse/transloco';
 import type { RoleAdminResponse } from '@app/shared/types';
 import type { RoleListQuery } from '@app/shared/constants';
@@ -93,6 +94,7 @@ import { RolePermissionsDialogComponent } from '../role-permissions-dialog/role-
     InfiniteScrollDirective,
     ListSkeletonComponent,
     ListEmptyComponent,
+    ResetFiltersButtonComponent,
     NxsListFiltersComponent,
     TranslocoDirective
   ],
@@ -151,6 +153,10 @@ export class RoleListComponent {
 
   applyFilters(filters: RoleListQuery): void {
     this.#list.setFilters(filters);
+  }
+
+  resetFilters(): void {
+    this.#list.resetFilters();
   }
 
   sortData(sort: Sort): void {

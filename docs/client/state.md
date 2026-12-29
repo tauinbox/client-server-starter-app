@@ -280,8 +280,8 @@ navigation in progress, so it does not cancel a link that the user presses right
 
 The list renders its filters with `<nxs-list-filters>`: the search, the selects Role, Status,
 Email, Two-factor, Lock and Sign-in, and the Include deleted checkbox. Each change applies at once
-(the search after 350 ms of idle time); there is no Search or Clear button. The search field has a
-limit of 255 characters (`MAX_LIST_FILTER_LENGTH`). The search endpoint answers a longer filter with
+(the search after 350 ms of idle time); there is no Search button. The Reset button in the
+card header (`<nxs-reset-filters-button>`) clears all filters. The search field has a limit of 255 characters (`MAX_LIST_FILTER_LENGTH`). The search endpoint answers a longer filter with
 a 400, thus the bar does not send it and the field shows the error.
 
 A `text` control is a field beside the search, with the same idle time and the same limit. The issue
