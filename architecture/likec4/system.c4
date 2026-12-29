@@ -473,6 +473,11 @@ views {
     description 'Manages the user accounts and their roles.'
     include *
   }
+  view module_core_region_registry of app.server.core.region_registry {
+    title 'Module core: region-registry'
+    description 'Holds the public status of each region.'
+    include *
+  }
   deployment view regions {
     title '4. Regions'
     description 'Each data region has its own servers and data. The home region sends its settings to the other regions. A dashed, pale region is supported by the code and not deployed. Click a region to open it.'

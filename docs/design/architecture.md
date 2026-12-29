@@ -2558,7 +2558,8 @@ its own view:
 - One view for each server module: its entities with their table and data source. A solid line is
   a TypeORM relation (`relation`), a dashed line is an id or key column (`reference`). A module with
   no entity shows the modules that it uses and the modules that use it. The view of `core` shows
-  only its parts, because its neighbours make the view too wide to read.
+  only its parts, because its neighbours make the view too wide to read. A part that holds an entity
+  has a view of its own, which shows the entity.
 - `regions` (deployment): the browser and each region, with the settings replication; a click on
   a region opens its view.
 - One deployment view for each region: the balancer, the API pool, the `Data` zone, the mail

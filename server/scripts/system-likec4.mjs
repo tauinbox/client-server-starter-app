@@ -308,7 +308,7 @@ function view(head, { title, description }, rules) {
 
 // The start page sorts the views by title and ignores the `order` property,
 // so a number puts the overviews first.
-function viewLines({ regions, serverModules, queues }) {
+function viewLines({ regions, serverModules, entities, queues }) {
   const regionView = (name) => id('region', name);
   const queueModules = new Set(
     queues.filter(({ module }) => module).map(({ module }) => module)
@@ -368,6 +368,25 @@ function viewLines({ regions, serverModules, queues }) {
           ? [`include ${modulePath(name)}, ${modulePath(name)}.*`]
           : ['include *']
       )
+    ),
+    ...serverModules.flatMap((module) =>
+      module.parts
+        .filter((part) =>
+          entities.some(
+            (entity) =>
+              entity.module === module.name && partOf(module, entity) === part
+          )
+        )
+        .flatMap(({ name, role }) =>
+          view(
+            `view ${id('module', module.name, name)} of ${modulePath(module.name)}.${id(name)}`,
+            {
+              title: `Module ${module.name}: ${name}`,
+              description: `${role}.`
+            },
+            ['include *']
+          )
+        )
     ),
     ...view(
       'deployment view regions',
@@ -633,6 +652,13 @@ function selfTestCases(expect) {
       /view module_core of [^}]*\n {4}include app\.server\.core, app\.server\.core\.\*\n {2}\}/.test(
         text
       ),
+    text
+  );
+  expect(
+    'a part with an entity has a view of its own, a part with none has not',
+    /view module_core_registry of app\.server\.core\.registry \{[^}]*\n {4}include \*\n/.test(
+      text
+    ) && !text.includes('view module_core_health'),
     text
   );
 
