@@ -395,8 +395,12 @@ delay a translation file and assert that the key never reaches the screen.
 
 The `HttpErrorResponse` overload goes through `parseHttpErrorMessage`. It uses the translated
 `errorKey` first. A 429 then gets `errors.general.tooManyRequests`, because the throttle sends no key
-and the fallback of a form would name another cause. A validation list gets the generic translated
+and the fallback of a form would not tell the user to slow down. A validation list gets the generic translated
 text. Then come the translated `fallbackKey`, the single-string server `message`, and the status code.
+
+A fallback text says what failed and names no cause, because it shows when the cause is not known. An
+example is the 502 answer of a proxy. `npm run check:i18n-keys` refuses an `error<X>Failed` text that
+blames a wrong code or an expired token.
 
 **The app never shows a server `errorKey` outside this funnel.** An `errorKey` is a translation key
 only when a translation for it exists. A direct translation puts a raw dot-path on the screen the

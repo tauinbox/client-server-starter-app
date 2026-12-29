@@ -333,7 +333,7 @@ describe('ResetPasswordComponent', () => {
       await submitForm(component.resetPasswordForm);
 
       expect(component['error']()).toBe(
-        'Password reset failed. The token may be invalid or expired.'
+        'The password could not be reset. Please try again.'
       );
     });
   });

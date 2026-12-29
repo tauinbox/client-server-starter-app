@@ -210,7 +210,7 @@ export class TwoFactorComponent {
             keys: [ErrorKeys.AUTH.MFA_ENROLMENT_INVALID_CODE]
           },
           error: (err: HttpErrorResponse) =>
-            this.#notify.error(err, 'auth.twoFactor.errorInvalidCode')
+            this.#notify.error(err, 'auth.twoFactor.errorEnableFailed')
         }
       )
     );

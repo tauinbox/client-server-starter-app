@@ -93,6 +93,26 @@ test.describe('Login page', () => {
     );
   });
 
+  test('does not blame the credentials when the server does not answer', async ({
+    _mockServer,
+    page
+  }) => {
+    await page.route('**/api/v1/auth/login', (route) =>
+      route.fulfill({ status: 502, body: '' })
+    );
+    await page.goto('/login');
+
+    await page.getByLabel('Email').fill('user@example.com');
+    await page.getByLabel('Email').blur();
+    await page.getByLabel('Password', { exact: true }).fill('Password1');
+    await page.getByLabel('Password', { exact: true }).blur();
+    await page.getByRole('main').getByRole('button', { name: 'Login' }).click();
+
+    await expect(page.locator('.error-message')).toHaveText(
+      'Could not sign in. Please try again.'
+    );
+  });
+
   test('should stay on login with no session calls for an unverified user', async ({
     _mockServer,
     page

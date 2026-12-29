@@ -29,7 +29,7 @@ describe.each<{
     action: 'verifyEmail',
     title: 'Email verification',
     noToken: 'No verification token provided',
-    fallback: 'Email verification failed. The token may be invalid or expired.',
+    fallback: 'Your email could not be verified. Please try again.',
     errorKey: ErrorKeys.AUTH.VERIFICATION_TOKEN_EXPIRED,
     serverText: 'Verification token has expired. Please request a new one.'
   },
@@ -37,8 +37,7 @@ describe.each<{
     action: 'confirmEmailChange',
     title: 'Confirm email change',
     noToken: 'No confirmation token provided',
-    fallback:
-      'Email change confirmation failed. The token may be invalid or expired.',
+    fallback: 'The email change could not be confirmed. Please try again.',
     errorKey: ErrorKeys.AUTH.PENDING_EMAIL_TOKEN_EXPIRED,
     serverText: 'Email-change confirmation token is invalid or expired'
   }

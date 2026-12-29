@@ -22,6 +22,9 @@
  * 6. A short message (a failure, a success, an empty state) of one sentence
  *    has no period at the end; one of several sentences ends with a mark. The
  *    same holds for a hint under a field: a key that a <mat-hint> shows.
+ * 7. The text of an error<X>Failed key names no cause (a wrong code, an
+ *    expired token). It is the fallback for an answer with no error key, so
+ *    the cause is not known when it shows.
  *
  * Usage: node check-i18n-keys.mjs [--self-test]
  * Exit code 1 if violations found.
@@ -168,6 +171,31 @@ export function endMarkOf(text) {
   return /(?<!\.)\.$/.test(text) ? 'one sentence has no period' : null;
 }
 
+const FAILED_KEY = /^error\w*Failed$/;
+const CAUSE =
+  /\b(?:invalid|incorrect|(?<!went )wrong|expired)\b|check your|недействит|неверн|неправильн|некорректн|просроч|ист[её]к|проверьте/i;
+
+/** True when the text of an error<X>Failed key blames a cause. */
+export function namesCause(path, text) {
+  return FAILED_KEY.test(path.split('.').at(-1)) && CAUSE.test(text);
+}
+
+const CAUSE_CASES = [
+  ['a.errorFailed', 'Reset failed. The token may be expired.', true],
+  ['a.errorLoginFailed', 'Login failed. Please check your password.', true],
+  ['a.errorLoginFailed', 'Ошибка входа. Проверьте пароль.', true],
+  ['a.errorLoginFailed', 'Не удалось войти. Неправильный код.', true],
+  ['a.errorLoginFailed', 'Не удалось войти. Данные некорректны.', true],
+  ['a.errorFailed', 'Не удалось сбросить пароль. Токен истёк.', true],
+  ['a.errorFailed', 'Не удалось сбросить пароль. Токен истек.', true],
+  ['a.errorLoginFailed', 'Не удалось войти. Попробуйте снова.', false],
+  ['a.errorLoginFailed', 'Could not sign in. Please try again.', false],
+  ['a.errorCodeFailed', 'The code is wrong', true],
+  ['a.errorFailed', 'Something went wrong. Please try again.', false],
+  ['a.errorInvalidLink', 'The link is invalid', false],
+  ['errors.general.validationFailed', 'Some values are invalid', false]
+];
+
 const END_MARK_CASES = [
   ['a.errorLoadFailed', 'Failed to load the errors', false],
   ['a.errorLoadFailed', 'Failed to load the errors.', true],
@@ -199,6 +227,12 @@ function selfTest() {
       console.error(`self-test FAIL: hint ${html} "${text}"`);
     }
   }
+  for (const [path, text, want] of CAUSE_CASES) {
+    if (namesCause(path, text) !== want) {
+      failed++;
+      console.error(`self-test FAIL: cause in ${path} "${text}"`);
+    }
+  }
   for (const [path, text, want] of END_MARK_CASES) {
     if ((endMarkDefect(path, text) !== null) !== want) {
       failed++;
@@ -214,9 +248,12 @@ function selfTest() {
       );
     }
   }
-  if (failed > 0) process.exit(1);
+  if (failed > 0) {
+    console.error(`check-i18n-keys: self-test FAILED, ${failed} case(s)`);
+    process.exit(1);
+  }
   console.log(
-    `check-i18n-keys self-test: ${SELF_TEST_CASES.length + END_MARK_CASES.length + HINT_CASES.length} cases OK`
+    `check-i18n-keys self-test: ${SELF_TEST_CASES.length + END_MARK_CASES.length + HINT_CASES.length + CAUSE_CASES.length} cases OK`
   );
 }
 
@@ -316,12 +353,18 @@ for (const [scope, { en }] of scopes) {
   }
 }
 
-// 6. the end mark of a short message
+// 6. the end mark of a short message; 7. a failure text names no cause
 for (const { en, ru } of scopes.values()) {
   for (const { file, json } of [en, ru].filter(Boolean)) {
     for (const path of leafPaths(json)) {
-      const defect = endMarkDefect(path, lookup(json, path));
+      const text = lookup(json, path);
+      const defect = endMarkDefect(path, text);
       if (defect) violations.push(`  ${file}  ${path}: ${defect}`);
+      if (namesCause(path, text)) {
+        violations.push(
+          `  ${file}  ${path}: say what failed and to try again, not a cause`
+        );
+      }
     }
   }
 }

@@ -24,15 +24,16 @@ type ServerErrorBody = {
  *
  * Resolution order:
  * 1. `errorKey` when it maps to an actual translation entry;
- * 1a. a 429: the throttle sends no key, and the fallback of a form would
- *    name another cause, for example wrong credentials;
+ * 1a. a 429: the throttle sends no key, and the fallback of a form would not
+ *    tell the user to slow down;
  * 2. a validation payload - either an `errors` string array, which is how
  *    `GlobalExceptionFilter` forwards ValidationPipe failures, or a `message`
  *    string array, the raw ValidationPipe shape. Both carry raw English
  *    class-validator texts, so a generic translated message is used instead of
  *    leaking them (per-field errors are already rendered by forms);
  * 3. `fallbackKey` - a translated caller-specific message always beats the
- *    untranslated server text below it;
+ *    untranslated server text below it. It shows when the cause is not known,
+ *    so its text says what failed and names no cause;
  * 4. `message` as a single string - server text, the last resort before the
  *    transport-level message / status code.
  */

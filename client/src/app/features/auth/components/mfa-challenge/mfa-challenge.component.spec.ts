@@ -186,6 +186,32 @@ describe('MfaChallengeComponent', () => {
     ).toBeTruthy();
   });
 
+  it.each([
+    { name: 'authenticator code', request: 'verifyMfa', recovery: false },
+    { name: 'recovery code', request: 'verifyMfaRecoveryCode', recovery: true }
+  ] as const)(
+    'does not blame the $name when the server does not answer',
+    async ({ request, recovery }) => {
+      authServiceMock[request].mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status: 502, error: null }))
+      );
+
+      if (recovery) {
+        clickLink(0);
+        fixture.detectChanges();
+      }
+
+      await typeCode('123456');
+      await submit();
+
+      expect(
+        fixture.nativeElement
+          .querySelector('.error-message')
+          ?.textContent?.trim()
+      ).toBe('The code could not be checked. Please try again.');
+    }
+  );
+
   it('reports an expired challenge to the host rather than showing it', async () => {
     const expired = vi.fn();
 

@@ -111,12 +111,7 @@ export class MfaChallengeComponent {
     }
 
     this.error.set(
-      this.#resolveErrorMessage(
-        err,
-        this.usingRecoveryCode()
-          ? 'errors.auth.mfaInvalidRecoveryCode'
-          : 'errors.auth.mfaInvalidCode'
-      )
+      this.#resolveErrorMessage(err, 'auth.login.errorMfaVerifyFailed')
     );
   }
 

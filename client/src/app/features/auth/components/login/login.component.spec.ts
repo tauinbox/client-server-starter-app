@@ -643,9 +643,7 @@ describe('LoginComponent', () => {
       await fixture.whenStable();
       await submitForm(component.loginForm);
 
-      expect(component['error']()).toBe(
-        'Login failed. Please check your credentials.'
-      );
+      expect(component['error']()).toBe('Could not sign in. Please try again.');
       expect(component.loginForm().submitting()).toBe(false);
     });
 
@@ -710,9 +708,7 @@ describe('LoginComponent', () => {
       await fixture.whenStable();
       await submitForm(component.loginForm);
 
-      expect(component['error']()).toBe(
-        'Login failed. Please check your credentials.'
-      );
+      expect(component['error']()).toBe('Could not sign in. Please try again.');
     });
   });
 

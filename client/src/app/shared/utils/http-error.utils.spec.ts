@@ -77,11 +77,7 @@ describe('parseHttpErrorMessage', () => {
     });
 
     expect(
-      parseHttpErrorMessage(
-        error,
-        transloco,
-        'auth.login.errorCredentialsInvalid'
-      )
+      parseHttpErrorMessage(error, transloco, 'auth.login.errorLoginFailed')
     ).toBe('Too many requests. Please slow down and try again.');
   });
 
