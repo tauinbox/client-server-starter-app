@@ -2502,14 +2502,16 @@ deployed part apart (`deployedNodes`).
 | `dataSources`, `replication` | The two sets of `entitySources()` of `data-source-boundary.mjs`; `PUBLISHED_TABLES` of `server/src/settings-replication.ts`, from the home region to each other region |
 | `entities` | Each `*.entity.ts` (TypeScript compiler API): the table, the set, the module folder, and the links. A link comes from a `@ManyToOne` or `@OneToOne`, or from a `*Id` or `*Key` property through the closed map `ID_REFERENCES` (an entity, `external:<object>`, `polymorphic` or `none`). A relation and its join column (`user` and `userId`) give one link; a second column to the same entity (`updatedByUserId`) keeps its own. `crossesSources` marks a link between the two sets, which is a plain id or key column (`Subscription.planKey` to `Plan`) |
 | `queues` | The `registerQueue` and `registerQueueAsync` calls of `server/src`, with a string literal or a string constant as the name; a call whose name the script cannot read fails the run |
-| `routeFiles`, `serverModules`, `clientFeatures` | The route count of each file of `contracts/routes/`, the folders of `server/src/modules` and of `client/src/app/features` |
+| `serverModules` | The folders of `server/src/modules`, each with its role from the closed map `SERVER_MODULES`. `dependsOn` holds the other modules that it imports as a value, from the result of dependency-cruiser. The type-only imports, the `testing/` folders and `core.module.ts` do not count: that file is the composition root and imports nearly each module. `parts` holds the folders of `core`, each with its role. It is empty for the other modules |
+| `routeFiles`, `clientFeatures` | The route count of each file of `contracts/routes/`, the folders of `client/src/app/features` |
 
 The route loader and `PUBLISHED_TABLES` are TypeScript with path aliases, so the script reads them
 through the `ts-node` of `server/`. The run fails on a `*Id` or `*Key` property with no row in
 `ID_REFERENCES`, on a row with no property, on a row whose `@ForeignKey` or relation names another
 entity, on a service with no class and on a queue name that it cannot read, so the change that adds
 such a fact also classifies it. The run also fails on a call or an integration with no row, and on a
-row of `SERVICES`, `CALL_LABELS` or `INTEGRATIONS` that names nothing. A key column with another suffix is not seen: name a new reference
+row of `SERVICES`, `CALL_LABELS` or `INTEGRATIONS` that names nothing. The same two rules apply to
+`SERVER_MODULES`, for a server module and for a folder of `core`. A key column with another suffix is not seen: name a new reference
 column `*Id` or `*Key`. `systemModelSelfTest()` runs before each graph run, with a case for each of
 these refusals; a case that throws is reported as a failed case.
 
@@ -2548,18 +2550,21 @@ its own view:
 - `index` (Landscape): the browser, the application and the external systems.
 - `containers`: the balancer, the compose services and the calls between them. The external
   systems are not in this view, because they make it too wide to read.
-- `server`: the server modules, their links through the entities, and a `jobs` edge to Redis from
-  each module that owns a queue.
+- `server`: the server modules, with a `uses` line from a module to each module that it imports. A
+  `jobs` edge goes to Redis from each module that owns a queue. The view leaves out `core` and
+  `audit`, because most modules use them. It also leaves out the links between the entities.
 - `queues`: the job queues and the module that owns each queue. The queues are children of `redis`
   and show in its own view.
 - One view for each server module: its entities with their table and data source. A solid line is
-  a TypeORM relation (`relation`), a dashed line is an id or key column (`reference`).
+  a TypeORM relation (`relation`), a dashed line is an id or key column (`reference`). A module with
+  no entity shows the modules that it uses and the modules that use it. The view of `core` shows
+  only its parts, because its neighbours make the view too wide to read.
 - `regions` (deployment): the browser and each region, with the settings replication; a click on
   a region opens its view.
 - One deployment view for each region: the balancer, the API pool, the `Data` zone, the mail
   relay and the integrations of that region. It also shows the mail servers of the recipients.
 
-Each view has a description, except the module views. The start page shows it below the picture of
+Each view has a description. The description of a module view is the role of the module. The start page shows it below the picture of
 the view. The start page sorts the views by title and ignores the `order` property of LikeC4 1.62.0.
 Thus the titles of the four overviews start with a number. An element shows its name and its role.
 Its file or its compose service is in `metadata`, which only the details of the element show.
