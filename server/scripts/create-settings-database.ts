@@ -8,8 +8,8 @@
  */
 
 import * as dotenv from 'dotenv';
-import { DataSource } from 'typeorm';
 import { postgresConfig, settingsConnection } from '../src/postgres.config';
+import { createDatabaseIfMissing } from './lib/create-database';
 
 dotenv.config();
 
@@ -28,33 +28,18 @@ async function main(): Promise<void> {
   }
 
   const name = settings.database ?? '';
-  const admin = new DataSource({
+  const created = await createDatabaseIfMissing(name, {
     type: 'postgres',
     ...settings,
     database: 'postgres',
     logging: false
   });
 
-  await admin.initialize();
-
-  try {
-    const found = await admin.query<unknown[]>(
-      'SELECT 1 FROM pg_database WHERE datname = $1',
-      [name]
-    );
-
-    if (found.length > 0) {
-      console.log(`The settings database ${name} exists`);
-
-      return;
-    }
-
-    // An identifier cannot be a parameter; the double quotes are escaped.
-    await admin.query(`CREATE DATABASE "${name.replaceAll('"', '""')}"`);
-    console.log(`Created the settings database ${name}`);
-  } finally {
-    await admin.destroy();
-  }
+  console.log(
+    created
+      ? `Created the settings database ${name}`
+      : `The settings database ${name} exists`
+  );
 }
 
 main().catch((error: unknown) => {

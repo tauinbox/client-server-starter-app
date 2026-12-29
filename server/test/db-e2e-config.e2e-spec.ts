@@ -25,6 +25,14 @@ describe('e2e database configuration', () => {
         'JWT_SECRET=not-an-e2e-key'
       ].join('\n')
     );
+    const settingsEnvFile = writeEnvFile(
+      [
+        'DB_NAME=file-db',
+        'SETTINGS_DB_HOST=file-settings-host',
+        'SETTINGS_DB_NAME=file-settings',
+        'SETTINGS_DB_USER=file-settings-user'
+      ].join('\n')
+    );
 
     it('prefers an explicit environment value', () => {
       const resolved = resolveE2eEnv({ DB_HOST: 'env-host' }, envFile);
@@ -37,7 +45,45 @@ describe('e2e database configuration', () => {
 
       expect(resolved['DB_USER']).toBe('file-user');
       expect(resolved['DB_PASSWORD']).toBe('file-password');
-      expect(resolved['DB_NAME']).toBe('file-db');
+      expect(resolved['DB_NAME']).toBe('file-db_e2e');
+    });
+
+    it('gives the run a database of its own beside the development one', () => {
+      expect(resolveE2eEnv({}, envFile)['DB_NAME']).toBe('file-db_e2e');
+      expect(resolveE2eEnv({ DB_NAME: '' }, envFile)['DB_NAME']).toBe(
+        'file-db_e2e'
+      );
+    });
+
+    it('takes the database that the environment names', () => {
+      expect(resolveE2eEnv({ E2E_DB_NAME: 'own' }, envFile)['DB_NAME']).toBe(
+        'own'
+      );
+      expect(
+        resolveE2eEnv({ DB_NAME: 'ci', E2E_DB_NAME: 'own' }, envFile)['DB_NAME']
+      ).toBe('ci');
+    });
+
+    it('does not use the settings database of the file', () => {
+      const resolved = resolveE2eEnv(
+        { SETTINGS_DB_USER: 'env-user' },
+        settingsEnvFile
+      );
+
+      expect(resolved['SETTINGS_DB_NAME']).toBe('');
+      expect(resolved['SETTINGS_DB_HOST']).toBe('');
+      expect(resolved).not.toHaveProperty('SETTINGS_DB_USER');
+    });
+
+    it.each([
+      { DB_NAME: 'file-db' },
+      { E2E_DB_NAME: 'file-db' },
+      { DB_NAME: 'file-settings' },
+      { DB_NAME: 'ci', SETTINGS_DB_NAME: 'file-settings' }
+    ])('refuses a development database: %j', (env) => {
+      expect(() => resolveE2eEnv(env, settingsEnvFile)).toThrow(
+        /refuses the database "file-(db|settings)".*E2E_DB_NAME/
+      );
     });
 
     it('lets an explicit empty value win over the file', () => {
