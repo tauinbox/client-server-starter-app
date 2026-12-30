@@ -1,4 +1,7 @@
+@use 'sass:map';
 @use '@angular/material' as mat;
+
+$neutral-variant: map.get(mat.$azure-palette, neutral-variant);
 
 // Each colour token is a light-dark() value, so `color-scheme` picks the
 // scheme: the system one until ThemeService sets data-theme on <html>.
@@ -40,6 +43,17 @@
       ),
       typography: Roboto,
       density: 0
+    )
+  );
+
+  // Material gives secondary text the tone 90 in the dark theme, the same
+  // lightness as the main text. The M3 tone is 80.
+  @include mat.theme-overrides(
+    (
+      on-surface-variant: light-dark(
+          map.get($neutral-variant, 30),
+          map.get($neutral-variant, 80)
+        )
     )
   );
   @include mat.sidenav-overrides(
