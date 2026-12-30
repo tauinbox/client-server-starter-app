@@ -1,4 +1,10 @@
-import { expect, loginViaApi, test } from '../fixtures/base.fixture';
+import type { Locator } from '@playwright/test';
+import {
+  expect,
+  loginViaApi,
+  runningAnimations,
+  test
+} from '../fixtures/base.fixture';
 import { mockId } from '../fixtures/ids';
 
 // mat.all-component-densities with a number gives M2 sizes (32px at level 1);
@@ -31,3 +37,57 @@ for (const [level, height] of Object.entries(M3_BUTTON_HEIGHT)) {
       .toBeCloseTo(height, 0);
   });
 }
+
+const centreY = async (locator: Locator): Promise<number> => {
+  const box = await locator.boundingBox();
+
+  if (!box) throw new Error('The element has no box');
+
+  return box.y + box.height / 2;
+};
+
+test('the icon buttons of the header stand on one line at the highest density', async ({
+  _mockServer,
+  page
+}) => {
+  await page.addInitScript(() => {
+    localStorage.setItem('display-density', '5');
+  });
+  await loginViaApi(page, _mockServer.url, { roles: ['admin'] });
+  await page.goto(`/users/${mockId('user-3')}/edit`);
+
+  const bell = page.locator('.notices-link');
+
+  await expect(bell).toBeVisible();
+  await expect.poll(() => runningAnimations(page)).toBe(0);
+
+  const line = await centreY(bell);
+
+  for (const host of ['nxs-language-switcher', 'nxs-theme-toggle']) {
+    const centre = await centreY(page.locator(`${host} button`));
+
+    expect(Math.abs(centre - line), host).toBeLessThanOrEqual(0.5);
+  }
+});
+
+test('the reset icon of a list stands in the middle of its host at the highest density', async ({
+  _mockServer,
+  page
+}) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  await page.addInitScript(() => {
+    localStorage.setItem('display-density', '5');
+  });
+  await loginViaApi(page, _mockServer.url, { roles: ['admin'] });
+  await page.goto('/admin/error-tracking');
+
+  const host = page.locator('nxs-reset-filters-button');
+  const button = host.getByRole('button');
+
+  await expect(button).toBeVisible();
+  await expect.poll(() => runningAnimations(page)).toBe(0);
+
+  const offset = (await centreY(button)) - (await centreY(host));
+
+  expect(Math.abs(offset)).toBeLessThanOrEqual(0.5);
+});

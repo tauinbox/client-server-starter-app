@@ -1,5 +1,10 @@
 @use 'abstracts/variables' as vars;
 
+// An inline host has the height of a text line, not of its button.
+:host {
+  display: flex;
+}
+
 button {
   transition: transform vars.$transition-medium ease;
 }
