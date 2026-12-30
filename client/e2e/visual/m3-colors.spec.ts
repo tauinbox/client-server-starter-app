@@ -140,6 +140,44 @@ for (const theme of ['light', 'dark'] as const) {
   });
 }
 
+/** The WCAG contrast ratio of two opaque `rgb(...)` colours. */
+const contrast = (a: string, b: string): number => {
+  const [darker, lighter] = [a, b]
+    .map((colour) => {
+      const [red, green, blue] = (colour.match(/[\d.]+/g) ?? [])
+        .map((channel) => Number(channel) / 255)
+        .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+
+      return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+    })
+    .toSorted((x, y) => x - y);
+
+  return (lighter + 0.05) / (darker + 0.05);
+};
+
+for (const theme of ['light', 'dark'] as const) {
+  test(`the subtitle of a card is quieter than its title in the ${theme} theme`, async ({
+    _mockServer,
+    page
+  }) => {
+    await seedTheme(page, theme);
+    await loginViaApi(page, _mockServer.url, { roles: ['admin'] });
+    await page.goto('/admin/error-tracking');
+
+    const subtitle = page.locator('mat-card-subtitle');
+
+    await expect(subtitle).toBeVisible();
+
+    const secondary = await tokenColor(page, '--mat-sys-on-surface-variant');
+
+    await expect(subtitle).toHaveCSS('color', secondary);
+
+    const title = await computedProp(page, 'mat-card-title', 'color');
+
+    expect(contrast(title, secondary)).toBeGreaterThanOrEqual(1.25);
+  });
+}
+
 // The texts of each list wrap, so the test sets a width that does not fit.
 test('the actions column stays in view when a table scrolls sideways', async ({
   _mockServer,

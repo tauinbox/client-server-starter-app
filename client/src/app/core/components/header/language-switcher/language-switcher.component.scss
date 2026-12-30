@@ -1,6 +1,11 @@
 @use 'abstracts/functions' as func;
 @use 'abstracts/variables' as vars;
 
+// An inline host has the height of a text line, not of its button.
+:host {
+  display: flex;
+}
+
 .flag-btn-icon {
   display: flex;
   align-items: center;

@@ -26,6 +26,11 @@ Two more tokens are for a surface that is not a ground:
 Stylelint rejects a `--mat-sys-surface*` token in a `background` property. If no token in this section
 fits, add a token with a name to the theme.
 
+## Text colours
+
+The main text uses `--mat-sys-on-surface`. Secondary text uses `--mat-sys-on-surface-variant`, which is
+quieter than the main text in the two themes. The subtitle of a card and the label of a field are examples.
+
 ## Spacing
 
 Use the scale of `client/src/styles/abstracts/_variables.scss` for each margin, padding and gap.

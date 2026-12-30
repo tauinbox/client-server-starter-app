@@ -1,7 +1,9 @@
 @use 'abstracts/variables' as vars;
 
-// A long page title wraps; the button keeps its size.
+// A long page title wraps; the button keeps its size. An inline host has the
+// height of a text line, not of its button.
 :host {
+  display: flex;
   flex-shrink: 0;
 }
 

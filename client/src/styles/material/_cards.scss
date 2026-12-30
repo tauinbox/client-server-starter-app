@@ -11,6 +11,7 @@
       elevated-container-elevation: inset 0 0 0 func.rem(1)
         var(--mat-sys-outline-variant),
       outlined-container-color: var(--app-card-background),
+      subtitle-text-color: var(--mat-sys-on-surface-variant),
       subtitle-text-size: vars.$font-size-sm,
       subtitle-text-weight: vars.$font-weight-regular
     )
