@@ -70,6 +70,31 @@ test('the icon buttons of the header stand on one line at the highest density', 
   }
 });
 
+for (const path of ['/users', '/admin/audit-log']) {
+  test(`the button of a table row stands in its middle at the highest density on ${path}`, async ({
+    _mockServer,
+    page
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.addInitScript(() => {
+      localStorage.setItem('display-density', '5');
+    });
+    await loginViaApi(page, _mockServer.url, { roles: ['admin'] });
+    await page.goto(path);
+
+    const cell = page.locator('td:has(button)').first();
+    const button = cell.getByRole('button').first();
+
+    await expect(button).toBeVisible();
+    await expect.poll(() => runningAnimations(page)).toBe(0);
+
+    const offset = (await centreY(button)) - (await centreY(cell));
+
+    // The line below the row is a part of the cell: its middle is 0.5px lower.
+    expect(Math.abs(offset)).toBeLessThanOrEqual(1);
+  });
+}
+
 test('the reset icon of a list stands in the middle of its host at the highest density', async ({
   _mockServer,
   page

@@ -45,6 +45,11 @@
   white-space: nowrap;
 }
 
+// On the text baseline a dense button stands above the middle of the row.
+.mat-mdc-table .mat-mdc-cell .mat-mdc-button-base {
+  vertical-align: middle;
+}
+
 // Material gives no block padding, so a text of three lines touches the row
 // lines. Two lines with this padding still fit the 52px row.
 .mat-mdc-table .mat-mdc-cell:not(.mat-column-actions) {
