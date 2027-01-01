@@ -10,7 +10,7 @@ import { RefreshToken } from '../src/modules/auth/entities/refresh-token.entity'
 import { MetricsService } from '../src/modules/core/metrics/metrics.service';
 import { User } from '../src/modules/users/entities/user.entity';
 import { AuditAction } from '@app/shared/enums/audit-action.enum';
-import { ErrorKeys } from '@app/shared/constants';
+import { ErrorKeys, MAX_CONCURRENT_SESSIONS } from '@app/shared/constants';
 
 // Only a real Postgres under READ COMMITTED produces the interleaving this
 // covers: the refresh-token-reuse spec drives a synchronous in-memory
@@ -95,8 +95,9 @@ runWithInfra('Refresh token rotation race (e2e)', () => {
   async function seedSession(): Promise<string> {
     const raw = `raw-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 
-    await refreshTokenService.createRefreshToken(userId, {
+    await refreshTokenService.startSession(userId, {
       token: raw,
+      maxSessions: MAX_CONCURRENT_SESSIONS,
       sessionId: randomUUID(),
       client: {
         userAgent: null,

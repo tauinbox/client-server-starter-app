@@ -66,6 +66,7 @@ describe('AuthService', () => {
     remove: jest.Mock;
   };
   let mockManager: {
+    find: jest.Mock;
     findOne: jest.Mock;
     save: jest.Mock;
     update: jest.Mock;
@@ -103,12 +104,11 @@ describe('AuthService', () => {
     getOrThrow: jest.Mock;
   };
   let mockRefreshTokenService: {
-    createRefreshToken: jest.Mock;
+    startSession: jest.Mock;
     findByToken: jest.Mock;
     findLostResponseSuccessor: jest.Mock;
     deleteByUserId: jest.Mock;
-    deleteBySessionId: jest.Mock;
-    pruneOldestTokens: jest.Mock;
+    endSessions: jest.Mock;
     rotatedDevice: jest.Mock;
     buildRow: jest.Mock;
   };
@@ -201,6 +201,7 @@ describe('AuthService', () => {
     };
 
     mockManager = {
+      find: jest.fn().mockResolvedValue([]),
       findOne: jest.fn().mockResolvedValue(null),
       save: jest.fn(),
       update: jest.fn().mockResolvedValue({ affected: 1 }),
@@ -277,12 +278,11 @@ describe('AuthService', () => {
     };
 
     mockRefreshTokenService = {
-      createRefreshToken: jest.fn().mockResolvedValue(undefined),
+      startSession: jest.fn().mockResolvedValue(undefined),
       findByToken: jest.fn(),
       findLostResponseSuccessor: jest.fn().mockResolvedValue(null),
       deleteByUserId: jest.fn().mockResolvedValue(undefined),
-      deleteBySessionId: jest.fn().mockResolvedValue(1),
-      pruneOldestTokens: jest.fn().mockResolvedValue(undefined),
+      endSessions: jest.fn().mockResolvedValue(true),
       rotatedDevice: jest.fn((previous: RefreshToken, ip: string | null) =>
         Promise.resolve({
           userAgent: previous.userAgent,
@@ -887,23 +887,22 @@ describe('AuthService', () => {
 
   describe('login', () => {
     it('should create a new session token and prune oldest beyond limit', async () => {
-      const result = await service.login(mockUser, {
-        userAgent: 'Mozilla/5.0 Test',
-        ipAddress: null
-      });
+      const result = await service.login(
+        mockUser,
+        { userAgent: 'Mozilla/5.0 Test', ipAddress: null },
+        'replaced-token'
+      );
 
       expect(mockRefreshTokenService.deleteByUserId).not.toHaveBeenCalled();
-      expect(mockRefreshTokenService.createRefreshToken).toHaveBeenCalledWith(
+      expect(mockRefreshTokenService.startSession).toHaveBeenCalledWith(
         'user-1',
         {
           token: expect.any(String),
           sessionId: expect.any(String),
-          client: { userAgent: 'Mozilla/5.0 Test', ipAddress: null }
+          client: { userAgent: 'Mozilla/5.0 Test', ipAddress: null },
+          maxSessions: MAX_CONCURRENT_SESSIONS,
+          presentedToken: 'replaced-token'
         }
-      );
-      expect(mockRefreshTokenService.pruneOldestTokens).toHaveBeenCalledWith(
-        'user-1',
-        MAX_CONCURRENT_SESSIONS
       );
       expect(result.tokens.access_token).toBe('mock-access-token');
       expect(typeof result.tokens.refresh_token).toBe('string');
@@ -927,9 +926,9 @@ describe('AuthService', () => {
         'user-1',
         'sessions'
       );
-      expect(mockRefreshTokenService.pruneOldestTokens).toHaveBeenCalledWith(
+      expect(mockRefreshTokenService.startSession).toHaveBeenCalledWith(
         'user-1',
-        10
+        expect.objectContaining({ maxSessions: 10 })
       );
     });
 
@@ -945,9 +944,9 @@ describe('AuthService', () => {
       });
 
       expect(result.tokens.access_token).toBe('mock-access-token');
-      expect(mockRefreshTokenService.pruneOldestTokens).toHaveBeenCalledWith(
+      expect(mockRefreshTokenService.startSession).toHaveBeenCalledWith(
         'user-1',
-        MAX_CONCURRENT_SESSIONS
+        expect.objectContaining({ maxSessions: MAX_CONCURRENT_SESSIONS })
       );
     });
 
@@ -1982,110 +1981,41 @@ describe('AuthService', () => {
       revoked: false
     };
 
-    it('ends only the session the presented token belongs to', async () => {
+    it('ends the session of the access token and the other session of the cookie', async () => {
       mockRefreshTokenService.findByToken.mockResolvedValue(sessionRow);
 
-      const ended = await service.logoutSession('user-1', 'raw-token');
+      const ended = await service.logoutSession('user-1', {
+        currentSessionId: 'current',
+        refreshToken: 'raw-token'
+      });
 
       expect(ended).toBe(true);
-      expect(mockRefreshTokenService.deleteBySessionId).toHaveBeenCalledWith(
-        'session-1'
+      // Scoped to the user of the access token, never to the owner of the row.
+      expect(mockRefreshTokenService.endSessions).toHaveBeenCalledWith(
+        'user-1',
+        ['current', 'session-1']
       );
       // The two that would take every other device down with it.
       expect(mockRefreshTokenService.deleteByUserId).not.toHaveBeenCalled();
       expect(mockUserRepository.update).not.toHaveBeenCalled();
     });
 
-    it('revokes nothing when the request carries no refresh token', async () => {
-      const ended = await service.logoutSession('user-1', undefined);
+    it.each([undefined, 'stale-token'])(
+      'ends the session of the access token when the cookie is %s',
+      async (refreshToken) => {
+        mockRefreshTokenService.findByToken.mockResolvedValue(null);
 
-      expect(ended).toBe(false);
-      expect(mockRefreshTokenService.findByToken).not.toHaveBeenCalled();
-      expect(mockRefreshTokenService.deleteBySessionId).not.toHaveBeenCalled();
-      expect(mockRefreshTokenService.deleteByUserId).not.toHaveBeenCalled();
-      expect(mockUserRepository.update).not.toHaveBeenCalled();
-    });
+        await service.logoutSession('user-1', {
+          currentSessionId: 'current',
+          refreshToken
+        });
 
-    it('revokes nothing when the token resolves to no row', async () => {
-      mockRefreshTokenService.findByToken.mockResolvedValue(null);
-
-      const ended = await service.logoutSession('user-1', 'stale-token');
-
-      expect(ended).toBe(false);
-      expect(mockRefreshTokenService.deleteBySessionId).not.toHaveBeenCalled();
-    });
-
-    it('refuses a token owned by another account', async () => {
-      mockRefreshTokenService.findByToken.mockResolvedValue({
-        ...sessionRow,
-        userId: 'user-2'
-      });
-
-      const ended = await service.logoutSession('user-1', 'someone-elses');
-
-      expect(ended).toBe(false);
-      expect(mockRefreshTokenService.deleteBySessionId).not.toHaveBeenCalled();
-    });
-
-    it('reports no session ended when the row was already gone', async () => {
-      mockRefreshTokenService.findByToken.mockResolvedValue(sessionRow);
-      mockRefreshTokenService.deleteBySessionId.mockResolvedValue(0);
-
-      const ended = await service.logoutSession('user-1', 'raw-token');
-
-      expect(ended).toBe(false);
-    });
-  });
-
-  describe('endPresentedSession', () => {
-    it('ends only the session the presented token belongs to', async () => {
-      mockRefreshTokenService.findByToken.mockResolvedValue({
-        id: 'token-1',
-        userId: 'user-1',
-        sessionId: 'session-1',
-        revoked: false
-      });
-
-      await service.endPresentedSession('raw-token');
-
-      expect(mockRefreshTokenService.deleteBySessionId).toHaveBeenCalledWith(
-        'session-1'
-      );
-      expect(mockRefreshTokenService.deleteByUserId).not.toHaveBeenCalled();
-      expect(mockUserRepository.update).not.toHaveBeenCalled();
-    });
-
-    // The browser replaces the cookie whichever account signs in, so the
-    // owner check that protects the logout route does not apply here.
-    it('ends the session whatever account owns it', async () => {
-      mockRefreshTokenService.findByToken.mockResolvedValue({
-        id: 'token-2',
-        userId: 'user-2',
-        sessionId: 'session-2',
-        revoked: false
-      });
-
-      await service.endPresentedSession('other-account-token');
-
-      expect(mockRefreshTokenService.deleteBySessionId).toHaveBeenCalledWith(
-        'session-2'
-      );
-    });
-
-    it('does nothing when the request carries no refresh token', async () => {
-      await service.endPresentedSession(undefined);
-
-      expect(mockRefreshTokenService.findByToken).not.toHaveBeenCalled();
-      expect(mockRefreshTokenService.deleteBySessionId).not.toHaveBeenCalled();
-    });
-
-    it('does nothing when the token resolves to no row', async () => {
-      mockRefreshTokenService.findByToken.mockResolvedValue(null);
-
-      await service.endPresentedSession('stale-token');
-
-      expect(mockRefreshTokenService.deleteBySessionId).not.toHaveBeenCalled();
-    });
+        expect(mockRefreshTokenService.endSessions).toHaveBeenCalledWith(
+          'user-1',
+          ['current']
+        );
+      }
+    );
   });
 
   describe('revokeAllUserSessions', () => {
@@ -2277,8 +2207,9 @@ describe('AuthService', () => {
         expect(
           mockRefreshTokenService.findLostResponseSuccessor
         ).toHaveBeenCalledWith(revokedToken);
-        expect(mockRefreshTokenService.deleteBySessionId).toHaveBeenCalledWith(
-          'session-1'
+        expect(mockRefreshTokenService.endSessions).toHaveBeenCalledWith(
+          'user-1',
+          ['session-1']
         );
         expect(mockRefreshTokenService.deleteByUserId).not.toHaveBeenCalled();
         expect(mockUserRepository.update).not.toHaveBeenCalled();
@@ -2452,8 +2383,9 @@ describe('AuthService', () => {
         }
       });
 
-      expect(mockRefreshTokenService.deleteBySessionId).toHaveBeenCalledWith(
-        'session-1'
+      expect(mockRefreshTokenService.endSessions).toHaveBeenCalledWith(
+        'user-1',
+        ['session-1']
       );
       expect(mockAuditService.logFireAndForget).toHaveBeenCalledWith({
         action: AuditAction.TOKEN_REFRESH_FAILURE,
@@ -2491,8 +2423,9 @@ describe('AuthService', () => {
         response: { errorKey: ErrorKeys.AUTH.INVALID_REFRESH_TOKEN }
       });
 
-      expect(mockRefreshTokenService.deleteBySessionId).toHaveBeenCalledWith(
-        'session-1'
+      expect(mockRefreshTokenService.endSessions).toHaveBeenCalledWith(
+        'user-1',
+        ['session-1']
       );
       expect(mockAuditService.logFireAndForget).toHaveBeenCalledWith({
         action: AuditAction.TOKEN_REFRESH_FAILURE,
@@ -2514,7 +2447,7 @@ describe('AuthService', () => {
       await expect(
         service.refreshTokens('valid-refresh-token', {})
       ).resolves.toMatchObject({ tokens: expect.any(Object) });
-      expect(mockRefreshTokenService.deleteBySessionId).not.toHaveBeenCalled();
+      expect(mockRefreshTokenService.endSessions).not.toHaveBeenCalled();
     });
 
     it('ends the session and throws when JWT_MIN_IAT is set and token was created before it', async () => {
@@ -2539,10 +2472,58 @@ describe('AuthService', () => {
         service.refreshTokens('old-session-token', {})
       ).rejects.toThrow(HttpException);
 
-      expect(mockRefreshTokenService.deleteBySessionId).toHaveBeenCalledWith(
-        'session-1'
+      expect(mockRefreshTokenService.endSessions).toHaveBeenCalledWith(
+        'user-1',
+        ['session-1']
       );
     });
+
+    it.each([
+      {
+        limit: 'the absolute lifetime',
+        reason: 'session_absolute_lifetime_exceeded',
+        errorKey: ErrorKeys.AUTH.SESSION_EXPIRED,
+        row: { sessionStartedAt: new Date(2020, 0, 1) }
+      },
+      {
+        limit: 'JWT_MIN_IAT',
+        reason: 'session_invalidated_by_rotation',
+        errorKey: ErrorKeys.AUTH.SESSION_INVALIDATED,
+        row: { createdAt: new Date(2020, 0, 1) }
+      }
+    ])(
+      'ends only its own session when a revoked token past $limit is replayed',
+      async ({ reason, errorKey, row }) => {
+        mockRefreshTokenService.findByToken.mockResolvedValue({
+          ...mockTokenDoc,
+          ...row,
+          revoked: true
+        });
+        mockConfigService.get.mockImplementation((key: string) =>
+          key === 'JWT_MIN_IAT' ? Date.UTC(2021, 0, 1) / 1000 : undefined
+        );
+
+        await expect(
+          service.refreshTokens('replayed-token', {})
+        ).rejects.toMatchObject({
+          status: HttpStatus.UNAUTHORIZED,
+          response: { errorKey }
+        });
+
+        expect(mockRefreshTokenService.endSessions).toHaveBeenCalledWith(
+          'user-1',
+          ['session-1']
+        );
+        expect(mockRefreshTokenService.deleteByUserId).not.toHaveBeenCalled();
+        expect(mockAuditService.logFireAndForget).toHaveBeenCalledTimes(1);
+        expect(mockAuditService.logFireAndForget).toHaveBeenCalledWith({
+          action: AuditAction.TOKEN_REFRESH_FAILURE,
+          actorId: 'user-1',
+          details: { reason, replayed: true },
+          context: {}
+        });
+      }
+    );
 
     it('refuses a refresh past the absolute session lifetime and ends the session', async () => {
       const agedToken = {
@@ -2562,8 +2543,9 @@ describe('AuthService', () => {
         response: { errorKey: ErrorKeys.AUTH.SESSION_EXPIRED }
       });
 
-      expect(mockRefreshTokenService.deleteBySessionId).toHaveBeenCalledWith(
-        'session-1'
+      expect(mockRefreshTokenService.endSessions).toHaveBeenCalledWith(
+        'user-1',
+        ['session-1']
       );
       expect(mockDataSource.transaction).not.toHaveBeenCalled();
     });
@@ -2595,7 +2577,7 @@ describe('AuthService', () => {
           ipAddress: '203.0.113.9'
         })
       );
-      expect(mockRefreshTokenService.deleteBySessionId).not.toHaveBeenCalled();
+      expect(mockRefreshTokenService.endSessions).not.toHaveBeenCalled();
     });
 
     it('rotates an aged session when SESSION_ABSOLUTE_MAX_MS is 0', async () => {
@@ -2622,7 +2604,7 @@ describe('AuthService', () => {
       const result = await service.refreshTokens('valid-refresh-token', {});
 
       expect(result.tokens.access_token).toBe('mock-access-token');
-      expect(mockRefreshTokenService.deleteBySessionId).not.toHaveBeenCalled();
+      expect(mockRefreshTokenService.endSessions).not.toHaveBeenCalled();
     });
 
     it('should allow refresh when JWT_MIN_IAT is set and token was created after it', async () => {

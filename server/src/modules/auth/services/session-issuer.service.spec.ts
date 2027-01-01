@@ -9,12 +9,7 @@ import { TokenGeneratorService } from './token-generator.service';
 
 describe('SessionIssuerService', () => {
   let service: SessionIssuerService;
-  let createRefreshTokenSettled: boolean;
-  let pruneSawSettledCreate: boolean;
-  let mockRefreshTokenService: {
-    createRefreshToken: jest.Mock;
-    pruneOldestTokens: jest.Mock;
-  };
+  let mockRefreshTokenService: { startSession: jest.Mock };
   let mockTokenGenerator: { generateTokens: jest.Mock };
   let mockEntitlementService: { limitFor: jest.Mock };
 
@@ -63,21 +58,8 @@ describe('SessionIssuerService', () => {
   };
 
   beforeEach(async () => {
-    createRefreshTokenSettled = false;
-    pruneSawSettledCreate = false;
-
     mockRefreshTokenService = {
-      // Resolves a microtask late so a dropped `await` at the call site shows
-      // up as an unsettled write rather than passing by accident.
-      createRefreshToken: jest.fn().mockImplementation(async () => {
-        await Promise.resolve();
-        createRefreshTokenSettled = true;
-      }),
-      pruneOldestTokens: jest.fn().mockImplementation(() => {
-        pruneSawSettledCreate = createRefreshTokenSettled;
-
-        return Promise.resolve();
-      })
+      startSession: jest.fn().mockResolvedValue(undefined)
     };
 
     mockTokenGenerator = {
@@ -107,15 +89,14 @@ describe('SessionIssuerService', () => {
     service = module.get<SessionIssuerService>(SessionIssuerService);
   });
 
-  it('persists the refresh token before pruning, so the new session counts against the allowance', async () => {
-    await service.issueSession(mockUser, { userAgent: null, ipAddress: null });
-
-    expect(
-      mockRefreshTokenService.createRefreshToken.mock.invocationCallOrder[0]
-    ).toBeLessThan(
-      mockRefreshTokenService.pruneOldestTokens.mock.invocationCallOrder[0]
+  it('issues no session when the write of the session fails', async () => {
+    mockRefreshTokenService.startSession.mockRejectedValue(
+      new Error('insert failed')
     );
-    expect(pruneSawSettledCreate).toBe(true);
+
+    await expect(
+      service.issueSession(mockUser, { userAgent: null, ipAddress: null })
+    ).rejects.toThrow('insert failed');
   });
 
   it('prunes to the resolved allowance, never to the pending promise', async () => {
@@ -125,9 +106,9 @@ describe('SessionIssuerService', () => {
 
     // A dropped `await` on the limit lookup would hand the prune a pending
     // promise here, which no numeric expectation can match.
-    expect(mockRefreshTokenService.pruneOldestTokens).toHaveBeenCalledWith(
+    expect(mockRefreshTokenService.startSession).toHaveBeenCalledWith(
       'user-1',
-      10
+      expect.objectContaining({ maxSessions: 10 })
     );
   });
 
@@ -142,29 +123,32 @@ describe('SessionIssuerService', () => {
     });
 
     expect(result.tokens.access_token).toBe('mock-access-token');
-    expect(mockRefreshTokenService.pruneOldestTokens).toHaveBeenCalledWith(
+    expect(mockRefreshTokenService.startSession).toHaveBeenCalledWith(
       'user-1',
-      MAX_CONCURRENT_SESSIONS
+      expect.objectContaining({ maxSessions: MAX_CONCURRENT_SESSIONS })
     );
   });
 
   it('signs the JWT and returns the User entity unchanged', async () => {
-    const result = await service.issueSession(mockUser, {
-      userAgent: 'Mozilla/5.0 Test',
-      ipAddress: null
-    });
+    const result = await service.issueSession(
+      mockUser,
+      { userAgent: 'Mozilla/5.0 Test', ipAddress: null },
+      'replaced-token'
+    );
 
     expect(mockTokenGenerator.generateTokens).toHaveBeenCalledWith(
       'user-1',
       'test@example.com',
       expect.any(String)
     );
-    expect(mockRefreshTokenService.createRefreshToken).toHaveBeenCalledWith(
+    expect(mockRefreshTokenService.startSession).toHaveBeenCalledWith(
       'user-1',
       {
         token: 'mock-refresh-token',
         sessionId: expect.any(String),
-        client: { userAgent: 'Mozilla/5.0 Test', ipAddress: null }
+        client: { userAgent: 'Mozilla/5.0 Test', ipAddress: null },
+        maxSessions: MAX_CONCURRENT_SESSIONS,
+        presentedToken: 'replaced-token'
       }
     );
     expect(result.user).toBe(mockUser);
@@ -178,8 +162,10 @@ describe('SessionIssuerService', () => {
       string,
       string
     ];
-    const storedCall = mockRefreshTokenService.createRefreshToken.mock
-      .calls[0] as [string, { sessionId: string }];
+    const storedCall = mockRefreshTokenService.startSession.mock.calls[0] as [
+      string,
+      { sessionId: string }
+    ];
 
     // A mismatch would leave the access token naming a session that never
     // existed, so JwtStrategy would refuse the caller on its first request.

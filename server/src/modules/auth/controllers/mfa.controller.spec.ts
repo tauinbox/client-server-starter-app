@@ -52,7 +52,6 @@ describe('MfaController', () => {
   let authService: {
     assertStepUp: jest.Mock;
     login: jest.Mock;
-    endPresentedSession: jest.Mock;
   };
   let mfaService: {
     beginEnrolment: jest.Mock;
@@ -69,7 +68,6 @@ describe('MfaController', () => {
   beforeEach(async () => {
     authService = {
       assertStepUp: jest.fn().mockResolvedValue(undefined),
-      endPresentedSession: jest.fn().mockResolvedValue(undefined),
       login: jest.fn().mockResolvedValue({
         tokens: {
           access_token: 'access-token',
@@ -390,22 +388,20 @@ describe('MfaController', () => {
       ).rejects.toMatchObject({ status: 401 });
       expect(res.cookie).not.toHaveBeenCalled();
       expect(authService.login).not.toHaveBeenCalled();
-      expect(authService.endPresentedSession).not.toHaveBeenCalled();
     });
 
-    it('ends the session of the refresh cookie the browser presented, before the new one exists', async () => {
+    it('hands the refresh cookie the browser presented to the sign-in, which ends its session', async () => {
       await controller.verify(
         publicRequest({ '__Host-refresh_token': 'previous-refresh-token' }),
         { mfaToken: 'pending', code: '123456' },
         res
       );
 
-      expect(authService.endPresentedSession).toHaveBeenCalledWith(
+      expect(authService.login).toHaveBeenCalledWith(
+        mockUser,
+        expect.anything(),
         'previous-refresh-token'
       );
-      expect(
-        authService.endPresentedSession.mock.invocationCallOrder[0]
-      ).toBeLessThan(authService.login.mock.invocationCallOrder[0]);
     });
   });
 
@@ -446,14 +442,16 @@ describe('MfaController', () => {
       );
     });
 
-    it('ends the session of the refresh cookie the browser presented', async () => {
+    it('hands the refresh cookie the browser presented to the sign-in', async () => {
       await controller.recovery(
         publicRequest({ '__Host-refresh_token': 'previous-refresh-token' }),
         { mfaToken: 'pending', recoveryCode: 'ABCDEFGH-IJKLMNOP-QRSTUVWX' },
         res
       );
 
-      expect(authService.endPresentedSession).toHaveBeenCalledWith(
+      expect(authService.login).toHaveBeenCalledWith(
+        mockUser,
+        expect.anything(),
         'previous-refresh-token'
       );
     });

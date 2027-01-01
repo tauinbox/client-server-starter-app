@@ -389,7 +389,7 @@ export function refuseOwnRecord(
 /**
  * Concurrent-session cap, applied wherever a session is created. The oldest
  * sessions end whole, with their rotated ancestors, as
- * `RefreshTokenService.pruneOldestTokens` does.
+ * `RefreshTokenService.startSession` does.
  */
 export function pruneOldestUserTokens(
   userId: string,

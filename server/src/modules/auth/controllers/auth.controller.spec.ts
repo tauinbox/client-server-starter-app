@@ -137,7 +137,6 @@ describe('AuthController', () => {
     refreshTokens: jest.Mock;
     revokeAllUserSessions: jest.Mock;
     logoutSession: jest.Mock;
-    endPresentedSession: jest.Mock;
     verifyEmail: jest.Mock;
     resendVerificationEmail: jest.Mock;
     forgotPassword: jest.Mock;
@@ -197,7 +196,6 @@ describe('AuthController', () => {
       refreshTokens: jest.fn().mockResolvedValue(mockAuthResult),
       revokeAllUserSessions: jest.fn().mockResolvedValue(undefined),
       logoutSession: jest.fn().mockResolvedValue(true),
-      endPresentedSession: jest.fn().mockResolvedValue(undefined),
       verifyEmail: jest.fn().mockResolvedValue({ message: 'verified' }),
       resendVerificationEmail: jest.fn().mockResolvedValue({ message: 'sent' }),
       forgotPassword: jest.fn().mockResolvedValue({ message: 'sent' }),
@@ -362,17 +360,16 @@ describe('AuthController', () => {
         mfaToken: 'mfa-token',
         expiresIn: 300
       });
-      // No session is owed yet: no cookie, no success entry, no metric.
+      // No session is owed yet: no cookie, no success entry, no metric, and the
+      // session of the browser does not end until the second factor is met.
       expect(res.cookie).not.toHaveBeenCalled();
       expect(authServiceMock.login).not.toHaveBeenCalled();
       expect(auditServiceMock.logFireAndForget).not.toHaveBeenCalled();
-      // The browser keeps its cookie until the second factor is met.
-      expect(authServiceMock.endPresentedSession).not.toHaveBeenCalled();
     });
 
     // The browser overwrites its refresh cookie with the new one, so the
     // session behind the old value must not outlive it on the server.
-    it('ends the session of the refresh cookie the browser presented, before the new one exists', async () => {
+    it('hands the refresh cookie the browser presented to the sign-in, which ends its session', async () => {
       const req = mockLocalAuthRequest() as LocalAuthRequest;
 
       req.cookies['__Host-refresh_token'] = 'previous-refresh-token';
@@ -380,12 +377,11 @@ describe('AuthController', () => {
 
       await controller.login(req, res);
 
-      expect(authServiceMock.endPresentedSession).toHaveBeenCalledWith(
+      expect(authServiceMock.login).toHaveBeenCalledWith(
+        req.user,
+        expect.anything(),
         'previous-refresh-token'
       );
-      expect(
-        authServiceMock.endPresentedSession.mock.invocationCallOrder[0]
-      ).toBeLessThan(authServiceMock.login.mock.invocationCallOrder[0]);
     });
 
     it('should set refresh_token cookie', async () => {
@@ -559,10 +555,10 @@ describe('AuthController', () => {
 
       const result = await controller.logout(req, res);
 
-      expect(authServiceMock.logoutSession).toHaveBeenCalledWith(
-        'user-1',
-        'this-device'
-      );
+      expect(authServiceMock.logoutSession).toHaveBeenCalledWith('user-1', {
+        currentSessionId: 'session-1',
+        refreshToken: 'this-device'
+      });
       // The account-wide teardown belongs to the password change. Calling it
       // here evicts every other device the plan pays for.
       expect(authServiceMock.revokeAllUserSessions).not.toHaveBeenCalled();
@@ -577,37 +573,33 @@ describe('AuthController', () => {
       expect(result).toEqual({ message: 'Successfully logged out' });
     });
 
-    it('should end no session for a bare cookie outside local', async () => {
+    it('should not read a bare cookie outside local', async () => {
       const req = mockJwtRequest('user-1', 'user@example.com', {
         refresh_token: 'planted-device'
       }) as JwtAuthRequest;
       const res = mockResponse();
 
-      authServiceMock.logoutSession.mockResolvedValue(false);
-
       await controller.logout(req, res);
 
-      expect(authServiceMock.logoutSession).toHaveBeenCalledWith(
-        'user-1',
-        undefined
-      );
+      expect(authServiceMock.logoutSession).toHaveBeenCalledWith('user-1', {
+        currentSessionId: 'session-1',
+        refreshToken: undefined
+      });
     });
 
-    it('should revoke nothing when the request carries no refresh cookie', async () => {
+    it('should end the session of the access token when the request carries no refresh cookie', async () => {
       const req = mockJwtRequest(
         'user-1',
         'user@example.com'
       ) as JwtAuthRequest;
       const res = mockResponse();
 
-      authServiceMock.logoutSession.mockResolvedValue(false);
-
       const result = await controller.logout(req, res);
 
-      expect(authServiceMock.logoutSession).toHaveBeenCalledWith(
-        'user-1',
-        undefined
-      );
+      expect(authServiceMock.logoutSession).toHaveBeenCalledWith('user-1', {
+        currentSessionId: 'session-1',
+        refreshToken: undefined
+      });
       expect(authServiceMock.revokeAllUserSessions).not.toHaveBeenCalled();
       expect(res.clearCookie).toHaveBeenCalledWith('__Host-refresh_token', {
         secure: true,
@@ -669,7 +661,7 @@ describe('AuthController', () => {
       );
     });
 
-    it('should audit the absent-cookie sign-out apart from the ordinary one', async () => {
+    it('should audit a sign-out whose session a concurrent request ended apart from the ordinary one', async () => {
       const req = mockJwtRequest(
         'user-99',
         'logout@example.com'

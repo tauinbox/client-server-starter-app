@@ -13,6 +13,7 @@ import { JwtService } from '@nestjs/jwt';
 import { MfaService } from '../src/modules/auth/services/mfa.service';
 import {
   ErrorKeys,
+  MAX_CONCURRENT_SESSIONS,
   STEP_UP_OPERATION,
   TOKEN_PURPOSE
 } from '@app/shared/constants';
@@ -84,8 +85,9 @@ runWithInfra('Refresh token refused for key rotation (e2e)', () => {
     const raw = `raw-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
     const sessionId = randomUUID();
 
-    await refreshTokenService.createRefreshToken(userId, {
+    await refreshTokenService.startSession(userId, {
       token: raw,
+      maxSessions: MAX_CONCURRENT_SESSIONS,
       sessionId,
       client: {
         userAgent: null,
@@ -149,6 +151,34 @@ runWithInfra('Refresh token refused for key rotation (e2e)', () => {
     const { tokens } = await authService.refreshTokens(postRotation.raw, {});
 
     expect(tokens.refresh_token).toBeTruthy();
+  }, 30000);
+
+  it('a replay of a revoked token from before the cut-off keeps the sessions after it', async () => {
+    const preRotation = await seedSession();
+
+    // Revoked with no successor: the shape that the reuse detector reads as
+    // theft, so only the order of the two checks saves the other session.
+    await dataSource.query(
+      `UPDATE refresh_tokens SET created_at = to_timestamp($1), revoked = true WHERE session_id = $2`,
+      [minIat - 600, preRotation.sessionId]
+    );
+    const postRotation = await seedSession();
+
+    expect(
+      await errorKeyOf(authService.refreshTokens(preRotation.raw, {}))
+    ).toEqual(
+      expect.objectContaining({ errorKey: ErrorKeys.AUTH.SESSION_INVALIDATED })
+    );
+    expect(await rowsOf(preRotation.sessionId)).toBe(0);
+    expect(
+      await refreshTokenService.hasLiveSession(postRotation.sessionId)
+    ).toBe(true);
+    expect(auditSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: AuditAction.TOKEN_REFRESH_FAILURE,
+        details: { reason: 'session_invalidated_by_rotation', replayed: true }
+      })
+    );
   }, 30000);
 
   // jsonwebtoken keeps an `iat` given in the payload, so these mint a token as

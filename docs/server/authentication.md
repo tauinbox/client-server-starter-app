@@ -39,16 +39,26 @@ token minted earlier in the same second. The mock stores the same milliseconds.
 **Sessions.** A sign-in mints a session id in `SessionIssuerService`. The access token carries it as
 `sid` and the refresh row stores it as `session_id`. Rotation revokes one row and inserts the next
 under the **same** session id, so a refresh in one tab does not strand the access token another tab
-of the same device holds. `AuthService.logoutSession` deletes every row of one session, which is what
-`POST /auth/logout` calls. `AuthService.revokeAllUserSessions` deletes every row of the account and
+of the same device holds. `POST /auth/logout` calls `AuthService.logoutSession`. It deletes every row
+of the session of the access token. When the refresh cookie names another session of the same user,
+that session ends too. `AuthService.revokeAllUserSessions` deletes every row of the account and
 stamps `tokenRevokedAt`; it belongs to the password change and to the other account-wide paths. It is
 the only owner of that pair: the session-revocation and role-change listeners call it.
-`AuthService.endPresentedSession` deletes the session of the refresh cookie that a sign-in request
-carries, whatever account owns it, because the browser replaces that cookie. `POST /auth/login` and
-the second-factor routes call it before the new session is issued, so the session limit does not
-evict another device. `POST /auth/oauth/exchange` issues the provider sign-in session for the same
-reason: the provider callback is a cross-site redirect that carries no `sameSite: strict` cookie, so
-a session issued there would be counted before the replaced one ends.
+
+`RefreshTokenService.startSession` starts the session of each sign-in in one transaction. It deletes
+the session of the refresh cookie that the request carries, whatever account owns it, because the
+browser replaces that cookie. Then it inserts the new row and applies the session limit, which never
+ends the new session. A sign-in that fails at the insert keeps the old session. The old session ends
+before the count, so the session limit does not evict another device. `POST /auth/oauth/exchange`
+issues the provider sign-in session for the same reason: the provider callback is a cross-site
+redirect that carries no `sameSite: strict` cookie, so a session issued there would be counted
+before the replaced one ends.
+
+**The session lock.** `withSessionLock` (`session-lock.util.ts`) locks the row of the user
+(`FOR NO KEY UPDATE`) as the first statement of a transaction. The rotation, the sign-in and each end
+of a named session take it. Without it, a delete does not see the row that a concurrent rotation
+inserts, and the ended session continues. A sign-in that ends a session of another account locks the
+two users in the order of their ids. Thus two such sign-ins cannot deadlock.
 
 **Active sessions.** Each sign-in stores the `User-Agent` header of the device on the refresh row
 (`user_agent`, cut to 512 characters with control characters removed by `normalizeUserAgent`), and
@@ -464,22 +474,24 @@ rotation copies that value over unchanged.
 
 `refreshTokens()` refuses a session whose age is at or past `SESSION_ABSOLUTE_MAX_MS`, which is
 2592000000 ms (30 days) by default. The answer is 401 with `errors.auth.sessionExpired`, and the
-audit row carries `reason: 'session_absolute_lifetime_exceeded'`. `deleteBySessionId` then removes
+audit row carries `reason: 'session_absolute_lifetime_exceeded'`. `endSessions` then removes
 every row of that session, the revoked ancestors included, thus a later replay of the same cookie is
 an unknown token and not a reuse signal.
 
-The check sits **after** the reuse detector, so a replayed token is still reported as a possible
-compromise, and **before** the `JWT_MIN_IAT` branch. The value `0` disables the cap. A non-zero value
+The check sits **before** the `JWT_MIN_IAT` branch, and the two sit **before** the reuse detector. A
+session past one of these limits is over, so a replay of its revoked token gives nothing to a thief.
+Such a replay ends that session only, and the sessions that the user started later continue. Its
+audit row also carries `replayed: true`. The value `0` disables the cap. A non-zero value
 below `JWT_REFRESH_EXPIRATION * 1000` aborts the boot, because it would end a session sooner than the
 refresh window promises.
 
 The `JWT_MIN_IAT` branch ends the session the same way. A refresh token created before that value
-answers 401 with `errors.auth.sessionInvalidated`, and `deleteBySessionId` removes the session. A
+answers 401 with `errors.auth.sessionInvalidated`, and `endSessions` removes the session. A
 second presentation of the same cookie is therefore an unknown token, and it does not purge the
 sessions that the user started after the key rotation.
 
 The refusal of a deactivated account (401, `errors.auth.userDeactivated`) also removes the session
-with `deleteBySessionId`. A deactivation deletes the refresh tokens, so this branch sees a row only
+with `endSessions`. A deactivation deletes the refresh tokens, so this branch sees a row only
 when that revocation failed. A replay is then an unknown token, and it does not purge the other
 sessions of the account.
 
@@ -488,7 +500,8 @@ rotation revokes an ancestor instead of deleting it, but `removeExpiredTokens` d
 revoked or not, once it is past its own expiry. The oldest row of a long session is therefore gone well
 before a 30-day cap would read it.
 
-**Reuse detection** follows the OAuth 2.0 BCP and RFC 6819. When `refreshTokens()` sees a token where
+**Reuse detection** follows the OAuth 2.0 BCP and RFC 6819. It applies to a session inside the two
+limits above. When `refreshTokens()` sees a token where
 `revoked === true && !isExpired()`, the server deletes each refresh token of the user and stamps
 `User.tokenRevokedAt`. That also invalidates the live access tokens. The server writes a
 `TOKEN_REUSE_DETECTED` audit row and increases

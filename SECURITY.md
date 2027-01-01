@@ -115,7 +115,9 @@ effect that an attacker gets.
   **Reuse detection** follows the OAuth 2.0 BCP and RFC 6819. If a person presents a revoked refresh
   token before its natural expiry, the server purges the full session of the user. It writes a
   `TOKEN_REUSE_DETECTED` audit row and increases the
-  `auth_events_total{event="token_reuse_detected"}` metric. One exception applies: when a rotation
+  `auth_events_total{event="token_reuse_detected"}` metric. A replay of a session that is already
+  over (past its absolute lifetime, or from before a key rotation) ends that one session only.
+  One exception applies: when a rotation
   response does not reach the browser (a closed tab, a sleeping laptop, a network drop), the next
   page load presents the old token, possibly hours later. If its successor is unused, the server
   ends that one session only and writes a `TOKEN_REFRESH_FAILURE` row with

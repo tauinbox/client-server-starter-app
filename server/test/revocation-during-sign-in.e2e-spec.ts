@@ -11,6 +11,7 @@ import type { ActiveSessionResponse } from '@app/shared/types';
 import { ApiValidationPipe } from '../src/common/pipes/api-validation.pipe';
 import { CoreModule } from '../src/modules/core/core.module';
 import { AuthService } from '../src/modules/auth/services/auth.service';
+import { RefreshTokenService } from '../src/modules/auth/services/refresh-token.service';
 import { AuthCookies } from '../src/modules/auth/utils/auth-cookies';
 import { SYSTEM_ABILITY } from '../src/modules/auth/casl/app-ability';
 import { UsersService } from '../src/modules/users/services/users.service';
@@ -21,8 +22,8 @@ import { withPrivateThrottlerStorage } from './private-throttler';
 import { SCENARIO_CLOCK } from './scenario-clock';
 
 // A revocation that runs between the INSERT of a sign-in row and its COMMIT
-// cannot see the row, so its delete leaves it. The subscriber runs the
-// revocation inside the INSERT transaction to force that order.
+// cannot see the row, so its delete leaves it. The subscriber runs that delete
+// inside the INSERT transaction; the stamp waits for the lock of the sign-in.
 const runWithInfra = process.env['DB_HOST'] ? describe : describe.skip;
 
 runWithInfra('Revocation during a sign-in (e2e)', () => {
@@ -33,6 +34,7 @@ runWithInfra('Revocation during a sign-in (e2e)', () => {
   const email = `revoke-during-sign-in-${Date.now()}@example.com`;
   const password = 'Harbor-Quartz-83';
   let armed = false;
+  let revocation: Promise<void> | undefined;
 
   const revokeInsideInsert: EntitySubscriberInterface<RefreshToken> = {
     listenTo: () => RefreshToken,
@@ -41,7 +43,14 @@ runWithInfra('Revocation during a sign-in (e2e)', () => {
 
       armed = false;
       SCENARIO_CLOCK.advance(100);
-      await authService.revokeAllUserSessions(event.entity.userId);
+      const deletion = jest.spyOn(
+        app.get(RefreshTokenService),
+        'deleteByUserId'
+      );
+
+      revocation = authService.revokeAllUserSessions(event.entity.userId);
+      await deletion.mock.results[0].value;
+      deletion.mockRestore();
     }
   };
 
@@ -118,6 +127,7 @@ runWithInfra('Revocation during a sign-in (e2e)', () => {
     armed = true;
     const session = await signIn();
 
+    await revocation;
     expect(armed).toBe(false);
 
     const user = await dataSource

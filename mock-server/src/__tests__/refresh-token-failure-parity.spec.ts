@@ -237,6 +237,30 @@ describe('refresh-token failure parity', () => {
     expect(auditRows('TOKEN_REUSE_DETECTED')).toHaveLength(0);
   });
 
+  it('a replay of an old token past the cap ends only its own session', async () => {
+    const old = await signIn();
+    const rotated: Session = {
+      ...old,
+      refreshCookie: refreshCookieOf(await refresh(old))
+    };
+
+    expect((await refresh(rotated)).status).toBe(200);
+    await ageSession(old.userId, DEFAULT_SESSION_ABSOLUTE_MAX_MS);
+    const fresh = await signIn();
+
+    const replay = await refresh(old);
+
+    expect(await readErrorBody(replay)).toMatchObject({
+      errorKey: ErrorKeys.AUTH.SESSION_EXPIRED
+    });
+    expect(auditRows('TOKEN_REUSE_DETECTED')).toHaveLength(0);
+    expect(auditRows('TOKEN_REFRESH_FAILURE')[0].details).toEqual({
+      reason: 'session_absolute_lifetime_exceeded',
+      replayed: true
+    });
+    expect((await refresh(fresh)).status).toBe(200);
+  });
+
   it('carries the session start over a rotation', async () => {
     const session = await signIn();
     const half = DEFAULT_SESSION_ABSOLUTE_MAX_MS / 2;

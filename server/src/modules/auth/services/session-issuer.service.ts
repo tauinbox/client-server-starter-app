@@ -26,9 +26,10 @@ export class SessionIssuerService {
   ) {}
 
   /**
-   * Order matters: the refresh token is persisted before the prune runs, so the
-   * session just issued is counted against the allowance rather than surviving
-   * a full quota by not existing yet.
+   * The allowance is resolved before the session starts, so the transaction of
+   * `startSession` holds its lock for no read of another data source.
+   * `presentedToken` is the refresh cookie that this sign-in replaces. Pass it
+   * only after the credentials were accepted, so a refused sign-in ends nothing.
    *
    * Returns the User entity, not a spread: a plain object carries no
    * class-transformer metadata, so ClassSerializerInterceptor could not strip
@@ -40,7 +41,8 @@ export class SessionIssuerService {
    */
   async issueSession(
     user: User,
-    client: SessionClient
+    client: SessionClient,
+    presentedToken?: string
   ): Promise<{ tokens: TokensResponseDto; user: User }> {
     const sessionId = randomUUID();
     const tokens = this.tokenGenerator.generateTokens(
@@ -49,15 +51,13 @@ export class SessionIssuerService {
       sessionId
     );
 
-    await this.refreshTokenService.createRefreshToken(user.id, {
+    await this.refreshTokenService.startSession(user.id, {
       token: tokens.refresh_token,
       sessionId,
-      client
+      client,
+      maxSessions: await this.sessionLimitService.maxSessionsFor(user.id),
+      presentedToken
     });
-    await this.refreshTokenService.pruneOldestTokens(
-      user.id,
-      await this.sessionLimitService.maxSessionsFor(user.id)
-    );
 
     return {
       tokens,

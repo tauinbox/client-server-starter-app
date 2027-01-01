@@ -2,7 +2,7 @@ import { randomUUID } from 'crypto';
 import { HttpException, INestApplication } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { DataSource } from 'typeorm';
-import { ErrorKeys } from '@app/shared/constants';
+import { ErrorKeys, MAX_CONCURRENT_SESSIONS } from '@app/shared/constants';
 import { CoreModule } from '../src/modules/core/core.module';
 import { AuditAction } from '@app/shared/enums/audit-action.enum';
 import { AuditService } from '../src/modules/audit/audit.service';
@@ -67,8 +67,9 @@ runWithInfra('A deactivation ends the sessions (e2e)', () => {
   const seedSession = async (): Promise<string> => {
     const raw = `raw-${randomUUID()}`;
 
-    await refreshTokenService.createRefreshToken(userId, {
+    await refreshTokenService.startSession(userId, {
       token: raw,
+      maxSessions: MAX_CONCURRENT_SESSIONS,
       sessionId: randomUUID(),
       client: {
         userAgent: null,

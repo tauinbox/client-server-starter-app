@@ -37,11 +37,11 @@ function refreshCookieOf(res: Response): string {
   return `refresh_token=${match?.[1] ?? ''}`;
 }
 
-async function signIn(): Promise<Device> {
+async function signIn(email = EMAIL): Promise<Device> {
   const res = await fetch(`${baseUrl}/api/v1/auth/login`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ email: EMAIL, password: PASSWORD })
+    body: JSON.stringify({ email, password: PASSWORD })
   });
 
   expect(res.status).toBe(200);
@@ -114,15 +114,35 @@ describe('per-device logout', () => {
     expect(user?.tokenRevokedAt ?? null).toBeNull();
   });
 
-  it('revokes nothing when the request carries no refresh cookie', async () => {
+  it('ends only the session of the access token when the request carries no refresh cookie', async () => {
     const phone = await signIn();
+    const desktop = await signIn();
 
     const res = await logout(phone, false);
 
     expect(res.status).toBe(200);
-    // The device is signed out locally; a cookie that failed to arrive must
-    // not take the account's other devices down with it.
-    await expect(profileStatus(phone)).resolves.toBe(200);
+    await expect(profileStatus(phone)).resolves.toBe(401);
+    await expect(profileStatus(desktop)).resolves.toBe(200);
+  });
+
+  it('ends the other session of the same user that the cookie names too', async () => {
+    const phone = await signIn();
+    const desktop = await signIn();
+
+    await logout({ ...phone, refreshCookie: desktop.refreshCookie });
+
+    await expect(profileStatus(phone)).resolves.toBe(401);
+    await expect(profileStatus(desktop)).resolves.toBe(401);
+  });
+
+  it('never ends the session of another user', async () => {
+    const phone = await signIn();
+    const foreign = await signIn('admin@example.com');
+
+    await logout({ ...phone, refreshCookie: foreign.refreshCookie });
+
+    await expect(profileStatus(phone)).resolves.toBe(401);
+    await expect(profileStatus(foreign)).resolves.toBe(200);
   });
 
   it('asks the browser to drop the cached resources and cookies of the origin', async () => {
