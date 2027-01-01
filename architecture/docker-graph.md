@@ -242,7 +242,6 @@ flowchart LR
 | `client/Dockerfile` | builder | ARG | `BASE_HREF=/nexus/` |
 | `client/Dockerfile` | builder | RUN | `cd client && COMMIT_HASH=$COMMIT_HASH BUILD_DATE=$BUILD_DATE NODE_OPTIONS="--max-old-space-size=2048" npm run build -- --base-href $BASE_HREF && mkdir -p /app/client-maps && mv dist/client/browser/*.map /app/client-maps/` |
 | `client/Dockerfile` | runner | RUN | `apk upgrade --no-cache && mkdir -p /var/cache/nginx /tmp/nginx && chown -R nginx:nginx /var/cache/nginx /tmp/nginx /usr/share/nginx/html && sed -i 's\|/run/nginx.pid\|/tmp/nginx/nginx.pid\|' /etc/nginx/nginx.conf` |
-| `client/Dockerfile` | runner | RUN | `apk add --no-cache --upgrade brotli-libs` |
 | `client/Dockerfile` | runner | COPY | `--from=builder /app/client/dist/client/browser /usr/share/nginx/html` |
 | `client/Dockerfile` | runner | COPY | `client/nginx.conf /etc/nginx/conf.d/default.conf` |
 | `client/Dockerfile` | runner | USER | `nginx` |
