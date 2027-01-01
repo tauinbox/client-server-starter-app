@@ -79,7 +79,8 @@ runWithInfra('The restore ends the sessions of the dump (e2e)', () => {
     const refreshTokens = app.get(RefreshTokenService);
 
     for (let i = 0; i < 2; i++) {
-      await refreshTokens.createRefreshToken(ids.reset, {
+      await refreshTokens.startSession(ids.reset, {
+        maxSessions: 2,
         token: `raw-${randomUUID()}`,
         sessionId: randomUUID(),
         client: { userAgent: null, ipAddress: null }

@@ -196,6 +196,7 @@ describe('`__Host-` auth cookies outside local (e2e)', () => {
             transaction: (cb: (manager: unknown) => Promise<unknown>) =>
               cb({
                 update: jest.fn().mockResolvedValue({ affected: 1 }),
+                find: jest.fn().mockResolvedValue([]),
                 save: jest.fn()
               })
           }
@@ -204,9 +205,8 @@ describe('`__Host-` auth cookies outside local (e2e)', () => {
           provide: RefreshTokenService,
           useValue: {
             findByToken,
-            createRefreshToken: jest.fn(),
+            startSession: jest.fn(),
             buildRow: jest.fn((fields: object) => fields),
-            pruneOldestTokens: jest.fn(),
             rotatedDevice: jest.fn().mockResolvedValue({
               userAgent: null,
               ipAddress: null,

@@ -10,7 +10,7 @@ import { RefreshTokenService } from '../src/modules/auth/services/refresh-token.
 import { RefreshToken } from '../src/modules/auth/entities/refresh-token.entity';
 import { User } from '../src/modules/users/entities/user.entity';
 import { AuditAction } from '@app/shared/enums/audit-action.enum';
-import { ErrorKeys } from '@app/shared/constants';
+import { ErrorKeys, MAX_CONCURRENT_SESSIONS } from '@app/shared/constants';
 
 // The replay check orders rows by `created_at` in SQL, so only a real Postgres
 // proves it. Runs only when DB_HOST is set: CI provides Postgres, a bare local
@@ -69,13 +69,16 @@ runWithInfra('Refresh token lost-response replay (e2e)', () => {
     await app?.close();
   });
 
-  async function seedSession(): Promise<{ raw: string; sessionId: string }> {
+  async function seedSession(
+    maxSessions = MAX_CONCURRENT_SESSIONS
+  ): Promise<{ raw: string; sessionId: string }> {
     const raw = `raw-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
     const sessionId = randomUUID();
 
-    await refreshTokenService.createRefreshToken(userId, {
+    await refreshTokenService.startSession(userId, {
       token: raw,
       sessionId,
+      maxSessions,
       client: {
         userAgent: null,
         ipAddress: null
@@ -194,9 +197,7 @@ runWithInfra('Refresh token lost-response replay (e2e)', () => {
 
     await authService.refreshTokens(deviceA.raw, {});
     const deviceB = await seedSession();
-    const deviceC = await seedSession();
-
-    await refreshTokenService.pruneOldestTokens(userId, 2);
+    const deviceC = await seedSession(2);
 
     expect(await rowsOf(deviceA.sessionId)).toBe(0);
     expect(

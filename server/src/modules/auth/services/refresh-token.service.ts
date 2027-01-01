@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { type EntityManager, In, Repository } from 'typeorm';
 import { stampedBeforeRevocation } from '@app/shared/utils/token-revocation';
 import { RefreshToken } from '../entities/refresh-token.entity';
 import { hashToken } from '../../../common/utils/hash-token';
 import type { SessionClient } from '../utils/session-client';
+import { withSessionLock } from '../utils/session-lock.util';
 import { GeoIpService } from './geo-ip.service';
 
 /** The device fields that each row of a session carries. */
@@ -67,31 +68,71 @@ export class RefreshTokenService {
     };
   }
 
-  async createRefreshToken(
+  /**
+   * Starts a session in one transaction: it ends the session of
+   * `presentedToken`, stores the new row and ends the oldest sessions over
+   * `maxSessions`. In this order the limit does not count the replaced session,
+   * and a sign-in that fails ends nothing.
+   *
+   * The browser overwrites its refresh cookie, so the presented session would
+   * have no owner here and yet stay usable by anyone who copied the value. It
+   * ends whichever account owns it: the cookie proves possession.
+   */
+  // race-checked: a token never changes its session, and no caller is told that the presented one ended
+  async startSession(
     userId: string,
     {
       token,
       sessionId,
-      client
-    }: { token: string; sessionId: string; client: SessionClient }
-  ): Promise<RefreshToken> {
+      client,
+      maxSessions,
+      presentedToken
+    }: {
+      token: string;
+      sessionId: string;
+      client: SessionClient;
+      maxSessions: number;
+      presentedToken?: string;
+    }
+  ): Promise<void> {
+    // Before the wait for the lock: a start after it would outlive a
+    // revocation that held the lock.
+    const sessionStartedAt = new Date();
     const location = await this.geoIp.lookup(client.ipAddress);
-    const refreshToken = this.repository.create(
-      this.buildRow(
-        {
-          userId,
-          sessionId,
-          sessionStartedAt: new Date(),
-          userAgent: client.userAgent,
-          ipAddress: client.ipAddress,
-          countryCode: location.countryCode,
-          city: location.city
-        },
-        token
-      )
+    const presented = presentedToken
+      ? await this.findByToken(presentedToken)
+      : null;
+    const row = this.buildRow(
+      {
+        userId,
+        sessionId,
+        sessionStartedAt,
+        userAgent: client.userAgent,
+        ipAddress: client.ipAddress,
+        countryCode: location.countryCode,
+        city: location.city
+      },
+      token
     );
 
-    return this.repository.save(refreshToken);
+    await withSessionLock(
+      this.repository.manager,
+      presented ? [userId, presented.userId] : [userId],
+      async (manager) => {
+        if (presented) {
+          await manager.delete(RefreshToken, {
+            sessionId: presented.sessionId
+          });
+        }
+
+        await manager.save(RefreshToken, row);
+        await this.pruneOldestSessions(manager, {
+          userId,
+          maxSessions,
+          keepSessionId: sessionId
+        });
+      }
+    );
   }
 
   /**
@@ -153,16 +194,21 @@ export class RefreshTokenService {
    * session only one reports the end.
    */
   async deleteUserSession(userId: string, sessionId: string): Promise<boolean> {
-    const { affected } = await this.repository
-      .createQueryBuilder()
-      .delete()
-      .from(RefreshToken)
-      .where('user_id = :userId AND session_id = :sessionId')
-      .andWhere(
-        `EXISTS (SELECT 1 FROM refresh_tokens rt JOIN users u ON u.id = rt.user_id WHERE rt.user_id = :userId AND rt.session_id = :sessionId AND ${LIVE_ROW})`
-      )
-      .setParameters({ userId, sessionId, now: new Date() })
-      .execute();
+    const { affected } = await withSessionLock(
+      this.repository.manager,
+      [userId],
+      (manager) =>
+        manager
+          .createQueryBuilder()
+          .delete()
+          .from(RefreshToken)
+          .where('user_id = :userId AND session_id = :sessionId')
+          .andWhere(
+            `EXISTS (SELECT 1 FROM refresh_tokens rt JOIN users u ON u.id = rt.user_id WHERE rt.user_id = :userId AND rt.session_id = :sessionId AND ${LIVE_ROW})`
+          )
+          .setParameters({ userId, sessionId, now: new Date() })
+          .execute()
+    );
 
     return (affected ?? 0) > 0;
   }
@@ -180,18 +226,23 @@ export class RefreshTokenService {
     keepSessionId: string
   ): Promise<number> {
     const now = Date.now();
-    const result = await this.repository
-      .createQueryBuilder()
-      .delete()
-      .from(RefreshToken)
-      .where('user_id = :userId AND session_id <> :keepSessionId', {
-        userId,
-        keepSessionId
-      })
-      .returning(
-        'session_id, revoked, expires_at, session_started_at, (SELECT u.token_revoked_at FROM users u WHERE u.id = user_id) AS token_revoked_at'
-      )
-      .execute();
+    const result = await withSessionLock(
+      this.repository.manager,
+      [userId],
+      (manager) =>
+        manager
+          .createQueryBuilder()
+          .delete()
+          .from(RefreshToken)
+          .where('user_id = :userId AND session_id <> :keepSessionId', {
+            userId,
+            keepSessionId
+          })
+          .returning(
+            'session_id, revoked, expires_at, session_started_at, (SELECT u.token_revoked_at FROM users u WHERE u.id = user_id) AS token_revoked_at'
+          )
+          .execute()
+    );
 
     const rows = result.raw as {
       session_id: string;
@@ -233,14 +284,21 @@ export class RefreshTokenService {
   }
 
   /**
-   * Ends one session and nothing else. Rotation leaves revoked ancestors behind,
-   * so the whole chain goes: a leftover ancestor would otherwise keep answering
-   * the reuse detector for a session that no longer exists.
+   * Ends the named sessions of this user and nothing else, and returns whether
+   * it ended one. A session of another user is not touched. Rotation leaves
+   * revoked ancestors behind, so the whole chain goes: a leftover ancestor would
+   * otherwise keep answering the reuse detector for a session that no longer
+   * exists.
    */
-  async deleteBySessionId(sessionId: string): Promise<number> {
-    const result = await this.repository.delete({ sessionId });
+  async endSessions(userId: string, sessionIds: string[]): Promise<boolean> {
+    const { affected } = await withSessionLock(
+      this.repository.manager,
+      [userId],
+      (manager) =>
+        manager.delete(RefreshToken, { userId, sessionId: In(sessionIds) })
+    );
 
-    return result.affected ?? 0;
+    return (affected ?? 0) > 0;
   }
 
   /**
@@ -297,24 +355,31 @@ export class RefreshTokenService {
   }
 
   /**
-   * Ends the oldest sessions whole, for the reason given at `deleteBySessionId`.
+   * Ends the oldest sessions whole, for the reason given at `endSessions`. Never
+   * the session that just started: `created_at` is the start of its transaction,
+   * so after a wait for the lock it can be older than the one it waited for.
    */
-  async pruneOldestTokens(userId: string, maxSessions: number): Promise<void> {
-    const count = await this.repository.count({
+  private async pruneOldestSessions(
+    manager: EntityManager,
+    {
+      userId,
+      maxSessions,
+      keepSessionId
+    }: { userId: string; maxSessions: number; keepSessionId: string }
+  ): Promise<void> {
+    const count = await manager.count(RefreshToken, {
       where: { userId, revoked: false }
     });
 
     if (count <= maxSessions) return;
 
-    const excess = count - maxSessions;
-
-    await this.repository
+    await manager
       .createQueryBuilder()
       .delete()
       .from(RefreshToken)
       .where(
-        'user_id = :userId AND session_id IN (SELECT session_id FROM refresh_tokens WHERE user_id = :userId AND revoked = false ORDER BY created_at ASC LIMIT :excess)',
-        { userId, excess }
+        'user_id = :userId AND session_id IN (SELECT session_id FROM refresh_tokens WHERE user_id = :userId AND revoked = false AND session_id <> :keepSessionId ORDER BY created_at ASC LIMIT :excess)',
+        { userId, keepSessionId, excess: count - maxSessions }
       )
       .execute();
   }

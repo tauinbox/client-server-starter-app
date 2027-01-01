@@ -207,17 +207,17 @@ export class AuthController {
   @ApiOperation({
     summary: 'Logout and invalidate refresh tokens',
     description:
-      'Log out this device. It ends the session the `refresh_token` cookie belongs to, leaves the other devices signed in, and cancels a started OAuth link. It answers `Clear-Site-Data`'
+      'Log out this device. It ends the session of the access token, and the session of the `refresh_token` cookie when that is another session of the same user. It leaves the other devices signed in, and cancels a started OAuth link. It answers `Clear-Site-Data`'
   })
   @ApiOkResponse({ description: 'Successfully logged out' })
   async logout(
     @Request() req: JwtAuthRequest,
     @Res({ passthrough: true }) res: Response
   ) {
-    await this.ownSessions.logout(
-      extractAuditActor(req),
-      this.cookies.readRefresh(req)
-    );
+    await this.ownSessions.logout(extractAuditActor(req), {
+      currentSessionId: req.user.sessionId,
+      refreshToken: this.cookies.readRefresh(req)
+    });
     this.cookies.clearRefresh(res);
     this.cookies.clearIntents(res);
     this.setClearSiteData(res);

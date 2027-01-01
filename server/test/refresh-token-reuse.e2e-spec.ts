@@ -11,7 +11,7 @@ import { CACHE_MANAGER } from '@nestjs/cache-manager';
 import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { HttpException, HttpStatus } from '@nestjs/common';
-import { DataSource, Repository } from 'typeorm';
+import { DataSource, type FindOptionsWhere, Repository } from 'typeorm';
 import { repositoryToken } from '../src/common/testing/repository-token';
 import { AuthService } from '../src/modules/auth/services/auth.service';
 import { MfaService } from '../src/modules/auth/services/mfa.service';
@@ -55,16 +55,9 @@ function makeRefreshTokenRepoMock(
 ): Repository<RefreshToken> {
   let idSeq = 0;
   const repo = {
-    create: (data: Partial<RefreshToken>) => {
-      const t = new RefreshToken();
-
-      Object.assign(t, data);
-
-      return t;
-    },
     save: jest.fn((data: RefreshToken) => {
-      // The real repository answers with an entity, and the rotation hands it a
-      // plain object. Without this the successor row carries no isExpired().
+      // The real repository answers with an entity, and each writer hands it a
+      // plain object. Without this the stored row carries no isExpired().
       const entity =
         data instanceof RefreshToken
           ? data
@@ -94,32 +87,23 @@ function makeRefreshTokenRepoMock(
 
       return Promise.resolve({ affected: existing ? 1 : 0 });
     }),
-    delete: jest.fn((criteria: { userId?: string; sessionId?: string }) => {
-      let n = 0;
+    delete: jest.fn(
+      (criteria: { userId: string; sessionId?: { value: string[] } }) => {
+        let n = 0;
 
-      for (const [id, t] of store.tokens.entries()) {
-        const matchesUser =
-          criteria.userId !== undefined && t.userId === criteria.userId;
-        const matchesSession =
-          criteria.sessionId !== undefined &&
-          t.sessionId === criteria.sessionId;
-
-        if (matchesUser || matchesSession) {
-          store.tokens.delete(id);
-          n++;
+        for (const [id, t] of store.tokens.entries()) {
+          if (
+            t.userId === criteria.userId &&
+            (criteria.sessionId?.value.includes(t.sessionId) ?? true)
+          ) {
+            store.tokens.delete(id);
+            n++;
+          }
         }
-      }
 
-      return Promise.resolve({ affected: n });
-    }),
-    count: jest.fn(() => Promise.resolve(0)),
-    createQueryBuilder: jest.fn(() => ({
-      delete: () => ({
-        from: () => ({
-          where: () => ({ execute: () => Promise.resolve({ affected: 0 }) })
-        })
-      })
-    }))
+        return Promise.resolve({ affected: n });
+      }
+    )
   };
 
   // @ts-expect-error - partial RefreshToken repository fake: only used methods
@@ -130,12 +114,8 @@ function makeDataSourceMock(
   store: InMemoryStore,
   rtRepo: Repository<RefreshToken>
 ): DataSource {
-  // The transactional manager mirrors the operations AuthService uses: update +
-  // save against RefreshToken. Both delegate to the same in-memory store so a
-  // committed transaction is observable to subsequent findByToken calls.
   // The update honours the `revoked` condition in the criteria, because the
-  // rotation revokes conditionally and reads `affected` to detect the loser of
-  // a concurrent rotation.
+  // rotation reads `affected` to detect the loser of a concurrent rotation.
   const manager = {
     update: jest.fn(
       (
@@ -161,7 +141,16 @@ function makeDataSourceMock(
     ),
     save: jest.fn((_entity: typeof RefreshToken, data: RefreshToken) =>
       rtRepo.save(data)
-    )
+    ),
+    delete: jest.fn(
+      (
+        _entity: typeof RefreshToken,
+        criteria: FindOptionsWhere<RefreshToken>
+      ) => rtRepo.delete(criteria)
+    ),
+    // The lock of the user row, and a session count below every limit.
+    find: jest.fn(() => Promise.resolve([])),
+    count: jest.fn(() => Promise.resolve(0))
   };
 
   // The User repository only needs update(userId, { tokenRevokedAt }) — no
@@ -184,6 +173,8 @@ function makeDataSourceMock(
       return rtRepo;
     })
   };
+
+  Object.assign(rtRepo, { manager: dataSource });
 
   // @ts-expect-error - partial DataSource fake: only transaction/getRepository
   return dataSource;

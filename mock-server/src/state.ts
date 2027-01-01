@@ -177,7 +177,7 @@ export function findLostResponseSuccessor(
 
 /**
  * Ends the session of one refresh token and leaves the other devices of the
- * account alone. Mirrors `AuthService.logoutSession`.
+ * account alone.
  */
 export function endSessionOfToken(refreshToken: string): boolean {
   const sessionId = getState().refreshSessions.get(refreshToken);

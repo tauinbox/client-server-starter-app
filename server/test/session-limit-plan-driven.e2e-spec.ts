@@ -58,15 +58,14 @@ function makeRefreshTokenRepoMock(store: Map<string, RefreshToken>): {
       .toSorted((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
   }
 
-  const repo = {
-    create: (data: Partial<RefreshToken>) => {
-      const token = new RefreshToken();
+  const manager = {
+    transaction: (operation: (m: unknown) => Promise<unknown>) =>
+      operation(manager),
+    // The lock of the user row.
+    find: () => Promise.resolve([]),
+    save: jest.fn((_entity: typeof RefreshToken, row: RefreshToken) => {
+      const entity = Object.assign(new RefreshToken(), row);
 
-      Object.assign(token, data);
-
-      return token;
-    },
-    save: jest.fn((entity: RefreshToken) => {
       if (!entity.id) entity.id = `rt-${++idSeq}`;
 
       // Monotonic created_at: a same-millisecond tie would make oldest-first
@@ -79,8 +78,9 @@ function makeRefreshTokenRepoMock(store: Map<string, RefreshToken>): {
 
       return Promise.resolve(entity);
     }),
-    count: jest.fn((opts: { where: { userId: string } }) =>
-      Promise.resolve(activeTokensOf(opts.where.userId).length)
+    count: jest.fn(
+      (_entity: typeof RefreshToken, opts: { where: { userId: string } }) =>
+        Promise.resolve(activeTokensOf(opts.where.userId).length)
     ),
     createQueryBuilder: jest.fn(() => ({
       delete: () => ({
@@ -107,7 +107,7 @@ function makeRefreshTokenRepoMock(store: Map<string, RefreshToken>): {
   };
 
   // @ts-expect-error - partial RefreshToken repository fake: only used methods
-  return { repo, excessSeen };
+  return { repo: { manager }, excessSeen };
 }
 
 describe('Plan-driven concurrent-session allowance (e2e)', () => {

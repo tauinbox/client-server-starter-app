@@ -233,6 +233,7 @@ describe('Auth response serialization (e2e)', () => {
                 // the loser of a concurrent rotation, so the fake must report
                 // the row it matched.
                 update: jest.fn().mockResolvedValue({ affected: 1 }),
+                find: jest.fn().mockResolvedValue([]),
                 save: jest.fn()
               })
           }
@@ -249,9 +250,8 @@ describe('Auth response serialization (e2e)', () => {
               expiresAt: new Date('2099-01-01T00:00:00.000Z'),
               isExpired: () => false
             }),
-            createRefreshToken: jest.fn(),
+            startSession: jest.fn(),
             buildRow: jest.fn((fields: object) => fields),
-            pruneOldestTokens: jest.fn(),
             rotatedDevice: jest.fn().mockResolvedValue({
               userAgent: null,
               ipAddress: null,

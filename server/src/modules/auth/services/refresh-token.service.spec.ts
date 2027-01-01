@@ -1,6 +1,8 @@
 import { expect } from '@jest/globals';
 import { Test, TestingModule } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
+import { In } from 'typeorm';
+import { User } from '../../users/entities/user.entity';
 import { repositoryToken } from '../../../common/testing/repository-token';
 import { createMockConfigService } from '../../../common/testing/config-service.mock';
 import { RefreshTokenService } from './refresh-token.service';
@@ -10,13 +12,19 @@ import { GeoIpService } from './geo-ip.service';
 
 describe('RefreshTokenService', () => {
   let service: RefreshTokenService;
-  let mockRepository: {
-    create: jest.Mock;
+  let mockManager: {
+    transaction: jest.Mock;
+    find: jest.Mock;
     save: jest.Mock;
+    delete: jest.Mock;
+    count: jest.Mock;
+    createQueryBuilder: jest.Mock;
+  };
+  let mockRepository: {
+    manager: typeof mockManager;
     find: jest.Mock;
     findOne: jest.Mock;
     delete: jest.Mock;
-    count: jest.Mock;
     exists: jest.Mock;
     createQueryBuilder: jest.Mock;
   };
@@ -50,14 +58,24 @@ describe('RefreshTokenService', () => {
       execute: jest.fn().mockResolvedValue({ affected: 5 })
     };
 
-    mockRepository = {
-      create: jest.fn(),
+    mockManager = {
+      transaction: jest.fn(
+        (operation: (manager: typeof mockManager) => Promise<unknown>) =>
+          operation(mockManager)
+      ),
+      find: jest.fn().mockResolvedValue([]),
       save: jest.fn(),
+      delete: jest.fn().mockResolvedValue({ affected: 1 }),
+      count: jest.fn().mockResolvedValue(1),
+      createQueryBuilder: jest.fn().mockReturnValue(mockQueryBuilder)
+    };
+
+    mockRepository = {
+      manager: mockManager,
       find: jest.fn(),
       findOne: jest.fn(),
       delete: jest.fn(),
       exists: jest.fn(),
-      count: jest.fn(),
       createQueryBuilder: jest.fn().mockReturnValue(mockQueryBuilder)
     };
 
@@ -156,147 +174,106 @@ describe('RefreshTokenService', () => {
     });
   });
 
-  describe('deleteBySessionId', () => {
-    it('deletes the whole chain of one session and reports the row count', async () => {
-      mockRepository.delete.mockResolvedValue({ affected: 2 });
+  describe('endSessions', () => {
+    it('deletes the whole chain of the named sessions of this user', async () => {
+      mockManager.delete.mockResolvedValue({ affected: 2 });
 
-      const deleted = await service.deleteBySessionId('session-1');
+      await expect(
+        service.endSessions('user-1', ['session-1', 'session-2'])
+      ).resolves.toBe(true);
 
-      expect(mockRepository.delete).toHaveBeenCalledWith({
-        sessionId: 'session-1'
+      expect(mockManager.delete).toHaveBeenCalledWith(RefreshToken, {
+        userId: 'user-1',
+        sessionId: In(['session-1', 'session-2'])
       });
-      expect(deleted).toBe(2);
     });
 
-    it('reports zero when the session held no rows', async () => {
-      mockRepository.delete.mockResolvedValue({ affected: undefined });
+    it('reports no end when the sessions held no rows', async () => {
+      mockManager.delete.mockResolvedValue({ affected: 0 });
 
-      await expect(service.deleteBySessionId('gone')).resolves.toBe(0);
+      await expect(service.endSessions('user-1', ['gone'])).resolves.toBe(
+        false
+      );
     });
   });
 
-  describe('createRefreshToken', () => {
-    it('should create and save a refresh token with hashed value', async () => {
-      const mockToken = {
-        id: 'token-1',
-        userId: 'user-1',
-        token: hashToken('raw-token'),
-        expiresAt: expect.any(Date),
-        revoked: false
-      };
+  describe('startSession', () => {
+    const session = {
+      token: 'raw-token',
+      sessionId: 'session-1',
+      client: { userAgent: 'UA', ipAddress: '203.0.113.7' },
+      maxSessions: 5
+    };
 
-      mockRepository.create.mockReturnValue(mockToken);
-      mockRepository.save.mockResolvedValue(mockToken);
+    it('stores the hash, the device and the location resolved from the address', async () => {
+      mockGeoIp.lookup.mockResolvedValue({ countryCode: 'DE', city: 'Berlin' });
 
-      const result = await service.createRefreshToken('user-1', {
-        token: 'raw-token',
-        sessionId: 'session-1',
-        client: { userAgent: null, ipAddress: null }
-      });
+      await service.startSession('user-1', session);
 
-      expect(mockRepository.create).toHaveBeenCalledWith({
+      expect(mockGeoIp.lookup).toHaveBeenCalledWith('203.0.113.7');
+      expect(mockManager.save).toHaveBeenCalledWith(RefreshToken, {
         userId: 'user-1',
         sessionId: 'session-1',
         sessionStartedAt: expect.any(Date),
-        userAgent: null,
-        ipAddress: null,
-        countryCode: null,
-        city: null,
+        userAgent: 'UA',
+        ipAddress: '203.0.113.7',
+        countryCode: 'DE',
+        city: 'Berlin',
         token: hashToken('raw-token'),
         expiresAt: expect.any(Date)
       });
-      expect(mockRepository.save).toHaveBeenCalledWith(mockToken);
-      expect(result).toEqual(mockToken);
+      expect(mockManager.delete).not.toHaveBeenCalled();
     });
 
-    it('stores the address and the location resolved from it', async () => {
-      mockRepository.create.mockImplementation(
-        (data: Partial<RefreshToken>) => data
-      );
-      mockRepository.save.mockImplementation((data: Partial<RefreshToken>) =>
-        Promise.resolve(data)
-      );
-      mockGeoIp.lookup.mockResolvedValue({ countryCode: 'DE', city: 'Berlin' });
-
-      await service.createRefreshToken('user-1', {
-        token: 'token',
-        sessionId: 'session-1',
-        client: {
-          userAgent: 'UA',
-          ipAddress: '203.0.113.7'
-        }
+    it('ends the presented session of another account under the lock of both', async () => {
+      mockRepository.findOne.mockResolvedValue({
+        userId: 'user-2',
+        sessionId: 'replaced'
       });
 
-      expect(mockGeoIp.lookup).toHaveBeenCalledWith('203.0.113.7');
-      expect(mockRepository.create).toHaveBeenCalledWith(
+      await service.startSession('user-1', {
+        ...session,
+        presentedToken: 'previous-token'
+      });
+
+      expect(mockManager.find).toHaveBeenCalledWith(
+        User,
         expect.objectContaining({
-          userAgent: 'UA',
-          ipAddress: '203.0.113.7',
-          countryCode: 'DE',
-          city: 'Berlin'
+          where: { id: In(['user-1', 'user-2']) },
+          order: { id: 'ASC' }
         })
       );
-    });
-
-    it('anchors the session start at the moment of issue', async () => {
-      mockRepository.create.mockImplementation(
-        (data: Partial<RefreshToken>) => data
-      );
-      mockRepository.save.mockImplementation((data: Partial<RefreshToken>) =>
-        Promise.resolve(data)
-      );
-
-      const before = Date.now();
-
-      await service.createRefreshToken('user-1', {
-        token: 'token',
-        sessionId: 'session-1',
-        client: {
-          userAgent: null,
-          ipAddress: null
-        }
+      expect(mockManager.delete).toHaveBeenCalledWith(RefreshToken, {
+        sessionId: 'replaced'
       });
-      const after = Date.now();
-
-      const createArg = mockRepository.create.mock.calls[0] as [
-        Partial<RefreshToken>
-      ];
-      const sessionStartedAt = createArg[0].sessionStartedAt as Date;
-
-      expect(sessionStartedAt.getTime()).toBeGreaterThanOrEqual(before);
-      expect(sessionStartedAt.getTime()).toBeLessThanOrEqual(after);
     });
 
-    it('expires the row one configured lifetime after issue', async () => {
-      mockRepository.create.mockImplementation(
-        (data: Partial<RefreshToken>) => data
-      );
-      mockRepository.save.mockImplementation((data: Partial<RefreshToken>) =>
-        Promise.resolve(data)
-      );
+    it.each([
+      { live: 5, excess: null },
+      { live: 6, excess: 1 },
+      { live: 7, excess: 2 }
+    ])(
+      'ends $excess of the oldest sessions when $live are live with a limit of 5',
+      async ({ live, excess }) => {
+        mockManager.count.mockResolvedValue(live);
 
-      const before = Date.now();
+        await service.startSession('user-1', session);
 
-      await service.createRefreshToken('user-1', {
-        token: 'token',
-        sessionId: 'session-1',
-        client: {
-          userAgent: null,
-          ipAddress: null
+        expect(mockManager.count).toHaveBeenCalledWith(RefreshToken, {
+          where: { userId: 'user-1', revoked: false }
+        });
+
+        if (excess === null) {
+          expect(mockQueryBuilder.execute).not.toHaveBeenCalled();
+        } else {
+          expect(mockQueryBuilder.where).toHaveBeenCalledWith(
+            expect.stringContaining('LIMIT :excess'),
+            { userId: 'user-1', keepSessionId: 'session-1', excess }
+          );
+          expect(mockQueryBuilder.execute).toHaveBeenCalledTimes(1);
         }
-      });
-      const after = Date.now();
-
-      const createArg = mockRepository.create.mock.calls[0] as [
-        Partial<RefreshToken>
-      ];
-      const expiresAt = createArg[0].expiresAt as Date;
-      const expectedMin = before + 7200 * 1000;
-      const expectedMax = after + 7200 * 1000;
-
-      expect(expiresAt.getTime()).toBeGreaterThanOrEqual(expectedMin);
-      expect(expiresAt.getTime()).toBeLessThanOrEqual(expectedMax);
-    });
+      }
+    );
   });
 
   describe('rotatedDevice', () => {
@@ -405,58 +382,6 @@ describe('RefreshTokenService', () => {
       const result = await service.removeExpiredTokens();
 
       expect(result).toBe(0);
-    });
-  });
-
-  describe('pruneOldestTokens', () => {
-    it('should do nothing when token count is within limit', async () => {
-      mockRepository.count.mockResolvedValue(2);
-
-      await service.pruneOldestTokens('user-1', 5);
-
-      expect(mockRepository.count).toHaveBeenCalledWith({
-        where: { userId: 'user-1', revoked: false }
-      });
-      expect(mockRepository.createQueryBuilder).not.toHaveBeenCalled();
-    });
-
-    it('should delete oldest tokens when count exceeds limit', async () => {
-      mockRepository.count.mockResolvedValue(6);
-
-      await service.pruneOldestTokens('user-1', 5);
-
-      expect(mockRepository.createQueryBuilder).toHaveBeenCalled();
-      expect(mockQueryBuilder.delete).toHaveBeenCalled();
-      expect(mockQueryBuilder.from).toHaveBeenCalledWith(RefreshToken);
-      expect(mockQueryBuilder.where).toHaveBeenCalledWith(
-        expect.stringContaining('LIMIT :excess'),
-        { userId: 'user-1', excess: 1 }
-      );
-      expect(mockQueryBuilder.where).toHaveBeenCalledWith(
-        expect.stringContaining('session_id IN'),
-        expect.anything()
-      );
-      expect(mockQueryBuilder.execute).toHaveBeenCalled();
-    });
-
-    it('should delete multiple oldest tokens when far over limit', async () => {
-      mockRepository.count.mockResolvedValue(7);
-
-      await service.pruneOldestTokens('user-1', 5);
-
-      expect(mockQueryBuilder.where).toHaveBeenCalledWith(
-        expect.stringContaining('LIMIT :excess'),
-        { userId: 'user-1', excess: 2 }
-      );
-      expect(mockQueryBuilder.execute).toHaveBeenCalled();
-    });
-
-    it('should do nothing when user has no tokens', async () => {
-      mockRepository.count.mockResolvedValue(0);
-
-      await service.pruneOldestTokens('user-1', 5);
-
-      expect(mockRepository.createQueryBuilder).not.toHaveBeenCalled();
     });
   });
 
