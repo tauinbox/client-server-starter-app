@@ -6,7 +6,11 @@ import { AuditService, type SignedInActor } from '../../audit/audit.service';
 import { MetricsService } from '../../core/metrics/metrics.service';
 import { UsersService } from '../../users/services/users.service';
 import { SYSTEM_ABILITY } from '../casl/app-ability';
-import { AuthService, type StepUpFactors } from './auth.service';
+import {
+  AuthService,
+  type PresentedSession,
+  type StepUpFactors
+} from './auth.service';
 import { RefreshTokenService } from './refresh-token.service';
 
 interface SessionEndOptions {
@@ -28,14 +32,16 @@ export class OwnSessionsService {
   ) {}
 
   /**
-   * Per device, not per account. A refresh token that never arrived ends
-   * nothing: the caller asked to sign this device out, and evicting the rest
-   * on a trigger it cannot see is a behaviour it did not ask for.
+   * Per device, not per account. The session of the access token always ends,
+   * also with no refresh cookie, and the other devices stay signed in.
    */
-  async logout(actor: SignedInActor, refreshToken?: string): Promise<void> {
+  async logout(
+    actor: SignedInActor,
+    presented: PresentedSession
+  ): Promise<void> {
     const endedSession = await this.authService.logoutSession(
       actor.actorId,
-      refreshToken
+      presented
     );
 
     this.auditService.logFireAndForget({

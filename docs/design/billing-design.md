@@ -367,7 +367,7 @@ no import path changed.
 It makes no additional query.
 
 `SessionLimitService` resolves `limitFor(userId, 'sessions') ?? MAX_CONCURRENT_SESSIONS`. The result
-reaches `pruneOldestTokens` from **one** place: `SessionIssuerService.issueSession`. The two sign-in
+reaches `RefreshTokenService.startSession` from **one** place: `SessionIssuerService.issueSession`. The two sign-in
 paths delegate to that method.
 
 That single call site is intentional. An allowance on the password path only is a defect. A Pro user
@@ -377,7 +377,8 @@ paths held their own copies of the sequence, only the memory of a reviewer preve
 The team verified four properties against a true Postgres and the seeded catalog:
 
 - **Eviction, not rejection.** A login always succeeds. The system drops the oldest device by
-  `created_at ASC`. There is no 403 on this path, thus the text for the user reads "Devices at once:
+  `created_at ASC`, never the device that signs in. The count and the trim run under the lock of the
+  user row, thus concurrent sign-ins also stop at the limit. There is no 403 on this path, thus the text for the user reads "Devices at once:
   N". Since the access token carries the `sid` claim, the evicted device is refused on its next
   request instead of at the end of its token lifetime. Eviction and sign-out now share one
   mechanism, which is what makes the number the user sees true at the moment it changes.
@@ -390,7 +391,7 @@ The team verified four properties against a true Postgres and the seeded catalog
   buys a longer session would sell a weaker session. A device at the cap leaves the count, and the
   next sign-in of that person takes the slot again.
 - **A sign-out spends one device, not all of them.** `POST /auth/logout` ends the session of the
-  device that asks and leaves the others alone. A global sign-out on that path would contradict the
+  device that asks, with or without its refresh cookie, and leaves the others alone. A global sign-out on that path would contradict the
   dimension: a customer who paid for 10 devices would lose 9 of them by closing one.
 - **A downgrade revokes nothing at the time of the plan change.** The trim occurs at the next
   sign-in of that user. A bulk prune on a plan-change event or on a catalog edit logs out a full

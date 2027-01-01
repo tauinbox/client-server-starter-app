@@ -62,7 +62,7 @@ describe('OwnSessionsService', () => {
   ])('audits a sign-out that ended a session: %s', async (ended, scope) => {
     authService.logoutSession.mockResolvedValue(ended);
 
-    await service.logout(actor, 'token');
+    await service.logout(actor, { currentSessionId: 'current' });
 
     expect(logFireAndForget).toHaveBeenCalledWith({
       ...actor,

@@ -81,6 +81,7 @@ import {
   normalizeIpAddress,
   type SessionClient
 } from '../utils/session-client';
+import { withSessionLock } from '../utils/session-lock.util';
 import { SYSTEM_ABILITY } from '../casl/app-ability';
 
 type ConfirmEmailChangeOutcome =
@@ -150,6 +151,13 @@ export interface StepUpFactors {
   currentPassword?: string;
   code?: string;
   reauthProof?: string;
+}
+
+/** What a sign-out request names: its access token and its refresh cookie. */
+export interface PresentedSession {
+  /** The session of the access token. */
+  currentSessionId: string;
+  refreshToken?: string;
 }
 
 /** What a caller offers to prove itself again before a sensitive write. */
@@ -352,8 +360,12 @@ export class AuthService {
    * factors were checked: the password path and the second-factor path both
    * arrive here only once every gate the account carries has been passed.
    */
-  async login(user: LocalAuthRequest['user'], client: SessionClient) {
-    return this.sessionIssuer.issueSession(user, client);
+  async login(
+    user: LocalAuthRequest['user'],
+    client: SessionClient,
+    presentedToken?: string
+  ) {
+    return this.sessionIssuer.issueSession(user, client, presentedToken);
   }
 
   async register(
@@ -959,19 +971,74 @@ export class AuthService {
     const ipAddress = normalizeIpAddress(context.ip);
     const tokenDoc = await this.refreshTokenService.findByToken(refreshToken);
 
-    // OAuth 2.0 Security BCP — refresh-token reuse detection.
-    // A token already revoked but not yet expired means the legitimate chain
-    // has rotated past it; presenting it indicates a possible compromise.
-    // Revoke ALL sessions for the user as a safety measure (RFC 6819,
-    // draft-ietf-oauth-security-topics §4.13).
-    if (tokenDoc && tokenDoc.revoked && !tokenDoc.isExpired()) {
+    if (!tokenDoc || tokenDoc.isExpired()) {
+      throw this.refreshRefusal('invalid_or_expired_token', { context });
+    }
+
+    const endSession = () =>
+      this.refreshTokenService.endSessions(tokenDoc.userId, [
+        tokenDoc.sessionId
+      ]);
+    // A token of a session that is over ends only that session, so both limits
+    // run before the reuse detector. The flag keeps the replay in the audit log.
+    const replayed = tokenDoc.revoked ? { replayed: true } : {};
+
+    // Absolute session timeout (OWASP ASVS 5.0 V7): rotation restarts the
+    // refresh window, so only the session start bounds the chain.
+    const absoluteMaxMs = Number(
+      this.configService.getOrThrow<string>('SESSION_ABSOLUTE_MAX_MS')
+    );
+
+    if (
+      absoluteMaxMs > 0 &&
+      Date.now() - tokenDoc.sessionStartedAt.getTime() >= absoluteMaxMs
+    ) {
+      await endSession();
+      throw this.refreshRefusal(
+        'session_absolute_lifetime_exceeded',
+        { actorId: tokenDoc.userId, context },
+        {
+          refusal: {
+            key: ErrorKeys.AUTH.SESSION_EXPIRED,
+            message:
+              'Session has reached its maximum duration. Please log in again.'
+          },
+          extraDetails: replayed
+        }
+      );
+    }
+
+    if (
+      issuedBeforeMinIat(
+        tokenDoc.createdAt.getTime() / 1000,
+        readJwtMinIat(this.configService)
+      )
+    ) {
+      await endSession();
+      throw this.refreshRefusal(
+        'session_invalidated_by_rotation',
+        { actorId: tokenDoc.userId, context },
+        {
+          refusal: {
+            key: ErrorKeys.AUTH.SESSION_INVALIDATED,
+            message:
+              'Session invalidated due to key rotation. Please log in again.'
+          },
+          extraDetails: replayed
+        }
+      );
+    }
+
+    // Refresh-token reuse detection (RFC 9700 section 4.14): the chain rotated
+    // past this token, so a replay of it can be a theft and ends every session.
+    if (tokenDoc.revoked) {
       // A lost rotation response replays the old cookie. End only this
       // session and issue nothing, so a thief gains no token either.
       const successor =
         await this.refreshTokenService.findLostResponseSuccessor(tokenDoc);
 
       if (successor) {
-        await this.refreshTokenService.deleteBySessionId(tokenDoc.sessionId);
+        await endSession();
         // A thief replays from another address, the owner's device from the
         // one that sent the lost rotation; null when either is unknown.
         const sameIp =
@@ -1008,65 +1075,13 @@ export class AuthService {
       );
     }
 
-    if (!tokenDoc || tokenDoc.revoked || tokenDoc.isExpired()) {
-      throw this.refreshRefusal('invalid_or_expired_token', { context });
-    }
-
-    // Absolute session timeout (OWASP ASVS 5.0 V7). Rotation restarts the
-    // refresh window, so the session start is the only value that bounds the
-    // chain. Ordered after the reuse detector on purpose: a replayed token must
-    // still be reported as a possible compromise rather than refused for age.
-    const absoluteMaxMs = Number(
-      this.configService.getOrThrow<string>('SESSION_ABSOLUTE_MAX_MS')
-    );
-
-    if (
-      absoluteMaxMs > 0 &&
-      Date.now() - tokenDoc.sessionStartedAt.getTime() >= absoluteMaxMs
-    ) {
-      await this.refreshTokenService.deleteBySessionId(tokenDoc.sessionId);
-      throw this.refreshRefusal(
-        'session_absolute_lifetime_exceeded',
-        { actorId: tokenDoc.userId, context },
-        {
-          refusal: {
-            key: ErrorKeys.AUTH.SESSION_EXPIRED,
-            message:
-              'Session has reached its maximum duration. Please log in again.'
-          }
-        }
-      );
-    }
-
-    if (
-      issuedBeforeMinIat(
-        tokenDoc.createdAt.getTime() / 1000,
-        readJwtMinIat(this.configService)
-      )
-    ) {
-      // Deleted, not revoked: a revoked unexpired row is what the reuse
-      // detector reads as theft, so a replay would purge every session.
-      await this.refreshTokenService.deleteBySessionId(tokenDoc.sessionId);
-      throw this.refreshRefusal(
-        'session_invalidated_by_rotation',
-        { actorId: tokenDoc.userId, context },
-        {
-          refusal: {
-            key: ErrorKeys.AUTH.SESSION_INVALIDATED,
-            message:
-              'Session invalidated due to key rotation. Please log in again.'
-          }
-        }
-      );
-    }
-
     // Not `findOne`: its error would replace the refusal below, and a
     // soft-deleted account whose session is not yet revoked arrives here.
     const found = await this.usersService.findById(tokenDoc.userId);
     const owner = accountRefusal(found);
 
     if ('refusal' in owner) {
-      await this.refreshTokenService.deleteBySessionId(tokenDoc.sessionId);
+      await endSession();
       throw this.refreshRefusal(
         owner.refusal,
         found
@@ -1081,7 +1096,7 @@ export class AuthService {
     if (
       stampedBeforeRevocation(tokenDoc.sessionStartedAt, user.tokenRevokedAt)
     ) {
-      await this.refreshTokenService.deleteBySessionId(tokenDoc.sessionId);
+      await endSession();
       throw this.refreshRefusal('session_revoked', {
         actorId: user.id,
         actorEmail: user.email,
@@ -1104,12 +1119,9 @@ export class AuthService {
       ipAddress
     );
 
-    // Revoke old token and create new one atomically to prevent concurrent
-    // requests from producing multiple valid sessions: under READ COMMITTED
-    // both racers read the token as live, so only `affected === 0` separates
-    // the loser, whose throw stays inside the transaction so its replacement
-    // token rolls back with it.
-    await withTransaction(this.dataSource, async (manager) => {
+    // The token was read before the lock, so `affected === 0` tells the loser
+    // of two rotations, and a rotation that an end of the session overtook.
+    await withSessionLock(this.dataSource, [user.id], async (manager) => {
       const revoked = await manager.update(
         RefreshToken,
         { id: tokenDoc.id, revoked: false },
@@ -1675,49 +1687,29 @@ export class AuthService {
   }
 
   /**
-   * Ends the one session the presented refresh token belongs to. A device that
-   * signs out must not evict the other devices the plan pays for, so this
-   * writes no `tokenRevokedAt`: the access token of this device dies with its
-   * session row, and the others are untouched.
+   * Ends the session of the access token, and the session of the refresh cookie
+   * when the cookie names another session of the same user. A device that signs
+   * out must not evict the other devices the plan pays for, so this writes no
+   * `tokenRevokedAt`: the access token of this device dies with its session row,
+   * and the others are untouched.
    *
-   * Returns whether a session was actually ended, so the caller can audit the
-   * absent-cookie case apart from the ordinary one.
+   * Returns false when a concurrent request ended the session first, so the
+   * caller can audit that case apart from the ordinary one.
    */
-  async logoutSession(userId: string, refreshToken?: string): Promise<boolean> {
-    if (!refreshToken) return false;
+  async logoutSession(
+    userId: string,
+    { currentSessionId, refreshToken }: PresentedSession
+  ): Promise<boolean> {
+    const tokenDoc = refreshToken
+      ? await this.refreshTokenService.findByToken(refreshToken)
+      : null;
 
-    const tokenDoc = await this.refreshTokenService.findByToken(refreshToken);
-
-    // A token belonging to somebody else ends nothing: the cookie is cleared
-    // either way, so a mismatched value cannot be used to sign another account
-    // out of one of its devices.
-    if (!tokenDoc || tokenDoc.userId !== userId) return false;
-
-    const deleted = await this.refreshTokenService.deleteBySessionId(
-      tokenDoc.sessionId
+    // `endSessions` deletes only rows of this user, so a cookie that belongs to
+    // somebody else cannot sign another account out of one of its devices.
+    return this.refreshTokenService.endSessions(
+      userId,
+      tokenDoc ? [currentSessionId, tokenDoc.sessionId] : [currentSessionId]
     );
-
-    return deleted > 0;
-  }
-
-  /**
-   * Ends the session whose refresh cookie a sign-in request carried. The
-   * browser overwrites that cookie with the new one, so the old session would
-   * have no owner here and yet stay usable by anyone who copied the value.
-   *
-   * Unlike `logoutSession` there is no owner check: presenting the cookie
-   * proves possession of it, and the browser replaces it whichever account
-   * signs in. Call it only after the credentials were accepted, so a failed
-   * sign-in ends nothing.
-   */
-  async endPresentedSession(refreshToken?: string): Promise<void> {
-    if (!refreshToken) return;
-
-    const tokenDoc = await this.refreshTokenService.findByToken(refreshToken);
-
-    if (!tokenDoc) return;
-
-    await this.refreshTokenService.deleteBySessionId(tokenDoc.sessionId);
   }
 
   /**

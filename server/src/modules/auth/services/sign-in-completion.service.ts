@@ -31,10 +31,11 @@ export class SignInCompletionService {
     { req, res }: { req: Request; res: Response },
     details?: Record<string, unknown>
   ): Promise<{ tokens: Omit<TokensResponseDto, 'refresh_token'>; user: User }> {
-    // Before the new session exists, so the session limit prunes against a
-    // count that no longer holds the session this browser is replacing.
-    await this.authService.endPresentedSession(this.cookies.readRefresh(req));
-    const result = await this.authService.login(user, sessionClientOf(req));
+    const result = await this.authService.login(
+      user,
+      sessionClientOf(req),
+      this.cookies.readRefresh(req)
+    );
 
     this.auditService.logFireAndForget({
       action: AuditAction.USER_LOGIN_SUCCESS,

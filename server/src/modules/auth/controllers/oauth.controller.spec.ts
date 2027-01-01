@@ -139,7 +139,6 @@ describe('OAuthController', () => {
   let mailServiceMock: { sendOAuthUnlinkedNotification: jest.Mock };
   let authServiceMock: {
     assertStepUpForUser: jest.Mock;
-    endPresentedSession: jest.Mock;
     login: jest.Mock;
   };
   let usersServiceMock: { findById: jest.Mock };
@@ -186,7 +185,6 @@ describe('OAuthController', () => {
 
     authServiceMock = {
       assertStepUpForUser: jest.fn().mockResolvedValue(undefined),
-      endPresentedSession: jest.fn().mockResolvedValue(undefined),
       login: jest.fn().mockResolvedValue({
         tokens: {
           access_token: 'token',
@@ -1701,10 +1699,11 @@ describe('OAuthController', () => {
         })
       );
       expect(usersServiceMock.findById).toHaveBeenCalledWith('1');
-      expect(authServiceMock.login).toHaveBeenCalledWith(OAUTH_USER, {
-        userAgent: 'Mozilla/5.0 Test',
-        ipAddress: '127.0.0.1'
-      });
+      expect(authServiceMock.login).toHaveBeenCalledWith(
+        OAUTH_USER,
+        { userAgent: 'Mozilla/5.0 Test', ipAddress: '127.0.0.1' },
+        undefined
+      );
       expect(result).toEqual({
         tokens: { access_token: 'token', expires_in: 3600 },
         user: OAUTH_USER
@@ -1788,7 +1787,6 @@ describe('OAuthController', () => {
           response: { errorKey: ErrorKeys.AUTH.INVALID_OAUTH_DATA }
         });
         expect(authServiceMock.login).not.toHaveBeenCalled();
-        expect(authServiceMock.endPresentedSession).not.toHaveBeenCalled();
         expect(res.cookie).not.toHaveBeenCalled();
       }
     );
@@ -1821,15 +1819,13 @@ describe('OAuthController', () => {
         path: '/'
       });
       expect(res.cookie).not.toHaveBeenCalled();
-      // The browser keeps its cookie until the second factor is met.
-      expect(authServiceMock.endPresentedSession).not.toHaveBeenCalled();
+      // The session of the browser does not end until the second factor is met.
       expect(authServiceMock.login).not.toHaveBeenCalled();
     });
 
     // The provider redirect carries no refresh cookie, so this request is where
-    // the old session ends, and it must end before the new one is counted
-    // against the session limit.
-    it('ends the session of the refresh cookie the browser presented before it issues the new one', async () => {
+    // the old session ends.
+    it('hands the refresh cookie the browser presented to the sign-in, which ends its session', async () => {
       jwtServiceMock.verify.mockReturnValue({
         data: SIGN_IN_DATA,
         purpose: TOKEN_PURPOSE.OAUTH_DATA,
@@ -1846,12 +1842,11 @@ describe('OAuthController', () => {
 
       await controller.exchangeOAuthData(req, res);
 
-      expect(authServiceMock.endPresentedSession).toHaveBeenCalledWith(
+      expect(authServiceMock.login).toHaveBeenCalledWith(
+        OAUTH_USER,
+        expect.anything(),
         'previous-refresh-token'
       );
-      expect(
-        authServiceMock.endPresentedSession.mock.invocationCallOrder[0]
-      ).toBeLessThan(authServiceMock.login.mock.invocationCallOrder[0]);
     });
 
     it('ends no session when the OAuth data is refused', async () => {
@@ -1868,7 +1863,6 @@ describe('OAuthController', () => {
       await expect(controller.exchangeOAuthData(req, res)).rejects.toThrow(
         HttpException
       );
-      expect(authServiceMock.endPresentedSession).not.toHaveBeenCalled();
       expect(authServiceMock.login).not.toHaveBeenCalled();
     });
 

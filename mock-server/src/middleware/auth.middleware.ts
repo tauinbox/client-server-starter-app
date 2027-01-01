@@ -48,6 +48,7 @@ import {
 import { newPasswordRefusal } from '../helpers/breached-password.helpers';
 import {
   endSessionOfToken,
+  endUserSession,
   findUserByEmail,
   findUserById,
   getPackedRulesForUser,
@@ -739,12 +740,49 @@ router.post('/refresh-token', (req, res) => {
   }
 
   const state = getState();
-
-  // OAuth 2.0 BCP — refresh-token reuse detection. If a token was rotated
-  // (moved to revokedRefreshTokens) and is presented again, treat as a
-  // possible compromise: revoke ALL sessions for the user.
   const reusedUserId = state.revokedRefreshTokens.get(cookieToken);
+  const userId = state.refreshTokens.get(cookieToken) ?? reusedUserId;
 
+  if (!userId) {
+    logAudit('TOKEN_REFRESH_FAILURE', {
+      details: {
+        reason: 'invalid_or_expired_token' satisfies SignInRefusalReason
+      },
+      context: auditContext(req)
+    });
+    sendError(
+      res,
+      ErrorKeys.AUTH.INVALID_REFRESH_TOKEN,
+      'Invalid refresh token'
+    );
+
+    return;
+  }
+
+  // Before the reuse detector, as on the server: a replay of a session that is
+  // over proves no theft, so it must not end the other sessions.
+  if (sessionAgeMs(cookieToken) >= DEFAULT_SESSION_ABSOLUTE_MAX_MS) {
+    endSessionOfToken(cookieToken);
+    logAudit('TOKEN_REFRESH_FAILURE', {
+      actorId: userId,
+      details: {
+        reason:
+          'session_absolute_lifetime_exceeded' satisfies SignInRefusalReason,
+        ...(reusedUserId && { replayed: true })
+      },
+      context: auditContext(req)
+    });
+    sendError(
+      res,
+      ErrorKeys.AUTH.SESSION_EXPIRED,
+      'Session has reached its maximum duration. Please log in again.'
+    );
+
+    return;
+  }
+
+  // OAuth 2.0 BCP - refresh-token reuse detection. A rotated token that is
+  // presented again is a possible compromise: revoke ALL sessions for the user.
   if (reusedUserId) {
     // A lost rotation response replays the old cookie. End only this
     // session and issue nothing, so a thief gains no token either.
@@ -790,46 +828,6 @@ router.post('/refresh-token', (req, res) => {
       res,
       ErrorKeys.AUTH.INVALID_REFRESH_TOKEN,
       'Invalid refresh token'
-    );
-
-    return;
-  }
-
-  const userId = state.refreshTokens.get(cookieToken);
-
-  if (!userId) {
-    logAudit('TOKEN_REFRESH_FAILURE', {
-      details: {
-        reason: 'invalid_or_expired_token' satisfies SignInRefusalReason
-      },
-      context: auditContext(req)
-    });
-    sendError(
-      res,
-      ErrorKeys.AUTH.INVALID_REFRESH_TOKEN,
-      'Invalid refresh token'
-    );
-
-    return;
-  }
-
-  // Absolute session timeout. The server reads SESSION_ABSOLUTE_MAX_MS against
-  // the `session_started_at` column; the mock carries the same default and the
-  // same order, after the reuse detector.
-  if (sessionAgeMs(cookieToken) >= DEFAULT_SESSION_ABSOLUTE_MAX_MS) {
-    endSessionOfToken(cookieToken);
-    logAudit('TOKEN_REFRESH_FAILURE', {
-      actorId: userId,
-      details: {
-        reason:
-          'session_absolute_lifetime_exceeded' satisfies SignInRefusalReason
-      },
-      context: auditContext(req)
-    });
-    sendError(
-      res,
-      ErrorKeys.AUTH.SESSION_EXPIRED,
-      'Session has reached its maximum duration. Please log in again.'
     );
 
     return;
@@ -916,17 +914,20 @@ function clearOAuthIntentCookies(res: Response): void {
 
 // POST /api/v1/auth/logout
 router.post('/logout', authGuard, (req, res) => {
-  const { user } = req as AuthenticatedRequest;
+  const { user, sessionId } = req as AuthenticatedRequest;
 
   // Per device, not per account: the other sessions of this user stay, and no
-  // `tokenRevokedAt` is stamped. A cookie that never arrived ends nothing.
+  // `tokenRevokedAt` is stamped. The cookie can name a second session.
   const cookieToken = (req.cookies as Record<string, string> | undefined)?.[
     REFRESH_TOKEN_COOKIE
   ];
-  const ownsToken =
-    cookieToken !== undefined &&
-    getState().refreshTokens.get(cookieToken) === user.id;
-  const endedSession = ownsToken ? endSessionOfToken(cookieToken) : false;
+  const cookieSession =
+    cookieToken && getState().refreshSessions.get(cookieToken);
+  const endedCurrent = endUserSession(user.id, sessionId);
+  const endedOther = cookieSession
+    ? endUserSession(user.id, cookieSession)
+    : false;
+  const endedSession = endedCurrent || endedOther;
 
   logAudit('USER_LOGOUT', {
     actorId: user.id,

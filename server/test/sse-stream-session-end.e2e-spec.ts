@@ -181,7 +181,9 @@ runWithInfra('An SSE stream ends with its session (e2e)', () => {
     const streamA = await openStream(a.token);
     const streamB = await openStream(b.token);
 
-    expect(await authService.logoutSession(userId, a.refreshToken)).toBe(true);
+    expect(
+      await authService.logoutSession(userId, { currentSessionId: a.sessionId })
+    ).toBe(true);
 
     await expectInvalidatedAndEnded(streamA);
     expect(streamB.ended()).toBe(false);

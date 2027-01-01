@@ -157,8 +157,9 @@ when the same submit started an email change), and the login page shows a banner
 reason. A call to `AuthStore.clearSession()` clears only the token and the
 persisted user.
 
-**The server sign-out is per device.** `POST /auth/logout` ends the session that the
-`refresh_token` cookie names and leaves the other devices of the account signed in, so the
+**The server sign-out is per device.** `POST /auth/logout` ends the session of the
+access token, and the session of the `refresh_token` cookie when that is another session of the same
+user. It leaves the other devices of the account signed in, so the
 cross-tab teardown below is what covers the other tabs of **this** browser. It is a client-side
 mechanism and does not depend on the server revoking anything.
 

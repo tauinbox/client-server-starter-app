@@ -14,7 +14,7 @@ export function clearRefreshTokenCookie(res: Response): void {
 
 /**
  * Ends the session whose refresh cookie a sign-in request carried, whatever
- * account owns it. Mirrors `AuthService.endPresentedSession`.
+ * account owns it. Mirrors `RefreshTokenService.startSession`.
  */
 export function endPresentedSession(req: Request): void {
   const cookieToken = (req.cookies as Record<string, string> | undefined)?.[

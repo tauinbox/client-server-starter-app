@@ -23,10 +23,10 @@ import { User } from '../src/modules/users/entities/user.entity';
 import { AuditLog } from '../src/modules/audit/entities/audit-log.entity';
 import { withPrivateThrottlerStorage } from './private-throttler';
 import { trackAuditWrites } from './audit-writes';
+import { waitsOnLock } from './lock-wait';
 
-// Two requests that end the same session are held in front of the delete of
-// refresh rows and released together, so both run their delete against
-// Postgres at once. Only one of them may report the end.
+// The first of two requests that end the same session is held in front of its
+// delete until the second waits for the lock. Only one may report the end.
 const runWithInfra = process.env['DB_HOST'] ? describe : describe.skip;
 
 runWithInfra('Session revoke race (e2e)', () => {
@@ -100,14 +100,10 @@ runWithInfra('Session revoke race (e2e)', () => {
     return { token: tokens.access_token, sessionId: current.id };
   }
 
-  /** Holds the first `count` deletes of refresh rows until all have arrived. */
-  function holdRefreshDeletes(count: number): { held: () => number } {
-    let held = 0;
-    let release: () => void = () => undefined;
-    const gate = new Promise<void>((resolve) => {
-      release = resolve;
-      setTimeout(resolve, 5000).unref();
-    });
+  /** Holds the first delete of refresh rows until another request waits. */
+  function holdFirstRefreshDelete(): { secondWaited: () => boolean } {
+    let held = false;
+    let waited = false;
     const original: (
       this: DeleteQueryBuilder<RefreshToken>
     ) => Promise<DeleteResult> = DeleteQueryBuilder.prototype.execute;
@@ -117,28 +113,22 @@ runWithInfra('Session revoke race (e2e)', () => {
       .mockImplementation(async function (
         this: DeleteQueryBuilder<RefreshToken>
       ) {
-        if (
-          held < count &&
-          this.expressionMap.mainAlias?.target === RefreshToken
-        ) {
-          held += 1;
-
-          if (held === count) release();
-
-          await gate;
+        if (!held && this.expressionMap.mainAlias?.target === RefreshToken) {
+          held = true;
+          waited = await waitsOnLock(dataSource, '%FOR NO KEY UPDATE%');
         }
 
         return original.call(this);
       });
 
-    return { held: () => held };
+    return { secondWaited: () => waited };
   }
 
   it('reports the end of one session once when two requests race', async () => {
     const a = await signIn('Device-A');
     const b = await signIn('Device-B');
     const since = new Date();
-    const barrier = holdRefreshDeletes(2);
+    const barrier = holdFirstRefreshDelete();
 
     const revoke = () =>
       request(http())
@@ -147,7 +137,7 @@ runWithInfra('Session revoke race (e2e)', () => {
         .send({ currentPassword: password });
     const responses = await Promise.all([revoke(), revoke()]);
 
-    expect(barrier.held()).toBe(2);
+    expect(barrier.secondWaited()).toBe(true);
     expect(responses.map((r) => r.status).toSorted()).toEqual([200, 404]);
     const loser = responses.find((r) => r.status === 404);
 

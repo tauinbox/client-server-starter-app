@@ -1,12 +1,142 @@
 [
   {
-    "sentence": "The view of `core` shows only its parts, because its neighbours make the view too wide to read.",
-    "kept": "The view of `core` shows only its parts, their entities and the lines between them, because its neighbours make the view too wide to read.",
-    "file": "docs/design/architecture.md"
+    "sentence": "It ends the session the `refresh_token` cookie belongs to, leaves the other devices signed in, and cancels a started OAuth link.",
+    "kept": "It ends the session of the access token, and the session of the `refresh_token` cookie when that is another session of the same user.",
+    "file": "docs/api.md"
   },
   {
-    "sentence": "A part that holds an entity has a view of its own, which shows the entity.",
-    "kept": "An entity of the part stands beside it, with a `table` line from the part.",
-    "file": "docs/design/architecture.md"
+    "sentence": "**The server sign-out is per device.** `POST /auth/logout` ends the session that the `refresh_token` cookie names and leaves the other devices of the account signed in, so the cross-tab teardown below is what covers the other tabs of **this** browser.",
+    "kept": "`POST /auth/logout` ends the session of the access token, and the session of the `refresh_token` cookie when that is another session of the same user.",
+    "file": "docs/client/state.md"
+  },
+  {
+    "sentence": "`); `session-issuer.service.ts` (`async issueSession(`), which calls `pruneOldestTokens`; `refresh-token.service.ts` (`async pruneOldestTokens(`) (it deletes the oldest sessions whole, with their revoked ancestors).",
+    "kept": "`refresh-token.service.ts` (`private async pruneOldestSessions(`) (it deletes the oldest sessions whole, with their revoked ancestors).",
+    "file": "docs/design/asvs-auth-coverage.md"
+  },
+  {
+    "sentence": "Every sign-in, the provider path included, prunes after the replaced session ended: `sign-in-completion.service.ts` (`endPresentedSession(this.cookies.readRefresh(req))`), reached by the provider path at `oauth.controller.ts` (`async exchangeOAuthData(`) and `oauth.controller.ts` (`async signUpWithOAuth(`) and never at the callback",
+    "kept": "Every sign-in, the provider path included, prunes after the replaced session ended: `sign-in-completion.service.ts` (`this.cookies.readRefresh(req)`)",
+    "file": "docs/design/asvs-auth-coverage.md"
+  },
+  {
+    "sentence": "`refresh-token.service.ts`, `session-issuer.service.ts`, `session-limit.service.ts`, `sign-in-completion.service.ts`, `oauth.controller.ts`",
+    "kept": "`refresh-token.service.ts`, `session-lock.util.ts`, `session-issuer.service.ts`, `session-limit.service.ts`, `sign-in-completion.service.ts`, `oauth.controller.ts`",
+    "file": "docs/design/asvs-auth-coverage.md"
+  },
+  {
+    "sentence": "new session: `session-issuer.service.ts` (`const sessionId = randomUUID()`); the presented session ends: `AuthService.endPresentedSession`, called in `SignInCompletionService.complete` (password, second-factor and provider sign-in; the provider path reaches it at `OAuthController.exchangeOAuthData` and `OAuthController.signUpWithOAuth`, never at the callback)",
+    "kept": "The provider path reaches it at `OAuthController.exchangeOAuthData` and `OAuthController.signUpWithOAuth`, never at the callback",
+    "file": "docs/design/asvs-auth-coverage.md"
+  },
+  {
+    "sentence": "`sign-in-completion.service.ts`, `auth.controller.ts`, `mfa.controller.ts`, `oauth.controller.ts`, a new sign-in path",
+    "kept": "`sign-in-completion.service.ts`, `refresh-token.service.ts` `startSession`, `auth.controller.ts`, `mfa.controller.ts`, `oauth.controller.ts`, a new sign-in path",
+    "file": "docs/design/asvs-auth-coverage.md"
+  },
+  {
+    "sentence": "`client/e2e/auth/per-device-logout.spec.ts`, `per-device-logout-parity.spec.ts`, `server/test/sse-stream-session-end.e2e-spec.ts`, `sse-session-end-parity.spec.ts`",
+    "kept": "`client/e2e/auth/per-device-logout.spec.ts`, `per-device-logout-parity.spec.ts`, `server/test/session-end-exact.e2e-spec.ts`, `server/test/sse-stream-session-end.e2e-spec.ts`, `sse-session-end-parity.spec.ts`",
+    "file": "docs/design/asvs-auth-coverage.md"
+  },
+  {
+    "sentence": "`auth.service.ts`, `jwt.strategy.ts`, `notifications.controller.ts`, `notifications.service.ts`",
+    "kept": "`auth.service.ts`, `refresh-token.service.ts`, `session-lock.util.ts`, `jwt.strategy.ts`, `notifications.controller.ts`, `notifications.service.ts`",
+    "file": "docs/design/asvs-auth-coverage.md"
+  },
+  {
+    "sentence": "The result reaches `pruneOldestTokens` from **one** place: `SessionIssuerService.issueSession`.",
+    "kept": "reaches `RefreshTokenService.startSession` from **one** place: `SessionIssuerService.issueSession`.",
+    "file": "docs/design/billing-design.md"
+  },
+  {
+    "sentence": "- **A sign-out spends one device, not all of them.** `POST /auth/logout` ends the session of the   device that asks and leaves the others alone.",
+    "kept": "`POST /auth/logout` ends the session of the device that asks, with or without its refresh cookie, and leaves the others alone.",
+    "file": "docs/design/billing-design.md"
+  },
+  {
+    "sentence": "The check is after the reuse detector on purpose: a replayed token stays a possible compromise, and it is before the `JWT_MIN_IAT` branch.",
+    "kept": "The check is before the `JWT_MIN_IAT` branch, and the two are before the reuse detector.",
+    "file": "docs/design/project-spec.md"
+  },
+  {
+    "sentence": "`pruneOldestTokens` ends the extra oldest sessions by `created_at ASC` of their live row, and deletes each session whole with its revoked ancestors, so a lost refresh response on an evicted device ends only that device.",
+    "kept": "It deletes each session whole with its revoked ancestors, so a lost refresh response on an evicted device ends only that device.",
+    "file": "docs/design/project-spec.md"
+  },
+  {
+    "sentence": "`POST /api/v1/auth/logout` reads the `refresh_token` cookie, resolves the session it belongs to and deletes that session only, so the other devices the plan pays for stay signed in.",
+    "kept": "`POST /api/v1/auth/logout` deletes the session of the access token, so the other devices the plan pays for stay signed in.",
+    "file": "docs/design/project-spec.md"
+  },
+  {
+    "sentence": "A request that carries no refresh cookie answers 200, clears the cookies and revokes nothing on the server, because the trigger is invisible to the person who pressed the button.",
+    "kept": "A request that carries no refresh cookie ends the session of the access token in the same way.",
+    "file": "docs/design/project-spec.md"
+  },
+  {
+    "sentence": "- **Side effect:** the new cookie replaces the one the browser holds, so the server ends the session of the refresh cookie the request carried (`AuthService.endPresentedSession`), whatever account owns it.",
+    "kept": "the server ends the session of the refresh cookie the request carried (`RefreshTokenService.startSession`), whatever account owns it.",
+    "file": "docs/design/project-spec.md"
+  },
+  {
+    "sentence": "It runs before the new session is issued, so the session limit never evicts another device to make room for a session that is about to end.",
+    "kept": "The end runs first, so the session limit never evicts another device to make room for a session that is about to end.",
+    "file": "docs/design/project-spec.md"
+  },
+  {
+    "sentence": "The handler reads the `refresh_token` cookie, and `AuthService.logoutSession` deletes every row of the session that token belongs to, which is the current row plus the revoked ancestors that rotation left.",
+    "kept": "`AuthService.logoutSession` deletes every row of the session of the access token, which is the current row plus the revoked ancestors that rotation left.",
+    "file": "docs/design/project-spec.md"
+  },
+  {
+    "sentence": "With no cookie, or with a cookie owned by a different account, the answer is still 200 and the server revokes nothing.",
+    "kept": "A cookie owned by a different account ends nothing more.",
+    "file": "docs/design/project-spec.md"
+  },
+  {
+    "sentence": "The audit row records which of the two happened as `details.scope`, `session` or `none`",
+    "kept": "The audit row records `details.scope`: `session`, or `none` when a concurrent request ended the session first",
+    "file": "docs/design/project-spec.md"
+  },
+  {
+    "sentence": "Outside `local`, a bare `refresh_token` answers 401 on `POST /auth/refresh-token`, `POST /auth/logout` revokes nothing for it, and a bare `nxs_anon_id` is ignored (a fresh value is issued only when a public percentage rule needs one).",
+    "kept": "a bare `refresh_token` answers 401 on `POST /auth/refresh-token`, and `POST /auth/logout` ignores it.",
+    "file": "docs/design/project-spec.md"
+  },
+  {
+    "sentence": "`AuthService.logoutSession` deletes every row of one session, which is what `POST /auth/logout` calls.",
+    "kept": "`POST /auth/logout` calls `AuthService.logoutSession`. It deletes every row of the session of the access token.",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "`AuthService.endPresentedSession` deletes the session of the refresh cookie that a sign-in request carries, whatever account owns it, because the browser replaces that cookie.",
+    "kept": "It deletes the session of the refresh cookie that the request carries, whatever account owns it, because the browser replaces that cookie.",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "`POST /auth/login` and the second-factor routes call it before the new session is issued, so the session limit does not evict another device.",
+    "kept": "The old session ends before the count, so the session limit does not evict another device.",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "`deleteBySessionId` then removes every row of that session, the revoked ancestors included, thus a later replay of the same cookie is an unknown token and not a reuse signal.",
+    "kept": "`endSessions` then removes every row of that session, the revoked ancestors included, thus a later replay of the same cookie is an unknown token and not a reuse signal.",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "The check sits **after** the reuse detector, so a replayed token is still reported as a possible compromise, and **before** the `JWT_MIN_IAT` branch.",
+    "kept": "The check sits **before** the `JWT_MIN_IAT` branch, and the two sit **before** the reuse detector.",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "A refresh token created before that value answers 401 with `errors.auth.sessionInvalidated`, and `deleteBySessionId` removes the session.",
+    "kept": "A refresh token created before that value answers 401 with `errors.auth.sessionInvalidated`, and `endSessions` removes the session.",
+    "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "The refusal of a deactivated account (401, `errors.auth.userDeactivated`) also removes the session with `deleteBySessionId`.",
+    "kept": "The refusal of a deactivated account (401, `errors.auth.userDeactivated`) also removes the session with `endSessions`.",
+    "file": "docs/server/authentication.md"
   }
 ]
