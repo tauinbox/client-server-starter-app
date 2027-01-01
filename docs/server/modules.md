@@ -311,9 +311,9 @@ cookie, because the provider redirect carries no refresh cookie and cannot end t
 browser replaces. The exchange loads the account again and refuses a deactivated or deleted account
 with the same 401 `INVALID_OAUTH_DATA` that a bad cookie gets.
 
-`SessionIssuerService.issueSession(user, client)` is the single place where a sign-in becomes a session. It
-generates the tokens, persists the refresh token, and then prunes the sessions to the resolved
-allowance. `AuthService.login` delegates to it and holds no session logic, and every sign-in reaches
+`SessionIssuerService.issueSession(user, client, presentedToken)` is the single place where a sign-in becomes a session. It
+generates the tokens and resolves the allowance. Then `RefreshTokenService.startSession` ends the presented
+session, persists the refresh token and prunes the sessions to that allowance, in one transaction. `AuthService.login` delegates to it and holds no session logic, and every sign-in reaches
 `AuthService.login` through `SignInCompletionService.complete`. Thus the paths cannot diverge.
 
 Neither path reaches it for an account that carries a second factor. `AuthController.login` answers

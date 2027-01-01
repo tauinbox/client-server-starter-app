@@ -138,5 +138,15 @@
     "sentence": "The refusal of a deactivated account (401, `errors.auth.userDeactivated`) also removes the session with `deleteBySessionId`.",
     "kept": "The refusal of a deactivated account (401, `errors.auth.userDeactivated`) also removes the session with `endSessions`.",
     "file": "docs/server/authentication.md"
+  },
+  {
+    "sentence": "`SessionIssuerService.issueSession(user, client)` is the single place where a sign-in becomes a session.",
+    "kept": "`SessionIssuerService.issueSession(user, client, presentedToken)` is the single place where a sign-in becomes a session.",
+    "file": "docs/server/modules.md"
+  },
+  {
+    "sentence": "It generates the tokens, persists the refresh token, and then prunes the sessions to the resolved allowance.",
+    "kept": "Then `RefreshTokenService.startSession` ends the presented session, persists the refresh token and prunes the sessions to that allowance, in one transaction.",
+    "file": "docs/server/modules.md"
   }
 ]
