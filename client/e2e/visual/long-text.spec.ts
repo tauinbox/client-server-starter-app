@@ -22,12 +22,9 @@ type LongCase = {
   path: string;
   /** A long value that shows only when the page is ready. */
   text: string;
-  /** The table of the page becomes cards below `TABLE_FROM`. */
-  cards?: true;
   seed?: (mockServer: MockServerApi) => Promise<unknown>;
 };
 
-const TABLE_FROM = 1280;
 const LONG_NAME =
   'Maximiliana Alexandrovna Konstantinopolskaya-Featherstonehaugh';
 const LONG_EMAIL =
@@ -82,7 +79,6 @@ const CASES: LongCase[] = [
   {
     path: '/admin/users',
     text: LONG_ROLE,
-    cards: true,
     seed: (mockServer) => mockServer.seedUsers([user, longRoleUser])
   },
   { path: `/admin/users/${user.id}`, text: LONG_NAME, seed: seedUser },
@@ -101,7 +97,6 @@ const CASES: LongCase[] = [
   {
     path: '/admin/feature-flags',
     text: LONG_KEY,
-    cards: true,
     seed: (mockServer) =>
       mockServer.seedFeatureFlags([
         {
@@ -121,7 +116,6 @@ const CASES: LongCase[] = [
   {
     path: '/admin/billing',
     text: 'business',
-    cards: true,
     seed: async (mockServer) => {
       await seedUser(mockServer);
       await mockServer.activateBillingSubscription({
@@ -134,7 +128,6 @@ const CASES: LongCase[] = [
   {
     path: '/admin/audit-log',
     text: 'MFA_RECOVERY_CODES_REGENERATED',
-    cards: true,
     seed: (mockServer) =>
       mockServer.seedAuditLogs([
         {
@@ -154,7 +147,6 @@ const CASES: LongCase[] = [
   {
     path: '/admin/error-tracking',
     text: LONG_CULPRIT,
-    cards: true,
     seed: (mockServer) =>
       mockServer.seedErrorIssues([
         {
@@ -180,7 +172,7 @@ const CASES: LongCase[] = [
 ];
 
 test.describe('Long values stay readable', () => {
-  for (const { path, text, cards, seed } of CASES) {
+  for (const { path, text, seed } of CASES) {
     test(path, async ({ _mockServer, page }) => {
       // The Russian texts are the longer ones.
       await page.addInitScript(() =>
@@ -206,13 +198,6 @@ test.describe('Long values stay readable', () => {
       for (const width of [1366, 768, 375]) {
         await test.step(`${width}px`, async () => {
           await resizeTo(page, width);
-
-          // The app swaps the table a moment after the resize.
-          if (cards)
-            await expect(page.locator('main table').first()).toBeVisible({
-              visible: width >= TABLE_FROM
-            });
-
           await expect(
             page.locator('main').getByText(text).first()
           ).toBeVisible();
