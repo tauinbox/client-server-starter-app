@@ -73,7 +73,9 @@ import { holdSharedContainerLock } from './shared-container-lock';
 const runWithRedis = topologyAvailable() ? describe : describe.skip;
 
 const PASSWORD = 'Lantern-Quartz-7319';
-const NEW_PASSWORD = 'Meadow-Copper-4826';
+// No run of four hex digits: a group of the random UUID in the address could
+// equal it, and a password that contains a word of the address is refused.
+const NEW_PASSWORD = 'Meadow-Copper-Walrus';
 
 // A pool applies the change log of another pool on its poll, every 5 s.
 const APPLY_WAIT = { timeoutMs: 30000, intervalMs: 500 };
@@ -1455,7 +1457,11 @@ runWithRedis('the regions topology (e2e)', () => {
         });
       }
 
-      await expect(open(linkRegion)).resolves.toMatchObject({ status: 200 });
+      const opened = await open(linkRegion);
+      const { errorKey } = opened.body as { errorKey?: string };
+
+      // The key is in the comparison so that a failure names the refusal.
+      expect({ status: opened.status, errorKey }).toEqual({ status: 200 });
     },
     60000
   );
