@@ -1475,6 +1475,7 @@ A deploy removes the lazy chunks of the previous build, and nginx answers a miss
   - a stack-based registry (the last registered wins);
   - OS auto-detection (`isMac` through `navigator`);
   - `registerSave()`: Cmd+S on Mac, Ctrl+S on other systems;
+  - a non-Latin layout: the letter comes from `event.code`, and `.` at the code `Slash` counts as `/`;
   - signal `shortcuts` (the active top of the stack).
 - **`LocalStorageService`**: a `localStorage` wrapper (JSON get/set).
 - **`SessionStorageService`**: a `sessionStorage` wrapper (JSON get/set).

@@ -135,9 +135,27 @@ export class KeyboardShortcutsService {
 
     if (event.altKey) parts.push('alt');
 
-    parts.push(event.key.toLowerCase());
+    parts.push(this.#shortcutKey(event));
 
     return parts.join('+');
+  }
+
+  /**
+   * The name of the pressed key in a shortcut. A non-Latin layout (Russian, for
+   * example) has its own letter in `key`, so there `code` gives the Latin one.
+   */
+  #shortcutKey({ key, code }: KeyboardEvent): string {
+    const letter = /^Key([A-Z])$/.exec(code)?.[1];
+
+    // A Latin letter stays: Dvorak, for example, has "o" at the code `KeyS`.
+    if (letter && /^(?!\p{Script=Latin})\p{L}$/u.test(key)) {
+      return letter.toLowerCase();
+    }
+
+    // Not the code alone: a German layout has "-" (zoom out) at this code.
+    if (code === 'Slash' && key === '.') return '/';
+
+    return key.toLowerCase();
   }
 
   #isInputTarget(event: KeyboardEvent): boolean {

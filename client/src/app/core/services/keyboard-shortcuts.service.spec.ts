@@ -7,6 +7,7 @@ function fireKey(
   doc: Document,
   options: {
     key: string;
+    code?: string;
     ctrlKey?: boolean;
     metaKey?: boolean;
     shiftKey?: boolean;
@@ -134,6 +135,52 @@ describe('KeyboardShortcutsService', () => {
 
     expect(handler).toHaveBeenCalledOnce();
     cleanup();
+  });
+
+  it.each([
+    { name: 'US Ctrl+S', key: 's', code: 'KeyS', fired: 'save' },
+    { name: 'Russian Ctrl+S', key: '\u044B', code: 'KeyS', fired: 'save' },
+    { name: 'US Ctrl+/', key: '/', code: 'Slash', fired: 'help' },
+    { name: 'Russian Ctrl+/', key: '.', code: 'Slash', fired: 'help' },
+    { name: 'Dvorak Ctrl+O', key: 'o', code: 'KeyS', fired: null },
+    { name: 'Dvorak Ctrl+S', key: 's', code: 'Semicolon', fired: 'save' },
+    { name: 'German Ctrl+-', key: '-', code: 'Slash', fired: null },
+    { name: 'US Ctrl+.', key: '.', code: 'Period', fired: null }
+  ])('$name runs the handler: $fired', ({ key, code, fired }) => {
+    const handler = vi.fn();
+
+    service.register({ key: 'ctrl+s', label: 'Save', group: 'Forms' }, () =>
+      handler('save')
+    );
+    service.register({ key: 'ctrl+/', label: 'Help', group: 'Global' }, () =>
+      handler('help')
+    );
+
+    const event = fireKey(doc, { key, code, ctrlKey: true });
+
+    expect(handler.mock.calls).toEqual(fired ? [[fired]] : []);
+    expect(event.defaultPrevented).toBe(fired !== null);
+  });
+
+  it('cmd+s fires in a Russian layout', () => {
+    const handler = vi.fn();
+
+    service.register({ key: 'cmd+s', label: 'Save', group: 'Forms' }, handler);
+    fireKey(doc, { key: '\u044B', code: 'KeyS', metaKey: true });
+
+    expect(handler).toHaveBeenCalledOnce();
+  });
+
+  it('ctrl+s in a Russian layout fires inside input element', () => {
+    const handler = vi.fn();
+    const input = doc.createElement('input');
+
+    service.register({ key: 'ctrl+s', label: 'Save', group: 'Forms' }, handler);
+    doc.body.appendChild(input);
+    fireKey(doc, { key: '\u044B', code: 'KeyS', ctrlKey: true }, input);
+    doc.body.removeChild(input);
+
+    expect(handler).toHaveBeenCalledOnce();
   });
 
   it('? does NOT fire inside input element', () => {
