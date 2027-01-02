@@ -22,7 +22,8 @@
   through `data-ui-density` on `<html>` and keeps it in `localStorage` for each device. The browser
   zoom controls the full size, which is intentional.
 - **Keyboard shortcuts.** `Ctrl+S` and `Cmd+S` save the active form. `?` and `Ctrl+/` open a
-  contextual reference dialog of the shortcuts. The registration is a stack, thus a dialog overlay
+  contextual reference dialog of the shortcuts. `Ctrl+S`, `Cmd+S` and `Ctrl+/` also work in a
+  Russian keyboard layout. The registration is a stack, thus a dialog overlay
   scopes the shortcuts automatically.
 - Snackbar error notifications.
 - Form validation with error messages. The client applies the same password length rules as the

@@ -166,10 +166,15 @@ export function runningAnimations(page: Page): Promise<number> {
   );
 }
 
+/** The lists that show a table from 1280px and cards below it. */
+const CARD_LISTS =
+  /^\/admin\/(?:users|feature-flags|billing|audit-log|error-tracking)$/;
+
 /**
  * Sets the width and waits for the final layout. The app changes the mode of
- * the rail a moment after the resize, and the offset of the page then moves
- * for 300 ms, so a check without this wait measures the layout in between.
+ * the rail and swaps a table for cards a moment after the resize, and the
+ * offset of the page then moves for 300 ms, so a check without this wait
+ * measures the layout in between.
  */
 export async function resizeTo(page: Page, width: number): Promise<void> {
   await page.setViewportSize({ width, height: 900 });
@@ -180,6 +185,12 @@ export async function resizeTo(page: Page, width: number): Promise<void> {
     await expect(rail).toContainClass(
       width < 600 ? 'mat-drawer-over' : 'mat-drawer-side'
     );
+  }
+
+  if (CARD_LISTS.test(new URL(page.url()).pathname)) {
+    await expect(page.locator('main table').first()).toBeVisible({
+      visible: width >= 1280
+    });
   }
 
   await expect.poll(() => runningAnimations(page)).toBe(0);
